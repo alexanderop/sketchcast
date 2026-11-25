@@ -1,0 +1,114 @@
+@import "tailwindcss";
+@import "@nuxt/ui";
+
+/* The editor looks like the videos it makes: the same dark ground, the same pink, the same three typefaces. */
+@font-face {
+  font-family: "Excalifont";
+  src: url("./Excalifont-Regular.woff2") format("woff2");
+  font-display: swap;
+}
+
+:root {
+  --ground: #13171d;
+  --deep: #0c0f13;
+  --panel: #181d25;
+  --line: #2a303a;
+  --ink: #f4f5f7;
+  --dim: #8b93a1;
+  --accent: #ff6bed;
+  --good: #57c26a;
+  --warn: #e8c15a;
+  --rec: #ff4d5e;
+  --hand: "Excalifont", "Comic Sans MS", cursive;
+  --loud: "Nunito", ui-rounded, system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--loud);
+  font-weight: 500;
+  font-size: 15px;
+}
+button,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  background: transparent;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    border-color 120ms,
+    background 120ms,
+    transform 80ms;
+}
+.btn:hover:not(:disabled) {
+  border-color: var(--ink);
+}
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.btn.accent {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.btn.accent:hover:not(:disabled) {
+  background: rgba(255, 107, 237, 0.12);
+  border-color: var(--accent);
+}
+.btn.solid {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #1a0518;
+}
+.btn.solid:hover:not(:disabled) {
+  background: #ff8cf1;
+  border-color: #ff8cf1;
+}
+.btn.ghost {
+  border-color: transparent;
+  color: var(--dim);
+}
+.btn.ghost:hover:not(:disabled) {
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+kbd {
+  display: inline-block;
+  min-width: 1.9em;
+  padding: 2px 7px;
+  border: 1.5px solid var(--line);
+  border-bottom-width: 3px;
+  border-radius: 7px;
+  font-family: var(--mono);
+  font-size: 12px;
+  text-align: center;
+  color: var(--ink);
+  background: var(--panel);
+}
+.meta {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--dim);
+  letter-spacing: 0.02em;
+}

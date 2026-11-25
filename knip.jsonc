@@ -1,0 +1,16 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  // Exported types are part of our contracts even before they have consumers.
+  "rules": { "types": "off", "nsTypes": "off" },
+  // Installed on the machine, not from npm.
+  "ignoreBinaries": ["ffmpeg", "ffprobe", "uv", "uvx"],
+  "workspaces": {
+    "apps/web": {
+      "entry": ["index.html"],
+    },
+    "packages/contracts": {
+      // Every file is a public entry of the package (`./*`).
+      "entry": ["src/*.ts"],
+    },
+  },
+}

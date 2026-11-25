@@ -1,0 +1,68 @@
+{
+  "title": "I was wrong about defineModel...",
+  "thumbnail": { "text": "defineModel was right", "kicker": "I was wrong" },
+  "pronounce": {
+    "defineModel": "define model",
+    "modelValue": "model value",
+    "Vue 3.4": "View three point four",
+    "Vue": "View"
+  },
+  "parts": [
+    {
+      "name": "I was wrong about defineModel",
+      "scenes": [
+        {
+          "type": "shot",
+          "image": "shots/vue34-stable.png",
+          "focus": { "x": 0.33, "y": 0.64, "w": 0.5, "h": 0.21 },
+          "label": "stable since 3.4",
+          "say": "Vue 3.4 made defineModel stable. I skipped it, because a prop you can mutate sounded like magic."
+        },
+        {
+          "type": "shot",
+          "image": "shots/docs-under-hood.png",
+          "focus": { "x": 0.29, "y": 0.59, "w": 0.45, "h": 0.215 },
+          "label": "the Vue docs",
+          "say": "But the docs are plain about it: it compiles to a modelValue prop and an update event."
+        },
+        {
+          "type": "blocks",
+          "blocks": [
+            {
+              "id": "code",
+              "block": "code",
+              "lang": "ts",
+              "code": "const props = defineProps(['modelValue'])\nconst emit = defineEmits([\n  'update:modelValue',\n])\nemit('update:modelValue', 'hi')"
+            },
+            { "id": "same", "block": "verdict", "ok": true, "text": "same prop, same event" }
+          ],
+          "steps": [
+            { "say": "This is what I kept writing: a prop, an emit, and the glue between them." },
+            {
+              "say": "With defineModel, that's one line, and I write to it like any ref.",
+              "moves": [
+                { "on": "code", "do": "morph", "to": "const model = defineModel()\nmodel.value = 'hi'" }
+              ]
+            },
+            {
+              "say": "Same prop, same event. Nothing is hidden, it's just less typing.",
+              "moves": [{ "on": "same", "do": "pop" }]
+            }
+          ]
+        },
+        {
+          "type": "shot",
+          "image": "shots/docs-warning.png",
+          "focus": { "x": 0.3, "y": 0.12, "w": 0.43, "h": 0.35 },
+          "label": "the one catch",
+          "say": "One catch: give it a default, and when the parent passes nothing, the two values drift apart."
+        },
+        {
+          "type": "statement",
+          "text": "I was wrong. Use it.",
+          "say": "So I was wrong about defineModel. Use it, and just watch your defaults."
+        }
+      ]
+    }
+  ]
+}

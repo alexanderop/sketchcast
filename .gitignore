@@ -1,0 +1,20 @@
+node_modules
+# Everything a video run produces. The script is the source.
+videos/*/build
+videos/*/voice
+videos/*/out
+videos/*/takes
+videos/*/recorded
+videos/*/.history
+videos/*/.redo
+videos/*/short
+videos/*/thumb
+# Your voice sample. Keep it out of git unless the repo stays private.
+voice/ref.wav
+voice/ref.txt
+# Written by the Nuxt UI Vite plugin.
+apps/web/auto-imports.d.ts
+apps/web/components.d.ts
+
+# Screenshots a scenario takes.
+scripts/scenarios/.output

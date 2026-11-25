@@ -1,0 +1,189 @@
+import {
+  LineNotFound,
+  type PipelineFailed,
+  type ScriptUnreadable,
+  type VideoNotFound,
+} from "@sketchcast/contracts/errors";
+import type { Peaks, TakeResult } from "@sketchcast/contracts/state";
+import { cutTake } from "@sketchcast/core/record";
+import { linesOf, type Line } from "@sketchcast/core/speech";
+import { chooseVoice, generateVoice, voiceClips, voiceOf } from "@sketchcast/core/voice";
+import * as Clock from "effect/Clock";
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Layer from "effect/Layer";
+import * as Path from "effect/Path";
+
+import * as MediaProbe from "../media/MediaProbe.ts";
+import { runPipeline } from "../pipeline.ts";
+import * as VideoLibrary from "../video/VideoLibrary.ts";
+import { takeExtension } from "./voiceBooth.logic.ts";
+
+type LibraryError = VideoNotFound | ScriptUnreadable;
+
+// The voice of a video: the AI draft, the owner's recordings, and the takes they are cut from.
+export class VoiceBooth extends Context.Service<
+  VoiceBooth,
+  {
+    // Makes the AI draft for every sentence that has none.
+    readonly generate: (name: string) => Effect.Effect<void, LibraryError | PipelineFailed>;
+    readonly peaks: (name: string) => Effect.Effect<ReadonlyArray<Peaks>, LibraryError>;
+    readonly choose: (
+      name: string,
+      line: number,
+      source: "ai" | "recorded",
+    ) => Effect.Effect<void, LibraryError | LineNotFound | PipelineFailed>;
+    readonly removeRecording: (
+      name: string,
+      line: number,
+    ) => Effect.Effect<void, LibraryError | LineNotFound>;
+    // One take of a whole part: it is saved, each sentence is found in it, and it is cut up.
+    readonly recordTake: (input: {
+      readonly name: string;
+      readonly part: number;
+      readonly audio: Uint8Array;
+      readonly contentType: string;
+    }) => Effect.Effect<ReadonlyArray<TakeResult>, LibraryError | PipelineFailed>;
+    // Throws away the last take of a part and brings back what was there before it.
+    readonly undoTake: (name: string, part: number) => Effect.Effect<void, LibraryError>;
+    readonly discardPart: (name: string, part: number) => Effect.Effect<void, LibraryError>;
+  }
+>()("@sketchcast/server/voice/VoiceBooth") {}
+
+const make = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const library = yield* VideoLibrary.VideoLibrary;
+  const probe = yield* MediaProbe.MediaProbe;
+
+  const open = Effect.fnUntraced(function* (name: string) {
+    const dir = yield* library.dirOf(name);
+    const video = yield* library.load(name);
+    return { dir, video, lines: linesOf(video) };
+  });
+
+  const lineAt = Effect.fnUntraced(function* (name: string, index: number) {
+    const opened = yield* open(name);
+    const line = opened.lines[index];
+    if (line === undefined) return yield* new LineNotFound({ video: name, line: index });
+    return { ...opened, line };
+  });
+
+  const recordingOf = (dir: string, line: Line) =>
+    path.join(dir, "recorded", `${line.sayHash}.mp3`);
+  const undoFolder = (dir: string, part: number) => path.join(dir, "takes", `.undo-${part + 1}`);
+
+  const generate = Effect.fn("VoiceBooth.generate")(function* (name: string) {
+    const { dir, video, lines } = yield* open(name);
+    yield* runPipeline("voice", () => voiceClips(video, dir, lines));
+  });
+
+  const peaks = Effect.fn("VoiceBooth.peaks")(function* (name: string) {
+    const { dir, lines } = yield* open(name);
+    return yield* Effect.forEach(lines, (line) => {
+      const voice = voiceOf(dir, line);
+      return Effect.all({
+        ai: voice.ai === undefined ? Effect.undefined : probe.peaks(voice.ai),
+        recorded: voice.recorded === undefined ? Effect.undefined : probe.peaks(voice.recorded),
+      }).pipe(
+        Effect.map(({ ai, recorded }): Peaks => ({
+          ...(ai ? { ai } : {}),
+          ...(recorded ? { recorded } : {}),
+        })),
+      );
+    });
+  });
+
+  const choose = Effect.fn("VoiceBooth.choose")(function* (
+    name: string,
+    index: number,
+    source: "ai" | "recorded",
+  ) {
+    const { dir, line } = yield* lineAt(name, index);
+    yield* runPipeline("voice", () => {
+      // A sentence recorded before its draft existed gets the draft made now.
+      if (source === "ai" && voiceOf(dir, line).ai === undefined) generateVoice(dir, [line]);
+      chooseVoice(dir, line, source);
+    });
+  });
+
+  const removeRecording = Effect.fn("VoiceBooth.removeRecording")(function* (
+    name: string,
+    index: number,
+  ) {
+    const { dir, line } = yield* lineAt(name, index);
+    yield* fs.remove(recordingOf(dir, line), { force: true }).pipe(Effect.orDie);
+  });
+
+  const recordTake = Effect.fn("VoiceBooth.recordTake")(function* (input: {
+    readonly name: string;
+    readonly part: number;
+    readonly audio: Uint8Array;
+    readonly contentType: string;
+  }) {
+    const { dir, lines } = yield* open(input.name);
+    const partLines = lines.filter((line) => line.part === input.part);
+    const now = yield* Clock.currentTimeMillis;
+    const take = path.join(
+      dir,
+      "takes",
+      `part-${input.part + 1}-${now}.${takeExtension(input.contentType)}`,
+    );
+    const undo = undoFolder(dir, input.part);
+    yield* Effect.gen(function* () {
+      yield* fs.makeDirectory(path.join(dir, "takes"), { recursive: true });
+      yield* fs.writeFile(take, input.audio);
+      // What the part sounded like before this take, so the take can be thrown away.
+      yield* fs.remove(undo, { recursive: true, force: true });
+      yield* fs.makeDirectory(undo, { recursive: true });
+      yield* Effect.forEach(partLines, (line) =>
+        Effect.gen(function* () {
+          const clip = recordingOf(dir, line);
+          if (yield* fs.exists(clip)) {
+            yield* fs.copyFile(clip, path.join(undo, `${line.sayHash}.mp3`));
+          }
+        }),
+      );
+    }).pipe(Effect.orDie);
+    return yield* runPipeline("take", () => cutTake(dir, take, partLines));
+  });
+
+  const undoTake = Effect.fn("VoiceBooth.undoTake")(function* (name: string, part: number) {
+    const { dir, lines } = yield* open(name);
+    const undo = undoFolder(dir, part);
+    yield* Effect.gen(function* () {
+      yield* Effect.forEach(
+        lines.filter((line) => line.part === part),
+        (line) =>
+          Effect.gen(function* () {
+            const clip = recordingOf(dir, line);
+            const kept = path.join(undo, `${line.sayHash}.mp3`);
+            yield* fs.remove(clip, { force: true });
+            if (yield* fs.exists(kept)) yield* fs.copyFile(kept, clip);
+          }),
+      );
+      yield* fs.remove(undo, { recursive: true, force: true });
+    }).pipe(Effect.orDie);
+  });
+
+  const discardPart = Effect.fn("VoiceBooth.discardPart")(function* (name: string, part: number) {
+    const { dir, lines } = yield* open(name);
+    yield* Effect.forEach(
+      lines.filter((line) => line.part === part),
+      (line) => fs.remove(recordingOf(dir, line), { force: true }),
+    ).pipe(Effect.orDie);
+  });
+
+  return VoiceBooth.of({
+    generate,
+    peaks,
+    choose,
+    removeRecording,
+    recordTake,
+    undoTake,
+    discardPart,
+  });
+});
+
+export const layer = Layer.effect(VoiceBooth, make);

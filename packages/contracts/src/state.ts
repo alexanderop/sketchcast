@@ -1,0 +1,136 @@
+import * as Schema from "effect/Schema";
+
+import { Video } from "./video.ts";
+
+export const VoiceSource = Schema.Literals(["recorded", "ai", "none"]);
+export type VoiceSource = typeof VoiceSource.Type;
+
+export const LineState = Schema.Struct({
+  index: Schema.Number,
+  part: Schema.Number,
+  scene: Schema.Number,
+  say: Schema.String,
+  source: VoiceSource,
+  seconds: Schema.Number,
+  // Seconds into the video where this sentence starts.
+  start: Schema.Number,
+  hasAi: Schema.Boolean,
+  hasRecorded: Schema.Boolean,
+});
+export interface LineState extends Schema.Schema.Type<typeof LineState> {}
+
+export const SceneState = Schema.Struct({
+  type: Schema.String,
+  start: Schema.Number,
+  seconds: Schema.Number,
+});
+export interface SceneState extends Schema.Schema.Type<typeof SceneState> {}
+
+export const RenderedFile = Schema.Struct({
+  path: Schema.String,
+  megabytes: Schema.Number,
+  seconds: Schema.Number,
+});
+export interface RenderedFile extends Schema.Schema.Type<typeof RenderedFile> {}
+
+export const VideoState = Schema.Struct({
+  name: Schema.String,
+  video: Video,
+  problems: Schema.Array(Schema.String),
+  advice: Schema.Array(Schema.String),
+  clips: Schema.Array(Schema.String),
+  shots: Schema.Array(Schema.String),
+  lines: Schema.Array(LineState),
+  scenes: Schema.Array(SceneState),
+  total: Schema.Number,
+  // The preview is stale when the script or a voice clip is newer than the last render.
+  stale: Schema.Boolean,
+  stills: Schema.Number,
+  file: Schema.optionalKey(RenderedFile),
+  // Per part: how many takes exist, and whether the last one can be undone.
+  takes: Schema.Array(Schema.Number),
+  undo: Schema.Array(Schema.Boolean),
+  history: Schema.Struct({ undo: Schema.Number, redo: Schema.Number }),
+  // Modification time of script.json, so a client notices an edit made elsewhere.
+  version: Schema.Number,
+  // Scene start times of the last render.
+  starts: Schema.Array(Schema.Number),
+  rendered: Schema.Number,
+});
+export interface VideoState extends Schema.Schema.Type<typeof VideoState> {}
+
+export const Peaks = Schema.Struct({
+  ai: Schema.optionalKey(Schema.Array(Schema.Number)),
+  recorded: Schema.optionalKey(Schema.Array(Schema.Number)),
+});
+export interface Peaks extends Schema.Schema.Type<typeof Peaks> {}
+
+export const ProgramClip = Schema.Struct({
+  kind: Schema.Literals(["voice", "sound", "music"]),
+  src: Schema.String,
+  start: Schema.Number,
+  length: Schema.Number,
+  volume: Schema.Number,
+  rate: Schema.Number,
+  line: Schema.optionalKey(Schema.Number),
+});
+export interface ProgramClip extends Schema.Schema.Type<typeof ProgramClip> {}
+
+export const Program = Schema.Struct({
+  html: Schema.String,
+  total: Schema.Number,
+  scenes: Schema.Array(
+    Schema.Struct({ start: Schema.Number, duration: Schema.Number, type: Schema.String }),
+  ),
+  clips: Schema.Array(ProgramClip),
+});
+export interface Program extends Schema.Schema.Type<typeof Program> {}
+
+export const ProgramFormat = Schema.Literals(["wide", "tall"]);
+export type ProgramFormat = typeof ProgramFormat.Type;
+
+export const TakeResult = Schema.Struct({
+  say: Schema.String,
+  found: Schema.Boolean,
+  seconds: Schema.optionalKey(Schema.Number),
+});
+export interface TakeResult extends Schema.Schema.Type<typeof TakeResult> {}
+
+export const TakeOutcome = Schema.Struct({
+  results: Schema.Array(TakeResult),
+  state: VideoState,
+});
+export interface TakeOutcome extends Schema.Schema.Type<typeof TakeOutcome> {}
+
+export const UploadOutcome = Schema.Struct({
+  // The path inside the video's folder, such as `shots/release.png`.
+  image: Schema.String,
+  // What was said in footage filmed in the editor.
+  said: Schema.optionalKey(Schema.String),
+  state: VideoState,
+});
+export interface UploadOutcome extends Schema.Schema.Type<typeof UploadOutcome> {}
+
+export const ChatModel = Schema.Literals(["opus", "sonnet"]);
+export type ChatModel = typeof ChatModel.Type;
+
+export const ChatEvent = Schema.Union([
+  Schema.Struct({ type: Schema.tag("start"), session: Schema.String, model: Schema.String }),
+  Schema.Struct({ type: Schema.tag("text"), text: Schema.String }),
+  Schema.Struct({ type: Schema.tag("tool"), text: Schema.String }),
+  Schema.Struct({
+    type: Schema.tag("done"),
+    session: Schema.String,
+    cost: Schema.Number,
+    failed: Schema.Boolean,
+  }),
+  Schema.Struct({ type: Schema.tag("error"), text: Schema.String }),
+  Schema.Struct({
+    type: Schema.tag("end"),
+    changed: Schema.Boolean,
+    // Set when the agent left an unreadable script and the previous one was restored.
+    reverted: Schema.optionalKey(Schema.String),
+    state: VideoState,
+  }),
+]);
+export type ChatEvent = typeof ChatEvent.Type;

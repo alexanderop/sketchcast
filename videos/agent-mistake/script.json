@@ -1,0 +1,140 @@
+{
+  "title": "The Vue mistake that kills your reactivity",
+  "thumbnail": { "text": "Your counter stays at zero", "kicker": "reactive()" },
+  "pronounce": {
+    "toRefs": "to refs",
+    "toRef": "to ref",
+    "Vue": "view"
+  },
+  "parts": [
+    {
+      "name": "The counter that won't count",
+      "scenes": [
+        {
+          "type": "clip",
+          "video": "clips/demo.webm",
+          "from": 0,
+          "label": "clicked three times",
+          "say": "I click the left button three times. The counter still says zero."
+        },
+        {
+          "type": "code",
+          "lang": "ts",
+          "code": "const state = reactive({ count: 0 })\nlet { count } = state",
+          "focus": [2],
+          "verdict": { "ok": false, "text": "count is now a plain number" },
+          "say": "The cause is one line. I destructured a reactive object."
+        }
+      ]
+    },
+    {
+      "name": "Why destructuring breaks it",
+      "scenes": [
+        {
+          "type": "sketch",
+          "rows": [
+            [
+              { "id": "state", "text": "state", "sub": "reactive proxy", "box": true, "accent": true },
+              { "id": "count", "text": "count", "sub": "plain number 0" }
+            ]
+          ],
+          "lines": [
+            { "from": "state", "to": "count", "arrow": true, "label": "copied once" }
+          ],
+          "steps": [
+            { "show": ["state"], "say": "Vue tracks reads and writes through the proxy, property by property." },
+            { "show": ["state-count", "count"], "say": "Destructuring copies the value out once. After that, nothing links them." }
+          ]
+        },
+        {
+          "type": "shot",
+          "image": "shots/limitations.png",
+          "focus": { "x": 0.3, "y": 0.45, "w": 0.44, "h": 0.1 },
+          "label": "Vue docs",
+          "say": "The Vue docs call this out. reactive is not destructure friendly."
+        },
+        {
+          "type": "shot",
+          "image": "shots/limitations.png",
+          "focus": { "x": 0.315, "y": 0.64, "w": 0.35, "h": 0.105 },
+          "label": "the docs' own example",
+          "say": "Their own example: count is disconnected, and changing it doesn't touch state."
+        }
+      ]
+    },
+    {
+      "name": "The fix: toRefs",
+      "scenes": [
+        {
+          "type": "blocks",
+          "blocks": [
+            { "id": "code", "block": "code", "lang": "ts", "code": "const state = reactive({ count: 0 })\nlet { count } = state" },
+            { "id": "bad", "block": "verdict", "ok": false, "text": "a copy" },
+            { "id": "good", "block": "verdict", "ok": true, "text": "a ref linked to state" }
+          ],
+          "steps": [
+            { "say": "Here's the broken version again.", "moves": [{ "on": "bad", "do": "pop" }] },
+            {
+              "say": "Wrap state in toRefs before you destructure it.",
+              "moves": [
+                { "on": "code", "do": "morph", "to": "const state = reactive({ count: 0 })\nconst { count } = toRefs(state)" },
+                { "on": "bad", "do": "leave" }
+              ]
+            },
+            { "say": "Now count is a ref that points back at state dot count.", "moves": [{ "on": "good", "do": "pop" }, { "on": "code", "do": "highlight", "lines": [2] }] }
+          ]
+        },
+        {
+          "type": "shot",
+          "image": "shots/torefs-intro.png",
+          "focus": { "x": 0.29, "y": 0.2, "w": 0.45, "h": 0.1 },
+          "label": "toRefs() docs",
+          "say": "That's the docs' definition. Every property becomes a ref to the original."
+        },
+        {
+          "type": "shot",
+          "image": "shots/torefs.png",
+          "focus": { "x": 0.315, "y": 0.79, "w": 0.3, "h": 0.15 },
+          "label": "linked both ways",
+          "say": "And the link goes both ways. Change one, and the other follows."
+        },
+        {
+          "type": "clip",
+          "video": "clips/demo.webm",
+          "from": 9.5,
+          "label": "with toRefs",
+          "say": "Same clicks on the toRefs version. This time it counts."
+        }
+      ]
+    },
+    {
+      "name": "How to spot it next time",
+      "scenes": [
+        {
+          "type": "blocks",
+          "blocks": [
+            { "id": "title", "block": "text", "text": "Watch for", "style": "hand" },
+            { "id": "signs", "block": "list", "items": ["let { count } = state", "a value that never updates", "state.count passed to a function"] }
+          ],
+          "steps": [
+            { "say": "Look for curly braces on the left of a reactive object.", "moves": [{ "on": "signs", "do": "reveal" }] },
+            { "say": "The symptom is a value that renders once and then never changes.", "moves": [{ "on": "signs", "do": "reveal" }] },
+            { "say": "Passing state dot count into a function breaks the same way.", "moves": [{ "on": "signs", "do": "reveal" }] }
+          ]
+        },
+        {
+          "type": "shot",
+          "image": "shots/limitations.png",
+          "focus": { "x": 0.29, "y": 0.9, "w": 0.43, "h": 0.065 },
+          "label": "the docs' advice",
+          "say": "Right under that list, the docs recommend ref as the primary API."
+        },
+        {
+          "type": "statement",
+          "text": "Default to ref. Not reactive.",
+          "say": "My take: I agree. Use ref by default, and keep toRefs for when you must destructure."
+        }
+      ]
+    }
+  ]
+}

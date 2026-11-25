@@ -1,0 +1,14 @@
+{
+  "name": "@sketchcast/scripts",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "scenarios": "vp test run --config vite.config.ts",
+    "typecheck": "effect-tsgo tsrs --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "playwright": "1.65.1",
+    "vite-plus": "catalog:"
+  }
+}

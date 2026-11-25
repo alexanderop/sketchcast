@@ -1,0 +1,58 @@
+import { createHash } from "node:crypto";
+import type { Spoken, Video } from "./types.ts";
+
+export interface Line {
+  /** Part index, scene index in the whole video, and step index inside a sketch scene. */
+  part: number;
+  scene: number;
+  step: number;
+  say: string;
+  /** The text handed to the AI voice. */
+  spoken: string;
+  /** Names the AI clip. Changing the spoken text makes a new clip. */
+  hash: string;
+  /** Names your recording of the sentence. Changing the sentence makes the recording stale. */
+  sayHash: string;
+}
+
+const sha = (text: string) => createHash("sha1").update(text).digest("hex").slice(0, 12);
+
+/** Turns a sentence into something a voice model reads well: no brackets, no underscores, known words respelled. */
+export function toSpeech(text: string, pronounce: Record<string, string> = {}): string {
+  let spoken = text;
+  for (const [word, sound] of Object.entries(pronounce)) {
+    spoken = spoken.split(word).join(sound);
+  }
+  return spoken
+    .replace(/`/g, "")
+    .replace(/\(\)/g, "")
+    .replace(/_/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** Every sentence of a video, in the order it is spoken. */
+export function linesOf(video: Video): Line[] {
+  const lines: Line[] = [];
+  let scene = 0;
+  video.parts.forEach((part, partIndex) => {
+    for (const item of part.scenes) {
+      const spoken: ReadonlyArray<Spoken> =
+        item.type === "sketch" || item.type === "blocks" ? item.steps : [item];
+      spoken.forEach((sentence, step) => {
+        const text = sentence.speak ?? toSpeech(sentence.say, video.pronounce);
+        lines.push({
+          part: partIndex,
+          scene,
+          step,
+          say: sentence.say,
+          spoken: text,
+          hash: sha(text),
+          sayHash: sha(sentence.say),
+        });
+      });
+      scene++;
+    }
+  });
+  return lines;
+}

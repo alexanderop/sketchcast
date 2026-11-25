@@ -1,0 +1,62 @@
+import type { ScriptUnreadable, VideoNotFound } from "@sketchcast/contracts/errors";
+import type { ChatEvent } from "@sketchcast/contracts/state";
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Stream from "effect/Stream";
+
+import * as ScriptHistory from "../history/ScriptHistory.ts";
+import * as VideoStateReader from "../video/VideoStateReader.ts";
+import { claudeArgs, type ChatRequest } from "./agentBrief.logic.ts";
+import * as ClaudeCli from "./ClaudeCli.ts";
+
+// The chat panel's engine: a request goes to the agent, and what it does comes back as events.
+export class AgentChat extends Context.Service<
+  AgentChat,
+  {
+    // Ends with one `end` event that says whether the script changed and carries the new state.
+    readonly converse: (
+      request: ChatRequest,
+    ) => Stream.Stream<ChatEvent, VideoNotFound | ScriptUnreadable>;
+  }
+>()("@sketchcast/server/chat/AgentChat") {}
+
+const make = Effect.gen(function* () {
+  const claude = yield* ClaudeCli.ClaudeCli;
+  const history = yield* ScriptHistory.ScriptHistory;
+  const states = yield* VideoStateReader.VideoStateReader;
+
+  const end = Effect.fn("AgentChat.end")(function* (name: string, snapshot: string) {
+    const changed = yield* history.settle(name, snapshot);
+    return yield* states.read(name).pipe(
+      Effect.map((state): ChatEvent => ({ type: "end", changed, state })),
+      // The agent left a script that cannot be read. Put the old one back.
+      Effect.catchTags({
+        ScriptUnreadable: (error) =>
+          history.undo(name).pipe(
+            Effect.orDie,
+            Effect.andThen(states.read(name)),
+            Effect.map((state): ChatEvent => ({
+              type: "end",
+              changed: false,
+              reverted: error.message,
+              state,
+            })),
+          ),
+      }),
+    );
+  });
+
+  const converse = (request: ChatRequest) =>
+    Stream.unwrap(
+      Effect.gen(function* () {
+        const snapshot = yield* history.remember(request.name, "claude");
+        const reported: Stream.Stream<ChatEvent> = claude.run(claudeArgs(request));
+        return Stream.concat(reported, Stream.fromEffect(end(request.name, snapshot)));
+      }),
+    );
+
+  return AgentChat.of({ converse });
+});
+
+export const layer = Layer.effect(AgentChat, make);

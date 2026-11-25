@@ -1,0 +1,187 @@
+{
+  "title": "VueUse: the first library I add to a Vue app",
+  "thumbnail": { "kicker": "VueUse", "text": "Stop writing this composable", "image": "shots/home.png" },
+  "pronounce": {
+    "VueUse": "view use",
+    "Vue": "view",
+    "useMouse": "use mouse",
+    "npm": "N P M",
+    "MIT": "M I T",
+    "composable": "com-POSE-able",
+    "composables": "com-POSE-ables"
+  },
+  "parts": [
+    {
+      "name": "What VueUse gives you",
+      "scenes": [
+        {
+          "type": "clip",
+          "video": "clips/usemouse.webm",
+          "from": 1,
+          "label": "useMouse, live",
+          "say": "I move the mouse, and these numbers follow it. That's one function call from VueUse."
+        },
+        {
+          "type": "shot",
+          "image": "shots/home.png",
+          "focus": { "x": 0.13, "y": 0.15, "w": 0.37, "h": 0.29 },
+          "say": "VueUse is a collection of composition utilities for Vue."
+        },
+        {
+          "type": "shot",
+          "image": "shots/home.png",
+          "focus": { "x": 0.145, "y": 0.59, "w": 0.2, "h": 0.17 },
+          "label": "200+ functions",
+          "say": "The site lists over two hundred functions, so the composable you need probably exists."
+        },
+        {
+          "type": "shot",
+          "image": "shots/functions.png",
+          "focus": { "x": 0.28, "y": 0.2, "w": 0.45, "h": 0.17 },
+          "label": "grouped by job",
+          "say": "They're grouped by job: state, elements, browser, sensors, network, and more."
+        }
+      ]
+    },
+    {
+      "name": "Install it",
+      "scenes": [
+        {
+          "type": "shot",
+          "image": "shots/guide.png",
+          "focus": { "x": 0.29, "y": 0.46, "w": 0.22, "h": 0.06 },
+          "label": "the install command",
+          "say": "The get started page gives you one command."
+        },
+        {
+          "type": "blocks",
+          "blocks": [
+            { "id": "term", "block": "terminal", "lines": ["$ npm i @vueuse/core"] }
+          ],
+          "steps": [
+            {
+              "say": "Install the core package, and you're done. No plugin to register.",
+              "moves": [{ "on": "term", "do": "reveal" }]
+            }
+          ]
+        },
+        {
+          "type": "shot",
+          "image": "shots/guide.png",
+          "focus": { "x": 0.28, "y": 0.4, "w": 0.45, "h": 0.05 },
+          "label": "no Vue 2",
+          "say": "One note: since version twelve, VueUse no longer supports Vue 2."
+        }
+      ]
+    },
+    {
+      "name": "The smallest useful example",
+      "scenes": [
+        {
+          "type": "blocks",
+          "blocks": [
+            {
+              "id": "code",
+              "block": "code",
+              "lang": "ts",
+              "code": "import { useMouse } from '@vueuse/core'"
+            },
+            { "id": "ok", "block": "verdict", "ok": true, "text": "no listener code" }
+          ],
+          "steps": [
+            { "say": "Import useMouse from the core package." },
+            {
+              "say": "Call it, and you get x and y back as refs.",
+              "moves": [
+                {
+                  "on": "code",
+                  "do": "morph",
+                  "to": "import { useMouse } from '@vueuse/core'\n\nconst { x, y } = useMouse()"
+                }
+              ]
+            },
+            {
+              "say": "They update when the mouse moves. I didn't write a single event listener.",
+              "moves": [
+                { "on": "code", "do": "highlight", "lines": [3] },
+                { "on": "ok", "do": "pop" }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "clip",
+          "video": "clips/usemouse.webm",
+          "from": 2,
+          "label": "same code, live",
+          "say": "Here's that same call on the docs page. Every function there has a live demo like this."
+        }
+      ]
+    },
+    {
+      "name": "What it costs",
+      "scenes": [
+        {
+          "type": "shot",
+          "image": "shots/usemouse.png",
+          "focus": { "x": 0.28, "y": 0.18, "w": 0.18, "h": 0.1 },
+          "label": "1.03 kB",
+          "say": "Each page shows the export size. useMouse is about one kilobyte."
+        },
+        {
+          "type": "shot",
+          "image": "shots/home.png",
+          "focus": { "x": 0.62, "y": 0.57, "w": 0.25, "h": 0.21 },
+          "label": "tree shakeable",
+          "say": "It's tree shakeable, so you only ship the functions you import."
+        },
+        {
+          "type": "shot",
+          "image": "shots/github.png",
+          "focus": { "x": 0.7, "y": 0.535, "w": 0.16, "h": 0.27 },
+          "label": "MIT, 22.4k stars",
+          "say": "It's MIT licensed, with twenty two thousand stars on GitHub."
+        },
+        {
+          "type": "blocks",
+          "blocks": [
+            { "id": "cost", "block": "verdict", "ok": false, "text": "one more dependency" }
+          ],
+          "steps": [
+            {
+              "say": "The real cost is one more dependency you have to keep updated.",
+              "moves": [{ "on": "cost", "do": "pop" }]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "When I would not use it",
+      "scenes": [
+        {
+          "type": "blocks",
+          "blocks": [
+            { "id": "one", "block": "verdict", "ok": false, "text": "I need one tiny helper" },
+            { "id": "old", "block": "verdict", "ok": false, "text": "I'm stuck on Vue 2" }
+          ],
+          "steps": [
+            {
+              "say": "If I need one tiny helper, I write it myself.",
+              "moves": [{ "on": "one", "do": "pop" }]
+            },
+            {
+              "say": "If the app is still on Vue 2, the current version won't work.",
+              "moves": [{ "on": "one", "do": "dim" }, { "on": "old", "do": "pop" }]
+            }
+          ]
+        },
+        {
+          "type": "statement",
+          "text": "Check VueUse first.",
+          "say": "My take: before you write a composable, check VueUse. It's probably already there."
+        }
+      ]
+    }
+  ]
+}

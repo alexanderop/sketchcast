@@ -1,0 +1,38 @@
+packages:
+  - apps/*
+  - packages/*
+  - oxlint-plugin-sketchcast
+  - scripts
+
+allowBuilds:
+  esbuild: true
+  vue-demi: false
+
+catalog:
+  "@effect/atom-vue": 4.1.5
+  "@effect/platform-node": 4.1.5
+  "@effect/vitest": 4.1.5
+  "@types/node": ^26.6.6
+  effect: 4.1.5
+  vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
+  vite-plus: 1.8.0
+
+overrides:
+  "@effect/vitest>vitest": "-"
+
+# The patch (from T3 Code, MIT) makes @effect/vitest import vite-plus/test, so Effect tests and
+# plain tests share one test runner.
+packageExtensions:
+  # Vite+ takes the browser provider as an optional peer, and pnpm installs one copy of Vite+ per
+  # set of peers. Giving every copy the same provider keeps one test runner for the whole
+  # workspace; with two, `it.effect` registers its tests with a runner that is not running.
+  "vite-plus@*":
+    dependencies:
+      "@vitest/browser-playwright": 5.1.1
+      playwright: 1.65.1
+  "@effect/vitest@*":
+    dependencies:
+      vite-plus: 1.8.0
+
+patchedDependencies:
+  "@effect/vitest@4.1.5": patches/@effect__vitest@4.1.5.patch

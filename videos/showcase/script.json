@@ -1,0 +1,398 @@
+{
+  "title": "Showcase: every building block",
+  "parts": [
+    {
+      "name": "Code and lists",
+      "scenes": [
+        {
+          "type": "blocks",
+          "layout": "split",
+          "blocks": [
+            {
+              "id": "old",
+              "block": "code",
+              "lang": "ts",
+              "code": "registerTool({\n  name: 'add_to_cart',\n  inputSchema: {},\n  execute: run,\n})"
+            },
+            {
+              "id": "bad",
+              "block": "verdict",
+              "ok": false,
+              "text": "by hand"
+            },
+            {
+              "id": "new",
+              "block": "code",
+              "lang": "ts",
+              "side": "right",
+              "code": "/** @tool */\nfunction addToCart () {}"
+            },
+            {
+              "id": "good",
+              "block": "verdict",
+              "ok": true,
+              "text": "one tag",
+              "side": "right"
+            }
+          ],
+          "steps": [
+            {
+              "say": "The old way is five lines of setup.",
+              "moves": [
+                {
+                  "on": "bad",
+                  "do": "pop"
+                }
+              ]
+            },
+            {
+              "say": "The new way is one tag.",
+              "moves": [
+                {
+                  "on": "new",
+                  "do": "enter"
+                },
+                {
+                  "on": "good",
+                  "do": "pop"
+                },
+                {
+                  "on": "old",
+                  "do": "dim"
+                }
+              ]
+            },
+            {
+              "say": "Both end up as the same tool.",
+              "moves": [
+                {
+                  "on": "old",
+                  "do": "bright"
+                },
+                {
+                  "on": "bad",
+                  "do": "leave"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "blocks",
+          "blocks": [
+            {
+              "id": "c",
+              "block": "code",
+              "lang": "ts",
+              "code": "function addToCart (sku: string) {\n  cart.value.push(sku)\n}"
+            }
+          ],
+          "steps": [
+            {
+              "say": "Take a normal function."
+            },
+            {
+              "say": "Add one line above it.",
+              "moves": [
+                {
+                  "on": "c",
+                  "do": "morph",
+                  "to": "/** @tool */\nfunction addToCart (sku: string) {\n  cart.value.push(sku)\n}"
+                }
+              ]
+            },
+            {
+              "say": "Only that line is new.",
+              "moves": [
+                {
+                  "on": "c",
+                  "do": "highlight",
+                  "lines": [
+                    1
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "blocks",
+          "blocks": [
+            {
+              "id": "t",
+              "block": "text",
+              "text": "What you get",
+              "style": "hand"
+            },
+            {
+              "id": "l",
+              "block": "list",
+              "items": [
+                "add_to_cart",
+                "clear_cart",
+                "list_targets"
+              ]
+            }
+          ],
+          "steps": [
+            {
+              "say": "The page registers three tools.",
+              "moves": [
+                {
+                  "on": "l",
+                  "do": "reveal"
+                },
+                {
+                  "on": "l",
+                  "do": "reveal"
+                },
+                {
+                  "on": "l",
+                  "do": "reveal"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Terminal, files, numbers",
+      "scenes": [
+        {
+          "type": "statement",
+          "kicker": "Tip 3",
+          "text": "Show it. Do not describe it.",
+          "say": "Tip three. Show it, do not describe it."
+        },
+        {
+          "type": "blocks",
+          "blocks": [
+            {
+              "id": "term",
+              "block": "terminal",
+              "lines": [
+                "$ pnpm add vue@latest",
+                "+ vue 3.6.0",
+                "$ pnpm dev",
+                "ready in 212 ms"
+              ]
+            }
+          ],
+          "steps": [
+            {
+              "say": "Install the new version.",
+              "moves": [
+                {
+                  "on": "term",
+                  "do": "reveal"
+                },
+                {
+                  "on": "term",
+                  "do": "reveal"
+                }
+              ]
+            },
+            {
+              "say": "Then start the dev server.",
+              "moves": [
+                {
+                  "on": "term",
+                  "do": "reveal"
+                },
+                {
+                  "on": "term",
+                  "do": "reveal"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "blocks",
+          "layout": "split",
+          "blocks": [
+            {
+              "id": "files",
+              "block": "tree",
+              "lines": [
+                "src/",
+                "  components/",
+                "    TeaShop.vue",
+                "  mini-webmcp/",
+                "    transform.ts",
+                "    registry.ts",
+                "  main.ts"
+              ]
+            },
+            {
+              "id": "code",
+              "block": "code",
+              "lang": "ts",
+              "code": "function transform () {\n  // runs at build time\n}",
+              "side": "right"
+            }
+          ],
+          "steps": [
+            {
+              "say": "The project has one new folder."
+            },
+            {
+              "say": "The transform lives in this file.",
+              "moves": [
+                {
+                  "on": "files",
+                  "do": "highlight",
+                  "lines": [
+                    5
+                  ]
+                },
+                {
+                  "on": "code",
+                  "do": "enter"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "blocks",
+          "blocks": [
+            {
+              "id": "title",
+              "block": "text",
+              "text": "bundle size",
+              "style": "hand"
+            },
+            {
+              "id": "size",
+              "block": "chart",
+              "unit": " kB",
+              "best": "low",
+              "bars": [
+                {
+                  "label": "before",
+                  "value": 48
+                },
+                {
+                  "label": "after",
+                  "value": 12
+                }
+              ]
+            }
+          ],
+          "steps": [
+            {
+              "say": "Before, the bundle was 48 kilobytes.",
+              "moves": [
+                {
+                  "on": "size",
+                  "do": "reveal"
+                }
+              ]
+            },
+            {
+              "say": "After, it is 12.",
+              "moves": [
+                {
+                  "on": "size",
+                  "do": "reveal"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Cards, pages, diagrams",
+      "scenes": [
+        {
+          "type": "code",
+          "lang": "ts",
+          "code": "/** @tool */\nfunction addToCart (sku: string) {\n  cart.value.push(sku)\n}",
+          "focus": [
+            1
+          ],
+          "verdict": {
+            "ok": true,
+            "text": "an agent can call this"
+          },
+          "say": "One comment turns this function into a tool."
+        },
+        {
+          "type": "keyword",
+          "text": "v-agent-tool",
+          "say": "It is called v agent tool."
+        },
+        {
+          "type": "shot",
+          "image": "shots/release.png",
+          "focus": {
+            "x": 0.1,
+            "y": 0.2,
+            "w": 0.5,
+            "h": 0.3
+          },
+          "label": "shipped in 4.4",
+          "say": "This shipped in the last release."
+        },
+        {
+          "type": "sketch",
+          "rows": [
+            [
+              {
+                "id": "page",
+                "text": "Page"
+              },
+              {
+                "id": "agent",
+                "text": "Agent",
+                "box": true,
+                "accent": true
+              }
+            ]
+          ],
+          "lines": [
+            {
+              "from": "page",
+              "to": "agent",
+              "arrow": true,
+              "label": "tools"
+            }
+          ],
+          "steps": [
+            {
+              "show": [
+                "page"
+              ],
+              "say": "The page knows what it can do."
+            },
+            {
+              "show": [
+                "page-agent",
+                "agent"
+              ],
+              "say": "It hands that to the agent as tools."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Proof",
+      "scenes": [
+        {
+          "type": "clip",
+          "video": "clips/demo.webm",
+          "label": "sold out = refused",
+          "say": "Here the agent adds oolong, and the sold out matcha is refused."
+        }
+      ]
+    }
+  ],
+  "thumbnail": {
+    "kicker": "sketchcast",
+    "text": "Every building block"
+  }
+}

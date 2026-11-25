@@ -1,0 +1,304 @@
+{
+  "title": "Vercel acquired NuxtLabs. What it means for Nuxt",
+  "thumbnail": {
+    "text": "Who pays for Nuxt now?",
+    "kicker": "NuxtLabs + Vercel"
+  },
+  "pronounce": {
+    "NuxtLabs": "Nuxt Labs",
+    "Chopin": "Show-pan",
+    "Daniel Roe": "Daniel Row",
+    "v0": "v zero",
+    "AI": "A.I."
+  },
+  "parts": [
+    {
+      "name": "What happened",
+      "scenes": [
+        {
+          "type": "shot",
+          "image": "shots/vercel-blog.png",
+          "focus": {
+            "x": 0.27,
+            "y": 0.2,
+            "w": 0.33,
+            "h": 0.135
+          },
+          "label": "8 July 2025",
+          "say": "On July 8th, 2025, Vercel announced that NuxtLabs is joining the company."
+        },
+        {
+          "type": "shot",
+          "image": "shots/vercel-blog.png",
+          "focus": {
+            "x": 0.27,
+            "y": 0.38,
+            "w": 0.4,
+            "h": 0.06
+          },
+          "say": "NuxtLabs is the company behind Nuxt and Nitro, the server engine under it."
+        },
+        {
+          "type": "shot",
+          "image": "shots/vercel-blog.png",
+          "focus": {
+            "x": 0.27,
+            "y": 0.445,
+            "w": 0.45,
+            "h": 0.105
+          },
+          "label": "1M+ downloads a week",
+          "say": "Vercel's post says Nuxt gets more than a million downloads every week."
+        }
+      ]
+    },
+    {
+      "name": "Who moves to Vercel",
+      "scenes": [
+        {
+          "type": "shot",
+          "image": "shots/vercel-blog.png",
+          "focus": {
+            "x": 0.27,
+            "y": 0.715,
+            "w": 0.45,
+            "h": 0.135
+          },
+          "say": "NuxtLabs paid many of the people who build Nuxt and Nitro."
+        },
+        {
+          "type": "shot",
+          "image": "shots/roe-discussion.png",
+          "focus": {
+            "x": 0.12,
+            "y": 0.71,
+            "w": 0.56,
+            "h": 0.085
+          },
+          "label": "four go full-time",
+          "say": "Daniel Roe writes that Vercel hires four of the core team to work full-time on open source."
+        },
+        {
+          "type": "shot",
+          "image": "shots/nuxtlabs.png",
+          "focus": {
+            "x": 0.25,
+            "y": 0.53,
+            "w": 0.5,
+            "h": 0.095
+          },
+          "say": "Sébastien Chopin gives the reason plainly: sustaining open source at this level is hard."
+        }
+      ]
+    },
+    {
+      "name": "What changes for you",
+      "scenes": [
+        {
+          "type": "shot",
+          "image": "shots/vercel-open.png",
+          "focus": {
+            "x": 0.27,
+            "y": 0.71,
+            "w": 0.45,
+            "h": 0.075
+          },
+          "label": "paid becomes free",
+          "say": "Three paid products are going free and open source over the next few months."
+        },
+        {
+          "type": "blocks",
+          "blocks": [
+            {
+              "id": "title",
+              "block": "text",
+              "text": "Coming free",
+              "style": "hand"
+            },
+            {
+              "id": "items",
+              "block": "list",
+              "items": [
+                "Nuxt UI Pro, in v4",
+                "Nuxt Studio, self-hostable",
+                "NuxtHub, for other providers"
+              ]
+            }
+          ],
+          "steps": [
+            {
+              "say": "The Pro components land in Nuxt UI v4, for everyone.",
+              "moves": [
+                {
+                  "on": "items",
+                  "do": "reveal"
+                }
+              ]
+            },
+            {
+              "say": "Nuxt Studio gets a version you can host yourself.",
+              "moves": [
+                {
+                  "on": "items",
+                  "do": "reveal"
+                }
+              ]
+            },
+            {
+              "say": "And NuxtHub stops being tied to one provider.",
+              "moves": [
+                {
+                  "on": "items",
+                  "do": "reveal"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "shot",
+          "image": "shots/nuxtlabs.png",
+          "focus": {
+            "x": 0.25,
+            "y": 0.9,
+            "w": 0.5,
+            "h": 0.1
+          },
+          "label": "Open Collective",
+          "say": "Sponsorship money moves to Open Collective, so it goes straight to contributors."
+        },
+        {
+          "type": "shot",
+          "image": "shots/nuxtlabs-you.png",
+          "focus": {
+            "x": 0.25,
+            "y": 0.005,
+            "w": 0.5,
+            "h": 0.1
+          },
+          "say": "And AI becomes a new focus, together with Vercel's AI teams like v0."
+        }
+      ]
+    },
+    {
+      "name": "What does not change",
+      "scenes": [
+        {
+          "type": "shot",
+          "image": "shots/vercel-quote.png",
+          "focus": {
+            "x": 0.27,
+            "y": 0.305,
+            "w": 0.45,
+            "h": 0.135
+          },
+          "say": "The projects stay MIT licensed. The roadmap stays public."
+        },
+        {
+          "type": "shot",
+          "image": "shots/vercel-open.png",
+          "focus": {
+            "x": 0.27,
+            "y": 0.11,
+            "w": 0.45,
+            "h": 0.135
+          },
+          "label": "no lock-in",
+          "say": "Vercel writes that Nuxt and Nitro stay independent, and that Nitro serves every vendor without lock-in."
+        },
+        {
+          "type": "shot",
+          "image": "shots/roe-choice.png",
+          "focus": {
+            "x": 0.12,
+            "y": 0.91,
+            "w": 0.56,
+            "h": 0.06
+          },
+          "say": "Daniel puts it as choice, and that includes where you deploy."
+        }
+      ]
+    },
+    {
+      "name": "My take",
+      "scenes": [
+        {
+          "type": "sketch",
+          "rows": [
+            [
+              {
+                "id": "vercel",
+                "text": "Vercel",
+                "box": true,
+                "accent": true
+              },
+              {
+                "id": "team",
+                "text": "Nuxt team",
+                "sub": "full-time"
+              },
+              {
+                "id": "nuxt",
+                "text": "Nuxt + Nitro",
+                "sub": "MIT"
+              },
+              {
+                "id": "host",
+                "text": "Any host"
+              }
+            ]
+          ],
+          "lines": [
+            {
+              "from": "vercel",
+              "to": "team",
+              "arrow": true,
+              "label": "pays"
+            },
+            {
+              "from": "team",
+              "to": "nuxt",
+              "arrow": true
+            },
+            {
+              "from": "nuxt",
+              "to": "host",
+              "arrow": true,
+              "label": "deploys"
+            }
+          ],
+          "steps": [
+            {
+              "show": [
+                "vercel",
+                "team",
+                "vercel-team"
+              ],
+              "say": "Here's how I read it. Vercel now pays the people who build Nuxt."
+            },
+            {
+              "show": [
+                "nuxt",
+                "team-nuxt",
+                "host",
+                "nuxt-host"
+              ],
+              "say": "The code stays open, and it's promised to deploy anywhere."
+            }
+          ]
+        },
+        {
+          "type": "statement",
+          "kicker": "My take",
+          "text": "Good for funding. Watch the defaults.",
+          "say": "I think this is good for funding. What I'd watch is the defaults, not the license."
+        },
+        {
+          "type": "statement",
+          "text": "The promises are public.",
+          "say": "Every promise here is written down in public, so we can all check them."
+        }
+      ]
+    }
+  ]
+}

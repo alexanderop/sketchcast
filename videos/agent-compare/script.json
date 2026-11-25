@@ -1,0 +1,172 @@
+{
+  "title": "ref vs reactive in Vue",
+  "thumbnail": { "kicker": "Vue 3", "text": "ref or reactive?" },
+  "pronounce": { "ref": "ref", "Vue": "view" },
+  "parts": [
+    {
+      "name": "ref or reactive?",
+      "scenes": [
+        {
+          "type": "blocks",
+          "layout": "split",
+          "blocks": [
+            { "id": "a", "block": "code", "lang": "ts", "code": "const count =\n  ref(0)" },
+            { "id": "b", "block": "code", "lang": "ts", "code": "const state =\n  reactive({ count: 0 })", "side": "right" }
+          ],
+          "steps": [
+            { "say": "Both of these lines hold a count, and both update the page when it changes.", "moves": [{ "on": "b", "do": "enter" }] }
+          ]
+        },
+        {
+          "type": "keyword",
+          "text": "ref vs reactive",
+          "say": "So which one should you reach for: ref or reactive?"
+        },
+        {
+          "type": "statement",
+          "text": "Same job. Different rules.",
+          "say": "They do the same job, but they follow different rules."
+        }
+      ]
+    },
+    {
+      "name": "The same counter, both ways",
+      "scenes": [
+        {
+          "type": "blocks",
+          "layout": "split",
+          "blocks": [
+            { "id": "refTitle", "block": "text", "text": "ref", "style": "hand" },
+            { "id": "refCode", "block": "code", "lang": "ts", "code": "const count = ref(0)\n\nfunction add () {\n  count.value++\n}" },
+            { "id": "reTitle", "block": "text", "text": "reactive", "style": "hand", "side": "right" },
+            { "id": "reCode", "block": "code", "lang": "ts", "code": "const s = reactive({\n  count: 0\n})\n\nconst add = () => s.count++", "side": "right" }
+          ],
+          "steps": [
+            { "say": "Here's a counter with ref. In script, you read and write it through dot value.", "moves": [{ "on": "refCode", "do": "highlight", "lines": [1, 4] }] },
+            { "say": "With reactive, you change the property directly. No dot value anywhere.", "moves": [{ "on": "reCode", "do": "highlight", "lines": [5] }, { "on": "refCode", "do": "dim" }] }
+          ]
+        },
+        {
+          "type": "code",
+          "lang": "vue",
+          "code": "<button @click=\"add\">\n  {{ count }}\n</button>",
+          "focus": [2],
+          "verdict": { "ok": true, "text": "no .value in the template" },
+          "say": "In the template, both look the same. Vue unwraps the ref for you."
+        }
+      ]
+    },
+    {
+      "name": "Where reactive wins",
+      "scenes": [
+        {
+          "type": "code",
+          "lang": "ts",
+          "code": "const form = reactive({\n  name: '',\n  email: '',\n  agree: false\n})",
+          "verdict": { "ok": true, "text": "one object, no .value" },
+          "say": "Reactive shines when values belong together, like the fields of one form."
+        },
+        {
+          "type": "blocks",
+          "blocks": [
+            { "id": "code", "block": "code", "lang": "ts", "code": "form.name = 'Alex'\nform.agree = true" },
+            { "id": "ok", "block": "verdict", "ok": true, "text": "reads like plain JS" }
+          ],
+          "steps": [
+            { "say": "You write to it like a plain object. It reads naturally, and that's the whole appeal.", "moves": [{ "on": "ok", "do": "pop" }] }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Where ref wins",
+      "scenes": [
+        {
+          "type": "blocks",
+          "blocks": [
+            { "id": "code", "block": "code", "lang": "ts", "code": "let user = reactive({ name: 'Ann' })\n\nuser = await fetchUser()" },
+            { "id": "bad", "block": "verdict", "ok": false, "text": "the page never sees this" }
+          ],
+          "steps": [
+            { "say": "Now say the user comes back from the server, and you replace the whole object." },
+            { "say": "That breaks it. The page still watches the old object.", "moves": [{ "on": "bad", "do": "pop" }] },
+            { "say": "With ref, you just assign a new value, and everything updates.", "moves": [{ "on": "code", "do": "morph", "to": "const user = ref({ name: 'Ann' })\n\nuser.value = await fetchUser()" }, { "on": "bad", "do": "leave" }] }
+          ]
+        },
+        {
+          "type": "blocks",
+          "blocks": [
+            { "id": "code", "block": "code", "lang": "ts", "code": "const { count } = reactive({\n  count: 0\n})" },
+            { "id": "bad", "block": "verdict", "ok": false, "text": "count is a plain number" }
+          ],
+          "steps": [
+            { "say": "Destructuring has the same trap. Pull a property out, and you get a plain number.", "moves": [{ "on": "bad", "do": "pop" }] },
+            { "say": "A ref keeps working wherever you pass it, because it's one object you hand around.", "moves": [{ "on": "bad", "do": "leave" }, { "on": "code", "do": "morph", "to": "const count = ref(0)\n\nuseDouble(count)" }] }
+          ]
+        },
+        {
+          "type": "blocks",
+          "blocks": [
+            { "id": "code", "block": "code", "lang": "ts", "code": "reactive(0)" },
+            { "id": "bad", "block": "verdict", "ok": false, "text": "objects only" }
+          ],
+          "steps": [
+            { "say": "And reactive only takes objects. A single number or string needs a ref anyway.", "moves": [{ "on": "bad", "do": "pop" }] }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Counting the rules",
+      "scenes": [
+        {
+          "type": "blocks",
+          "blocks": [
+            { "id": "rules", "block": "chart", "best": "low", "bars": [{ "label": "ref", "value": 1 }, { "label": "reactive", "value": 3 }] }
+          ],
+          "steps": [
+            { "say": "Count the traps from the code we just saw. Ref has one: you have to type dot value.", "moves": [{ "on": "rules", "do": "reveal" }] },
+            { "say": "Reactive has three: no reassigning, no destructuring, and no plain values.", "moves": [{ "on": "rules", "do": "reveal" }] }
+          ]
+        },
+        {
+          "type": "blocks",
+          "blocks": [
+            { "id": "list", "block": "list", "items": ["forgot .value? TypeScript tells you", "lost reactivity? nothing tells you"] }
+          ],
+          "steps": [
+            { "say": "And they fail differently. Forget dot value, and TypeScript usually flags it.", "moves": [{ "on": "list", "do": "reveal" }] },
+            { "say": "Losing reactivity doesn't. The page just quietly stops updating.", "moves": [{ "on": "list", "do": "reveal" }] }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "My pick",
+      "scenes": [
+        {
+          "type": "statement",
+          "kicker": "My pick",
+          "text": "Start with ref.",
+          "say": "So my pick is simple. Start with ref, everywhere."
+        },
+        {
+          "type": "blocks",
+          "blocks": [
+            { "id": "yes", "block": "verdict", "ok": true, "text": "ref: the default" },
+            { "id": "maybe", "block": "verdict", "ok": true, "text": "reactive: one local form" }
+          ],
+          "steps": [
+            { "say": "It works for every kind of value, and it survives being passed around.", "moves": [{ "on": "yes", "do": "pop" }] },
+            { "say": "I'd only use reactive for a form that never gets replaced or split up.", "moves": [{ "on": "maybe", "do": "pop" }] }
+          ]
+        },
+        {
+          "type": "statement",
+          "text": "Type .value. Sleep well.",
+          "say": "Typing dot value is a small price for code that never breaks quietly."
+        }
+      ]
+    }
+  ]
+}

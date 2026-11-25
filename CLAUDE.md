@@ -1,0 +1,186 @@
+# sketchcast
+
+Turns one script file into a narrated explainer video in the LearnVue style: a flat dark background, floating code, hand-drawn diagrams and short cards that change every few seconds.
+
+The owner drafts with an AI clone of his voice, then records his own voice in the editor. Your job as an agent is to write and improve `videos/<name>/script.json`. You do not write HTML, timelines or audio by hand.
+
+## Start from an idea
+
+When the owner brings a topic and not a script, use the `new-video` skill in `.claude/skills/new-video/`. It decides what the video says and shows: it finds the real sources, proposes three storylines, waits for his pick, captures the screenshots and writes the script. This file then defines the format that script has to follow.
+
+## Make a video
+
+1. `pnpm video schema` prints every scene type, block and move with a working example, and the limits. Read it first; it is generated from the code, so it is never out of date.
+2. Create `videos/<name>/script.json`. `videos/showcase/script.json` uses every building block; `videos/webmcp/script.json` is a real video.
+3. `pnpm video <name> check` until it prints `Script ok`. It is instant and needs no voice. Read the critic's advice it prints after that, and act on it.
+4. `pnpm video <name> stills` saves one frame per scene to `videos/<name>/out/stills/` without making any voice. **Look at every still.** Text that is tiny, cut off or overlapping is a script problem: shorten the text or split the scene.
+5. `pnpm video <name> snapshot` does the same with the AI voice (about as long as the audio), so the timing is real.
+6. `pnpm video <name> render` writes `videos/<name>/out/<name>.mp4`. `pnpm video <name> publish` writes the subtitles (`.srt`) and the chapter list for YouTube next to it.
+7. `pnpm video <name> thumbnail` writes `out/thumbnail.png` from `"thumbnail": { "text", "kicker"?, "image"? }` at the top of the script: at most 5 words, the promise of the video and not its title. Look at it.
+8. `pnpm video <name> short --part 2` makes a vertical 9:16 Short of one part. Every scene is laid out again for the tall picture (two columns become one), with the part's name on top and each sentence as a caption. Without `--part` it is the whole video, which has to be under 3 minutes. `--stills` saves one frame per scene to `out/short-stills/` instead of rendering: look at them first. In a tips video, every tip is a Short.
+9. Tell the owner the video is ready to record: `pnpm editor`, then http://localhost:4173. He records part by part there and exports the MP4 himself.
+
+Never claim a video is good from a passing check alone. The check cannot see layout taste and cannot hear the voice.
+
+## How a script is built
+
+A script is a list of **parts**. A part is a list of **scenes**. A scene has one sentence in `say` (a `sketch` or `blocks` scene has one per step).
+
+The owner records one part in one take, so a part is 2 to 5 scenes and one thought. Each part becomes a YouTube chapter, so name it for a viewer.
+
+Pick the order of parts by the kind of video. These are the kinds LearnVue makes:
+
+| Kind | Parts, in order | Leans on |
+| --- | --- | --- |
+| **New feature** ("Vue 3.6 adds X") | The problem · Name it · Old way, new way · See it work · How it works · The catch and my take | `shot` of the release, `blocks` before and after, `clip` |
+| **Tips list** ("5 Nuxt tips") | A hook that shows the best tip's result · one part per tip · the one to start with | `statement` with `kicker: "Tip 1"`, then `code` or `blocks` with a morph, `clip` |
+| **Comparison** ("Pinia vs composables") | The question · the same job both ways · where each one wins · numbers · my pick | `blocks` in `split` layout, `chart`, `verdict` |
+| **Build it** ("a composable from scratch") | What we build (show it finished) · step by step · the result · what to add next | `clip` first, `tree`, `terminal`, `blocks` with morphs so the code grows |
+| **How it works** ("how reactivity works") | A surprising behaviour · the mental model · walk through it · back to the surprise | `sketch`, `code` with `focus` |
+| **The mistake** ("One mistake I always make") | The broken result · the code that causes it · why it breaks · the fix · how to spot it next time | `clip` of the bug, `code` with a red verdict, `blocks` with a morph to the fix |
+| **Library pick** ("My new favorite UI library") | What it gives you (show it) · install · the smallest useful example · what it costs · when I would not use it | `shot` of the docs, `terminal`, `code`, `clip` |
+| **News and opinion** ("Why Vercel acquired NuxtLabs") | What happened · the source · what changes for you · what does not · my take | mostly `shot` scenes with `focus`, one `sketch`, `statement` for the take |
+| **Short** (vertical, under a minute) | One hook sentence · the one thing · the result | one part of 3 to 5 scenes; `pnpm video <name> short` lays it out for 9:16 |
+| **Filmed Short** ("change my mind", a question to the viewer) | The owner on camera · optionally the code or page he talks about | `clip` with `sound: true` for the footage, then `code` or `shot` |
+
+For every kind: the first scene shows something real, the topic is named within 15 seconds, and the video ends on an opinion.
+
+## Scene types
+
+`pnpm video schema` is the reference. In short:
+
+| Type | Shows |
+| --- | --- |
+| `code` | Floating highlighted code, lines kept bright, an optional verdict |
+| `shot` | A screenshot of a real page, with a region that zooms out of it |
+| `clip` | A screen recording of the thing working |
+| `blocks` | A scene assembled from blocks, with moves on each sentence (see below) |
+| `sketch` | A hand-drawn diagram built up step by step |
+| `statement` | A claim in capitals. A full stop starts a new line. `kicker` adds a small line above, like "Tip 3" |
+| `keyword` | One identifier in the middle, underlined |
+
+In a sketch, a node is `{ id, text, sub?, box?, accent? }`. Most nodes are plain text; use `box` rarely and `accent` once. A line is `{ from, to, label?, arrow?, curve? }`. A step's `show` lists node ids and lines as `from-to`. Every node and line must be shown by exactly one step.
+
+## Blocks: the reusable pieces
+
+A `blocks` scene holds 1 to 4 blocks and 1 to 5 steps. Each step is one sentence plus the **moves** that happen while it is spoken.
+
+- Blocks: `code`, `text`, `verdict`, `list`, `terminal`, `tree`, `chart`, `image` (with `logo: true` for a logo).
+- Moves for every block: `enter`, `pop`, `dim`, `bright`, `leave`. A block with no `enter` or `pop` is on screen from the start.
+- `morph` changes code into new code: lines that stay slide to their new place, new lines fade in. Use it whenever code grows or is refactored, instead of two `code` scenes.
+- `highlight` keeps lines of code or of a file tree bright.
+- `reveal` shows the next row of a list, a terminal or a chart. A terminal line that starts with `$ ` is typed out.
+- `layout: "split"` puts blocks in two columns; set `side: "right"` on the blocks of the second one. Code lines are limited to 28 characters there.
+
+Reach for a ready-made type first. Use `blocks` for before and after, code that changes, commands, files, and numbers.
+
+## Show the real thing
+
+About two thirds of a LearnVue video is real material: the release page, the docs, a tweet, a running demo. Typed cards are the minority. A script made only of `code`, `statement` and `keyword` scenes looks generated.
+
+- Every claim about the outside world gets a `shot` of its source: the release notes, the pull request, the docs page, the browser vendor's page.
+- Capture at 1600 x 900 into `videos/<name>/shots/`:
+  `agent-browser set viewport 1600 900 && agent-browser set media dark && agent-browser open <url> && agent-browser screenshot videos/<name>/shots/<file>.png`
+- Use `focus` to lift out the one line the sentence is about. Values are shares of the image: `{ "x": 0.11, "y": 0.2, "w": 0.63, "h": 0.13 }`. Look at the still and adjust until the region is exact.
+- Show the feature working with a `clip`: `agent-browser record start videos/<name>/clips/demo.webm <url>`, do the steps, `agent-browser record stop`. The frame takes the recording's own shape. `from` skips the first seconds.
+- A benchmark or a bundle size is a `chart` block with the measured numbers, and a `shot` of where they come from.
+- Never fake a screenshot or invent a page. If there is no source, say it in a `statement` instead.
+
+## Rules the check enforces
+
+`packages/core/src/rules.ts` is the source of truth. The limits exist because every screen should carry one thing:
+
+- a `say` has at most 26 words
+- code has at most 5 lines of at most 46 characters
+- a statement has at most 8 words, a keyword at most 22 characters
+- a diagram has at most 7 nodes and 5 steps
+- a part has at most 5 scenes
+- a `shot` names a file that exists, its `focus` stays inside the image, and its label has at most 4 words
+- a `blocks` scene has at most 4 blocks and 5 steps; a list has 5 items, a terminal 5 lines, a tree 7 lines, a chart 2 to 5 bars
+- a move names a block of its scene and fits its kind
+
+The critic in `packages/core/src/advice.ts` speaks after the rules pass. It never blocks a build, but it is what separates a watchable video from a generated one: too few real scenes, an opening card, nothing shown running, sentences that hold the picture too long.
+
+When a limit blocks you, split the scene. Do not raise the limit.
+
+## Writing the sentences
+
+- One idea per sentence. Short words. Contractions. First person where it is an opinion.
+- A scene should last 3 to 7 seconds, which is 8 to 18 words.
+- Write `say` the way it should be read. The owner reads it from the teleprompter.
+- When the AI voice gets a word wrong, add it to `pronounce` at the top of the script (`"WebMCP": "web M C P"`). Do not change `say` to fix the AI voice.
+- State downsides flat. No hype words.
+
+## Voice
+
+- `videos/<name>/voice/<hash>.mp3`: the AI draft, one clip per sentence, named by the hash of the spoken text. Changing a sentence makes a new clip on the next run.
+- `videos/<name>/recorded/<hash>.mp3`: the owner's recording, cut from a take by `packages/core/src/record.ts`. It wins over the AI clip. It is named by the hash of `say`, so editing a sentence sends it back to the AI draft until it is recorded again.
+- `videos/<name>/voice.json`: the sentences where the owner chose the AI draft although a recording exists. He sets it in the editor's timeline. Do not edit it.
+- `pnpm video <name> voice --verify` transcribes every clip with Whisper and lists the ones that do not match. Whisper mishears names ("Nuxt", "Vue"), so a listed clip needs a human ear, not an automatic redo.
+
+The picture is timed to the voice. Never set a scene length by hand.
+
+## Sound
+
+Sound effects are added by the scene types, not by the script. Each one has a cause on screen:
+
+| Sound | When |
+| --- | --- |
+| key tick | code slides in |
+| pop | a verdict, a label or a second statement line lands |
+| whoosh | a screenshot region lifts out |
+| soft tick | a diagram starts its next step |
+
+`packages/core/src/sound.ts` places each clip so its loudest moment lands one frame after the picture. Set `"sound": false` at the top of a script for a silent video.
+
+Music is one file under the whole video: `"music": { "file": "music/bed.mp3", "volume": 0.14 }`. The owner adds it in the editor. Do not download music yourself.
+
+## Where things are
+
+| Path | What |
+| --- | --- |
+| `packages/core/src/catalog.ts` | Every scene type, block and move with an example. `pnpm video schema` prints it, the editor builds its menus from it, and a test checks every example |
+| `packages/core/src/rules.ts`, `packages/core/src/limits.ts` | The format limits |
+| `packages/core/src/advice.ts` | The critic: advice that does not block a build |
+| `packages/core/src/publish.ts`, `packages/core/src/thumbnail.ts`, `packages/core/src/short.ts` | Subtitles and chapters, the thumbnail, and the vertical cut |
+| `packages/core/src/scenes/` | One file per scene type. This is where the look of a card lives |
+| `packages/core/src/theme.ts` | Colors, fonts and the pauses around sentences |
+| `packages/core/src/sketch/` | The diagram layout engine, copied from the blog repo |
+| `packages/core/src/align.ts`, `packages/core/src/record.ts` | Cutting a recorded take into sentences |
+| `packages/core/src/pipeline.ts` | The steps from script to video, shared by the command line and the editor |
+| `apps/web/` | The editor in the browser: outline, program monitor, inspector forms (`SceneForm.vue`, `BlocksForm.vue`), timeline, teleprompter, chat (Vue, with Nuxt UI for the chat). It reaches the server only through `packages/core/src/rpc/` |
+| `apps/server/` | The editor's server, written in Effect: one service per domain folder (`video/`, `history/`, `voice/`, `render/`, `chat/`, `media/`), the `Editor` service that every transport calls, thin RPC handlers in `rpc.ts`, and HTTP routes for media and uploads in `http.ts` |
+| `packages/contracts/` | What the server and the browser agree on: the script schema (`video.ts`), the editor's state (`state.ts`), the errors and the RPC methods (`rpc.ts`). Schemas only |
+| `apps/server/src/history/ScriptHistory.ts` | One undo and redo history for every change to a script |
+| `packages/core/src/program.ts` | Builds the whole video as a page the browser plays live: the program monitor |
+| `oxlint-plugin-sketchcast/` | The lint rules of this repo, each with its tests |
+| `scripts/scenarios/` | Tests that drive the real app in a browser, one per file |
+| `voice/` | The voice script and the voice sample (not in git) |
+
+## When you are called from the editor's chat
+
+The **Review** button starts you without `Edit` and `Write`. You look and list what you would fix; the owner picks, and his next message runs with the normal tools.
+
+The owner may be talking to you from the chat panel in the editor (`apps/server/src/chat/` starts you with `claude -p`). Then the system prompt names the open video. Edit only that video's `script.json`, `shots/` and `clips/`, run `pnpm video <name> check`, and do not run `voice`, `build`, `snapshot` or `render`: the editor does that. Answer in two or three plain sentences, because the panel is narrow.
+
+## Changing the tool itself
+
+- `pnpm check` must pass: format, lint, unused code (knip), typecheck and every test. `pnpm scenarios` drives the real app in a browser.
+- The code is in four places and they depend in one direction: `apps/web` and `apps/server` use `packages/core` (the video pipeline) and `packages/contracts` (schemas), never each other. The lint config in `vite.config.ts` enforces it and names the way in.
+- On the server a capability is a method on a service in its domain folder, and the `Editor` service is what transports call. An RPC handler or an HTTP route unpacks the request, calls one `Editor` method and maps its errors. New server code is Effect: no `node:` imports, `Effect.fn("Service.method")` for methods, typed errors from `packages/contracts/src/errors.ts`.
+- In the editor, logic a component calls lives in `<Component>.logic.ts` with a unit test beside it. A `*.browser.test.ts` is only for what needs a real browser (layout, pointer, focus) and renders with `await using screen = await render(...)` from `apps/web/test/render.ts`. Tests never sleep, poll or read the clock; lint rejects those.
+- A wire change (a new field of the script, a new editor action) starts in `packages/contracts`.
+- A new block needs: a variant in `Block` in `packages/contracts/src/video.ts`, a branch in `packages/core/src/scenes/blocks.ts`, a limit and a rule, an entry in `packages/core/src/catalog.ts` (the test then covers it), a branch in `apps/web/src/BlocksForm.vue`, and a scene in `videos/showcase/script.json`.
+- A new scene type needs: a schema in `packages/contracts/src/video.ts` (its field order is the order keys are written to `script.json`), limits in `packages/core/src/limits.ts` and `packages/core/src/rules.ts` with a test, a file in `packages/core/src/scenes/`, a case in `packages/core/src/build.ts`, a row in the table above, and for the editor an entry in `apps/web/src/scenes.ts`, a branch in `SceneForm.vue` and one in `SceneCard.vue`.
+- Every element a person can edit on the picture carries `data-edit="<field>"` (and `data-line` for code). Keep it when you change a scene's markup, and add it for new fields; `Monitor.vue` maps it back to the script.
+- Scenes are built for two shapes. Never write a width as a number: use `within(px)` and `margin(px)` from `packages/core/src/theme.ts`, and check `pnpm video showcase short --stills` after changing a scene.
+- Scenes are HyperFrames compositions. Load the `hyperframes` skill before touching `packages/core/src/scenes/` or `packages/core/src/build.ts`. `pnpm video <name> build` must end with `0 errors`, and warnings are worth fixing.
+- The HyperFrames version is pinned in `package.json` under `config.hyperframes`.
+
+## Not built yet
+
+- Making the footage of a person. A filmed Short (a question to the camera, an opinion) is the owner's own recording: he drops the file in, and you add it as a `clip` with `"sound": true`. It keeps its sound, gets no AI voice, lasts as long as the footage, and its `say` is the caption. Code scenes can follow it in the same Short.
+- Footage of the owner can only be made by him: **Film yourself for this scene** in the editor records the camera and the microphone. You cannot film, so leave a filmed scene to him and say so.
+- The title and the description are written by you or the owner; chapters, subtitles and the thumbnail are generated.
+- A recording can be trimmed at its start (`from`). Cutting the middle out of one is done before it is added.
+- Zoom regions set by looking at the screenshot automatically. You set `focus` and check the still.

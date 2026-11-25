@@ -1,0 +1,247 @@
+import { expect, it } from "vite-plus/test";
+import { advise } from "./advice.ts";
+import { checkVideo } from "./rules.ts";
+import { linesOf, toSpeech } from "./speech.ts";
+import { placeSound, SOUNDS } from "./sound.ts";
+import { plan } from "./timeline.ts";
+import type { Video } from "./types.ts";
+
+const video: Video = {
+  title: "Test",
+  pronounce: { WebMCP: "web M C P" },
+  parts: [
+    {
+      name: "Hook",
+      scenes: [{ type: "keyword", text: "@tool", say: "WebMCP has list_targets()." }],
+    },
+    {
+      name: "How",
+      scenes: [
+        {
+          type: "sketch",
+          rows: [[{ id: "a", text: "A" }], [{ id: "b", text: "B", box: true }]],
+          lines: [{ from: "a", to: "b" }],
+          steps: [
+            { show: ["a"], say: "First A." },
+            { show: ["a-b", "b"], say: "Then B." },
+          ],
+        },
+      ],
+    },
+  ],
+};
+
+it("a valid script has no problems", () => {
+  expect(checkVideo(video)).toEqual([]);
+});
+
+it("code longer than five lines is rejected", () => {
+  const problems = checkVideo({
+    title: "t",
+    parts: [
+      {
+        name: "p",
+        scenes: [{ type: "code", lang: "ts", code: "1\n2\n3\n4\n5\n6", say: "Too long." }],
+      },
+    ],
+  });
+  expect(problems.join(" ")).toMatch(/6 lines of code/);
+});
+
+it("a step that shows an unknown id is rejected, and so is a node no step shows", () => {
+  const problems = checkVideo({
+    title: "t",
+    parts: [
+      {
+        name: "p",
+        scenes: [
+          {
+            type: "sketch",
+            rows: [
+              [
+                { id: "a", text: "A" },
+                { id: "b", text: "B" },
+              ],
+            ],
+            steps: [{ show: ["a", "nope"], say: "Hi." }],
+          },
+        ],
+      },
+    ],
+  });
+  expect(problems.join(" ")).toMatch(/"nope", which is not a node id/);
+  expect(problems.join(" ")).toMatch(/"b" is never shown/);
+});
+
+it("speech text drops code punctuation and uses the pronunciation list", () => {
+  expect(toSpeech("WebMCP has list_targets().", video.pronounce)).toBe(
+    "web M C P has list targets.",
+  );
+});
+
+it("a screenshot scene needs a region inside the image and a short label", () => {
+  const problems = checkVideo({
+    title: "t",
+    parts: [
+      {
+        name: "p",
+        scenes: [
+          {
+            type: "shot",
+            image: "shots/x.png",
+            focus: { x: 0.8, y: 0, w: 0.4, h: 0.2 },
+            label: "one two three four five",
+            say: "Look.",
+          },
+        ],
+      },
+    ],
+  });
+  expect(problems.join(" ")).toMatch(/focus region leaves the image/);
+  expect(problems.join(" ")).toMatch(/label has 5 words/);
+});
+
+it("a recording belongs to the sentence, the AI clip to its pronunciation", () => {
+  const [line] = linesOf(video);
+  const [respelled] = linesOf({ ...video, pronounce: { WebMCP: "web em see pee" } });
+  expect(line!.sayHash).toBe(respelled!.sayHash);
+  expect(line!.hash).not.toBe(respelled!.hash);
+});
+
+it("scenes follow the voice: lead, clip, gap, clip, tail", () => {
+  const lines = linesOf(video);
+  const [first, second] = plan(
+    lines,
+    lines.map((_, i) => ({ file: `${i}.mp3`, length: i + 1 })),
+  );
+  expect(first).toEqual({ start: 0, duration: 2, beats: [{ file: "0.mp3", at: 0.3, length: 1 }] });
+  expect(second!.start).toBe(2);
+  expect(second!.beats.map((b) => b.at)).toEqual([0.3, 2.65]);
+  expect(second!.duration).toBe(6.35);
+});
+
+it("a sound starts early enough that its peak lands one frame after the picture", () => {
+  const pop = placeSound(10, "pop", 0);
+  expect(Math.abs(pop.start + SOUNDS.pop.peak - (10 + 1 / 30)) < 0.001).toBeTruthy();
+});
+
+it("the whoosh is not the same take twice in a row", () => {
+  expect(placeSound(1, "whoosh", 0).rate).not.toBe(placeSound(2, "whoosh", 1).rate);
+});
+
+it("a blocks scene needs moves on real blocks, and morph only on code", () => {
+  const problems = checkVideo({
+    title: "t",
+    parts: [
+      {
+        name: "p",
+        scenes: [
+          {
+            type: "blocks",
+            blocks: [{ id: "a", block: "text", text: "Hello" }],
+            steps: [
+              {
+                say: "Hi.",
+                moves: [
+                  { on: "nope", do: "enter" },
+                  { on: "a", do: "morph", to: "x" },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  });
+  expect(problems.join(" ")).toMatch(/"nope", which is not a block/);
+  expect(problems.join(" ")).toMatch(/"morph" only works on a code block/);
+});
+
+it("code that a block morphs into has to fit too", () => {
+  const problems = checkVideo({
+    title: "t",
+    parts: [
+      {
+        name: "p",
+        scenes: [
+          {
+            type: "blocks",
+            blocks: [{ id: "c", block: "code", lang: "ts", code: "a" }],
+            steps: [{ say: "Hi.", moves: [{ on: "c", do: "morph", to: "1\n2\n3\n4\n5\n6" }] }],
+          },
+        ],
+      },
+    ],
+  });
+  expect(problems.join(" ")).toMatch(/has 6 lines/);
+});
+
+it("the critic asks for real material and a real opening", () => {
+  const card = { type: "statement" as const, text: "A claim.", say: "A claim." };
+  const advice = advise({
+    title: "t",
+    parts: [{ name: "p", scenes: [card, card, card, card, card, card] }],
+  });
+  expect(advice.join(" ")).toMatch(/Only 0 of 6 scenes show something real/);
+  expect(advice.join(" ")).toMatch(/opens on a card/);
+  expect(advice.join(" ")).toMatch(/three statement cards in a row/);
+});
+
+it("the critic is quiet about a script that follows the format", () => {
+  const shot = { type: "shot" as const, image: "shots/a.png", say: "A real page." };
+  const code = { type: "code" as const, lang: "ts", code: "a()", say: "Real code." };
+  expect(
+    advise({ title: "t", parts: [{ name: "p", scenes: [code, shot, code, shot, code, shot] }] }),
+  ).toEqual([]);
+});
+
+it("a thumbnail is a few words", () => {
+  const base = {
+    title: "T",
+    parts: [
+      { name: "P", scenes: [{ type: "keyword" as const, text: "ref", say: "It is called ref." }] },
+    ],
+  };
+  expect(checkVideo({ ...base, thumbnail: { text: "Stop writing watchers" } })).toEqual([]);
+  expect(
+    checkVideo({ ...base, thumbnail: { text: "This thumbnail has far too many words" } })[0]!,
+  ).toMatch(/thumbnail/);
+});
+
+it("a move has to fit the kind of block it is on", () => {
+  const scene = (move: object) => ({
+    title: "T",
+    parts: [
+      {
+        name: "P",
+        scenes: [
+          {
+            type: "blocks" as const,
+            blocks: [{ id: "t", block: "terminal" as const, lines: ["$ pnpm dev"] }],
+            steps: [{ say: "Run it.", moves: [move as never] }],
+          },
+        ],
+      },
+    ],
+  });
+  expect(checkVideo(scene({ on: "t", do: "reveal" }))).toEqual([]);
+  expect(checkVideo(scene({ on: "t", do: "morph", to: "x" }))[0]!).toMatch(/morph/);
+  expect(checkVideo(scene({ on: "t", do: "highlight", lines: [1] }))[0]!).toMatch(/highlight/);
+});
+
+it("filmed footage gets no voice and lasts as long as the footage", async () => {
+  const { voiceClips } = await import("./voice.ts");
+  const film: Video = {
+    title: "T",
+    parts: [
+      {
+        name: "P",
+        scenes: [{ type: "clip", video: "clips/none.mp4", sound: true, say: "Me, on camera." }],
+      },
+    ],
+  };
+  // The file does not exist here, so the scene falls back to three seconds of footage and never asks for a voice.
+  const [clip] = voiceClips(film, "/nonexistent", linesOf(film));
+  expect(clip!.file).toBe("");
+  expect(clip!.length > 1).toBeTruthy();
+});

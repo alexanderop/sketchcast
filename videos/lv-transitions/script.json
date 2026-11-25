@@ -1,0 +1,215 @@
+{
+  "title": "3 Ways to Build Better Vue Transitions",
+  "thumbnail": {
+    "text": "Lists that never jump",
+    "kicker": "Vue transitions"
+  },
+  "pronounce": {
+    "TransitionGroup": "Transition Group",
+    "GSAP": "G sap",
+    "0.15": "zero point one five"
+  },
+  "parts": [
+    {
+      "name": "Lists that don't jump",
+      "scenes": [
+        {
+          "type": "clip",
+          "video": "clips/shuffle.webm",
+          "from": 1,
+          "label": "no jumping",
+          "say": "This list shuffles, grows and shrinks, and not a single item jumps into place."
+        },
+        {
+          "type": "statement",
+          "kicker": "3 ways",
+          "text": "Better Vue transitions.",
+          "say": "Here are three ways to build better Vue transitions, all from the official docs."
+        }
+      ]
+    },
+    {
+      "name": "Tip 1: Animate the move",
+      "scenes": [
+        {
+          "type": "statement",
+          "kicker": "Tip 1",
+          "text": "Animate the move.",
+          "say": "Tip one: animate the move, not just the enter and the leave."
+        },
+        {
+          "type": "blocks",
+          "blocks": [
+            {
+              "id": "css",
+              "block": "code",
+              "lang": "css",
+              "code": ".list-enter-active,\n.list-leave-active {\n  transition: all 0.5s ease;\n}"
+            },
+            {
+              "id": "bad",
+              "block": "verdict",
+              "ok": false,
+              "text": "the neighbours jump"
+            },
+            {
+              "id": "good",
+              "block": "verdict",
+              "ok": true,
+              "text": "everything slides"
+            }
+          ],
+          "steps": [
+            {
+              "say": "Most lists only animate items coming in and going out.",
+              "moves": []
+            },
+            {
+              "say": "So when one leaves, the items around it snap to their new place.",
+              "moves": [{ "on": "bad", "do": "pop" }]
+            },
+            {
+              "say": "Add the move class, and TransitionGroup slides the other items there instead.",
+              "moves": [
+                { "on": "bad", "do": "leave" },
+                {
+                  "on": "css",
+                  "do": "morph",
+                  "to": ".list-move,\n.list-enter-active,\n.list-leave-active {\n  transition: all 0.5s ease;\n}"
+                }
+              ]
+            },
+            {
+              "say": "Then take leaving items out of the layout flow, so the moves are measured right.",
+              "moves": [
+                {
+                  "on": "css",
+                  "do": "morph",
+                  "to": ".list-leave-active {\n  position: absolute;\n}"
+                },
+                { "on": "good", "do": "pop" }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "shot",
+          "image": "shots/move.png",
+          "focus": { "x": 0.3, "y": 0.23, "w": 0.43, "h": 0.42 },
+          "label": "Vue docs",
+          "say": "That's the exact fix the Vue docs give for move transitions."
+        }
+      ]
+    },
+    {
+      "name": "Tip 2: Stagger the list",
+      "scenes": [
+        {
+          "type": "statement",
+          "kicker": "Tip 2",
+          "text": "Stagger the list.",
+          "say": "Tip two: stagger the list, so items arrive one after another."
+        },
+        {
+          "type": "code",
+          "lang": "vue-html",
+          "code": "<li\n  v-for=\"(item, index) in list\"\n  :key=\"item.msg\"\n  :data-index=\"index\"\n>",
+          "focus": [4],
+          "say": "First, render each item's index as a data attribute."
+        },
+        {
+          "type": "shot",
+          "image": "shots/stagger-demo.png",
+          "focus": { "x": 0.3, "y": 0.17, "w": 0.43, "h": 0.22 },
+          "label": "delay per index",
+          "say": "Then the enter hook delays each item by its index. The docs use GSAP."
+        },
+        {
+          "type": "clip",
+          "video": "clips/stagger.webm",
+          "from": 1,
+          "label": "staggered",
+          "say": "Now a filtered list cascades in, instead of popping in all at once."
+        }
+      ]
+    },
+    {
+      "name": "Tip 3: Wrap it once",
+      "scenes": [
+        {
+          "type": "statement",
+          "kicker": "Tip 3",
+          "text": "Wrap it once. Reuse it.",
+          "say": "Tip three: wrap your transition once, and reuse it everywhere."
+        },
+        {
+          "type": "blocks",
+          "blocks": [
+            {
+              "id": "use",
+              "block": "code",
+              "lang": "vue-html",
+              "code": "<Transition name=\"fade\" mode=\"out-in\">\n  <div v-if=\"show\">Hello</div>\n</Transition>"
+            },
+            {
+              "id": "ok",
+              "block": "verdict",
+              "ok": true,
+              "text": "timing lives in one file"
+            }
+          ],
+          "steps": [
+            {
+              "say": "Without it, every page repeats the same name, the same mode and the same CSS.",
+              "moves": [{ "on": "use", "do": "highlight", "lines": [1] }]
+            },
+            {
+              "say": "Put the Transition in your own component, and pass the slot through.",
+              "moves": [
+                {
+                  "on": "use",
+                  "do": "morph",
+                  "to": "<!-- MyTransition.vue -->\n<Transition name=\"fade\" mode=\"out-in\">\n  <slot></slot>\n</Transition>"
+                }
+              ]
+            },
+            {
+              "say": "Now every page uses one tag, and the timing lives in one file.",
+              "moves": [
+                {
+                  "on": "use",
+                  "do": "morph",
+                  "to": "<MyTransition>\n  <div v-if=\"show\">Hello</div>\n</MyTransition>"
+                },
+                { "on": "ok", "do": "pop" }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "shot",
+          "image": "shots/reusable.png",
+          "focus": { "x": 0.3, "y": 0.655, "w": 0.3, "h": 0.08 },
+          "label": "no scoped styles",
+          "say": "One catch from the docs: skip scoped styles in that component. They don't reach the slot content."
+        }
+      ]
+    },
+    {
+      "name": "The one to start with",
+      "scenes": [
+        {
+          "type": "statement",
+          "kicker": "Start here",
+          "text": "Add the move class.",
+          "say": "If you only try one, add the move class. It's a few lines of CSS."
+        },
+        {
+          "type": "statement",
+          "text": "Show where things went.",
+          "say": "My take: a good transition shows where things went. It doesn't decorate."
+        }
+      ]
+    }
+  ]
+}
