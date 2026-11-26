@@ -3,9 +3,7 @@ import {
   type ScriptUnreadable,
   type VideoNotFound,
 } from "@sketchcast/contracts/errors";
-import { buildVideo, renderVideo, snapshotVideo } from "@sketchcast/core/pipeline";
 import { buildProgram } from "@sketchcast/core/program";
-import { makeThumbnail } from "@sketchcast/core/thumbnail";
 import type { Program, ProgramFormat } from "@sketchcast/contracts/state";
 import type { Video } from "@sketchcast/contracts/video";
 import * as Clock from "effect/Clock";
@@ -18,7 +16,8 @@ import * as Stream from "effect/Stream";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import * as ServerConfig from "../config.ts";
-import { runPipeline, runPipelinePromise } from "../pipeline.ts";
+import { runPipelinePromise } from "../pipeline.ts";
+import * as PipelineJobs from "../pipeline/PipelineJobs.ts";
 import * as VideoLibrary from "../video/VideoLibrary.ts";
 import { lastLines } from "./renderer.logic.ts";
 
@@ -48,6 +47,7 @@ const make = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
   const library = yield* VideoLibrary.VideoLibrary;
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const jobs = yield* PipelineJobs.PipelineJobs;
 
   const program = Effect.fn("Renderer.program")(function* (input: {
     readonly name: string;
@@ -63,24 +63,12 @@ const make = Effect.gen(function* () {
 
   const render = Effect.fn("Renderer.render")(function* (name: string) {
     yield* library.dirOf(name);
-    const built = yield* runPipelinePromise("build", () => buildVideo(name));
-    const errors = built.findings.filter((finding) => finding.severity === "error");
-    if (errors.length > 0) {
-      return yield* new PipelineFailed({
-        operation: "build",
-        detail: errors.map((error) => error.text).join("\n"),
-      });
-    }
-    yield* runPipeline("render", () => {
-      snapshotVideo(name, built.plans);
-      renderVideo(name, built.plans);
-    });
-    return built.findings.map((finding) => finding.text);
+    return yield* jobs.render(name);
   });
 
   const thumbnail = Effect.fn("Renderer.thumbnail")(function* (name: string) {
-    const video = yield* library.load(name);
-    yield* runPipelinePromise("thumbnail", () => makeThumbnail(name, video));
+    yield* library.dirOf(name);
+    yield* jobs.thumbnail(name);
     return `out/thumbnail.png?v=${yield* Clock.currentTimeMillis}`;
   });
 

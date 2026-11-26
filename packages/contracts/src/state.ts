@@ -114,6 +114,27 @@ export interface UploadOutcome extends Schema.Schema.Type<typeof UploadOutcome> 
 export const ChatModel = Schema.Literals(["opus", "sonnet"]);
 export type ChatModel = typeof ChatModel.Type;
 
+// What a run of the agent may do. Each level includes the ones before it.
+// `look` reads, `edit` also changes the script, `spend` also starts work that takes minutes:
+// the AI voice, a render, a thumbnail, a Short.
+export const RunLevel = Schema.Literals(["look", "edit", "spend"]);
+export type RunLevel = typeof RunLevel.Type;
+
+export const DraftStage = Schema.Literals(["draft", "sources", "voice", "done"]);
+export type DraftStage = typeof DraftStage.Type;
+
+// What the agent asks the open editor to do or show.
+export const ViewCommand = Schema.Union([
+  Schema.Struct({ type: Schema.tag("showScene"), scene: Schema.Number }),
+  Schema.Struct({ type: Schema.tag("playFrom"), scene: Schema.Number }),
+  Schema.Struct({
+    type: Schema.tag("stage"),
+    stage: DraftStage,
+    note: Schema.optionalKey(Schema.String),
+  }),
+]);
+export type ViewCommand = typeof ViewCommand.Type;
+
 export const ChatEvent = Schema.Union([
   Schema.Struct({ type: Schema.tag("start"), session: Schema.String, model: Schema.String }),
   Schema.Struct({ type: Schema.tag("text"), text: Schema.String }),

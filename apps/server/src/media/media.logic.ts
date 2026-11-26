@@ -38,11 +38,3 @@ export const byteRangeOf = (header: string | undefined, size: number): ByteRange
   const end = match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
   return start <= end ? { start, end } : undefined;
 };
-
-// What the transcript of filmed footage becomes as a caption.
-export const captionOf = (words: ReadonlyArray<string>) =>
-  words
-    .map((word) => word.trim())
-    .join(" ")
-    .replace(/\s+([.,!?])/g, "$1")
-    .trim();

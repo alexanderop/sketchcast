@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  articleOf,
   clock60,
   copyScene,
   insertScene,
@@ -12,6 +13,7 @@ import {
   placeScene,
   problemsOfScene,
   removeScene,
+  videoToOpen,
   type DraftPart,
 } from "./App.logic";
 import type { LineState } from "./types";
@@ -139,5 +141,38 @@ describe("small helpers", () => {
       title: "Explain Vue watchers",
     });
     expect(namesOfIdea("Explain Vue watchers", "watchers").name).toBe("watchers");
+  });
+
+  it.each([
+    {
+      idea: "https://www.anthropic.com/research/migrating-api-to-rust",
+      article: { url: "https://www.anthropic.com/research/migrating-api-to-rust", note: "" },
+    },
+    {
+      idea: "Share this, focus on the numbers: https://example.com/post/why-rust.",
+      article: {
+        url: "https://example.com/post/why-rust",
+        note: "Share this, focus on the numbers:",
+      },
+    },
+    { idea: "Compare https://a.dev/x and https://b.dev/y", article: undefined },
+    { idea: "Vue 3.6 ships Vapor mode", article: undefined },
+  ])("finds the article in: $idea", ({ idea, article }) => {
+    expect(articleOf(idea)).toEqual(article);
+  });
+
+  it.each([
+    { last: "b", opens: "b" },
+    { last: "gone", opens: "a" },
+    { last: null, opens: "a" },
+  ])("after a reload with $last remembered, the editor opens $opens", ({ last, opens }) => {
+    expect(videoToOpen(["a", "b"], last)).toBe(opens);
+  });
+
+  it("names a video about an article after the article's address", () => {
+    expect(namesOfIdea("https://www.anthropic.com/research/migrating-api-to-rust", "")).toEqual({
+      name: "migrating-api-to-rust",
+      title: "migrating-api-to-rust",
+    });
   });
 });

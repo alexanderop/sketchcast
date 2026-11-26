@@ -8,7 +8,7 @@ import * as Stream from "effect/Stream";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import * as ServerConfig from "../config.ts";
-import { eventsOfLine, type AgentEvent } from "./claudeOutput.logic.ts";
+import { eventsOfLine, firstReportOf, type AgentEvent } from "./claudeOutput.logic.ts";
 
 const NOT_INSTALLED =
   "Could not start the `claude` command. Install Claude Code and sign in, then try again.";
@@ -38,6 +38,7 @@ const make = Effect.gen(function* () {
         }
         const handle = spawned.value;
         const errors = yield* Ref.make("");
+        const toolIds = new Set<string>();
         yield* handle.stderr.pipe(
           Stream.decodeText(),
           Stream.runForEach((chunk) => Ref.update(errors, (seen) => seen + chunk)),
@@ -47,7 +48,11 @@ const make = Effect.gen(function* () {
         const reported = handle.stdout.pipe(
           Stream.decodeText(),
           Stream.splitLines,
-          Stream.flatMap((line) => Stream.fromIterable(eventsOfLine(config.root, line))),
+          Stream.flatMap((line) =>
+            Stream.fromIterable(
+              eventsOfLine(config.root, line).flatMap((event) => firstReportOf(toolIds, event)),
+            ),
+          ),
         );
         const failure = Stream.unwrap(
           Effect.gen(function* () {

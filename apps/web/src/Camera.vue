@@ -1,71 +1,147 @@
 <script setup lang="ts">
 // Film yourself for a scene: the camera and the microphone, recorded in the
 // browser. Nothing leaves this machine; the file goes into the video's folder.
-import { onBeforeUnmount, onMounted, ref, useTemplateRef } from "vue";
+import { computed, onMounted, useTemplateRef } from "vue";
+import { Filming, type FilmingCommand, type FilmingMessage } from "./Filming.program";
+import type { Runner } from "./program/program";
+import { release, tick } from "./program/runners";
+import { useProgram } from "./program/useProgram";
 
 const emit = defineEmits<{ file: [file: File] }>();
 const preview = useTemplateRef<HTMLVideoElement>("preview");
-const state = ref<"asking" | "ready" | "recording" | "blocked">("asking");
-const seconds = ref(0);
-const problem = ref("");
-let stream: MediaStream | undefined;
-let recorder: MediaRecorder | undefined;
-let timer: ReturnType<typeof setInterval> | undefined;
-let chunks: Blob[] = [];
 
-onMounted(async () => {
+// The devices behind the Commands. OpenCamera hands the stream it opened to HoldCamera.
+let opened: MediaStream | undefined;
+let held: MediaStream | undefined;
+let recorder: MediaRecorder | undefined;
+let footage: File | undefined;
+
+type FilmingRunner<Tag extends FilmingCommand["_tag"]> = Runner<
+  FilmingMessage,
+  Extract<FilmingCommand, { readonly _tag: Tag }>
+>;
+
+const openCamera: FilmingRunner<"OpenCamera"> = async (_command, signal) => {
   try {
     // Upright, like a phone, because a filmed scene is almost always for a Short.
-    stream = await navigator.mediaDevices.getUserMedia({
+    const stream = await navigator.mediaDevices.getUserMedia({
       video: { width: { ideal: 1080 }, height: { ideal: 1920 }, aspectRatio: { ideal: 9 / 16 } },
       audio: true,
     });
-    preview.value!.srcObject = stream;
-    state.value = "ready";
+    if (signal.aborted) {
+      release(stream);
+      return undefined;
+    }
+    if (opened) release(opened);
+    opened = stream;
+    return { _tag: "OpenedCamera" };
   } catch (error) {
-    state.value = "blocked";
-    problem.value = `The browser did not give access to the camera and microphone (${(error as Error).name}). Allow both for this page and open this again.`;
+    return signal.aborted ? undefined : { _tag: "FailedCamera", reason: (error as Error).name };
   }
-});
-onBeforeUnmount(() => {
-  clearInterval(timer);
-  stream?.getTracks().forEach((track) => track.stop());
+};
+
+const holdCamera: FilmingRunner<"HoldCamera"> = (_command, signal) =>
+  new Promise((resolve) => {
+    const stream = opened;
+    opened = undefined;
+    if (!stream) return resolve(undefined);
+    held = stream;
+    if (preview.value) preview.value.srcObject = stream;
+    signal.addEventListener(
+      "abort",
+      () => {
+        release(stream);
+        if (preview.value?.srcObject === stream) preview.value.srcObject = null;
+        if (held === stream) held = undefined;
+        resolve(undefined);
+      },
+      { once: true },
+    );
+  });
+
+const record: FilmingRunner<"Record"> = (_command, signal) =>
+  new Promise((resolve) => {
+    const chunks: Blob[] = [];
+    let running: MediaRecorder;
+    try {
+      running = new MediaRecorder(held!, {
+        mimeType: MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")
+          ? "video/webm;codecs=vp9,opus"
+          : "video/webm",
+      });
+      running.ondataavailable = (event) => event.data.size && chunks.push(event.data);
+      running.onstop = () => {
+        footage = new File(chunks, `camera-${Date.now()}.webm`, { type: "video/webm" });
+        resolve({ _tag: "Filmed" });
+      };
+      running.start(250);
+    } catch (error) {
+      return resolve({ _tag: "FailedRecorder", reason: (error as Error).name });
+    }
+    recorder = running;
+    // Closing the camera while filming drops the footage: nothing is handed over.
+    signal.addEventListener(
+      "abort",
+      () => {
+        running.ondataavailable = null;
+        running.onstop = null;
+        if (running.state !== "inactive") running.stop();
+        if (recorder === running) recorder = undefined;
+        resolve(undefined);
+      },
+      { once: true },
+    );
+  });
+
+const { model, send } = useProgram(Filming, {
+  props: () => undefined,
+  runners: {
+    OpenCamera: openCamera,
+    HoldCamera: holdCamera,
+    Record: record,
+    StopRecorder: () => {
+      recorder?.stop();
+      recorder = undefined;
+      return Promise.resolve(undefined);
+    },
+    Tick: tick,
+    HandOver: () => {
+      if (footage) emit("file", footage);
+      footage = undefined;
+      return Promise.resolve(undefined);
+    },
+  },
 });
 
-function start() {
-  chunks = [];
-  recorder = new MediaRecorder(stream!, {
-    mimeType: MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")
-      ? "video/webm;codecs=vp9,opus"
-      : "video/webm",
-  });
-  recorder.ondataavailable = (event) => event.data.size && chunks.push(event.data);
-  recorder.onstop = () =>
-    emit("file", new File(chunks, `camera-${Date.now()}.webm`, { type: "video/webm" }));
-  recorder.start(250);
-  seconds.value = 0;
-  timer = setInterval(() => seconds.value++, 1000);
-  state.value = "recording";
-}
-function stop() {
-  clearInterval(timer);
-  recorder?.stop();
-  state.value = "ready";
-}
+const seconds = computed(() =>
+  model.value._tag === "Recording" ? Math.floor(model.value.elapsed) : 0,
+);
+
+onMounted(() => send({ _tag: "Mounted" }));
 </script>
 
 <template>
   <div class="camera">
     <video ref="preview" autoplay muted playsinline />
-    <p v-if="problem" class="problem">{{ problem }}</p>
-    <button v-if="state === 'ready'" type="button" class="go" @click="start">
+    <p v-if="model._tag === 'Failed'" class="problem">{{ model.message }}</p>
+    <button
+      v-if="model._tag === 'Ready'"
+      type="button"
+      class="go"
+      @click="send({ _tag: 'ClickedStart' })"
+    >
       ● Start filming
     </button>
-    <button v-if="state === 'recording'" type="button" class="go on" @click="stop">
+    <button
+      v-if="model._tag === 'Recording'"
+      type="button"
+      class="go on"
+      @click="send({ _tag: 'ClickedStop' })"
+    >
       ■ Stop and use it · {{ seconds }} s
     </button>
-    <small v-if="state === 'asking'">Waiting for the camera…</small>
-    <small v-else-if="!problem"
+    <small v-if="model._tag === 'Asking'">Waiting for the camera…</small>
+    <small v-else-if="model._tag !== 'Failed'"
       >Say your sentences to the camera. When you stop, the footage becomes this scene and keeps its
       own sound.</small
     >

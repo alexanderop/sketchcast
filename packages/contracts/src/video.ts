@@ -133,6 +133,9 @@ export const Block = Schema.Union([
     block: Schema.tag("image"),
     image: Schema.String,
     logo: Schema.optionalKey(Schema.Boolean),
+    // `false` shows the picture whole and without a frame: for an illustration drawn on the
+    // video's own background.
+    frame: Schema.optionalKey(Schema.Boolean),
     side: Side,
   }),
   Schema.Struct({
@@ -232,6 +235,9 @@ export interface Thumbnail extends Schema.Schema.Type<typeof Thumbnail> {}
 
 export const Video = Schema.Struct({
   title: Schema.String,
+  // An article recap retells one article: `source` is its address, the critic then expects
+  // screenshots of it and a length that fits a Short.
+  source: Schema.optionalKey(Schema.String),
   thumbnail: Schema.optionalKey(Thumbnail),
   // Words the AI voice gets wrong, and how to spell them so it gets them right.
   pronounce: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),

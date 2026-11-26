@@ -3,12 +3,16 @@ import type { Video } from "@sketchcast/contracts/video";
 export type {
   ChatEvent,
   ChatModel,
+  DraftStage,
+  RunLevel,
+  ViewCommand,
   LineState,
   Peaks,
   Program,
   ProgramClip,
   SceneState,
   TakeResult,
+  UploadOutcome,
   VideoState,
   VoiceSource,
 } from "@sketchcast/contracts/state";
@@ -28,6 +32,7 @@ export interface SceneData extends Partial<Spoken> {
 
 export interface DraftVideo {
   title: string;
+  source?: string | undefined;
   // The forms clear a setting by assigning `undefined`; `plainOf` drops those keys again.
   thumbnail?: { text: string; kicker?: string | undefined; image?: string | undefined } | undefined;
   pronounce?: Record<string, string> | undefined;

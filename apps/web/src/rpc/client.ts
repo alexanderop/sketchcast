@@ -8,13 +8,17 @@ import * as RpcClient from "effect/rpc/RpcClient";
 import * as RpcSerialization from "effect/rpc/RpcSerialization";
 import * as Socket from "effect/socket/Socket";
 
+import { CONNECTION_LOST, isConnectionLoss } from "./client.logic";
+
 const socketUrl = () => {
   const url = new URL(RPC_PATH, window.location.href);
   url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
   return url.toString();
 };
 
-const layerProtocol = RpcClient.layerProtocolSocket().pipe(
+// The server restarts when it is updated, and it may start after the page. A request made while
+// the socket is down waits for it to come back instead of failing.
+const layerProtocol = RpcClient.layerProtocolSocket({ retryTransientErrors: true }).pipe(
   Layer.provide(Socket.layerWebSocket(Effect.sync(socketUrl))),
   Layer.provide(Socket.layerWebSocketConstructorGlobal),
   Layer.provide(RpcSerialization.layerJson),
@@ -31,7 +35,8 @@ registry.mount(EditorClient.runtime);
 
 const failureOf = (cause: Cause.Cause<unknown>) => {
   const error = Cause.squash(cause);
-  return error instanceof Error ? error : new Error(String(error));
+  const failure = error instanceof Error ? error : new Error(String(error));
+  return isConnectionLoss(failure.message) ? new Error(CONNECTION_LOST) : failure;
 };
 
 // The boundary between Effect and the components: runs a program against the connection and
@@ -47,5 +52,7 @@ export const runWithClient = async <A, E>(
     signal ? { signal } : undefined,
   );
   if (Exit.isSuccess(exit)) return exit.value;
+  // A stop is not a failure. Callers tell the two apart by this name, as they would for fetch.
+  if (signal?.aborted) throw new DOMException("Stopped.", "AbortError");
   throw failureOf(exit.cause);
 };

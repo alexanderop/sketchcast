@@ -17,7 +17,6 @@ import {
   copyScene as copySceneAt,
   insertScene,
   moveScene as moveSceneBy,
-  namesOfIdea,
   nextToRecord,
   partViews,
   placeScene as placeSceneBefore,
@@ -25,12 +24,26 @@ import {
   removeScene as removeSceneAt,
 } from "./App.logic";
 import { useAtomValue } from "@effect/atom-vue";
+import { Audition, type AuditionMessage, type PlayClip } from "./Audition.program";
+import { Drafting, STAGES, type DraftingMessage } from "./Drafting.program";
+import { Sync, type SyncCommand, type SyncMessage } from "./Sync.program";
+import {
+  busyLabel,
+  savedLabel,
+  Work,
+  type Job,
+  type WorkCommand,
+  type WorkMessage,
+} from "./Work.program";
+import type { Runner } from "./program/program";
+import { tick } from "./program/runners";
+import { useProgram } from "./program/useProgram";
+import { SCENE_ACTIONS } from "./aiRequests";
 import { api } from "./rpc/commands";
-import { namesOf, refreshVideos, videosAtom } from "./rpc/queries";
+import { isUnreachable, namesOf, refreshVideos, videosAtom } from "./rpc/queries";
 import {
   draftOf,
   type DraftVideo,
-  type Peaks,
   type Picked,
   type Program,
   type SceneData,
@@ -51,23 +64,12 @@ const videos = computed(() => namesOf(videoList.value));
 const state = ref<VideoState>();
 // The script as you are editing it. It is written to disk a moment after each change, if it is valid.
 const draft = ref<Script>();
-const problems = ref<ReadonlyArray<string>>([]);
-const unsaved = ref(false);
-const busy = ref("");
-const waited = ref(0);
-const error = ref("");
-const notice = ref("");
 const warnings = ref<ReadonlyArray<string>>([]);
 const recording = ref<number>();
-const agentWorking = ref(false);
 const tab = ref<"edit" | "chat">(
   localStorage.getItem("sketchcast-tab") === "chat" ? "chat" : "edit",
 );
 const showRendered = ref(false);
-const creating = ref(false);
-const idea = ref("");
-const newName = ref("");
-const seed = ref<{ id: number; text: string; review?: boolean }>();
 // The monitor shows the wide video, or the same scenes laid out as a tall Short.
 const tallView = ref(false);
 const program = ref<Program>();
@@ -76,16 +78,8 @@ const picked = ref<Picked>();
 const timelineHeight = ref(Number(localStorage.getItem("sketchcast-timeline")) || 196);
 const monitor = useTemplateRef<InstanceType<typeof Monitor>>("monitor");
 const selectedScene = ref(0);
-const peaks = ref<ReadonlyArray<Peaks>>([]);
 const time = ref(0);
 const selectedLine = ref<number>();
-const auditioning = ref("");
-const playingPart = ref(-1);
-let draftAudio: HTMLAudioElement | undefined;
-let clock: ReturnType<typeof setInterval> | undefined;
-let saveTimer: ReturnType<typeof setTimeout> | undefined;
-let poll: ReturnType<typeof setInterval> | undefined;
-let saves = 0;
 
 watch(tab, (value) => localStorage.setItem("sketchcast-tab", value));
 
@@ -101,63 +95,217 @@ const otherProblems = computed(() => problemsOfScene(problems.value, selectedSce
 const timecode = (seconds: number) => clock60(seconds);
 
 /** Takes a new state from the server. The draft follows it unless you have changes that are not saved yet. */
-function adopt(next: VideoState, keepDraft = false) {
-  state.value = next;
-  if (!keepDraft || !draft.value) {
-    draft.value = reactive(draftOf(next.video));
-    problems.value = [];
-    unsaved.value = false;
+const adopt = (next: VideoState, keepDraft = false) =>
+  work.send({ _tag: "Received", state: next, keepDraft });
+
+// Writes the draft to disk; a draft that breaks a rule stays in the editor, with the reason
+// shown, until it is fixed. Slow work runs one job at a time and reports whether it worked.
+type WorkRunner<Tag extends WorkCommand["_tag"]> = Runner<
+  WorkMessage,
+  Extract<WorkCommand, { readonly _tag: Tag }>
+>;
+
+const sleep =
+  (message: WorkMessage): Runner<WorkMessage, { readonly ms: number }> =>
+  ({ ms }, signal) =>
+    new Promise((resolve) => {
+      const timer = setTimeout(() => resolve(message), ms);
+      signal.addEventListener(
+        "abort",
+        () => {
+          clearTimeout(timer);
+          resolve(undefined);
+        },
+        { once: true },
+      );
+    });
+
+// A request cannot be cancelled, so an aborted run only drops its answer.
+const unlessAborted = (signal: AbortSignal, message: WorkMessage) =>
+  signal.aborted ? undefined : message;
+
+const saveScript: WorkRunner<"SaveScript"> = async (_command, signal) => {
+  if (!draft.value || !state.value) return { _tag: "FailedSave", message: "No video is open" };
+  try {
+    const result = await api.save(state.value.name, draft.value);
+    return unlessAborted(signal, { _tag: "Saved", ...result });
+  } catch (cause) {
+    return unlessAborted(signal, { _tag: "FailedSave", message: (cause as Error).message });
   }
+};
+
+/** Carries out one slow job and answers with the new state, if the job made one. */
+async function perform(job: Job): Promise<VideoState | undefined> {
+  const name = state.value?.name ?? "";
+  switch (job._tag) {
+    case "Load":
+      return api.load(job.name);
+    case "Voice":
+      return api.voice(name);
+    case "Render": {
+      const result = await api.render(name);
+      warnings.value = result.warnings;
+      showRendered.value = true;
+      return result.state;
+    }
+    case "Thumbnail":
+      thumbnail.value = (await api.thumbnail(name)).file;
+      return undefined;
+    case "Short":
+      short.value = (await api.short(name, job.part || undefined)).file;
+      return undefined;
+    case "Discard":
+      return api.discard(name, job.part);
+    case "Undo":
+      return api.undoEdit(name);
+    case "Redo":
+      return api.redoEdit(name);
+    case "Use":
+      return api.use(name, job.line, job.source);
+    case "RemoveTake":
+      return api.removeLine(name, job.line);
+    case "Create": {
+      const created = await api.create(job.name, job.title);
+      refreshVideos();
+      return created;
+    }
+  }
+}
+const runJob: WorkRunner<"RunJob"> = async ({ job }, signal) => {
+  try {
+    const result = await perform(job);
+    return unlessAborted(
+      signal,
+      result ? { _tag: "Finished", state: result } : { _tag: "Finished" },
+    );
+  } catch (cause) {
+    return unlessAborted(signal, { _tag: "FailedJob", message: (cause as Error).message });
+  }
+};
+
+// Runs at once, before the Commands after it, so they see the new state.
+const adoptState: WorkRunner<"Adopt"> = ({ state: next, replaceDraft }) => {
+  state.value = next;
+  if (replaceDraft) draft.value = reactive(draftOf(next.video));
   selectedScene.value = Math.min(
     selectedScene.value,
     next.video.parts.flatMap((part) => part.scenes).length - 1,
   );
-}
+  return Promise.resolve(undefined);
+};
 
-/** Runs something slow, shows what is happening and for how long, and reports whether it worked. */
-async function run(
-  label: string,
-  work: () => Promise<VideoState | undefined>,
-  keepDraft = false,
-): Promise<boolean> {
-  busy.value = label;
-  waited.value = 0;
-  error.value = "";
-  notice.value = "";
-  clock = setInterval(() => waited.value++, 1000);
-  try {
-    const result = await work();
-    if (result) adopt(result, keepDraft);
-    return true;
-  } catch (cause) {
-    error.value = (cause as Error).message;
-    return false;
-  } finally {
-    clearInterval(clock);
-    busy.value = "";
-  }
-}
+/** Saves the finished video to your Downloads folder. */
+const download: WorkRunner<"Download"> = () => {
+  const { name, rendered, video, file } = state.value!;
+  const link = document.createElement("a");
+  link.href = `/media/${name}/video?download=1&v=${rendered}`;
+  link.click();
+  return Promise.resolve({ _tag: "Exported", title: video.title, path: file?.path ?? "" });
+};
 
-/** Writes the draft to disk. A draft that breaks a rule stays in the editor, with the reason shown, until it is fixed. */
-async function save() {
-  clearTimeout(saveTimer);
-  if (!draft.value || !state.value) return;
-  const mine = ++saves;
+// An upload cannot be cancelled either; it fails visibly instead of being lost.
+const uploadFile: WorkRunner<"Upload"> = async ({ file, use }, signal) => {
   try {
-    const result = await api.save(state.value.name, draft.value);
-    if (mine !== saves) return;
-    problems.value = result.problems;
-    unsaved.value = result.problems.length > 0;
-    if (!result.problems.length) state.value = result.state;
+    const outcome = await api.upload(state.value!.name, file);
+    return unlessAborted(signal, { _tag: "Uploaded", use, outcome });
   } catch (cause) {
-    error.value = (cause as Error).message;
+    return unlessAborted(signal, { _tag: "FailedUpload", message: (cause as Error).message });
   }
-}
-function changed() {
-  unsaved.value = true;
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(save, 600);
-}
+};
+
+/** Puts an uploaded file into the draft: the music, or the selected scene when the file fits it. */
+const placeUpload: WorkRunner<"PlaceUpload"> = ({ use, outcome }) => {
+  const rearranged = Promise.resolve<WorkMessage>({ _tag: "Rearranged" });
+  if (use === "music") {
+    draft.value!.music = { file: outcome.image };
+    return rearranged;
+  }
+  if (scene.value?.type === "shot" && outcome.image.startsWith("shots/")) {
+    scene.value.image = outcome.image;
+    scene.value.focus = undefined;
+    return rearranged;
+  }
+  if (scene.value?.type === "clip" && outcome.image.startsWith("clips/")) {
+    scene.value.video = outcome.image;
+    // Filmed footage arrives with what was said in it. That becomes the caption, ready to correct.
+    if (outcome.said && scene.value.sound)
+      scene.value.say = outcome.said.split(/\s+/).slice(0, 26).join(" ");
+    return rearranged;
+  }
+  return Promise.resolve(undefined);
+};
+
+/** A new video exists: the agent writes a first draft of the whole script from the idea. */
+const draftIdea: WorkRunner<"DraftIdea"> = ({ idea }) => {
+  drafting.send({ _tag: "CreatedVideo", idea });
+  return Promise.resolve(undefined);
+};
+
+const work = useProgram(Work, {
+  props: () => ({
+    hasDraft: !!draft.value && !!state.value,
+    renderIsFresh: !!state.value?.rendered && !state.value.stale,
+  }),
+  runners: {
+    Wait: sleep({ _tag: "WaitedLongEnough" }),
+    Tick: sleep({ _tag: "Ticked" }),
+    SaveScript: saveScript,
+    RunJob: runJob,
+    Adopt: adoptState,
+    Download: download,
+    DraftIdea: draftIdea,
+    Upload: uploadFile,
+    PlaceUpload: placeUpload,
+  },
+});
+const problems = computed(() => work.model.value.problems);
+const unsaved = computed(() => work.model.value.draft._tag !== "Saved");
+const busy = computed(() => busyLabel(work.model.value));
+const waited = computed(() =>
+  work.model.value.activity._tag === "Idle" ? 0 : work.model.value.activity.waited,
+);
+const error = computed(() => work.model.value.error);
+const notice = computed(() => work.model.value.notice);
+const request = (job: Job) => work.send({ _tag: "Requested", job });
+/** Saves the draft now, without the pause after typing. */
+const save = () => work.send({ _tag: "Rearranged" });
+const changed = () => work.send({ _tag: "Edited" });
+
+// The New video dialog and the requests the editor sends to the agent for you. Whether a draft
+// waits for your decision is kept per video in the browser, so it survives a reload.
+const draftKey = (name: string) => `sketchcast-draft-${name}`;
+const drafting = useProgram(Drafting, {
+  props: () => ({ name: state.value?.name, selectedScene: selectedScene.value }),
+  runners: {
+    CreateVideo: ({ name, title, idea }) => {
+      request({ _tag: "Create", name, title, idea });
+      return Promise.resolve(undefined);
+    },
+    ShowNewVideo: async ({ idea }, signal) => {
+      selectedScene.value = 0;
+      tab.value = "chat";
+      await nextTick();
+      return signal.aborted ? undefined : { _tag: "ShowedNewVideo" as const, idea };
+    },
+    ShowChat: () => {
+      tab.value = "chat";
+      return Promise.resolve(undefined);
+    },
+    RememberDraft: ({ name, waiting }) => {
+      if (waiting) localStorage.setItem(draftKey(name), "1");
+      else localStorage.removeItem(draftKey(name));
+      return Promise.resolve(undefined);
+    },
+    ReadDraft: ({ name }) =>
+      Promise.resolve<DraftingMessage>({
+        _tag: "FoundDraft",
+        name,
+        waiting: localStorage.getItem(draftKey(name)) === "1",
+      }),
+  },
+});
+const draftState = computed(() => drafting.model.value);
+const agentWorking = computed(() => drafting.model.value.agentWorking);
 
 function addScene(part: number, at: number, kind: number) {
   const blank = KINDS[kind]!.blank(state.value!.shots[0], state.value!.clips[0]);
@@ -198,20 +346,9 @@ function setThumbnail(field: "text" | "kicker" | "image", value: string) {
   else if (draft.value!.thumbnail) draft.value!.thumbnail[field] = value || undefined;
   changed();
 }
-const makeThumbnail = () =>
-  run("Making the thumbnail", async () => {
-    await save();
-    thumbnail.value = (await api.thumbnail(state.value!.name)).file;
-    return undefined;
-  });
+const makeThumbnail = () => request({ _tag: "Thumbnail" });
 /** A Short is built on its own, laid out for a tall picture. It does not need the wide render. */
-async function makeShort() {
-  await save();
-  await run("Making the vertical Short", async () => {
-    short.value = (await api.short(state.value!.name, shortPart.value || undefined)).file;
-    return undefined;
-  });
-}
+const makeShort = () => request({ _tag: "Short", part: shortPart.value });
 function addPart() {
   draft.value!.parts.push({ name: "New part", scenes: [] });
   void save();
@@ -224,114 +361,58 @@ function removePart(part: number) {
   draft.value!.parts.splice(part, 1);
   void save();
 }
-async function upload(file: File) {
-  const result = await api.upload(state.value!.name, file);
-  state.value = result.state;
-  if (scene.value?.type === "shot" && result.image.startsWith("shots/")) {
-    scene.value.image = result.image;
-    scene.value.focus = undefined;
-    void save();
-  }
-  if (scene.value?.type === "clip" && result.image.startsWith("clips/")) {
-    scene.value.video = result.image;
-    // Filmed footage arrives with what was said in it. That becomes the caption, ready to correct.
-    if (result.said && scene.value.sound)
-      scene.value.say = result.said.split(/\s+/).slice(0, 26).join(" ");
-    void save();
-  }
-}
+const upload = (file: File) => work.send({ _tag: "PickedFile", file, use: "scene" });
 
 /** Music plays quietly under the whole video. Pick a file to add it, or remove it again. */
-async function setMusic(event?: Event) {
+function setMusic(event?: Event) {
   const file = (event?.target as HTMLInputElement | undefined)?.files?.[0];
-  if (file) {
-    const result = await api.upload(state.value!.name, file);
-    state.value = result.state;
-    draft.value!.music = { file: result.image };
-  } else {
-    draft.value!.music = undefined;
-  }
+  if (file) return work.send({ _tag: "PickedFile", file, use: "music" });
+  draft.value!.music = undefined;
   void save();
 }
 
-/** Asks Claude to look at every scene's picture and fix what looks wrong. */
-function review() {
-  tab.value = "chat";
-  seed.value = {
-    id: Date.now(),
-    text: "Review how this video looks. Use the review-video skill. Do not change anything yet: list what you would fix, most important first, and wait for me to say which ones.",
-    review: true,
-  };
-}
-
-/** Starts a new video from an idea: an empty script, then the idea goes to Claude, which answers with three storylines. */
-async function createVideo() {
-  const text = idea.value.trim();
-  const { name, title } = namesOfIdea(text, newName.value);
-  if (!text) return;
-  const made = await run("Creating the video", async () => {
-    const created = await api.create(name, title);
-    refreshVideos();
-    return created;
-  });
-  if (!made) return;
-  creating.value = false;
-  idea.value = "";
-  newName.value = "";
-  selectedScene.value = 0;
-  tab.value = "chat";
-  await nextTick();
-  seed.value = {
-    id: Date.now(),
-    text: `Make a new video from this idea. Use the new-video skill.\n\n${text}`,
-  };
-}
-
-const open = (name: string) => run("Loading", () => api.load(name));
-const generate = () =>
-  run("Generating the AI voice. This takes about as long as the audio itself", () =>
-    api.voice(state.value!.name),
-  );
-const render = () =>
-  run("Rendering the video", async () => {
-    await save();
-    const result = await api.render(state.value!.name);
-    warnings.value = result.warnings;
-    showRendered.value = true;
-    return result.state;
-  });
-const discard = (part: number) =>
-  run("Removing your recording", () => api.discard(state.value!.name, part));
-const undo = () => run("Undoing", () => api.undoEdit(state.value!.name));
-const redo = () => run("Redoing", () => api.redoEdit(state.value!.name));
+const open = (name: string) => request({ _tag: "Load", name });
+const generate = () => request({ _tag: "Voice" });
+const render = () => request({ _tag: "Render", thenExport: false });
+const discard = (part: number) => request({ _tag: "Discard", part });
+const undo = () => request({ _tag: "Undo" });
+const redo = () => request({ _tag: "Redo" });
 
 /** Saves the finished video to your Downloads folder. Renders first when the preview is out of date. */
-async function exportVideo() {
-  if ((!state.value!.rendered || state.value!.stale) && !(await render())) return;
-  const link = document.createElement("a");
-  link.href = `/media/${state.value!.name}/video?download=1&v=${state.value!.rendered}`;
-  link.click();
-  notice.value = `Exported "${state.value!.video.title}.mp4" to your downloads. The file is also at ${state.value!.file?.path}`;
-}
+const exportVideo = () => work.send({ _tag: "ClickedExport" });
+
+// Plays one clip to its end. Interrupting it pauses the sound.
+const playClip: Runner<AuditionMessage, PlayClip> = ({ line, source }, signal) =>
+  new Promise((resolve) => {
+    const version = source ? `source=${source}&` : "";
+    const audio = new Audio(`/media/${state.value!.name}/voice/${line}?${version}t=${Date.now()}`);
+    audio.addEventListener("ended", () => resolve({ _tag: "EndedClip" }), { once: true });
+    signal.addEventListener(
+      "abort",
+      () => {
+        audio.pause();
+        resolve(undefined);
+      },
+      { once: true },
+    );
+    void audio.play();
+  });
+const voice = useProgram(Audition, {
+  props: () => ({ parts: parts.value }),
+  runners: { PlayClip: playClip },
+});
+const playingPart = computed(() =>
+  voice.model.value._tag === "Part" ? voice.model.value.part : -1,
+);
+const auditioning = computed(() =>
+  voice.model.value._tag === "Take" ? voice.model.value.source : "",
+);
 
 /** Plays the current voice of a part, sentence after sentence, to get a feeling for it. */
-function listen(part: number, position = 0) {
-  draftAudio?.pause();
-  const line = parts.value[part]!.lines[position];
-  if (!line || line.source === "none" || (position === 0 && playingPart.value === part)) {
-    playingPart.value = -1;
-    return;
-  }
-  playingPart.value = part;
-  draftAudio = new Audio(`/media/${state.value!.name}/voice/${line.index}?t=${Date.now()}`);
-  draftAudio.addEventListener("ended", () => listen(part, position + 1), { once: true });
-  void draftAudio.play();
-}
+const listen = (part: number) => voice.send({ _tag: "ClickedListen", part });
 
 function record(part: number) {
-  draftAudio?.pause();
-  playingPart.value = -1;
-  auditioning.value = "";
+  voice.send({ _tag: "StartedRecording" });
   recording.value = part;
 }
 
@@ -383,42 +464,11 @@ function onPlaying(now: boolean) {
 }
 
 /** Plays one version of the selected sentence, so you can compare your take with the draft. */
-function audition(source: "ai" | "recorded") {
-  draftAudio?.pause();
-  if (auditioning.value === source) {
-    auditioning.value = "";
-    return;
-  }
-  auditioning.value = source;
-  draftAudio = new Audio(
-    `/media/${state.value!.name}/voice/${chosen.value!.index}?source=${source}&t=${Date.now()}`,
-  );
-  draftAudio.addEventListener("ended", () => (auditioning.value = ""), { once: true });
-  void draftAudio.play();
-}
+const audition = (source: "ai" | "recorded") =>
+  voice.send({ _tag: "ClickedAudition", line: chosen.value!.index, source });
 const use = (source: "ai" | "recorded") =>
-  run(
-    source === "ai" ? "Switching to the AI draft" : "Switching to your recording",
-    () => api.use(state.value!.name, chosen.value!.index, source),
-    true,
-  );
-const removeTake = () =>
-  run(
-    "Deleting your recording of this sentence",
-    () => api.removeLine(state.value!.name, chosen.value!.index),
-    true,
-  );
-
-// Waveforms are read again whenever a voice file may have changed.
-watch(
-  () =>
-    state.value?.lines
-      .map((line) => `${line.source}${line.seconds}${line.hasAi}${line.hasRecorded}`)
-      .join(),
-  async () => {
-    if (state.value) peaks.value = await api.peaks(state.value.name);
-  },
-);
+  request({ _tag: "Use", line: chosen.value!.index, source });
+const removeTake = () => request({ _tag: "RemoveTake", line: chosen.value!.index });
 
 /** The keys of a video editor. They also arrive from the monitor when the pointer is over the picture. */
 function shortcut(key: { key: string; code: string; shift: boolean; meta: boolean }) {
@@ -462,29 +512,122 @@ function resizeTimeline(event: PointerEvent) {
   handle.addEventListener("pointerup", stop, { once: true });
 }
 
-onBeforeUnmount(() => {
-  clearInterval(poll);
-  window.removeEventListener("keydown", onKey);
-});
-// The first video opens as soon as the list arrives.
-watch(
-  videos,
-  (names) => {
-    if (!state.value && !busy.value && names[0]) void open(names[0]);
-  },
-  { immediate: true },
-);
+// Keeps the editor in step with the server and the agent: the first video to open, a change an
+// agent in a terminal made on disk, the waveforms, and the agent steering this editor.
+type SyncRunner<Tag extends SyncCommand["_tag"]> = Runner<
+  SyncMessage,
+  Extract<SyncCommand, { readonly _tag: Tag }>
+>;
+const lastVideoKey = "sketchcast-video";
 
+const checkVersion: SyncRunner<"CheckVersion"> = async ({ name }, signal) => {
+  try {
+    const { version } = await api.version(name);
+    return signal.aborted ? undefined : { _tag: "FoundVersion", name, version };
+  } catch {
+    return signal.aborted ? undefined : { _tag: "FailedCheck" };
+  }
+};
+
+const loadChange: SyncRunner<"LoadChange"> = async ({ name }, signal) => {
+  try {
+    const loaded = await api.load(name);
+    return signal.aborted ? undefined : { _tag: "LoadedChange", state: loaded };
+  } catch {
+    return signal.aborted ? undefined : { _tag: "FailedCheck" };
+  }
+};
+
+const readPeaks: SyncRunner<"ReadPeaks"> = async ({ name }, signal) => {
+  try {
+    const peaks = await api.peaks(name);
+    return signal.aborted ? undefined : { _tag: "LoadedPeaks", name, peaks };
+  } catch {
+    return signal.aborted ? undefined : { _tag: "FailedPeaks" };
+  }
+};
+
+// The stream ends when another video opens or the page closes; neither is worth a message.
+const watchView: SyncRunner<"WatchView"> = async ({ name }, signal, send) => {
+  await api
+    .watchView(name, (view) => send({ _tag: "Viewed", view }), signal)
+    .catch(() => undefined);
+  return undefined;
+};
+
+/** What the agent asks this editor to show. It never takes you away from the chat. */
+const showScene: SyncRunner<"ShowScene"> = ({ scene: index, play }) => {
+  selectedScene.value = index;
+  selectedLine.value = undefined;
+  picked.value = undefined;
+  monitor.value?.showScene(index);
+  if (play) monitor.value?.toggle();
+  return Promise.resolve(undefined);
+};
+
+const done = (effect: () => void) => {
+  effect();
+  return Promise.resolve(undefined);
+};
+
+const sync = useProgram(Sync, {
+  props: () => ({
+    name: state.value?.name,
+    version: state.value?.version,
+    unreachable: isUnreachable(videoList.value),
+    unsaved: unsaved.value,
+    busy: !!busy.value,
+    agentWorking: agentWorking.value,
+    sceneCount: scenes.value.length,
+    playing: playing.value,
+  }),
+  runners: {
+    Tick: tick,
+    RefreshVideos: () => done(refreshVideos),
+    CheckVersion: checkVersion,
+    LoadChange: loadChange,
+    Adopt: ({ state: next }) => done(() => adopt(next)),
+    RecallVideo: ({ names }) =>
+      Promise.resolve({
+        _tag: "RecalledVideo",
+        names,
+        remembered: localStorage.getItem(lastVideoKey),
+      }),
+    OpenVideo: ({ name }) => done(() => open(name)),
+    Remember: ({ name }) => done(() => localStorage.setItem(lastVideoKey, name)),
+    WatchView: watchView,
+    ReadPeaks: readPeaks,
+    ShowScene: showScene,
+    ReportStage: ({ stage, note }) =>
+      done(() => drafting.send({ _tag: "ReportedStage", stage, note })),
+  },
+});
+const peaks = computed(() => sync.model.value.peaks);
+
+watch(
+  () => state.value?.name,
+  (name) => {
+    if (!name) return;
+    drafting.send({ _tag: "OpenedVideo", name });
+    sync.send({ _tag: "OpenedVideo", name });
+  },
+);
+// Waveforms are read again whenever a voice file may have changed.
+watch(
+  () =>
+    state.value &&
+    `${state.value.name}:${state.value.lines
+      .map((line) => `${line.source}${line.seconds}${line.hasAi}${line.hasRecorded}`)
+      .join()}`,
+  () => sync.send({ _tag: "ChangedVoice" }),
+);
+// The first video opens as soon as the list arrives.
+watch(videos, (names) => sync.send({ _tag: "ListedVideos", names }), { immediate: true });
+
+onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
 onMounted(() => {
   window.addEventListener("keydown", onKey);
-  // An agent in a terminal may edit the script while the editor is open. Pick the change up, unless you are mid-edit.
-  poll = setInterval(async () => {
-    if (!state.value || unsaved.value || busy.value || agentWorking.value) return;
-    const { version } = await api
-      .version(state.value.name)
-      .catch(() => ({ version: state.value!.version }));
-    if (version !== state.value.version) adopt(await api.load(state.value.name));
-  }, 2000);
+  sync.send({ _tag: "Mounted" });
 });
 </script>
 
@@ -496,11 +639,18 @@ onMounted(() => {
         <select
           :value="state?.name"
           aria-label="Video"
+          :disabled="!!busy"
           @change="open(($event.target as HTMLSelectElement).value)"
         >
           <option v-for="name in videos" :key="name" :value="name">{{ name }}</option>
         </select>
-        <button class="btn accent" :disabled="!!busy" @click="creating = true">+ New video</button>
+        <button
+          class="btn accent"
+          :disabled="!!busy"
+          @click="drafting.send({ _tag: 'ClickedNewVideo' })"
+        >
+          + New video
+        </button>
         <button
           class="btn ghost"
           :disabled="!!busy || !state?.history.undo"
@@ -518,13 +668,7 @@ onMounted(() => {
           ↷ Redo
         </button>
         <span class="meta saved" :class="{ bad: problems.length }">{{
-          problems.length
-            ? "not saved: fix the marked fields"
-            : unsaved
-              ? "saving…"
-              : state
-                ? "saved"
-                : ""
+          state ? savedLabel(work.model.value) : ""
         }}</span>
         <span class="grow" />
         <span v-if="busy" class="meta working">{{ busy }}… {{ waited }} s</span>
@@ -532,7 +676,7 @@ onMounted(() => {
           class="btn ghost"
           :disabled="!!busy || !state || agentWorking"
           title="Claude looks at every scene and fixes what looks wrong"
-          @click="review"
+          @click="drafting.send({ _tag: 'ClickedReview' })"
         >
           Review
         </button>
@@ -816,6 +960,39 @@ onMounted(() => {
 
         <!-- right: edit by hand, or ask the agent -->
         <aside class="panel right">
+          <div v-if="draftState.stage" class="stages" role="status" aria-label="Making the video">
+            <span
+              v-for="each in STAGES"
+              :key="each.value"
+              class="stage"
+              :class="{ on: each.value === draftState.stage.stage }"
+              >{{ each.label }}</span
+            >
+            <span class="meta grow">{{ draftState.stage.note }}</span>
+          </div>
+          <div v-else-if="draftState.waiting && !draftState.agentWorking" class="draft">
+            <p>
+              <strong>This is a draft.</strong> It has no voice yet, and a draft from an idea has no
+              real sources yet. Read it, change what you want, then:
+            </p>
+            <div class="row">
+              <button
+                class="btn solid"
+                :disabled="!!busy"
+                title="Replaces what is still a placeholder with real sources and makes the AI voice. Takes several minutes."
+                @click="drafting.send({ _tag: 'ClickedFirstVersion' })"
+              >
+                Make the first version
+              </button>
+              <button
+                class="btn ghost"
+                :disabled="!!busy"
+                @click="drafting.send({ _tag: 'ClickedAnotherAngle' })"
+              >
+                Try another angle
+              </button>
+            </div>
+          </div>
           <div class="tabs">
             <button class="tab" :class="{ on: tab === 'edit' }" @click="tab = 'edit'">
               Inspector
@@ -887,6 +1064,19 @@ onMounted(() => {
               </div>
             </div>
 
+            <div v-if="scene" class="ask" aria-label="Ask Claude about this scene">
+              <span class="meta">Ask Claude</span>
+              <button
+                v-for="action in SCENE_ACTIONS.filter((each) => each.fits(scene!))"
+                :key="action.label"
+                class="btn ghost small"
+                :title="action.title"
+                :disabled="agentWorking || !!busy"
+                @click="drafting.send({ _tag: 'ClickedSceneAction', action })"
+              >
+                {{ action.label }}
+              </button>
+            </div>
             <fieldset v-if="scene" :disabled="agentWorking">
               <SceneForm
                 :key="selectedScene"
@@ -907,15 +1097,15 @@ onMounted(() => {
               :name="state.name"
               :can-undo="state.history.undo > 0"
               :busy="!!busy"
-              :seed="seed"
+              :seed="draftState.seed"
               :context="
                 scene
                   ? `The owner has scene ${selectedScene + 1} (${scene.type}) selected in the editor.`
                   : undefined
               "
               @updated="adopt($event)"
-              @changed="generate"
-              @working="agentWorking = $event"
+              @changed="draftState.stage || draftState.waiting || void generate()"
+              @working="drafting.send({ _tag: $event ? 'StartedAgent' : 'SettledAgent' })"
             />
           </div>
         </aside>
@@ -944,28 +1134,54 @@ onMounted(() => {
       </div>
 
       <!-- a new video starts with an idea -->
-      <div v-if="creating" class="rendered" @click.self="creating = false">
-        <form class="sheet idea" @submit.prevent="createVideo">
+      <div
+        v-if="draftState.creating"
+        class="rendered"
+        @click.self="drafting.send({ _tag: 'ClosedDialog' })"
+      >
+        <form class="sheet idea" @submit.prevent="drafting.send({ _tag: 'SubmittedIdea' })">
           <h2>What is the video about?</h2>
           <p class="meta">
-            A release, a feature, a library, a question. Claude looks up the real sources and
-            answers with three ways to make it, in the LearnVue format. You pick one.
+            A release, a feature, a library, a question: Claude drafts the whole script in the
+            LearnVue format. Or paste a link to an article, and it makes a short video that shares
+            what the article teaches, on screenshots of the article itself.
           </p>
           <textarea
-            v-model="idea"
+            :value="draftState.idea"
             rows="5"
-            placeholder="Vue 3.6 ships Vapor mode. What is it, and should I switch?"
+            placeholder="Vue 3.6 ships Vapor mode. What is it, and should I switch?  ·  or  ·  https://example.com/blog/a-post-worth-sharing"
             aria-label="The idea"
             autofocus
+            @input="
+              drafting.send({
+                _tag: 'TypedIdea',
+                text: ($event.target as HTMLTextAreaElement).value,
+              })
+            "
           />
           <label class="meta"
             >Folder name, optional
-            <input v-model="newName" placeholder="vapor-mode" aria-label="Folder name"
+            <input
+              :value="draftState.newName"
+              placeholder="vapor-mode"
+              aria-label="Folder name"
+              @input="
+                drafting.send({
+                  _tag: 'TypedName',
+                  text: ($event.target as HTMLInputElement).value,
+                })
+              "
           /></label>
           <div class="row end">
-            <button type="button" class="btn ghost" @click="creating = false">Cancel</button>
-            <button type="submit" class="btn solid" :disabled="!idea.trim() || !!busy">
-              Ask Claude for storylines
+            <button
+              type="button"
+              class="btn ghost"
+              @click="drafting.send({ _tag: 'ClosedDialog' })"
+            >
+              Cancel
+            </button>
+            <button type="submit" class="btn solid" :disabled="!draftState.idea.trim() || !!busy">
+              Draft the video
             </button>
           </div>
         </form>
@@ -1372,6 +1588,42 @@ fieldset {
 }
 fieldset:disabled {
   opacity: 0.45;
+}
+.stages {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  background: #3a2540;
+}
+.stage {
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  color: var(--dim);
+  font-size: 12px;
+}
+.stage.on {
+  border-color: var(--accent);
+  color: var(--ink);
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.draft {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--deep);
+  font-size: 13px;
+}
+.draft p {
+  margin: 0 0 8px;
+}
+.ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 12px;
 }
 .lock {
   margin: 0 0 12px;

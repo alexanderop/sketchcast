@@ -1,5 +1,5 @@
 import { expect, it } from "vite-plus/test";
-import { alignSentences, type HeardWord } from "./align.ts";
+import { alignSentences, captionOf, type HeardWord } from "./align.ts";
 
 const say = (text: string, from: number): HeardWord[] =>
   text.split(" ").map((word, i) => ({ word, start: from + i * 0.4, end: from + i * 0.4 + 0.3 }));
@@ -54,4 +54,8 @@ it("a skipped sentence is reported and does not steal words from its neighbours"
   );
   expect(cuts[1]).toBe(undefined);
   expect(cuts[2]!.found).toBe(1);
+});
+
+it("joins a transcript into a caption without space before punctuation", () => {
+  expect(captionOf([" Change", " my", " mind", " ."])).toBe("Change my mind.");
 });

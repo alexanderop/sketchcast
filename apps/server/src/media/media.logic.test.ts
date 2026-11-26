@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { byteRangeOf, captionOf, safeName, uploadFolderOf } from "./media.logic.ts";
+import { byteRangeOf, safeName, uploadFolderOf } from "./media.logic.ts";
 
 describe("byteRangeOf", () => {
   it.each([
@@ -25,9 +25,5 @@ describe("uploads", () => {
 
   it("a file name cannot leave its folder", () => {
     expect(safeName("../../etc/passwd")).toBe("....etcpasswd");
-  });
-
-  it("joins a transcript into a caption without space before punctuation", () => {
-    expect(captionOf([" Change", " my", " mind", " ."])).toBe("Change my mind.");
   });
 });

@@ -1,5 +1,5 @@
 import { TakeOutcome, UploadOutcome } from "@sketchcast/contracts/state";
-import type { ChatEvent, ChatModel } from "@sketchcast/contracts/state";
+import type { ChatEvent, ChatModel, RunLevel, ViewCommand } from "@sketchcast/contracts/state";
 import { Video } from "@sketchcast/contracts/video";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -81,7 +81,7 @@ export const api = {
   // stops the agent.
   chat: (
     name: string,
-    body: { prompt: string; session?: string | undefined; model: ChatModel; review?: boolean },
+    body: { prompt: string; session?: string | undefined; model: ChatModel; level: RunLevel },
     on: (event: ChatEvent) => void,
     signal: AbortSignal,
   ) =>
@@ -91,9 +91,19 @@ export const api = {
           name,
           prompt: body.prompt,
           model: body.model,
+          level: body.level,
           ...(body.session ? { session: body.session } : {}),
-          ...(body.review ? { review: true } : {}),
         }).pipe(Stream.runForEach((event) => Effect.sync(() => on(event)))),
+      ),
+      signal,
+    ),
+  // Calls `on` for everything the agent asks this editor to show, until `signal` aborts.
+  watchView: (name: string, on: (command: ViewCommand) => void, signal: AbortSignal) =>
+    runWithClient(
+      Effect.flatMap(Effect.service(EditorClient), (client) =>
+        client("watchView", { name }).pipe(
+          Stream.runForEach((command) => Effect.sync(() => on(command))),
+        ),
       ),
       signal,
     ),

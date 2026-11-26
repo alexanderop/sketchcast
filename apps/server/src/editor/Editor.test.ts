@@ -139,7 +139,7 @@ describe("Editor", () => {
       const editor = yield* Editor.Editor;
       yield* editor.createVideo({ name: "a", title: "First" });
       const events = yield* editor
-        .chat({ name: "a", prompt: "rename it", model: "sonnet" })
+        .chat({ name: "a", prompt: "rename it", model: "sonnet", level: "edit" })
         .pipe(Stream.runCollect);
       const last = events.at(-1);
       assert.deepStrictEqual(
@@ -171,7 +171,7 @@ describe("Editor", () => {
       yield* editor.createVideo({ name: "a", title: "First" });
       const before = yield* scriptOf("a");
       const events = yield* editor
-        .chat({ name: "a", prompt: "break it", model: "sonnet" })
+        .chat({ name: "a", prompt: "break it", model: "sonnet", level: "edit" })
         .pipe(Stream.runCollect);
       const last = events.at(-1);
       assert.isTrue(last?.type === "end" && !last.changed && last.reverted !== undefined);

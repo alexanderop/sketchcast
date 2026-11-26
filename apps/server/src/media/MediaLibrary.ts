@@ -1,5 +1,4 @@
 import type { ScriptUnreadable, VideoNotFound } from "@sketchcast/contracts/errors";
-import { transcribe } from "@sketchcast/core/record";
 import { linesOf } from "@sketchcast/core/speech";
 import { voiceOf } from "@sketchcast/core/voice";
 import * as Context from "effect/Context";
@@ -11,9 +10,9 @@ import * as Path from "effect/Path";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import * as ServerConfig from "../config.ts";
-import { runPipeline } from "../pipeline.ts";
+import * as PipelineJobs from "../pipeline/PipelineJobs.ts";
 import * as VideoLibrary from "../video/VideoLibrary.ts";
-import { captionOf, isVideoMedia, safeName, uploadFolderOf } from "./media.logic.ts";
+import { isVideoMedia, safeName, uploadFolderOf } from "./media.logic.ts";
 
 export interface MediaFile {
   readonly path: string;
@@ -63,6 +62,7 @@ const make = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
   const library = yield* VideoLibrary.VideoLibrary;
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const jobs = yield* PipelineJobs.PipelineJobs;
 
   const some = (file: string, downloadAs?: string): Option.Option<MediaFile> =>
     Option.some(downloadAs === undefined ? { path: file } : { path: file, downloadAs });
@@ -142,9 +142,7 @@ const make = Effect.gen(function* () {
     // Footage filmed in the editor is listened to once, so its caption starts as what was said.
     const said =
       folder === "clips" && name.startsWith("camera-")
-        ? yield* runPipeline("transcribe", () =>
-            captionOf(transcribe(file).map((word) => word.word)),
-          ).pipe(Effect.orElseSucceed(() => ""))
+        ? yield* jobs.caption(file).pipe(Effect.orElseSucceed(() => ""))
         : "";
     return { image: `${folder}/${name}`, ...(said ? { said } : {}) };
   });

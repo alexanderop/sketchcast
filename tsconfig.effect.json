@@ -100,7 +100,9 @@
           "processEnvInEffect": "error",
           "preferSchemaTaggedError": "error",
           "extendsNativeError": "error",
-          "schemaNumber": "off"
+          "schemaNumber": "off",
+          // Our errors are told apart by their tag, which every one of them has.
+          "schemaClassMissingBrand": "off"
         },
         "overrides": [
           {

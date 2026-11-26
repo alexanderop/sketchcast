@@ -245,3 +245,62 @@ it("filmed footage gets no voice and lasts as long as the footage", async () => 
   expect(clip!.file).toBe("");
   expect(clip!.length > 1).toBeTruthy();
 });
+
+it("the critic holds an article recap to a short length and does not ask for a demo", () => {
+  const scene = (words: number) => ({
+    type: "shot" as const,
+    image: "shots/a.png",
+    say: Array(words).fill("word").join(" "),
+  });
+  const recap = (scenes: number): Video => ({
+    title: "Recap",
+    source: "https://example.com/post",
+    parts: [{ name: "Part", scenes: Array.from({ length: scenes }, () => scene(12)) }],
+  });
+  expect(advise(recap(10)).join(" ")).not.toMatch(/shown running/);
+  expect(advise(recap(20)).join(" ")).not.toMatch(/at most two minutes/);
+  expect(advise(recap(30)).join(" ")).toMatch(/at most two minutes/);
+});
+
+it("the critic wants a recap to explain with pictures, not to show the article", () => {
+  const shot = { type: "shot" as const, image: "shots/a.png", say: "They found it." };
+  const card = { type: "statement" as const, text: "One idea.", say: "Here is the idea." };
+  const recap = (shots: number): Video => ({
+    title: "Recap",
+    source: "https://example.com/post",
+    parts: [
+      {
+        name: "Part",
+        scenes: Array.from({ length: 8 }, (_, index) => (index < 8 - shots ? card : shot)),
+      },
+    ],
+  });
+  expect(advise(recap(5)).join(" ")).toMatch(/5 of 8 scenes are screenshots of the article/);
+  expect(advise(recap(2)).join(" ")).not.toMatch(/screenshots of the article/);
+  // A recap is not pushed to add real material the way other videos are.
+  expect(advise(recap(1)).join(" ")).not.toMatch(/show something real/);
+});
+
+it("the critic asks to split a diagram that would be drawn small", () => {
+  const node = (id: string) => ({ id, text: id });
+  const sketch = (rows: string[][]): Video => ({
+    title: "Diagram",
+    parts: [
+      {
+        name: "Part",
+        scenes: [
+          {
+            type: "sketch",
+            rows: rows.map((row) => row.map(node)),
+            steps: [{ show: rows.flat(), say: "Here is the system." }],
+          },
+        ],
+      },
+    ],
+  });
+  expect(advise(sketch([["a", "b"], ["c"]])).join(" ")).not.toMatch(/drawn small/);
+  expect(advise(sketch([["a"], ["b"], ["c"]])).join(" ")).toMatch(
+    /3 rows and 3 nodes is drawn small/,
+  );
+  expect(advise(sketch([["a", "b", "c", "d", "e", "f"]])).join(" ")).toMatch(/drawn small/);
+});

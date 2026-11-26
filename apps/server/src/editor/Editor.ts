@@ -14,19 +14,22 @@ import type {
   TakeOutcome,
   UploadOutcome,
   VideoState,
+  ViewCommand,
 } from "@sketchcast/contracts/state";
 import type { Video } from "@sketchcast/contracts/video";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import type * as Stream from "effect/Stream";
+import * as Stream from "effect/Stream";
 
 import type { ChatRequest } from "../chat/agentBrief.logic.ts";
 import * as AgentChat from "../chat/AgentChat.ts";
 import * as ScriptHistory from "../history/ScriptHistory.ts";
+import * as ImageMaker from "../image/ImageMaker.ts";
 import * as MediaLibrary from "../media/MediaLibrary.ts";
 import * as Renderer from "../render/Renderer.ts";
 import * as VideoLibrary from "../video/VideoLibrary.ts";
+import * as ViewChannel from "../view/ViewChannel.ts";
 import * as VideoStateReader from "../video/VideoStateReader.ts";
 import * as VoiceBooth from "../voice/VoiceBooth.ts";
 
@@ -87,6 +90,12 @@ export class Editor extends Context.Service<
       readonly fileName: string;
       readonly bytes: Uint8Array;
     }) => Effect.Effect<UploadOutcome, LibraryError>;
+    // An illustration drawn for the video. Returns its path inside the video's folder.
+    readonly makeImage: (input: {
+      readonly video: string;
+      readonly name: string;
+      readonly subject: string;
+    }) => Effect.Effect<string, VideoNotFound | PipelineFailed>;
     readonly makeThumbnail: (name: string) => Effect.Effect<string, LibraryError | PipelineFailed>;
     readonly makeShort: (
       name: string,
@@ -99,6 +108,9 @@ export class Editor extends Context.Service<
       LibraryError | PipelineFailed
     >;
     readonly chat: (request: ChatRequest) => Stream.Stream<ChatEvent, LibraryError>;
+    // Asks every editor that has the video open to show something.
+    readonly tellView: (name: string, command: ViewCommand) => Effect.Effect<void, VideoNotFound>;
+    readonly watchView: (name: string) => Stream.Stream<ViewCommand, VideoNotFound>;
   }
 >()("@sketchcast/server/editor/Editor") {}
 
@@ -110,6 +122,8 @@ const make = Effect.gen(function* () {
   const renderer = yield* Renderer.Renderer;
   const media = yield* MediaLibrary.MediaLibrary;
   const agent = yield* AgentChat.AgentChat;
+  const view = yield* ViewChannel.ViewChannel;
+  const images = yield* ImageMaker.ImageMaker;
 
   const createVideo = Effect.fn("Editor.createVideo")(function* (input: {
     readonly name: string;
@@ -194,6 +208,14 @@ const make = Effect.gen(function* () {
     return { warnings, state: yield* states.read(name) };
   });
 
+  const tellView = Effect.fn("Editor.tellView")(function* (name: string, command: ViewCommand) {
+    yield* library.dirOf(name);
+    yield* view.tell(name, command);
+  });
+
+  const watchView = (name: string) =>
+    Stream.unwrap(Effect.as(library.dirOf(name), view.watch(name)));
+
   return Editor.of({
     listVideos: library.list,
     createVideo,
@@ -211,10 +233,13 @@ const make = Effect.gen(function* () {
     undoTake,
     discardPartRecording,
     addMedia,
+    makeImage: images.make,
     makeThumbnail: renderer.thumbnail,
     makeShort: renderer.short,
     renderVideo,
     chat: agent.converse,
+    tellView,
+    watchView,
   });
 });
 

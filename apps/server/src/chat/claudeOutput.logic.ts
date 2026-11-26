@@ -6,7 +6,8 @@ import * as Schema from "effect/Schema";
 export type AgentEvent =
   | { readonly type: "start"; readonly session: string; readonly model: string }
   | { readonly type: "text"; readonly text: string }
-  | { readonly type: "tool"; readonly text: string }
+  // The CLI repeats a message when tools run side by side; `id` tells a repeat from a second use.
+  | { readonly type: "tool"; readonly text: string; readonly id?: string }
   | {
       readonly type: "done";
       readonly session: string;
@@ -41,6 +42,7 @@ const Content = Schema.Union([
   Schema.Struct({ type: Schema.tag("text"), text: Schema.String }),
   Schema.Struct({
     type: Schema.tag("tool_use"),
+    id: Schema.optionalKey(Schema.String),
     name: Schema.String,
     input: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)),
   }),
@@ -48,6 +50,24 @@ const Content = Schema.Union([
 
 const decodeLine = Schema.decodeUnknownOption(Line);
 const decodeContent = Schema.decodeUnknownOption(Content);
+
+// What the panel says when the agent uses one of the editor's own tools.
+const EDITOR_TOOL_NOTES: Readonly<Record<string, string>> = {
+  get_video: "Asked the editor about the video",
+  undo_edit: "Undid the last change",
+  redo_edit: "Redid the change",
+  show_scene: "Showed you a scene",
+  play_from: "Started playback",
+  report_stage: "Moved to the next stage",
+  make_image: "Drew an illustration",
+  generate_voice: "Generated the AI voice",
+  render_video: "Rendered the video",
+  make_thumbnail: "Made the thumbnail",
+  make_short: "Made a Short",
+};
+
+// The CLI looks its own tools up before it uses them. That is not something the agent did.
+const HIDDEN_TOOLS: ReadonlySet<string> = new Set(["ToolSearch"]);
 
 const text = (value: unknown) => (typeof value === "string" ? value : "");
 
@@ -62,6 +82,8 @@ export const describeTool = (
   if (tool === "Edit" || tool === "Write") return `Edited ${file}`;
   if (tool === "Read") return `Read ${file}`;
   if (tool === "Bash") return `Ran ${relative(text(input.command)).slice(0, 90)}`;
+  const editorTool = /^mcp__sketchcast__(.+)$/.exec(tool)?.[1];
+  if (editorTool) return EDITOR_TOOL_NOTES[editorTool] ?? `Used ${editorTool}`;
   if (tool === "Glob" || tool === "Grep") {
     return `Searched for ${text(input.pattern).slice(0, 60)}`;
   }
@@ -69,6 +91,14 @@ export const describeTool = (
 };
 
 // The events in one line of the agent's output. A line that is not a known message gives none.
+// Drops a tool event whose id was reported before. `seen` belongs to one run of the agent.
+export const firstReportOf = (seen: Set<string>, event: AgentEvent): ReadonlyArray<AgentEvent> => {
+  if (event.type !== "tool" || event.id === undefined) return [event];
+  if (seen.has(event.id)) return [];
+  seen.add(event.id);
+  return [{ type: "tool", text: event.text }];
+};
+
 export const eventsOfLine = (root: string, line: string): ReadonlyArray<AgentEvent> =>
   Option.match(decodeLine(line), {
     onNone: () => [],
@@ -90,11 +120,19 @@ export const eventsOfLine = (root: string, line: string): ReadonlyArray<AgentEve
             Option.match(decodeContent(part), {
               onNone: () => [],
               onSome: (content) =>
-                content.type === "text"
-                  ? content.text.trim()
-                    ? [{ type: "text", text: content.text }]
-                    : []
-                  : [{ type: "tool", text: describeTool(root, content.name, content.input ?? {}) }],
+                content.type === "tool_use" && HIDDEN_TOOLS.has(content.name)
+                  ? []
+                  : content.type === "text"
+                    ? content.text.trim()
+                      ? [{ type: "text", text: content.text }]
+                      : []
+                    : [
+                        {
+                          type: "tool",
+                          text: describeTool(root, content.name, content.input ?? {}),
+                          ...(content.id ? { id: content.id } : {}),
+                        },
+                      ],
             }),
           );
       }

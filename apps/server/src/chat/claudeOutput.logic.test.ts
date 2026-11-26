@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { describeTool, eventsOfLine } from "./claudeOutput.logic.ts";
+import { describeTool, eventsOfLine, firstReportOf } from "./claudeOutput.logic.ts";
 
 const ROOT = "/repo";
 const line = (message: unknown) => JSON.stringify(message);
@@ -41,6 +41,14 @@ describe("eventsOfLine", () => {
       events: [{ type: "done", session: "s1", cost: 0, failed: false }],
     },
     { name: "an unknown message gives nothing", message: { type: "user" }, events: [] },
+    {
+      name: "the CLI looking a tool up is not reported",
+      message: {
+        type: "assistant",
+        message: { content: [{ type: "tool_use", name: "ToolSearch", input: { query: "x" } }] },
+      },
+      events: [],
+    },
   ])("$name", ({ message, events }) => {
     expect(eventsOfLine(ROOT, line(message))).toEqual(events);
   });
@@ -50,12 +58,23 @@ describe("eventsOfLine", () => {
   });
 });
 
+describe("firstReportOf", () => {
+  it("reports a tool once when the CLI repeats its message, and a second use again", () => {
+    const seen = new Set<string>();
+    const use = (id: string) => firstReportOf(seen, { type: "tool", text: "Read a.json", id });
+    expect(use("t1")).toEqual([{ type: "tool", text: "Read a.json" }]);
+    expect(use("t1")).toEqual([]);
+    expect(use("t2")).toEqual([{ type: "tool", text: "Read a.json" }]);
+  });
+});
+
 describe("describeTool", () => {
   it.each([
     { tool: "Edit", input: { file_path: "/repo/a.json" }, text: "Edited a.json" },
     { tool: "Bash", input: { command: "pnpm video x check" }, text: "Ran pnpm video x check" },
     { tool: "Grep", input: { pattern: "say" }, text: "Searched for say" },
     { tool: "WebSearch", input: {}, text: "WebSearch" },
+    { tool: "mcp__sketchcast__generate_voice", input: {}, text: "Generated the AI voice" },
   ])("$tool", ({ tool, input, text }) => {
     expect(describeTool(ROOT, tool, input)).toBe(text);
   });

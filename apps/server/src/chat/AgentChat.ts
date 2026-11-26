@@ -5,8 +5,10 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 
+import * as ServerConfig from "../config.ts";
 import * as ScriptHistory from "../history/ScriptHistory.ts";
 import * as VideoStateReader from "../video/VideoStateReader.ts";
+import { MCP_PATH } from "../mcp/editorTools.logic.ts";
 import { claudeArgs, type ChatRequest } from "./agentBrief.logic.ts";
 import * as ClaudeCli from "./ClaudeCli.ts";
 
@@ -25,6 +27,8 @@ const make = Effect.gen(function* () {
   const claude = yield* ClaudeCli.ClaudeCli;
   const history = yield* ScriptHistory.ScriptHistory;
   const states = yield* VideoStateReader.VideoStateReader;
+  const config = yield* ServerConfig.ServerConfig;
+  const mcpUrl = `http://${config.host}:${config.port}${MCP_PATH}`;
 
   const end = Effect.fn("AgentChat.end")(function* (name: string, snapshot: string) {
     const changed = yield* history.settle(name, snapshot);
@@ -51,7 +55,7 @@ const make = Effect.gen(function* () {
     Stream.unwrap(
       Effect.gen(function* () {
         const snapshot = yield* history.remember(request.name, "claude");
-        const reported: Stream.Stream<ChatEvent> = claude.run(claudeArgs(request));
+        const reported: Stream.Stream<ChatEvent> = claude.run(claudeArgs(request, mcpUrl));
         return Stream.concat(reported, Stream.fromEffect(end(request.name, snapshot)));
       }),
     );

@@ -17,7 +17,7 @@ You turn an idea into a short explainer in the LearnVue format: a flat dark scre
 
 The topic does not have to be Vue. The format is the same for a database, a CLI, a CSS property or a workflow.
 
-If the owner only wants an existing script to sound better, skip to [Rewrite the voice only](#rewrite-the-voice-only).
+If the owner only wants an existing script to sound better, skip to [Rewrite the voice only](#rewrite-the-voice-only). If the idea is a link to an article he wants to share, go to [From an article](#from-an-article).
 
 ## 1. Pin the idea down
 
@@ -126,6 +126,102 @@ Tell the owner, in a few sentences:
 Also give him the title, and a description that ends with a "RESOURCES" list of every source shown, the way LearnVue's descriptions do.
 
 Do not say the video is good. You have not heard it.
+
+## Draft mode
+
+The editor's **Draft the video** button asks for this. The owner pasted an idea and wants to see a whole video quickly, before any time goes into research. You are fast and rough here, on purpose.
+
+1. Call `report_stage` with stage `draft`.
+2. Do step 1 in your head. If the idea is unclear, pick the most likely reading and say which one you picked at the end. Do not stop to ask.
+3. Read the three references. Think of three storylines as in step 3, but do not present them: take the one you would recommend.
+4. Skip steps 2 and 4. No web search, no screenshots, no recordings. That is the next stage, and the owner starts it.
+5. Write the full script as in step 5, in the kind and order from `CLAUDE.md`, with the voice from `voice.md`. Code you know to be right goes in as `code` and `blocks` scenes.
+6. Where the finished video would show a real page or a running demo, put a `statement` scene in its place whose `kicker` is `SOURCE NEEDED` and whose text names the source in a few words, like "Vue 3.5 release notes." Its `say` is the sentence the real scene will carry. Never invent a quote, a number or an API to fill the gap: if you are not sure a fact is true, it becomes a `SOURCE NEEDED` card.
+7. Run the check until it passes. The critic will say that too few scenes are real; in a draft that is expected.
+8. Answer in three lines: the title, the storyline you took and why, and how many `SOURCE NEEDED` cards the first version has to replace.
+
+When the owner then asks for **the first version**, continue from step 4: call `report_stage` with `sources`, replace every `SOURCE NEEDED` card with the real thing (or cut it, and say so, when no source exists), run the check, call `report_stage` with `voice` and then `generate_voice`, and finish with `report_stage` `done`.
+
+## From an article
+
+The owner pasted a link to a blog post, a paper or an announcement and wants a short video that shares what it teaches. The editor asks for this when the idea is a link. The kind is **Article recap** from `CLAUDE.md`. It is the owner retelling someone else's work, so two rules come first:
+
+- **Everything in the video is in the article.** Every number, quote and claim comes from the text you read. Nothing from memory about the company, the product or the topic. If the article does not say it, the video does not say it. The one exception is the last part, which is the owner's own take and is said as his opinion ("I think", "my take").
+- **The author gets the credit on screen.** The first scene is a `shot` of the article's headline with who published it, and the sentence names them: "Anthropic wrote up how they moved an API to Rust."
+
+Then:
+
+1. Call `report_stage` with stage `draft`.
+2. Read the whole article, not a summary of it. Open it with `agent-browser open <url>` and read `agent-browser get text body`; use WebFetch only if that fails. If the page is behind a login or does not load, say so and stop.
+3. **Work out the explanation before anything else.** The viewer has not read the article and will not. A list of its findings ("98% of tests passed", "they used fingerprints") tells him nothing, because he does not know what was being done or why. He has to be able to say afterwards, in his own words, what they did. So write these five sentences first, in plain words a developer outside that company would follow, and keep them in your answer to the owner:
+
+   1. **The situation**: what they had, and what they wanted instead.
+   2. **The problem**: why that was hard. The one thing that stood in the way.
+   3. **The idea**: what they did about it, as one sentence without any of the article's own terms.
+   4. **One example, start to finish**: a single concrete case from the article, followed through every step of what they built. If the article gives one (a request, a bug, a customer, a number going up), use that one.
+   5. **The result**, and the one thing a developer can take from it.
+
+   If you cannot write sentence 3 or 4, you have not understood the article yet: read it again. These five sentences are the parts of the video, in this order. It is the "How it works" kind from `CLAUDE.md` told about someone else's work: the surprise, the mental model, the walk-through, back to the surprise.
+
+   Then hold the script to these rules:
+
+   - **One running example carries the video.** Introduce it early and send that same example through every step. Do not switch to a second example to make a second point.
+   - **One picture that grows, in big pieces.** The viewer should see the system once and then watch it change. Build it over several scenes, each one adding a single thing to what the scene before showed, with the same names in the same places:
+
+     1. what they had, alone (one or two boxes);
+     2. what they added next to it;
+     3. the example going through both, and where the two come apart, **shown side by side** (`blocks` in `split` layout: the old result left, the new one right, the difference in the accent color);
+     4. what they kept of that difference, as the actual record or log line;
+     5. who acts on it and how it loops back.
+
+     Do not put the whole system into one diagram: a `sketch` with more than two rows or five nodes is drawn small, and the scene that should explain the most becomes the one nobody can read. Two rows, five nodes, three steps is a diagram that fills the screen.
+   - **No word before its picture.** Every term the article coined (a name for a technique, a tool, a metric) is shown and explained in one sentence the first time it is said, or it is replaced by plain words. Three new terms is the most a short video can carry; leave the rest out.
+   - **Each sentence answers the question the last one raised.** "They rewrote it in a week" raises "so what was the problem?". Say that next. Connect with "so", "but" and "because", as `voice.md` says.
+   - **Leave out what the explanation does not need**, however interesting: side findings, a second anecdote, the history. Three things understood beat seven things mentioned.
+
+   Before you write scenes, read the five sentences as if you had never seen the article. If one of them needs another one to make sense, fix the order.
+4. Capture the article itself, at 1600 x 900 in dark mode, into the video's `shots/` folder: one screenshot of the headline, and one for each of the one or two passages you will quote (see step 5). Bring the passage into view first, so it sits in the upper half of the picture:
+
+   ```bash
+   agent-browser set viewport 1600 900 && agent-browser set media dark
+   agent-browser open <url>
+   agent-browser screenshot videos/<name>/shots/headline.png
+   agent-browser eval "(() => { const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) { const el = n.parentElement; if (el && !el.closest('script,style,nav,header') && n.textContent.includes('<a few exact words of the passage>')) { window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 220); return 'found'; } } return 'not found'; })()"
+   agent-browser screenshot videos/<name>/shots/<what-it-says>.png
+   ```
+
+   The `eval` line puts the passage about 220 pixels from the top. It answers `not found` when the words are not on the page as written: copy them from the text you read, without quotes or line breaks in them.
+
+   Look at every screenshot with the Read tool before you use it. A cookie banner, a sticky header over the passage or the wrong passage in view is not usable: close the banner, scroll again, retake it. Run `agent-browser --help` if a command does not do what you expect.
+5. Write the script, with the voice from `voice.md`. **The video explains the article; it does not show the article.** A wall of quoted paragraphs is boring and nobody reads small text in a video. So:
+   - 90 seconds to two minutes, 10 to 18 scenes, four or five parts, one per sentence of the explanation. Being understood matters more than being short: if it does not fit, cut a side point, not a step of the explanation. It has to work as a vertical Short too, so keep code to short lines; a `split` scene is fine, the Short stacks its two columns.
+   - **At most a quarter of the scenes are screenshots of the article**: the headline to open, and one or two passages that are worth seeing in the author's own words, a striking number or a sentence you could not say better. Those are the receipts. Never use a quote to carry a step of the explanation: the idea is a picture you build. Capture only the screenshots you use.
+   - **Every learning gets a picture you build**, and the picture is the explanation. Ask "what would I draw on a whiteboard for this?" and pick the block that draws it:
+
+     | The article says | Show it as |
+     | --- | --- |
+     | A number, a before and after, a comparison of two measurements | `chart` block, with the article's numbers |
+     | How parts connect, who talks to whom, a loop, a pipeline | `sketch`, built up one step per sentence |
+     | Something changed from one form to another | `blocks` with `code` and a `morph`, or two `text` blocks where one dims |
+     | A mistake and its fix | `code` with a red `verdict`, then the fix with a green one |
+     | Steps someone ran, a log, a record | `terminal` block, revealed line by line |
+     | Three things of the same kind | `list` block, revealed one at a time |
+     | A thing or a metaphor no diagram can show (a lock, a maze, two piles of paper) | an illustration from `make_image`, shown with an `image` block that has `"frame": false` |
+     | The one idea to remember | `statement` |
+
+     Code and terminal lines you write yourself are an illustration, so keep them generic and say nothing with them that the article does not say. Numbers, names and quotes come only from the article.
+   - An illustration has to explain something. A picture that only decorates (a rocket for "fast", ships for "a journey") is cut. It is for one or two moments in a video, not for every scene: it takes a minute to draw and it cannot show a number or a name. Describe the objects and where they sit, say which one is the accent, and ask for no words in it. Look at the file with the Read tool before you use it, and draw it again with a clearer description if it does not read at a glance.
+   - Vary the picture: no two scenes of the same type in a row, and at least three different kinds of visual in the video.
+   - Open on the headline `shot`, and say the finding in the first two sentences.
+   - Retell in the owner's words. When a passage is on screen, its `focus` is the one sentence being said: read the still and adjust `focus` until it is exact.
+   - End on his take in a `statement`, and a last sentence that sends people to the article.
+   - Set `"source"` at the top of the script to the article's address: the critic then judges it as a recap. It asks for at most two minutes and for pictures instead of quotes. Act on what it says.
+   - Set the `title` to what the video says, not the article's own title, and add a `thumbnail` of at most five words.
+6. Run the check until it passes, build the stills (`pnpm video <name> stills`) and look at every one. A diagram has to be readable at a glance, a chart has to show the difference, and in a `shot` the highlighted region has to be the sentence being said.
+7. Read only the `say` sentences, top to bottom, as someone who never saw the article. Each one has to make sense from the ones before it, with no term used before it was explained. Fix what does not.
+8. Answer with the title, the five sentences of the explanation, and what you left out on purpose.
+
+The owner starts the voice himself with **Make the first version**. There are no `SOURCE NEEDED` cards to replace then: check the script once more, call `report_stage` with `voice`, then `generate_voice`, and finish with `report_stage` `done`.
 
 ## Rewrite the voice only
 

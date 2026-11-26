@@ -114,7 +114,8 @@ export async function blocksScene(
       const lines = await codeLines(block, versions);
       const size = fit(
         Math.max(...versions.flatMap((code) => code.split("\n").map((l) => l.length))),
-        split ? 40 : 58,
+        // A column is 760 wide: short lines may grow until they fill it, like the stacked layout.
+        split ? 54 : 58,
         room,
         CHAR,
       );
@@ -178,6 +179,10 @@ export async function blocksScene(
       if (block.logo) {
         const side = split ? 220 : 300;
         style.push(`    #${el(block)} { width: ${side}px; height: ${side}px; }
+    #${el(block)} img { display: block; width: 100%; height: 100%; object-fit: contain; }`);
+      } else if (block.frame === false) {
+        const width = split ? 760 : within(1400);
+        style.push(`    #${el(block)} { width: ${width}px; height: ${Math.round((width * 9) / 16)}px; }
     #${el(block)} img { display: block; width: 100%; height: 100%; object-fit: contain; }`);
       } else {
         const width = split ? 760 : within(1180);

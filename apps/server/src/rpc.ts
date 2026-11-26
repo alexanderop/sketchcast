@@ -27,6 +27,7 @@ export const layer = EditorRpcGroup.toLayer(
       makeShort: ({ name, part }) => Effect.map(editor.makeShort(name, part), (file) => ({ file })),
       renderVideo: ({ name }) => editor.renderVideo(name),
       chat: (request) => editor.chat(request),
+      watchView: ({ name }) => editor.watchView(name),
     });
   }),
 );

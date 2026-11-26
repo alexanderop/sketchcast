@@ -104,6 +104,10 @@ export const partViews = (
     };
   });
 
+// The video the editor opens when it starts: the one you had open last, if it still exists.
+export const videoToOpen = (videos: ReadonlyArray<string>, last: string | null) =>
+  last !== null && videos.includes(last) ? last : videos[0];
+
 // The first part that still has a sentence without a recording.
 export const nextToRecord = (parts: ReadonlyArray<PartView>) =>
   parts.find((part) => part.recorded < part.lines.length)?.index ?? 0;
@@ -122,10 +126,34 @@ export const clock60 = (seconds: number) => {
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
 };
 
+// The link in an idea, when the idea is about one article: a link, with or without a few words
+// around it. The rest of the text is what the owner wants from the article.
+export const articleOf = (idea: string) => {
+  const urls = idea.match(/https?:\/\/[^\s<>"')]+/g) ?? [];
+  const url = urls[0]?.replace(/[.,;:!?]+$/, "");
+  if (urls.length !== 1 || !url) return undefined;
+  return {
+    url,
+    note: idea
+      .replace(urls[0] ?? "", " ")
+      .replace(/\s+/g, " ")
+      .trim(),
+  };
+};
+
+// A folder name for a video about an article: the last part of its address.
+const slugOfUrl = (url: string) =>
+  new URL(url).pathname.split("/").findLast((segment) => segment.length > 0) ??
+  new URL(url).hostname;
+
 // What a new video is called when it starts from an idea: a folder name from its first words,
 // and a title from its first sentence.
 export const namesOfIdea = (idea: string, folder: string) => {
   const text = idea.trim();
+  const article = articleOf(text);
+  // The agent gives a video about an article its real title once it has read the article.
+  if (article)
+    return { name: folder.trim() || slugOfUrl(article.url), title: slugOfUrl(article.url) };
   return {
     name: folder.trim() || text.split(/\s+/).slice(0, 4).join("-"),
     title: (text.split(/\n|[.?!](?=\s)/)[0] ?? "").slice(0, 70),

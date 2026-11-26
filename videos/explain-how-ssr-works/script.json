@@ -1,0 +1,317 @@
+{
+  "title": "How Nuxt SSR actually works",
+  "pronounce": {
+    "SSR": "S S R",
+    "useFetch": "use fetch",
+    "onMounted": "on mounted",
+    "ClientOnly": "client only"
+  },
+  "parts": [
+    {
+      "name": "Why your log shows up twice",
+      "scenes": [
+        {
+          "type": "blocks",
+          "blocks": [
+            {
+              "id": "c",
+              "block": "code",
+              "lang": "vue",
+              "code": "<script setup lang=\"ts\">\nconsole.log('hello from setup')\n</script>"
+            },
+            {
+              "id": "v",
+              "block": "verdict",
+              "ok": true,
+              "text": "both"
+            }
+          ],
+          "steps": [
+            {
+              "say": "Let's start with a quick quiz. We put a console log in script setup.",
+              "moves": [
+                {
+                  "on": "c",
+                  "do": "highlight",
+                  "lines": [2]
+                }
+              ]
+            },
+            {
+              "say": "Where does it show up: in the browser, or in the terminal?"
+            },
+            {
+              "say": "I hate to do it to you, but it's a trick question. It shows up in both.",
+              "moves": [
+                {
+                  "on": "v",
+                  "do": "pop"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "statement",
+          "kicker": "SOURCE NEEDED",
+          "text": "Demo: terminal and browser both log",
+          "say": "Here's the dev server terminal, and here's the browser console, printing the same line."
+        },
+        {
+          "type": "keyword",
+          "text": "ssr: true",
+          "say": "That's server-side rendering, and Nuxt turns it on for every app by default."
+        }
+      ]
+    },
+    {
+      "name": "What happens on a request",
+      "scenes": [
+        {
+          "type": "sketch",
+          "rows": [
+            [
+              { "id": "browser", "text": "Browser" },
+              { "id": "server", "text": "Nuxt server", "box": true, "accent": true }
+            ],
+            [
+              { "id": "app", "text": "Vue app", "sub": "takes over" },
+              { "id": "html", "text": "HTML", "sub": "ready to read" }
+            ]
+          ],
+          "lines": [
+            { "from": "browser", "to": "server", "arrow": true, "label": "GET /" },
+            { "from": "server", "to": "html", "arrow": true, "label": "renders" },
+            { "from": "html", "to": "app", "arrow": true, "label": "hydrates" }
+          ],
+          "steps": [
+            {
+              "show": ["browser", "server", "browser-server"],
+              "say": "Let's say someone opens your product page. The browser asks the Nuxt server for it."
+            },
+            {
+              "show": ["server-html", "html"],
+              "say": "The server runs your components once and turns them into finished HTML."
+            },
+            {
+              "show": ["html-app", "app"],
+              "say": "Then the JavaScript loads, and Vue takes over that HTML. That's called hydration."
+            }
+          ]
+        },
+        {
+          "type": "blocks",
+          "layout": "split",
+          "blocks": [
+            {
+              "id": "st",
+              "block": "text",
+              "text": "on the server",
+              "style": "hand"
+            },
+            {
+              "id": "sl",
+              "block": "list",
+              "items": ["setup", "render to HTML"]
+            },
+            {
+              "id": "bt",
+              "block": "text",
+              "text": "in the browser",
+              "style": "hand",
+              "side": "right"
+            },
+            {
+              "id": "bl",
+              "block": "list",
+              "items": ["setup", "hydrate", "onMounted"],
+              "side": "right"
+            }
+          ],
+          "steps": [
+            {
+              "say": "So your setup code runs twice, once on each side.",
+              "moves": [
+                { "on": "sl", "do": "reveal" },
+                { "on": "bl", "do": "reveal" }
+              ]
+            },
+            {
+              "say": "But onMounted only runs in the browser, because the server never mounts anything.",
+              "moves": [
+                { "on": "sl", "do": "reveal" },
+                { "on": "bl", "do": "reveal" },
+                { "on": "bl", "do": "reveal" }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "statement",
+          "kicker": "SOURCE NEEDED",
+          "text": "Nuxt docs: universal rendering",
+          "say": "The Nuxt docs call this universal rendering: one app that runs on both sides."
+        }
+      ]
+    },
+    {
+      "name": "Data without fetching twice",
+      "scenes": [
+        {
+          "type": "blocks",
+          "blocks": [
+            {
+              "id": "c",
+              "block": "code",
+              "lang": "ts",
+              "code": "const data = await $fetch('/api/posts')"
+            },
+            {
+              "id": "bad",
+              "block": "verdict",
+              "ok": false,
+              "text": "fetched twice"
+            },
+            {
+              "id": "good",
+              "block": "verdict",
+              "ok": true,
+              "text": "fetched once"
+            }
+          ],
+          "steps": [
+            {
+              "say": "Now you might be wondering: if setup runs twice, does your API get called twice?"
+            },
+            {
+              "say": "With plain fetch in setup, yes. Once on the server, and once again in the browser.",
+              "moves": [
+                { "on": "bad", "do": "pop" }
+              ]
+            },
+            {
+              "say": "But with useFetch, the server's result travels inside the HTML as a payload.",
+              "moves": [
+                { "on": "bad", "do": "leave" },
+                {
+                  "on": "c",
+                  "do": "morph",
+                  "to": "const { data } = await useFetch('/api/posts')"
+                }
+              ]
+            },
+            {
+              "say": "And the browser reads it from there, so there's no second request.",
+              "moves": [
+                { "on": "good", "do": "pop" }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "statement",
+          "kicker": "SOURCE NEEDED",
+          "text": "useFetch docs on the payload",
+          "say": "The useFetch docs spell this out: the payload is how it avoids the double fetch."
+        }
+      ]
+    },
+    {
+      "name": "The catch: hydration mismatch",
+      "scenes": [
+        {
+          "type": "blocks",
+          "blocks": [
+            {
+              "id": "c",
+              "block": "code",
+              "lang": "vue",
+              "code": "<template>\n  <p>{{ Date.now() }}</p>\n</template>"
+            },
+            {
+              "id": "bad",
+              "block": "verdict",
+              "ok": false,
+              "text": "hydration mismatch"
+            },
+            {
+              "id": "good",
+              "block": "verdict",
+              "ok": true,
+              "text": "browser only"
+            }
+          ],
+          "steps": [
+            {
+              "say": "But this is where it bites. Let's say we render the current time.",
+              "moves": [
+                {
+                  "on": "c",
+                  "do": "highlight",
+                  "lines": [2]
+                }
+              ]
+            },
+            {
+              "say": "The server prints one number, and the browser computes another a moment later."
+            },
+            {
+              "say": "Vue sees the two don't match, and warns you about a hydration mismatch.",
+              "moves": [
+                { "on": "bad", "do": "pop" }
+              ]
+            },
+            {
+              "say": "So we wrap it in ClientOnly, and the server leaves that part out.",
+              "moves": [
+                { "on": "bad", "do": "leave" },
+                {
+                  "on": "c",
+                  "do": "morph",
+                  "to": "<ClientOnly>\n  <p>{{ Date.now() }}</p>\n</ClientOnly>"
+                },
+                { "on": "good", "do": "pop" }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "statement",
+          "kicker": "SOURCE NEEDED",
+          "text": "Demo: hydration warning in console",
+          "say": "Here's what that warning looks like in the browser console before the fix."
+        }
+      ]
+    },
+    {
+      "name": "My take",
+      "scenes": [
+        {
+          "type": "statement",
+          "text": "Your setup code lives in two places.",
+          "say": "So while SSR makes the first load fast, your setup code lives in two places."
+        },
+        {
+          "type": "code",
+          "lang": "ts",
+          "code": "onMounted(() => {\n  width.value = window.innerWidth\n})",
+          "focus": [2],
+          "verdict": {
+            "ok": true,
+            "text": "browser only"
+          },
+          "say": "For me, the rule is simple: anything that needs window or the clock goes in onMounted."
+        },
+        {
+          "type": "statement",
+          "text": "What broke your hydration?",
+          "say": "Let me know which hydration bug cost you the most time."
+        }
+      ]
+    }
+  ],
+  "thumbnail": {
+    "kicker": "Nuxt SSR",
+    "text": "Your code runs twice"
+  }
+}

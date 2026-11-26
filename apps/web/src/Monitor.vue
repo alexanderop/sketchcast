@@ -6,6 +6,9 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, wa
 import { api } from "./rpc/commands";
 import type { DraftVideo, Picked, Program, SceneData } from "./types";
 import { nodesOf } from "./scenes";
+import { Monitor, type MonitorCommand, type MonitorMessage } from "./Monitor.program";
+import type { Runner } from "./program/program";
+import { useProgram } from "./program/useProgram";
 
 type Script = DraftVideo;
 
@@ -30,16 +33,11 @@ const FPS = 30;
 // Where a screenshot sits inside the 1920 x 1080 picture, as shares of it.
 const SHOT = { left: 160 / 1920, top: 90 / 1080, width: 1600 / 1920, height: 900 / 1080 };
 
-const program = ref<Program>();
-const playing = ref(false);
-const failed = ref("");
 const screen = useTemplateRef<HTMLDivElement>("screen");
 const frames = [
   useTemplateRef<HTMLIFrameElement>("frameA"),
   useTemplateRef<HTMLIFrameElement>("frameB"),
 ];
-const pages = ref(["", ""]);
-const front = ref(0);
 const field = ref<{
   value: string;
   left: number;
@@ -50,10 +48,6 @@ const field = ref<{
   write: (text: string) => void;
 }>();
 const zooming = ref(false);
-let waiting: Program | undefined;
-let wait: ReturnType<typeof setTimeout> | undefined;
-let request = 0;
-let resume = false;
 
 const scenes = computed<SceneData[]>(() => props.video.parts.flatMap((part) => part.scenes));
 const scene = computed(() => scenes.value[props.selectedScene]);
@@ -62,8 +56,52 @@ const timecode = (seconds: number) => {
   const two = (n: number) => String(n).padStart(2, "0");
   return `${two(Math.floor(frame / FPS / 60))}:${two(Math.floor(frame / FPS) % 60)}:${two(frame % FPS)}`;
 };
-const post = (message: object, which = front.value) =>
+const post = (message: object, which: number = preview.value.front) =>
   frames[which]!.value?.contentWindow?.postMessage(message, "*");
+
+// Building: a second frame loads the new version, then takes over without a flash.
+type MonitorRunner<Tag extends MonitorCommand["_tag"]> = Runner<
+  MonitorMessage,
+  Extract<MonitorCommand, { readonly _tag: Tag }>
+>;
+const wait: MonitorRunner<"Wait"> = ({ ms }, signal) =>
+  new Promise((resolve) => {
+    const timer = setTimeout(() => resolve({ _tag: "WaitedLongEnough" }), ms);
+    signal.addEventListener(
+      "abort",
+      () => {
+        clearTimeout(timer);
+        resolve(undefined);
+      },
+      { once: true },
+    );
+  });
+// A request cannot be cancelled, so an aborted build only drops its answer.
+const build: MonitorRunner<"Build"> = async (_command, signal) => {
+  try {
+    const program = await api.program(props.name, props.video, props.tall);
+    return signal.aborted ? undefined : { _tag: "Built", program };
+  } catch (error) {
+    return signal.aborted ? undefined : { _tag: "FailedBuild", message: (error as Error).message };
+  }
+};
+const { model: preview, send } = useProgram(Monitor, {
+  props: () => ({ time: props.time, picked: props.picked }),
+  runners: {
+    Wait: wait,
+    Build: build,
+    Post: ({ frame, message }) => {
+      post(message, frame);
+      return Promise.resolve(undefined);
+    },
+    Announce: ({ program }) => {
+      emit("program", program);
+      return Promise.resolve(undefined);
+    },
+  },
+});
+const program = computed(() => preview.value.shown);
+const playing = computed(() => preview.value.playing);
 
 function seek(seconds: number) {
   const at = Math.min(program.value?.total ?? 0, Math.max(0, seconds));
@@ -91,43 +129,16 @@ function showScene(index: number) {
 }
 defineExpose({ seek, toggle, step, jump, showScene });
 
-// Building: a second frame loads the new version, then takes over without a flash
-async function build() {
-  const mine = ++request;
-  try {
-    const next = await api.program(props.name, props.video, props.tall);
-    if (mine !== request) return;
-    waiting = next;
-    failed.value = "";
-    pages.value[1 - front.value] = next.html;
-  } catch (error) {
-    // Half-typed input often cannot be drawn. The last good picture stays, with the reason.
-    if (mine === request) failed.value = (error as Error).message;
-  }
-}
-
 function onMessage(event: MessageEvent) {
   const data = event.data;
   if (data?.source !== "sketchcast") return;
   const from = frames.findIndex((frame) => frame.value?.contentWindow === event.source);
   if (from < 0) return;
-  if (data.type === "ready" && from !== front.value && waiting) {
-    resume = playing.value;
-    post({ type: "pause" });
-    program.value = waiting;
-    waiting = undefined;
-    front.value = from;
-    emit("program", program.value);
-    const at = Math.min(program.value.total, props.time);
-    post({ type: "seek", time: at }, from);
-    if (props.picked) post({ type: "pick", ...props.picked }, from);
-    if (resume) post({ type: "play" }, from);
-    return;
-  }
-  if (from !== front.value) return;
+  if (data.type === "ready") return send({ _tag: "LoadedPage", frame: from === 0 ? 0 : 1 });
+  if (from !== preview.value.front) return;
   if (data.type === "time") emit("update:time", data.time);
   if (data.type === "playing") {
-    playing.value = data.playing;
+    send({ _tag: "ReportedPlaying", playing: data.playing });
     emit("playing", data.playing);
   }
   if (data.type === "key") emit("key", data);
@@ -296,7 +307,7 @@ function endRegion() {
 // Switching between the wide video and the tall Short draws the picture again.
 watch(
   () => props.tall,
-  () => void build(),
+  () => send({ _tag: "Reshaped" }),
 );
 watch(zooming, (on) => {
   // The screenshot stands flat and undimmed half a second into its scene. That is the frame to draw on.
@@ -315,16 +326,12 @@ watch(
 );
 watch(
   () => [props.name, JSON.stringify(props.video)],
-  (_, before) => {
-    clearTimeout(wait);
-    wait = setTimeout(build, before ? 350 : 0);
-  },
+  (_, before) => send({ _tag: before ? "Edited" : "Opened" }),
   { immediate: true },
 );
 onMounted(() => window.addEventListener("message", onMessage));
 onBeforeUnmount(() => {
   window.removeEventListener("message", onMessage);
-  clearTimeout(wait);
   post({ type: "pause" });
 });
 </script>
@@ -335,15 +342,15 @@ onBeforeUnmount(() => {
       <div ref="screen" class="screen" :class="{ tall }">
         <iframe
           ref="frameA"
-          :srcdoc="pages[0]"
-          :class="{ front: front === 0 }"
+          :srcdoc="preview.pages[0]"
+          :class="{ front: preview.front === 0 }"
           title="Program monitor"
           allow="autoplay"
         />
         <iframe
           ref="frameB"
-          :srcdoc="pages[1]"
-          :class="{ front: front === 1 }"
+          :srcdoc="preview.pages[1]"
+          :class="{ front: preview.front === 1 }"
           title="Program monitor, next version"
           allow="autoplay"
         />
@@ -395,7 +402,9 @@ onBeforeUnmount(() => {
           @keydown.stop
           @blur="closeField"
         />
-        <span v-if="failed" class="failed" :title="failed">cannot draw this yet</span>
+        <span v-if="preview.failed" class="failed" :title="preview.failed"
+          >cannot draw this yet</span
+        >
       </div>
     </div>
 

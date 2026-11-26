@@ -4,8 +4,19 @@
 // keyboard, because your eyes are on the text and your hands are not on a mouse.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { createFollower, type Follower } from "@sketchcast/core/follow";
+import type { Runner } from "./program/program";
+import { release, tick } from "./program/runners";
+import { useProgram } from "./program/useProgram";
+import {
+  draftSeconds,
+  isIdle,
+  Recording,
+  type Booth,
+  type RecordingCommand,
+  type RecordingMessage,
+} from "./Recording.program";
 import { api } from "./rpc/commands";
-import type { LineState, TakeResult, VideoState } from "./types";
+import type { LineState, VideoState } from "./types";
 
 interface PartView {
   index: number;
@@ -17,37 +28,227 @@ interface PartView {
 const props = defineProps<{ state: VideoState; parts: PartView[]; start: number }>();
 const emit = defineEmits<{ close: []; updated: [state: VideoState] }>();
 
-type Phase = "setup" | "countdown" | "recording" | "cutting" | "review" | "error";
-const phase = ref<Phase>("setup");
-const current = ref(props.start);
-const count = ref(3);
-const elapsed = ref(0);
+const deviceId = ref(localStorage.getItem("sketchcast-mic") ?? "");
+const size = ref(Number(localStorage.getItem("sketchcast-size") ?? 1));
+
+// The level meter and the guide change every frame, so they are refs the meter loop writes, not
+// Messages. The loop runs while HoldMic holds the microphone.
 const level = ref(0);
 const peak = ref(0);
 const loudest = ref(0);
-const results = ref<ReadonlyArray<TakeResult>>([]);
-const message = ref("");
-const devices = ref<MediaDeviceInfo[]>([]);
-const deviceId = ref(localStorage.getItem("sketchcast-mic") ?? "");
-const size = ref(Number(localStorage.getItem("sketchcast-size") ?? 1));
-const playing = ref(-1);
-const ready = ref(false);
+// The sentence you are on. It follows your voice: it moves on when you pause after a sentence.
+const guide = ref(-1);
 
-let stream: MediaStream | undefined;
+// The devices behind the Commands. OpenMic hands the stream it opened to HoldMic.
+let opened: MediaStream | undefined;
+let held: { stream: MediaStream; audio: AudioContext } | undefined;
 let recorder: MediaRecorder | undefined;
-let context: AudioContext | undefined;
-let frame = 0;
-let timer: ReturnType<typeof setInterval> | undefined;
-let startedAt = 0;
-let chunks: Blob[] = [];
-let player: HTMLAudioElement | undefined;
+let follower: Follower | undefined;
+let take: Blob | undefined;
+
+const stopGuide = () => {
+  follower = undefined;
+  guide.value = -1;
+};
+
+type RecordingRunner<Tag extends RecordingCommand["_tag"]> = Runner<
+  RecordingMessage,
+  Extract<RecordingCommand, { readonly _tag: Tag }>
+>;
+
+const openMic: RecordingRunner<"OpenMic"> = async ({ device }, signal) => {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        ...(device ? { deviceId: { exact: device } } : {}),
+        echoCancellation: false,
+        noiseSuppression: false,
+        autoGainControl: false,
+      },
+    });
+    const devices = (await navigator.mediaDevices.enumerateDevices())
+      .filter((each) => each.kind === "audioinput")
+      .map((each) => ({ id: each.deviceId, label: each.label }));
+    if (signal.aborted) {
+      release(stream);
+      return undefined;
+    }
+    if (opened) release(opened);
+    opened = stream;
+    return { _tag: "OpenedMic", devices };
+  } catch {
+    return signal.aborted ? undefined : { _tag: "FailedMic" };
+  }
+};
+
+const holdMic: RecordingRunner<"HoldMic"> = (_command, signal) =>
+  new Promise((resolve) => {
+    const stream = opened;
+    opened = undefined;
+    if (!stream) return resolve(undefined);
+    const audio = new AudioContext();
+    // A browser may start an audio context paused. Without this the meter and the guide hear nothing.
+    void audio.resume();
+    const analyser = audio.createAnalyser();
+    analyser.fftSize = 1024;
+    audio.createMediaStreamSource(stream).connect(analyser);
+    const samples = new Uint8Array(analyser.fftSize);
+    let frame = 0;
+    let lastFrame = performance.now();
+    const meter = () => {
+      analyser.getByteTimeDomainData(samples);
+      let max = 0;
+      for (const sample of samples) max = Math.max(max, Math.abs(sample - 128));
+      level.value = Math.min(1, max / 110);
+      peak.value = Math.max(level.value, peak.value * 0.97);
+      loudest.value = Math.max(level.value, loudest.value * 0.999);
+      const now = performance.now();
+      if (follower) {
+        guide.value = follower.step(level.value, Math.min(0.1, (now - lastFrame) / 1000));
+      }
+      lastFrame = now;
+      frame = requestAnimationFrame(meter);
+    };
+    meter();
+    held = { stream, audio };
+    signal.addEventListener(
+      "abort",
+      () => {
+        cancelAnimationFrame(frame);
+        release(stream);
+        void audio.close();
+        if (held?.stream === stream) held = undefined;
+        resolve(undefined);
+      },
+      { once: true },
+    );
+  });
+
+const record: RecordingRunner<"Record"> = ({ expected }, signal) =>
+  new Promise((resolve) => {
+    const chunks: Blob[] = [];
+    let running: MediaRecorder;
+    try {
+      running = new MediaRecorder(held!.stream);
+      running.ondataavailable = (event) => chunks.push(event.data);
+      running.onstop = () => {
+        take = new Blob(chunks, { type: running.mimeType });
+        resolve({ _tag: "Recorded" });
+      };
+      running.start();
+    } catch {
+      // The microphone went away between the level check and the take, for example when it was unplugged.
+      return resolve({ _tag: "FailedRecorder" });
+    }
+    recorder = running;
+    follower = createFollower([...expected]);
+    guide.value = 0;
+    signal.addEventListener(
+      "abort",
+      () => {
+        running.ondataavailable = null;
+        running.onstop = null;
+        if (running.state !== "inactive") running.stop();
+        if (recorder === running) recorder = undefined;
+        stopGuide();
+        resolve(undefined);
+      },
+      { once: true },
+    );
+  });
+
+const upload: RecordingRunner<"Upload"> = async ({ part }, signal) => {
+  const audio = take;
+  take = undefined;
+  if (!audio) return { _tag: "FailedUpload", message: "The take is empty. Record it again." };
+  try {
+    const { results, state } = await api.take(props.state.name, part, audio);
+    return signal.aborted ? undefined : { _tag: "Cut", results, state };
+  } catch (error) {
+    return signal.aborted ? undefined : { _tag: "FailedUpload", message: (error as Error).message };
+  }
+};
+
+const undo: RecordingRunner<"Undo"> = async ({ part }, signal) => {
+  try {
+    const state = await api.undo(props.state.name, part);
+    return signal.aborted ? undefined : { _tag: "Undone", state };
+  } catch (error) {
+    return signal.aborted ? undefined : { _tag: "FailedUndo", message: (error as Error).message };
+  }
+};
+
+/** Plays the voice a sentence has right now: your take after a recording, the draft before. */
+const playLine: RecordingRunner<"PlayLine"> = ({ line }, signal) =>
+  new Promise((resolve) => {
+    const player = new Audio(`/media/${props.state.name}/voice/${line}?t=${Date.now()}`);
+    player.addEventListener("ended", () => resolve({ _tag: "EndedLine" }), { once: true });
+    signal.addEventListener(
+      "abort",
+      () => {
+        player.pause();
+        resolve(undefined);
+      },
+      { once: true },
+    );
+    void player.play();
+  });
+
+const { model, send } = useProgram(Recording, {
+  props: () => ({ start: props.start, parts: props.parts, device: deviceId.value }),
+  runners: {
+    OpenMic: openMic,
+    HoldMic: holdMic,
+    ResumeAudio: () => {
+      void held?.audio.resume();
+      return Promise.resolve(undefined);
+    },
+    Tick: tick,
+    Record: record,
+    StopRecorder: () => {
+      recorder?.stop();
+      recorder = undefined;
+      stopGuide();
+      return Promise.resolve(undefined);
+    },
+    Upload: upload,
+    Undo: undo,
+    Announce: ({ state }) => {
+      emit("updated", state);
+      return Promise.resolve(undefined);
+    },
+    PlayLine: playLine,
+    Close: () => {
+      emit("close");
+      return Promise.resolve(undefined);
+    },
+  },
+});
+
+// The class names the styles use for each state of the booth.
+const PHASES: { readonly [Tag in Booth["_tag"]]: string } = {
+  Ready: "setup",
+  CountingDown: "countdown",
+  Recording: "recording",
+  Cutting: "cutting",
+  Review: "review",
+  Failed: "error",
+};
+const booth = computed(() => model.value.booth);
+const phase = computed(() => PHASES[booth.value._tag]);
+const idle = computed(() => isIdle(booth.value));
+const current = computed(() => model.value.part);
+const results = computed(() => (booth.value._tag === "Review" ? booth.value.results : []));
+const playing = computed(() =>
+  model.value.playback._tag === "Playing" ? model.value.playback.position : -1,
+);
+const ready = computed(() => model.value.mic._tag === "Open");
+const elapsed = computed(() => (booth.value._tag === "Recording" ? booth.value.elapsed : 0));
 
 const part = computed(() => props.parts[current.value]!);
 const lines = computed(() => part.value.lines);
 // How long each sentence takes in the draft voice. It paces the guide and sets the target.
-const lengths = computed(() =>
-  lines.value.map((line) => (line.seconds || line.say.split(/\s+/).length / 2.7) + 0.5),
-);
+const lengths = computed(() => lines.value.map((line) => draftSeconds(line) + 0.5));
 const target = computed(() => Math.round(lengths.value.reduce((sum, length) => sum + length, 0)));
 const missed = computed(() => results.value.filter((result) => !result.found).length);
 const isLast = computed(() => current.value === props.parts.length - 1);
@@ -56,11 +257,6 @@ const takeNumber = computed(
     (props.state.takes[current.value] ?? 0) +
     (phase.value === "review" || phase.value === "cutting" ? 0 : 1),
 );
-
-// The sentence you are on. It follows your voice: it moves on when you pause after a sentence.
-const guide = ref(-1);
-let follower: Follower | undefined;
-let lastFrame = 0;
 
 const advice = computed(() => {
   if (!ready.value) return "Waiting for the microphone…";
@@ -76,196 +272,29 @@ const still = (line: LineState) =>
     ? `/media/${props.state.name}/still/${line.scene + 1}?v=${props.state.rendered}`
     : undefined;
 
-async function openMic() {
-  stream?.getTracks().forEach((track) => track.stop());
-  cancelAnimationFrame(frame);
-  await context?.close();
-  stream = await navigator.mediaDevices.getUserMedia({
-    audio: {
-      ...(deviceId.value ? { deviceId: { exact: deviceId.value } } : {}),
-      echoCancellation: false,
-      noiseSuppression: false,
-      autoGainControl: false,
-    },
-  });
-  devices.value = (await navigator.mediaDevices.enumerateDevices()).filter(
-    (device) => device.kind === "audioinput",
-  );
-  ready.value = true;
-  context = new AudioContext();
-  // A browser may start an audio context paused. Without this the meter and the guide hear nothing.
-  void context.resume();
-  const analyser = context.createAnalyser();
-  analyser.fftSize = 1024;
-  context.createMediaStreamSource(stream).connect(analyser);
-  const samples = new Uint8Array(analyser.fftSize);
-  const meter = () => {
-    analyser.getByteTimeDomainData(samples);
-    let max = 0;
-    for (const sample of samples) max = Math.max(max, Math.abs(sample - 128));
-    level.value = Math.min(1, max / 110);
-    peak.value = Math.max(level.value, peak.value * 0.97);
-    loudest.value = Math.max(level.value, loudest.value * 0.999);
-    const now = performance.now();
-    if (phase.value === "recording" && follower) {
-      guide.value = follower.step(level.value, Math.min(0.1, (now - lastFrame) / 1000));
-    }
-    lastFrame = now;
-    frame = requestAnimationFrame(meter);
-  };
-  meter();
-}
-
-async function prepare() {
-  try {
-    await openMic();
-    if (phase.value === "error") phase.value = "setup";
-  } catch {
-    phase.value = "error";
-    message.value =
-      "The browser could not open a microphone. Allow microphone access for this page in the address bar, then press Space.";
-  }
-}
-
-async function beginTake() {
-  if (!stream) {
-    await prepare();
-    if (!stream) return;
-  }
-  stopAudio();
-  void context?.resume();
-  phase.value = "countdown";
-  count.value = 3;
-  timer = setInterval(() => {
-    count.value--;
-    if (count.value === 0) {
-      clearInterval(timer);
-      record();
-    }
-  }, 650);
-}
-
-function record() {
-  chunks = [];
-  try {
-    recorder = new MediaRecorder(stream!);
-    recorder.ondataavailable = (event) => chunks.push(event.data);
-    recorder.onstop = upload;
-    recorder.start();
-  } catch {
-    // The microphone went away between the level check and the take, for example when it was unplugged.
-    stream = undefined;
-    ready.value = false;
-    phase.value = "error";
-    message.value =
-      "The microphone stopped working. Check that it is connected, then press Space to try again.";
-    return;
-  }
-  // What the draft voice needs for each sentence is the first guess at what you need.
-  follower = createFollower(
-    lines.value.map((line) => line.seconds || line.say.split(/\s+/).length / 2.7),
-  );
-  guide.value = 0;
-  phase.value = "recording";
-  elapsed.value = 0;
-  startedAt = performance.now();
-  timer = setInterval(() => (elapsed.value = (performance.now() - startedAt) / 1000), 100);
-}
-
-function stop() {
-  guide.value = -1;
-  clearInterval(timer);
-  recorder?.stop();
-  phase.value = "cutting";
-}
-
-async function upload() {
-  try {
-    const { results: cut, state } = await api.take(
-      props.state.name,
-      current.value,
-      new Blob(chunks, { type: recorder!.mimeType }),
-    );
-    results.value = cut;
-    emit("updated", state);
-    phase.value = "review";
-  } catch (error) {
-    phase.value = "error";
-    message.value = (error as Error).message;
-  }
-}
-
-function stopAudio() {
-  player?.pause();
-  playing.value = -1;
-}
-
-/** Plays the voice a sentence has right now: your take after a recording, the draft before. */
-function play(position: number, through = false) {
-  stopAudio();
-  const line = lines.value[position];
-  if (!line || line.source === "none") return;
-  playing.value = position;
-  player = new Audio(`/media/${props.state.name}/voice/${line.index}?t=${Date.now()}`);
-  player.addEventListener(
-    "ended",
-    () =>
-      through && position + 1 < lines.value.length
-        ? play(position + 1, true)
-        : (playing.value = -1),
-    { once: true },
-  );
-  void player.play();
-}
-
-async function discard() {
-  stopAudio();
-  emit("updated", await api.undo(props.state.name, current.value));
-  results.value = [];
-  phase.value = "setup";
-}
-
-function go(to: number) {
-  if (to < 0 || to >= props.parts.length) return;
-  stopAudio();
-  current.value = to;
-  results.value = [];
-  phase.value = "setup";
-}
-
-function keep() {
-  if (isLast.value) emit("close");
-  else go(current.value + 1);
-}
-
 function resize(step: number) {
   size.value = Math.min(1.6, Math.max(0.6, Math.round((size.value + step) * 10) / 10));
   localStorage.setItem("sketchcast-size", String(size.value));
 }
-
-const idle = computed(
-  () => phase.value === "setup" || phase.value === "review" || phase.value === "error",
-);
 
 function onKey(event: KeyboardEvent) {
   if ((event.target as HTMLElement).tagName === "SELECT") return;
   const key = event.code;
   if (key === "Space") {
     event.preventDefault();
-    if (phase.value === "recording") stop();
-    else if (idle.value) void beginTake();
-  } else if (phase.value === "recording" && (key === "ArrowDown" || key === "ArrowUp")) {
+    send({ _tag: "PressedSpace" });
+  } else if (booth.value._tag === "Recording" && (key === "ArrowDown" || key === "ArrowUp")) {
     // The guide is only a guess. Correct it by hand without touching the take.
     event.preventDefault();
     follower?.jump(guide.value + (key === "ArrowDown" ? 1 : -1));
   } else if (!idle.value) {
     return;
-  } else if (key === "Escape") emit("close");
-  else if (key === "ArrowRight") go(current.value + 1);
-  else if (key === "ArrowLeft") go(current.value - 1);
-  else if (key === "KeyL") play(0, true);
-  else if (key === "Enter" && phase.value === "review") keep();
-  else if (key === "Backspace" && phase.value === "review") void discard();
+  } else if (key === "Escape") send({ _tag: "ClickedClose" });
+  else if (key === "ArrowRight") send({ _tag: "ClickedPart", part: current.value + 1 });
+  else if (key === "ArrowLeft") send({ _tag: "ClickedPart", part: current.value - 1 });
+  else if (key === "KeyL") send({ _tag: "ClickedPlayPart" });
+  else if (key === "Enter") send({ _tag: "ClickedKeep" });
+  else if (key === "Backspace") send({ _tag: "ClickedDiscard" });
   else if (key === "Equal") resize(0.1);
   else if (key === "Minus") resize(-0.1);
 }
@@ -279,21 +308,14 @@ watch(guide, async (index) => {
 
 watch(deviceId, (id) => {
   localStorage.setItem("sketchcast-mic", id);
-  void prepare();
+  send({ _tag: "PickedMicrophone" });
 });
 
 onMounted(() => {
   window.addEventListener("keydown", onKey);
-  void prepare();
+  send({ _tag: "Mounted" });
 });
-onBeforeUnmount(() => {
-  window.removeEventListener("keydown", onKey);
-  clearInterval(timer);
-  cancelAnimationFrame(frame);
-  stopAudio();
-  stream?.getTracks().forEach((track) => track.stop());
-  void context?.close();
-});
+onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
 </script>
 
 <template>
@@ -310,7 +332,7 @@ onBeforeUnmount(() => {
             some: item.recorded > 0,
           }"
           :disabled="!idle"
-          @click="go(item.index)"
+          @click="send({ _tag: 'ClickedPart', part: item.index })"
         >
           <span class="num">{{ item.index + 1 }}</span>{{ item.name }}
         </button>
@@ -322,7 +344,7 @@ onBeforeUnmount(() => {
         >
         <template v-else>TAKE {{ String(takeNumber).padStart(2, "0") }}</template>
       </div>
-      <button class="btn ghost" :disabled="!idle" @click="emit('close')">
+      <button class="btn ghost" :disabled="!idle" @click="send({ _tag: 'ClickedClose' })">
         Close <kbd>Esc</kbd>
       </button>
     </header>
@@ -331,7 +353,7 @@ onBeforeUnmount(() => {
       <h3>Microphone</h3>
       <select v-model="deviceId" :disabled="!idle" aria-label="Microphone">
         <option value="">System default</option>
-        <option v-for="device in devices" :key="device.deviceId" :value="device.deviceId">
+        <option v-for="device in model.devices" :key="device.id" :value="device.id">
           {{ device.label || "Microphone" }}
         </option>
       </select>
@@ -355,7 +377,7 @@ onBeforeUnmount(() => {
       </div>
 
       <h3>Before you record</h3>
-      <button class="btn" :disabled="!idle" @click="playing >= 0 ? stopAudio() : play(0, true)">
+      <button class="btn" :disabled="!idle" @click="send({ _tag: 'ClickedHearPart' })">
         {{ playing >= 0 ? "Stop" : "Hear this part" }} <kbd>L</kbd>
       </button>
       <ul class="tips">
@@ -388,7 +410,7 @@ onBeforeUnmount(() => {
             v-if="results[i]!.found"
             class="btn"
             :aria-label="`Play sentence ${i + 1}`"
-            @click="playing === i ? stopAudio() : play(i)"
+            @click="send({ _tag: 'ClickedSentence', position: i })"
           >
             {{ playing === i ? "■" : "▶" }}
           </button>
@@ -416,17 +438,21 @@ onBeforeUnmount(() => {
           >
           <template v-else>All {{ results.length }} sentences are your voice now.</template>
         </p>
-        <button class="btn" @click="play(0, true)">Play the take</button>
-        <button class="btn" @click="discard">Discard <kbd>⌫</kbd></button>
-        <button class="btn accent" @click="beginTake">Record again <kbd>Space</kbd></button>
-        <button class="btn solid" @click="keep">
+        <button class="btn" @click="send({ _tag: 'ClickedPlayPart' })">Play the take</button>
+        <button class="btn" @click="send({ _tag: 'ClickedDiscard' })">Discard <kbd>⌫</kbd></button>
+        <button class="btn accent" @click="send({ _tag: 'ClickedRecord' })">
+          Record again <kbd>Space</kbd>
+        </button>
+        <button class="btn solid" @click="send({ _tag: 'ClickedKeep' })">
           {{ isLast ? "Keep and finish" : "Keep, next part" }} <kbd>↵</kbd>
         </button>
       </div>
-      <p v-else-if="phase === 'error'" class="status bad">{{ message }}</p>
+      <p v-else-if="booth._tag === 'Failed'" class="status bad">{{ booth.message }}</p>
     </footer>
 
-    <div v-if="phase === 'countdown'" class="count" aria-live="assertive">{{ count }}</div>
+    <div v-if="booth._tag === 'CountingDown'" class="count" aria-live="assertive">
+      {{ booth.count }}
+    </div>
   </div>
 </template>
 

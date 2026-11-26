@@ -1,30 +1,23 @@
 <script setup lang="ts">
 // Ask for changes in plain words. The request goes to Claude Code on this
 // machine, which edits the script of the open video and reports back.
-import { ref, watch } from "vue";
+import { computed, watch } from "vue";
 import { api } from "./rpc/commands";
-import type { ChatEvent, ChatModel, VideoState } from "./types";
+import type { Seed } from "./aiRequests";
+import { totalCost } from "./Chat.logic";
+import { Chat, statusOf, type ChatCommand, type ChatMsg, type Conversation } from "./Chat.program";
+import type { Runner } from "./program/program";
+import { useProgram } from "./program/useProgram";
+import type { RunLevel, VideoState } from "./types";
 
 const props = defineProps<{
   name: string;
   canUndo: boolean;
   busy: boolean;
   context?: string | undefined;
-  seed?: { id: number; text: string; review?: boolean } | undefined;
+  seed?: Seed | undefined;
 }>();
 const emit = defineEmits<{ updated: [state: VideoState]; changed: []; working: [busy: boolean] }>();
-
-interface Part {
-  type: "text" | "tool" | "note";
-  text: string;
-}
-interface Message {
-  id: string;
-  role: "user" | "assistant";
-  parts: Part[];
-  cost?: number;
-}
-type Status = "ready" | "submitted" | "streaming" | "error";
 
 const SUGGESTIONS = [
   "Make the first part shorter and punchier.",
@@ -33,158 +26,158 @@ const SUGGESTIONS = [
   "Which scenes are too long? Suggest cuts, but do not change anything yet.",
 ];
 
+// What a run may do. It starts at "edit": slow work is switched on by you, per video.
+const LEVELS: { value: RunLevel; label: string }[] = [
+  { value: "look", label: "Look only" },
+  { value: "edit", label: "Edit" },
+  { value: "spend", label: "Edit and spend" },
+];
+
+type ChatRunner<Tag extends ChatCommand["_tag"]> = Runner<
+  ChatMsg,
+  Extract<ChatCommand, { readonly _tag: Tag }>
+>;
+
 // A conversation belongs to one video and survives a page reload.
-const key = () => `sketchcast-chat-${props.name}`;
-const saved = () =>
-  JSON.parse(sessionStorage.getItem(key()) ?? '{"messages":[]}') as {
-    messages: Message[];
-    session?: string;
-  };
+const conversationKey = (name: string) => `sketchcast-chat-${name}`;
+const levelKey = (name: string) => `sketchcast-level-${name}`;
 
-const messages = ref<Message[]>(saved().messages);
-const input = ref("");
-const status = ref<Status>("ready");
-const model = ref<ChatModel>(
-  localStorage.getItem("sketchcast-model") === "sonnet" ? "sonnet" : "opus",
-);
-let session = saved().session;
-let abort: AbortController | undefined;
+const restore: ChatRunner<"Restore"> = ({ name }) => {
+  const level = localStorage.getItem(levelKey(name));
+  return Promise.resolve({
+    _tag: "Restored",
+    name,
+    conversation: JSON.parse(
+      sessionStorage.getItem(conversationKey(name)) ?? '{"messages":[]}',
+    ) as Conversation,
+    agentModel: localStorage.getItem("sketchcast-model") === "sonnet" ? "sonnet" : "opus",
+    level: level === "look" || level === "spend" ? level : "edit",
+  });
+};
 
-const persist = () =>
-  sessionStorage.setItem(key(), JSON.stringify({ messages: messages.value, session }));
-watch(model, (value) => localStorage.setItem("sketchcast-model", value));
+const runChat: ChatRunner<"Chat"> = async (
+  { name, prompt, session, agentModel, level },
+  signal,
+  send,
+) => {
+  try {
+    await api.chat(
+      name,
+      { prompt, session, model: agentModel, level },
+      (event) => send({ _tag: "Streamed", event }),
+      signal,
+    );
+    return { _tag: "Finished" };
+  } catch (error) {
+    return signal.aborted ? undefined : { _tag: "Failed", message: (error as Error).message };
+  }
+};
+
+const done = () => Promise.resolve(undefined);
+
+const { model: chat, send } = useProgram(Chat, {
+  props: () => ({ name: props.name, context: props.context }),
+  runners: {
+    Restore: restore,
+    Save: ({ name, conversation }) => {
+      sessionStorage.setItem(conversationKey(name), JSON.stringify(conversation));
+      return done();
+    },
+    RememberModel: ({ agentModel }) => {
+      localStorage.setItem("sketchcast-model", agentModel);
+      return done();
+    },
+    RememberLevel: ({ name, level }) => {
+      localStorage.setItem(levelKey(name), level);
+      return done();
+    },
+    Chat: runChat,
+    Reload: ({ name }) =>
+      api.load(name).then(
+        (state): ChatMsg => ({ _tag: "Reloaded", state }),
+        (): ChatMsg => ({ _tag: "FailedReload" }),
+      ),
+    UndoEdit: ({ name }) =>
+      api.undoEdit(name).then(
+        (state): ChatMsg => ({ _tag: "Undone", state }),
+        (): ChatMsg => ({ _tag: "FailedUndo" }),
+      ),
+    Working: ({ busy }) => {
+      emit("working", busy);
+      return done();
+    },
+    Announce: ({ state }) => {
+      emit("updated", state);
+      return done();
+    },
+    AnnounceChange: () => {
+      emit("changed");
+      return done();
+    },
+  },
+});
+send({ _tag: "Opened" });
 watch(
   () => props.name,
-  () => {
-    messages.value = saved().messages;
-    session = saved().session;
-  },
+  () => send({ _tag: "Opened" }),
 );
-
-async function send(review = false) {
-  const prompt = input.value.trim();
-  if (!prompt || status.value === "submitted" || status.value === "streaming") return;
-  input.value = "";
-  messages.value.push({
-    id: crypto.randomUUID(),
-    role: "user",
-    parts: [{ type: "text", text: prompt }],
-  });
-  // Pushed first and read back, so later changes go through Vue's reactive copy.
-  messages.value.push({ id: crypto.randomUUID(), role: "assistant", parts: [] });
-  const answer = messages.value.at(-1)!;
-  status.value = "submitted";
-  emit("working", true);
-  abort = new AbortController();
-
-  const on = (event: ChatEvent) => {
-    if (event.type === "start") {
-      session = event.session;
-    } else if (event.type === "text" || event.type === "tool") {
-      status.value = "streaming";
-      answer.parts.push({ type: event.type, text: event.text });
-    } else if (event.type === "done") {
-      answer.cost = event.cost;
-      if (event.failed)
-        answer.parts.push({ type: "note", text: "The agent stopped with an error." });
-    } else if (event.type === "error") {
-      answer.parts.push({ type: "note", text: event.text });
-    } else if (event.type === "end") {
-      emit("updated", event.state);
-      if (event.reverted) {
-        answer.parts.push({
-          type: "note",
-          text: `The change left a script that could not be read, so it was put back. ${event.reverted}`,
-        });
-      } else if (event.changed) {
-        answer.parts.push({
-          type: "note",
-          text: "The script changed. New sentences get an AI voice now; then press Render preview.",
-        });
-        emit("changed");
-      }
-    }
-  };
-
-  try {
-    // The agent is told which scene is open, so "this scene" means something.
-    await api.chat(
-      props.name,
-      {
-        prompt: props.context ? `${prompt}\n\n(${props.context})` : prompt,
-        session,
-        model: model.value,
-        review,
-      },
-      on,
-      abort.signal,
-    );
-    status.value = "ready";
-  } catch (error) {
-    const stopped = (error as Error).name === "AbortError";
-    answer.parts.push({
-      type: "note",
-      text: stopped
-        ? "Stopped. Anything the agent already changed is kept; use Undo to put it back."
-        : (error as Error).message,
-    });
-    status.value = stopped ? "ready" : "error";
-    // The server finishes on its own after a stop. Ask it where things stand.
-    if (stopped) emit("updated", await api.load(props.name));
-  } finally {
-    if (!answer.parts.length) answer.parts.push({ type: "note", text: "No answer." });
-    emit("working", false);
-    persist();
-  }
-}
-
-// A request that starts outside the panel, like the idea for a new video, is sent as if you had typed it.
 watch(
   () => props.seed?.id,
   () => {
-    if (!props.seed) return;
-    input.value = props.seed.text;
-    void send(props.seed.review);
+    if (props.seed) send({ _tag: "Seeded", seed: props.seed });
   },
 );
 
-async function undo() {
-  emit("updated", await api.undoEdit(props.name));
-  messages.value.push({
-    id: crypto.randomUUID(),
-    role: "assistant",
-    parts: [{ type: "note", text: "Put the script back to how it was before the last change." }],
-  });
-  persist();
-}
-
-function reset() {
-  abort?.abort();
-  messages.value = [];
-  session = undefined;
-  persist();
-}
+const status = computed(() => statusOf(chat.value.run));
+const spent = computed(() => totalCost(chat.value.messages));
+const lastRun = computed(() =>
+  chat.value.messages.findLast((message) => message.role === "assistant"),
+);
+const type = (text: string) => send({ _tag: "TypedInput", text });
+const pickModel = (value: string) =>
+  send({ _tag: "PickedModel", agentModel: value === "sonnet" ? "sonnet" : "opus" });
+const pickLevel = (level: RunLevel) => send({ _tag: "PickedLevel", level });
 </script>
 
 <template>
   <aside class="chat" aria-label="Ask Claude">
     <header>
-      <span class="title">Ask Claude</span>
       <USelect
-        v-model="model"
+        :model-value="chat.agentModel"
         :items="['opus', 'sonnet']"
         size="xs"
         class="w-24"
         aria-label="Model"
+        @update:model-value="pickModel"
       />
+      <USelect
+        :model-value="chat.level"
+        :items="LEVELS"
+        size="xs"
+        class="w-36"
+        aria-label="What a run may do"
+        title="Look only: reads and suggests. Edit: changes the script. Edit and spend: may also make the voice, render, and build a thumbnail or Short."
+        @update:model-value="pickLevel"
+      />
+      <span
+        v-if="spent"
+        class="meta spent"
+        title="What this chat would cost at API prices. Your subscription covers it."
+        >${{ spent.toFixed(2) }}</span
+      >
       <span class="grow" />
-      <UButton size="xs" color="neutral" variant="ghost" :disabled="!messages.length" @click="reset"
+      <UButton
+        size="xs"
+        color="neutral"
+        variant="ghost"
+        :disabled="!chat.messages.length"
+        @click="send({ _tag: 'ClickedNewChat' })"
         >New chat</UButton
       >
     </header>
 
     <div class="body">
-      <div v-if="!messages.length" class="empty">
+      <div v-if="!chat.messages.length" class="empty">
         <p class="hand">Tell me what to change.</p>
         <p class="meta">
           It runs Claude Code on this machine, on your own subscription, and edits the script of "{{
@@ -195,7 +188,7 @@ function reset() {
           v-for="suggestion in SUGGESTIONS"
           :key="suggestion"
           class="suggestion"
-          @click="input = suggestion"
+          @click="type(suggestion)"
         >
           {{ suggestion }}
         </button>
@@ -203,7 +196,7 @@ function reset() {
 
       <UChatMessages v-else :status="status" should-auto-scroll compact :auto-scroll="false">
         <UChatMessage
-          v-for="message in messages"
+          v-for="message in chat.messages"
           :id="message.id"
           :key="message.id"
           :role="message.role"
@@ -237,17 +230,18 @@ function reset() {
         variant="outline"
         icon="i-lucide-undo-2"
         :disabled="(status !== 'ready' && status !== 'error') || busy"
-        @click="undo"
-        >Undo last change</UButton
+        @click="send({ _tag: 'ClickedUndo' })"
+        >{{ lastRun?.changed ? "Undo this run" : "Undo last change" }}</UButton
       >
       <UChatPrompt
-        v-model="input"
+        :model-value="chat.input"
         variant="subtle"
         placeholder="Change the video…"
         :disabled="busy"
-        @submit="send()"
+        @update:model-value="type"
+        @submit="send({ _tag: 'Submitted' })"
       >
-        <UChatPromptSubmit :status="status" @stop="abort?.abort()" />
+        <UChatPromptSubmit :status="status" @stop="send({ _tag: 'ClickedStop' })" />
       </UChatPrompt>
     </footer>
   </aside>

@@ -17,6 +17,8 @@ import {
   Peaks,
   Program,
   ProgramFormat,
+  RunLevel,
+  ViewCommand,
   VideoState,
   VoiceSource,
 } from "./state.ts";
@@ -135,10 +137,18 @@ export const Chat = Rpc.make("chat", {
     prompt: Schema.String,
     session: Schema.optionalKey(Schema.String),
     model: ChatModel,
-    // A review cannot edit files.
-    review: Schema.optionalKey(Schema.Boolean),
+    level: RunLevel,
   },
   success: ChatEvent,
+  error: VideoError,
+  stream: true,
+});
+
+// Everything the agent asks the editor that has this video open to show, for as long as the
+// stream is held.
+export const WatchView = Rpc.make("watchView", {
+  payload: Named,
+  success: ViewCommand,
   error: VideoError,
   stream: true,
 });
@@ -162,4 +172,5 @@ export const EditorRpcGroup = RpcGroup.make(
   MakeShort,
   RenderVideo,
   Chat,
+  WatchView,
 );

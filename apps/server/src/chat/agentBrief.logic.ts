@@ -1,12 +1,31 @@
-import type { ChatModel } from "@sketchcast/contracts/state";
+import type { ChatModel, RunLevel } from "@sketchcast/contracts/state";
 
-// What the agent may do without asking: read and edit files, check the script, take screenshots,
-// and look things up, because a video has to rest on real sources.
-const TOOLS =
-  "Read,Edit,Write,Glob,Grep,Skill,WebSearch,WebFetch,Bash(pnpm video:*),Bash(agent-browser:*),Bash(gh:*)";
+import { EDIT_TOOLS, LOOK_TOOLS, MCP_SERVER, SPEND_TOOLS } from "../mcp/editorTools.logic.ts";
 
-// A review only looks. It cannot edit a file, whatever it is asked: the owner decides what gets fixed.
-const REVIEW_TOOLS = "Read,Glob,Grep,Skill,Bash(pnpm video:*)";
+// What the agent may do without asking, by the level the owner chose for this run. A tool that is
+// not on the list is refused by the CLI, and the agent says so.
+const LOOK = ["Read", "Glob", "Grep", "Skill", "Bash(pnpm video:*)", ...LOOK_TOOLS];
+// Editing needs real sources too: the web, screenshots, and GitHub.
+const EDIT = [
+  ...LOOK,
+  "Edit",
+  "Write",
+  "WebSearch",
+  "WebFetch",
+  "Bash(agent-browser:*)",
+  "Bash(gh:*)",
+  ...EDIT_TOOLS,
+];
+const SPEND = [...EDIT, ...SPEND_TOOLS];
+
+const allowedFor = (level: RunLevel) => (level === "look" ? LOOK : level === "edit" ? EDIT : SPEND);
+
+const levelBrief = (level: RunLevel) =>
+  level === "look"
+    ? "This run may only look. You cannot change any file: list what you would change and let the owner decide."
+    : level === "edit"
+      ? 'This run may change the script, but not start slow work: generate_voice, render_video, make_thumbnail and make_short are switched off. If the request needs one of them, do the rest and tell the owner to switch the run to "Edit and spend".'
+      : "This run may also start slow work with generate_voice, render_video, make_thumbnail and make_short. Use them when the request calls for it, not by default.";
 
 const briefFor = (
   name: string,
@@ -14,24 +33,32 @@ const briefFor = (
 
 - Change the video by editing videos/${name}/script.json. Screenshots go in videos/${name}/shots/.
 - After every edit run \`pnpm video ${name} check\` and fix what it reports before you answer.
-- You may run \`pnpm video ${name} stills\` to look at the picture. Do not run \`voice\`, \`build\`, \`snapshot\` or \`render\`: the editor makes the voice and plays the video live.
+- You may run \`pnpm video ${name} stills\` to look at the picture. Do not run \`voice\`, \`build\`, \`snapshot\` or \`render\` on the command line: the editor plays the video live, and slow work goes through the sketchcast tools.
+- The sketchcast tools act on the editor the owner has open. get_video tells you what the check and the critic say. After you change a scene, call show_scene so he sees it.
+- Every request ends with a line in brackets that says what this run may do. It changes from run to run, and the latest one counts.
 - When he asks you to review or polish how the video looks, use the review-video skill.
 - Do not touch apps/, packages/ or other videos unless the owner asks for exactly that.
 - When the owner brings a new idea or topic for this video, use the new-video skill (.claude/skills/new-video/SKILL.md): propose three storylines first and wait for his pick before you write anything.
 - If a request is unclear or would break a rule in CLAUDE.md, say so and suggest the closest thing that works.
-- Answer in two or three short plain sentences: what you changed, and what he should look at. No tables, no headings.`;
+- Answer in two or three short plain sentences: what you changed, and what he should look at. No tables, no headings, no Markdown: the panel shows your text as it is.`;
 
 export interface ChatRequest {
   readonly name: string;
   readonly prompt: string;
   readonly session?: string;
   readonly model: ChatModel;
-  readonly review?: boolean;
+  readonly level: RunLevel;
 }
 
-export const claudeArgs = (request: ChatRequest): ReadonlyArray<string> => [
+// The agent reaches the editor's tools over MCP, on the server it was started by.
+const mcpConfig = (url: string) =>
+  JSON.stringify({ mcpServers: { [MCP_SERVER]: { type: "http", url } } });
+
+export const claudeArgs = (request: ChatRequest, mcpUrl: string): ReadonlyArray<string> => [
   "-p",
-  request.prompt,
+  // The level travels with the request, not the system prompt: a resumed conversation keeps
+  // the system prompt it started with.
+  `${request.prompt}\n\n(${levelBrief(request.level)})`,
   "--output-format",
   "stream-json",
   "--verbose",
@@ -39,11 +66,15 @@ export const claudeArgs = (request: ChatRequest): ReadonlyArray<string> => [
   "--setting-sources",
   "project",
   "--strict-mcp-config",
+  "--mcp-config",
+  mcpConfig(mcpUrl),
   "--model",
   request.model,
-  ...(request.review
-    ? ["--allowedTools", REVIEW_TOOLS, "--disallowedTools", "Edit,Write,NotebookEdit"]
-    : ["--permission-mode", "acceptEdits", "--allowedTools", TOOLS]),
+  ...(request.level === "look"
+    ? ["--disallowedTools", "Edit,Write,NotebookEdit"]
+    : ["--permission-mode", "acceptEdits"]),
+  "--allowedTools",
+  allowedFor(request.level).join(","),
   "--append-system-prompt",
   briefFor(request.name),
   ...(request.session ? ["--resume", request.session] : []),

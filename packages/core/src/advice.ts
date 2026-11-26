@@ -18,7 +18,16 @@ export function advise(video: Video): string[] {
 
   // About two thirds of a LearnVue video is real material. Below a third, a video looks generated.
   const real = scenes.filter((scene) => scene.type === "shot" || scene.type === "clip").length;
-  if (scenes.length >= 6 && real / scenes.length < 1 / 3) {
+  // An article has nothing to run: its proof is the passage on screen. But a recap explains the
+  // article with pictures of its own; a row of quoted paragraphs is a slideshow of small text.
+  const recap = video.source !== undefined;
+  const quotes = scenes.filter((scene) => scene.type === "shot").length;
+  if (recap && scenes.length >= 6 && quotes / scenes.length > 1 / 3) {
+    advice.push(
+      `${quotes} of ${scenes.length} scenes are screenshots of the article. Keep the headline and one or two passages, and turn the rest into pictures that explain: a chart for numbers, a sketch for how things connect, code or a terminal for what happened.`,
+    );
+  }
+  if (!recap && scenes.length >= 6 && real / scenes.length < 1 / 3) {
     advice.push(
       `Only ${real} of ${scenes.length} scenes show something real. Add screenshots of the sources or a recording of the thing working, until it is at least a third.`,
     );
@@ -29,7 +38,7 @@ export function advise(video: Video): string[] {
       "The video opens on a card. Open on a real line of code or a real page, and name the topic in the second part.",
     );
   }
-  if (scenes.length >= 8 && !scenes.some((scene) => scene.type === "clip")) {
+  if (!recap && scenes.length >= 8 && !scenes.some((scene) => scene.type === "clip")) {
     advice.push(
       "Nothing is shown running. Record the demo with `agent-browser record` and add it as a clip scene: it is the strongest proof.",
     );
@@ -46,6 +55,16 @@ export function advise(video: Video): string[] {
         );
     }
   });
+  scenes.forEach((scene, i) => {
+    if (scene.type !== "sketch") return;
+    const nodes = scene.rows.flatMap((row) => ("nodes" in row ? row.nodes : row)).length;
+    // The diagram is scaled to fit the picture, so every extra row makes all of it smaller.
+    if (scene.rows.length > 2 || nodes > 5) {
+      advice.push(
+        `Scene ${i + 1}: a diagram of ${scene.rows.length} rows and ${nodes} nodes is drawn small. Split it into two scenes of at most two rows and five nodes that reuse the same names.`,
+      );
+    }
+  });
   for (let i = 0; i + 2 < scenes.length; i++) {
     const kind = scenes[i]!.type;
     if (
@@ -60,7 +79,11 @@ export function advise(video: Video): string[] {
     }
   }
   const seconds = sentences.reduce((sum, say) => sum + words(say) / 2.7 + 1, 0);
-  if (seconds > 190) {
+  if (recap && seconds > 130) {
+    advice.push(
+      `This runs about ${Math.round(seconds)} seconds. A recap of an article is at most two minutes: keep every step of the explanation and cut the side points.`,
+    );
+  } else if (seconds > 190) {
     advice.push(
       `This runs about ${Math.round((seconds / 60) * 10) / 10} minutes. One idea fits in one to three; a second idea is a second video.`,
     );

@@ -5,9 +5,8 @@ import {
   type VideoNotFound,
 } from "@sketchcast/contracts/errors";
 import type { Peaks, TakeResult } from "@sketchcast/contracts/state";
-import { cutTake } from "@sketchcast/core/record";
 import { linesOf, type Line } from "@sketchcast/core/speech";
-import { chooseVoice, generateVoice, voiceClips, voiceOf } from "@sketchcast/core/voice";
+import { chooseVoice, voiceOf } from "@sketchcast/core/voice";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -17,6 +16,7 @@ import * as Path from "effect/Path";
 
 import * as MediaProbe from "../media/MediaProbe.ts";
 import { runPipeline } from "../pipeline.ts";
+import * as PipelineJobs from "../pipeline/PipelineJobs.ts";
 import * as VideoLibrary from "../video/VideoLibrary.ts";
 import { takeExtension } from "./voiceBooth.logic.ts";
 
@@ -56,6 +56,7 @@ const make = Effect.gen(function* () {
   const path = yield* Path.Path;
   const library = yield* VideoLibrary.VideoLibrary;
   const probe = yield* MediaProbe.MediaProbe;
+  const jobs = yield* PipelineJobs.PipelineJobs;
 
   const open = Effect.fnUntraced(function* (name: string) {
     const dir = yield* library.dirOf(name);
@@ -75,8 +76,8 @@ const make = Effect.gen(function* () {
   const undoFolder = (dir: string, part: number) => path.join(dir, "takes", `.undo-${part + 1}`);
 
   const generate = Effect.fn("VoiceBooth.generate")(function* (name: string) {
-    const { dir, video, lines } = yield* open(name);
-    yield* runPipeline("voice", () => voiceClips(video, dir, lines));
+    yield* library.dirOf(name);
+    yield* jobs.voice(name);
   });
 
   const peaks = Effect.fn("VoiceBooth.peaks")(function* (name: string) {
@@ -101,11 +102,9 @@ const make = Effect.gen(function* () {
     source: "ai" | "recorded",
   ) {
     const { dir, line } = yield* lineAt(name, index);
-    yield* runPipeline("voice", () => {
-      // A sentence recorded before its draft existed gets the draft made now.
-      if (source === "ai" && voiceOf(dir, line).ai === undefined) generateVoice(dir, [line]);
-      chooseVoice(dir, line, source);
-    });
+    // A sentence recorded before its draft existed gets the draft made now.
+    if (source === "ai" && voiceOf(dir, line).ai === undefined) yield* jobs.voiceLine(name, index);
+    yield* runPipeline("voice", () => chooseVoice(dir, line, source));
   });
 
   const removeRecording = Effect.fn("VoiceBooth.removeRecording")(function* (
@@ -125,11 +124,8 @@ const make = Effect.gen(function* () {
     const { dir, lines } = yield* open(input.name);
     const partLines = lines.filter((line) => line.part === input.part);
     const now = yield* Clock.currentTimeMillis;
-    const take = path.join(
-      dir,
-      "takes",
-      `part-${input.part + 1}-${now}.${takeExtension(input.contentType)}`,
-    );
+    const takeName = `part-${input.part + 1}-${now}.${takeExtension(input.contentType)}`;
+    const take = path.join(dir, "takes", takeName);
     const undo = undoFolder(dir, input.part);
     yield* Effect.gen(function* () {
       yield* fs.makeDirectory(path.join(dir, "takes"), { recursive: true });
@@ -146,7 +142,7 @@ const make = Effect.gen(function* () {
         }),
       );
     }).pipe(Effect.orDie);
-    return yield* runPipeline("take", () => cutTake(dir, take, partLines));
+    return yield* jobs.take({ name: input.name, part: input.part, take: takeName });
   });
 
   const undoTake = Effect.fn("VoiceBooth.undoTake")(function* (name: string, part: number) {

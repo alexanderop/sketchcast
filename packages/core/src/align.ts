@@ -110,3 +110,11 @@ export function alignSentences(sentences: string[], heard: HeardWord[]): (Cut | 
     };
   });
 }
+
+/** What the transcript of a recording becomes as a caption. */
+export const captionOf = (words: ReadonlyArray<string>) =>
+  words
+    .map((word) => word.trim())
+    .join(" ")
+    .replace(/\s+([.,!?])/g, "$1")
+    .trim();

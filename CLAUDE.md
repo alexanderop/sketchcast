@@ -40,6 +40,7 @@ Pick the order of parts by the kind of video. These are the kinds LearnVue makes
 | **The mistake** ("One mistake I always make") | The broken result · the code that causes it · why it breaks · the fix · how to spot it next time | `clip` of the bug, `code` with a red verdict, `blocks` with a morph to the fix |
 | **Library pick** ("My new favorite UI library") | What it gives you (show it) · install · the smallest useful example · what it costs · when I would not use it | `shot` of the docs, `terminal`, `code`, `clip` |
 | **News and opinion** ("Why Vercel acquired NuxtLabs") | What happened · the source · what changes for you · what does not · my take | mostly `shot` scenes with `focus`, one `sketch`, `statement` for the take |
+| **Article recap** ("What Anthropic learned migrating an API to Rust") | The situation · the problem · what they did, in plain words · one example followed start to finish · the result and what I take from it | pictures you build that explain it: a `chart` for its numbers, a `sketch` for how things connect, `blocks` with code or a terminal for what happened. At most a quarter are `shot` scenes of the article (the headline and one or two passages), and a `statement` carries my take |
 | **Short** (vertical, under a minute) | One hook sentence · the one thing · the result | one part of 3 to 5 scenes; `pnpm video <name> short` lays it out for 9:16 |
 | **Filmed Short** ("change my mind", a question to the viewer) | The owner on camera · optionally the code or page he talks about | `clip` with `sound: true` for the footage, then `code` or `shot` |
 
@@ -70,6 +71,7 @@ A `blocks` scene holds 1 to 4 blocks and 1 to 5 steps. Each step is one sentence
 - `morph` changes code into new code: lines that stay slide to their new place, new lines fade in. Use it whenever code grows or is refactored, instead of two `code` scenes.
 - `highlight` keeps lines of code or of a file tree bright.
 - `reveal` shows the next row of a list, a terminal or a chart. A terminal line that starts with `$ ` is typed out.
+- An `image` block with `"frame": false` shows a picture whole and without a border: use it for an illustration from `make_image`.
 - `layout: "split"` puts blocks in two columns; set `side: "right"` on the blocks of the second one. Code lines are limited to 28 characters there.
 
 Reach for a ready-made type first. Use `blocks` for before and after, code that changes, commands, files, and numbers.
@@ -149,17 +151,30 @@ Music is one file under the whole video: `"music": { "file": "music/bed.mp3", "v
 | `packages/core/src/align.ts`, `packages/core/src/record.ts` | Cutting a recorded take into sentences |
 | `packages/core/src/pipeline.ts` | The steps from script to video, shared by the command line and the editor |
 | `apps/web/` | The editor in the browser: outline, program monitor, inspector forms (`SceneForm.vue`, `BlocksForm.vue`), timeline, teleprompter, chat (Vue, with Nuxt UI for the chat). It reaches the server only through `packages/core/src/rpc/` |
+| `apps/web/src/program/` | The runtime for **programs**: state with side effects written as Model, Message, `update` and Commands. `README.md` there is the full guide; `Audition.program.ts` is the real example |
 | `apps/server/` | The editor's server, written in Effect: one service per domain folder (`video/`, `history/`, `voice/`, `render/`, `chat/`, `media/`), the `Editor` service that every transport calls, thin RPC handlers in `rpc.ts`, and HTTP routes for media and uploads in `http.ts` |
 | `packages/contracts/` | What the server and the browser agree on: the script schema (`video.ts`), the editor's state (`state.ts`), the errors and the RPC methods (`rpc.ts`). Schemas only |
 | `apps/server/src/history/ScriptHistory.ts` | One undo and redo history for every change to a script |
 | `packages/core/src/program.ts` | Builds the whole video as a page the browser plays live: the program monitor |
+| `apps/server/src/mcp/` | The editor's tools for the agent: one tool per `Editor` method it may use |
+| `apps/web/src/aiRequests.ts` | The fixed requests the app sends to the agent: the scene buttons, the draft, the first version |
 | `oxlint-plugin-sketchcast/` | The lint rules of this repo, each with its tests |
 | `scripts/scenarios/` | Tests that drive the real app in a browser, one per file |
 | `voice/` | The voice script and the voice sample (not in git) |
 
 ## When you are called from the editor's chat
 
-The **Review** button starts you without `Edit` and `Write`. You look and list what you would fix; the owner picks, and his next message runs with the normal tools.
+Every run has a level the owner picks in the chat panel, and each request ends with a line in brackets that says which one it is:
+
+| Level | You may |
+| --- | --- |
+| Look only | Read and suggest. The **Review** button uses it: list what you would fix and let him pick |
+| Edit | Also change the script and capture screenshots |
+| Edit and spend | Also start slow work: the AI voice, a render, a thumbnail, a Short |
+
+You reach the editor through the `sketchcast` tools (`apps/server/src/mcp/EditorTools.ts`): `get_video` for what the check and the critic say, `show_scene` and `play_from` to point the owner's editor at something, `undo_edit` and `redo_edit`, `report_stage` while making a new video, `make_image` for an illustration in the video's own look (drawn by Codex, about a minute, saved in the video's `images/` folder), and the slow ones (`generate_voice`, `render_video`, `make_thumbnail`, `make_short`). When a tool is switched off for the run, do the rest and say which level the request needs.
+
+**Draft the video** in the New video dialog asks for the draft mode of the `new-video` skill: the whole script at once, with `SOURCE NEEDED` cards where real material goes. **Make the first version** then replaces those cards and makes the voice. The buttons next to a scene (Rewrite, Shorten, Find a source, Fix problems) send one fixed request about that scene; change only that scene.
 
 The owner may be talking to you from the chat panel in the editor (`apps/server/src/chat/` starts you with `claude -p`). Then the system prompt names the open video. Edit only that video's `script.json`, `shots/` and `clips/`, run `pnpm video <name> check`, and do not run `voice`, `build`, `snapshot` or `render`: the editor does that. Answer in two or three plain sentences, because the panel is narrow.
 
@@ -169,6 +184,13 @@ The owner may be talking to you from the chat panel in the editor (`apps/server/
 - The code is in four places and they depend in one direction: `apps/web` and `apps/server` use `packages/core` (the video pipeline) and `packages/contracts` (schemas), never each other. The lint config in `vite.config.ts` enforces it and names the way in.
 - On the server a capability is a method on a service in its domain folder, and the `Editor` service is what transports call. An RPC handler or an HTTP route unpacks the request, calls one `Editor` method and maps its errors. New server code is Effect: no `node:` imports, `Effect.fn("Service.method")` for methods, typed errors from `packages/contracts/src/errors.ts`.
 - In the editor, logic a component calls lives in `<Component>.logic.ts` with a unit test beside it. A `*.browser.test.ts` is only for what needs a real browser (layout, pointer, focus) and renders with `await using screen = await render(...)` from `apps/web/test/render.ts`. Tests never sleep, poll or read the clock; lint rejects those.
+- In the editor, state with side effects is a **program**, not refs and functions. Read `apps/web/src/program/README.md` before you add or change one. In short:
+  - Use it when state changes from more than one place, when there is a timer, a request, audio or a stream, or when two runs can overlap. A form that edits the draft in place and plain selection state stay refs.
+  - The slice lives in `<Name>.program.ts`: a Model (every state, as one tagged union), Messages (what happened: `ClickedListen`, `EndedClip`), and a pure `update(model, message, props)` that returns `[nextModel, ...commands]`.
+  - `update` never runs a side effect. It returns a Command, which is plain data. A runner in the component carries it out and answers with a Message. A failure is a Message too.
+  - `latestOnly` on the program makes a new run stop the old one. Do not write a counter or a flag to guard against a late answer.
+  - The component calls `useProgram(program, { props, runners })`; its template only reads `model` and calls `send`.
+  - Test it with `story(program, props)` from `apps/web/test/story.ts`: send Messages, end each Command yourself, check the Model. No browser and no clock.
 - A wire change (a new field of the script, a new editor action) starts in `packages/contracts`.
 - A new block needs: a variant in `Block` in `packages/contracts/src/video.ts`, a branch in `packages/core/src/scenes/blocks.ts`, a limit and a rule, an entry in `packages/core/src/catalog.ts` (the test then covers it), a branch in `apps/web/src/BlocksForm.vue`, and a scene in `videos/showcase/script.json`.
 - A new scene type needs: a schema in `packages/contracts/src/video.ts` (its field order is the order keys are written to `script.json`), limits in `packages/core/src/limits.ts` and `packages/core/src/rules.ts` with a test, a file in `packages/core/src/scenes/`, a case in `packages/core/src/build.ts`, a row in the table above, and for the editor an entry in `apps/web/src/scenes.ts`, a branch in `SceneForm.vue` and one in `SceneCard.vue`.
