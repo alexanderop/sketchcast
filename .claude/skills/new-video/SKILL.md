@@ -5,19 +5,42 @@ description: Turn an idea on any topic into a new sketchcast video the way Learn
 
 # New video
 
-You turn an idea into a short explainer in the LearnVue format: a flat dark screen, real pages and real code, one thing per card, a new card every few seconds.
+You turn an idea into a short video on a flat dark screen: real pages and real code, one thing per card, a new card every few seconds. A video is made in one of two styles, and the owner says which.
 
-`CLAUDE.md` in this repo defines the script format and its limits. This skill is the part before that: deciding what the video says, what it shows and how it sounds. Read all three references before you propose anything. The proposals and the script have to follow them.
+`CLAUDE.md` in this repo defines the script format and its limits. This skill is the part before that: deciding what the video says, what it shows and how it sounds. Read the references of the chosen style before you propose anything. The proposals and the script have to follow them.
 
 | Reference | What it gives you |
 | --- | --- |
 | [references/learnvue.md](references/learnvue.md) | The picture: a shot-by-shot analysis, what the screen is made of, the look |
 | [references/top-videos.md](references/top-videos.md) | The structure: their 15 most viewed videos, the title formulas, a timed skeleton per kind |
 | [references/voice.md](references/voice.md) | The voice: the seven hooks, how sentences connect, how opinion and downsides are said, the ending |
+| [references/creators.md](references/creators.md) | Before the first sentence: how Fireship, Matt Pocock and Aaron Francis make a video, in their own words and measured, and the eleven steps that follow from it |
+| [references/tutorial.md](references/tutorial.md) | The tutorial style: when to pick it, the order of its parts, the rules of a step, its voice |
 
 The topic does not have to be Vue. The format is the same for a database, a CLI, a CSS property or a workflow.
 
-If the owner only wants an existing script to sound better, skip to [Rewrite the voice only](#rewrite-the-voice-only). If the idea is a link to an article he wants to share, go to [From an article](#from-an-article).
+If the owner only wants an existing script to sound better, skip to [Rewrite the voice only](#rewrite-the-voice-only). If the idea is a link to an article he wants to share, go to [From an article](#from-an-article). If he wants to shape the video with you before it is written, go to [Brainstorm mode](#brainstorm-mode).
+
+## 0. Know the style
+
+Every video is made in one of two styles. They differ in length, in what the screen is made of and in the order of the parts, so the style comes before anything else.
+
+| Style | In one line | Read |
+| --- | --- | --- |
+| **Explainer** (LearnVue) | Fast, on real pages and demos, one to three minutes. The viewer knows about the thing afterwards | `learnvue.md`, `top-videos.md`, `voice.md` |
+| **Tutorial** (Matt Pocock) | One small example built step by step, three to five minutes. The viewer can write it afterwards | `tutorial.md`, then `voice.md` |
+
+- The owner names the style in his request ("as a tutorial", "step by step", "Matt Pocock style", "LearnVue style", "explainer"). In the editor, the New video dialog asks for it and the request says "in the tutorial style" or "in the explainer style".
+- If he did not name one, ask him which of the two he wants, in one line with what each gives him, and stop. Do not guess: the two styles are different videos.
+- A link to an article is an article recap, whatever the style: go to [From an article](#from-an-article).
+- A tutorial sets `"style": "tutorial"` at the top of the script. An explainer sets nothing.
+
+The steps below are written for the explainer. For a tutorial, do the same steps with these differences:
+
+- **Step 2, sources:** also find or write the small example. It has to be the smallest one that needs the pattern, and it has to run. Put it in the repo as a test, so the code on screen is proven.
+- **Step 3, storylines:** the three proposals differ in the example and in how the steps are cut, not in the kind of video. For each, give the example in one line and the list of steps.
+- **Step 5, script:** follow "The order of a tutorial" and "The rules of a step" in `tutorial.md` in place of the kind table in `CLAUDE.md` and the bullets about real material. The limits of the format still hold.
+- **Step 6, check:** the critic judges a tutorial by its own measure once `"style": "tutorial"` is set.
 
 ## 1. Pin the idea down
 
@@ -82,6 +105,15 @@ Keep a recording under 15 seconds and add it as a `clip` scene. If a number is p
 
 ## 5. Write the script
 
+A first draft that is written sentence by sentence comes out as a list of facts. The people who are good at this do not write sentences first: they build the example, know it cold, and then talk about what is on the screen (`creators.md`). So, before any `say`:
+
+1. **Make the example.** The code runs, or the page and the demo exist. If you cannot make it, say so and stop.
+2. **Give it a reason**: one sentence on why someone would have this code.
+3. **Write one line per part and join them with "but" or "therefore".** Where only "and then" fits, a part is missing or in the wrong place. Put this list in your answer to the owner, above the script.
+
+Then write, and for every scene decide the picture first and the sentence second: the sentence points at something on the screen. After the last scene, do the cut in step 11 of `creators.md`: read only the `say` lines as a viewer and delete what does not answer the question before it.
+
+
 Run `pnpm video schema` first. It lists every scene type, block and move with an example you can paste. Then write `videos/<name>/script.json` in the format from `CLAUDE.md`. On top of its rules:
 
 - **Open on something real.** The first scene is a line of real code or a real page. No title card, no "in this video".
@@ -129,18 +161,81 @@ Do not say the video is good. You have not heard it.
 
 ## Draft mode
 
-The editor's **Draft the video** button asks for this. The owner pasted an idea and wants to see a whole video quickly, before any time goes into research. You are fast and rough here, on purpose.
+The editor's **Draft right away** button asks for this. The owner pasted an idea and wants to see a whole video quickly, before any time goes into research. You are fast and rough here, on purpose.
 
 1. Call `report_stage` with stage `draft`.
-2. Do step 1 in your head. If the idea is unclear, pick the most likely reading and say which one you picked at the end. Do not stop to ask.
-3. Read the three references. Think of three storylines as in step 3, but do not present them: take the one you would recommend.
+2. Do step 1 in your head. If the idea is unclear, pick the most likely reading and say which one you picked at the end. Do not stop to ask. The request names the style; if it does not, make an explainer and say so at the end.
+3. Read the references of that style. Think of three storylines as in step 3, but do not present them: take the one you would recommend.
 4. Skip steps 2 and 4. No web search, no screenshots, no recordings. That is the next stage, and the owner starts it.
-5. Write the full script as in step 5, in the kind and order from `CLAUDE.md`, with the voice from `voice.md`. Code you know to be right goes in as `code` and `blocks` scenes.
+5. Write the full script as in step 5, including its three steps before the first sentence and the cut after the last, in the kind and order from `CLAUDE.md`, with the voice from `voice.md`. Code you know to be right goes in as `code` and `blocks` scenes.
 6. Where the finished video would show a real page or a running demo, put a `statement` scene in its place whose `kicker` is `SOURCE NEEDED` and whose text names the source in a few words, like "Vue 3.5 release notes." Its `say` is the sentence the real scene will carry. Never invent a quote, a number or an API to fill the gap: if you are not sure a fact is true, it becomes a `SOURCE NEEDED` card.
 7. Run the check until it passes. The critic will say that too few scenes are real; in a draft that is expected.
 8. Answer in three lines: the title, the storyline you took and why, and how many `SOURCE NEEDED` cards the first version has to replace.
 
 When the owner then asks for **the first version**, continue from step 4: call `report_stage` with `sources`, replace every `SOURCE NEEDED` card with the real thing (or cut it, and say so, when no source exists), run the check, call `report_stage` with `voice` and then `generate_voice`, and finish with `report_stage` `done`.
+
+## Brainstorm mode
+
+The editor's **Brainstorm first** button asks for this, and so does the owner when he says "let's brainstorm", "grill me" or "ask me questions first". He has an idea and wants to shape the video with you before anything is written: the hook, the story, what is shown. You are an interviewer here. You change no file in this mode.
+
+It works like a good editor grilling an author: one question at a time, each with your recommended answer, until the two of you would describe the same video. It is not a form to fill in.
+
+**Turn 1: the rough story.** Answer with exactly this, and nothing before it:
+
+1. **The idea in one sentence**: what is new, and why a developer should care. If you had to guess at what he means, say what you assumed.
+2. **The rough story**: the parts in order, one line each, for the style he picked (the kind table in `CLAUDE.md` for an explainer, "The order of a tutorial" in `tutorial.md` for a tutorial). Next to each part, in brackets, what the screen shows: a real page, a recording, code, a diagram, an illustration.
+3. **The opening line**, written out, and which of the seven hooks in `voice.md` it is.
+4. **The first question** (see below).
+
+Keep turn 1 under 150 words before the question. It is a sketch to react to, not a proposal to defend.
+
+**Every turn after that: one question.**
+
+- Ask ONE question per turn. Never a list of questions.
+- Give two to four answers as a numbered list, each one line, and put the one you recommend first with "(recommended)" and half a sentence of why. He answers with a number, with several ("1 and 3"), or in his own words.
+- The numbered list is the last thing in your message, so the editor can show the answers as buttons.
+- Before you ask, check whether you can answer it yourself: read the article, the docs, the repo, the other videos in `videos/`. A question you could have looked up is a wasted turn. Say what you found instead.
+- After his answer, say in one line what it changes in the story, then ask the next question.
+- When an answer opens a new decision (he picks a demo that does not exist yet), follow that branch before you go on.
+- Stop asking when the answers would no longer change the video. That is usually four to seven questions. Do not pad.
+
+**What to ask about, most important first.** Skip what is already clear from his idea.
+
+| Decision | The question behind it |
+| --- | --- |
+| **The viewer** | Who is this for, and what do they already know? It sets which words need explaining |
+| **The promise** | What can the viewer do or decide afterwards? One sentence |
+| **The hook** | Which first sentence? Offer two or three written out, each a different one of the seven hooks |
+| **The example** | Which one concrete case carries the video? Offer real candidates you found |
+| **What is shown** | For each part: which real page, which recording, which diagram. Name the URL or the demo. Say what does not exist yet and would have to be built or recorded |
+| **Illustrations** | Is there a moment no page or diagram can show, where a drawn picture would explain it? At most one or two (`make_image`) |
+| **The catch** | What is the downside, said plainly? And what softens it? |
+| **The take** | What is his opinion, in the first person? You cannot invent this one: ask |
+| **The ending** | Which question goes back to the viewer? |
+| **Length and cuts** | If it runs long: which part goes? |
+| **The thumbnail** | Which five words promise the result? |
+
+For a tutorial, ask about the example and the list of steps before anything else: they are the video.
+
+**The last turn: the brief.** When nothing is open, write the brief and stop:
+
+- the title and the style
+- the opening line
+- the parts in order, one line each, with what each one shows
+- the catch, the take and the question at the end
+- what has to be captured, recorded or drawn, as a list
+- what is still unknown
+
+End with one line: "Say go, or press Draft the video, and I'll write it." Do not write the script in this mode.
+
+## Draft from the brief
+
+The editor's **Draft the video** button sends this after a brainstorm, and so does "go" from the owner. Now you write.
+
+1. Call `report_stage` with stage `draft`.
+2. Save the brief as `videos/<name>/brief.md`, as you gave it in the last turn, with every decision he made. It is the record of why the video is the way it is.
+3. Write the script from the brief, as in [Draft mode](#draft-mode) from its step 5 on. The brief has already decided the storyline, the hook and what is shown: do not decide them again, and do not quietly change them. Where the brief names a real page or a demo, the scene is a `SOURCE NEEDED` card that names it.
+4. Answer in three lines: the title, what you could not do the way the brief says and why, and how many `SOURCE NEEDED` cards the first version has to replace.
 
 ## From an article
 

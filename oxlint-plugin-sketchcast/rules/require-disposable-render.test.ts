@@ -21,6 +21,27 @@ describe("sketchcast/require-disposable-render", () => {
       "});",
     ].join("\n"),
   );
+  browserTest.valid(
+    "allows the helper imported with its extension",
+    [
+      'import { render } from "../test/render.ts";',
+      'it("renders", async () => {',
+      "  await using screen = await render(Steps, { props: { steps: [], busy: false } });",
+      "});",
+    ].join("\n"),
+  );
+  browserTest.invalid(
+    "rejects mounting through BrowserHost in a browser test",
+    'import { BrowserHost } from "@effect/ui/html";',
+  );
+  unitTest.valid(
+    "leaves BrowserHost alone outside browser tests",
+    'import { BrowserHost } from "@effect/ui/html";',
+  );
+  browserTest.valid(
+    "allows other Effect UI html imports in a browser test",
+    'import { Html, type BrowserHost } from "@effect/ui/html";',
+  );
   browserTest.invalid(
     "rejects a screen that is not disposed",
     ['import { render } from "../test/render";', "const screen = await render(Widget);"].join("\n"),
@@ -30,23 +51,11 @@ describe("sketchcast/require-disposable-render", () => {
     ['import { render } from "../test/render.ts";', "await render(Widget);"].join("\n"),
   );
   browserTest.invalid(
-    "rejects mounting through vitest-browser-vue",
-    'import { render } from "vitest-browser-vue";',
-  );
-  browserTest.invalid(
-    "rejects mounting through @vue/test-utils",
-    'import { mount } from "@vue/test-utils";',
-  );
-  browserTest.invalid(
     "rejects lifecycle hooks in a browser test",
     ['import { beforeEach } from "vite-plus/test";', "beforeEach(() => {});"].join("\n"),
   );
   unitTest.valid(
     "leaves lifecycle hooks in unit tests alone",
     ['import { beforeEach } from "vite-plus/test";', "beforeEach(() => {});"].join("\n"),
-  );
-  browserTest.valid(
-    "allows a type import from the renderer",
-    'import type { RenderResult } from "vitest-browser-vue";',
   );
 });

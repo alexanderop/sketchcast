@@ -1,5 +1,110 @@
-@import "tailwindcss";
-@import "@nuxt/ui";
+/* The resets the editor is built on: no default margins, padding or borders, headings and
+   controls in the surrounding type, lists without markers. In a layer, so every component's own
+   rules win over them. */
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    border: 0 solid;
+  }
+  html {
+    line-height: 1.5;
+    -webkit-text-size-adjust: 100%;
+    tab-size: 4;
+    -webkit-tap-highlight-color: transparent;
+  }
+  hr {
+    height: 0;
+    color: inherit;
+    border-top-width: 1px;
+  }
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-size: inherit;
+    font-weight: inherit;
+  }
+  a {
+    color: inherit;
+    text-decoration: inherit;
+  }
+  b,
+  strong {
+    font-weight: bolder;
+  }
+  code,
+  kbd,
+  samp,
+  pre {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 1em;
+  }
+  small {
+    font-size: 80%;
+  }
+  summary {
+    display: list-item;
+  }
+  ol,
+  ul,
+  menu {
+    list-style: none;
+  }
+  img,
+  svg,
+  video,
+  canvas,
+  audio,
+  iframe,
+  embed,
+  object {
+    display: block;
+    vertical-align: middle;
+  }
+  img,
+  video {
+    max-width: 100%;
+    height: auto;
+  }
+  button,
+  input,
+  select,
+  optgroup,
+  textarea,
+  ::file-selector-button {
+    font: inherit;
+    font-feature-settings: inherit;
+    font-variation-settings: inherit;
+    letter-spacing: inherit;
+    color: inherit;
+    border-radius: 0;
+    background-color: transparent;
+    opacity: 1;
+  }
+  ::placeholder {
+    opacity: 1;
+    color: color-mix(in oklab, currentcolor 50%, transparent);
+  }
+  textarea {
+    resize: vertical;
+  }
+  button,
+  input:where([type="button"], [type="reset"], [type="submit"]),
+  ::file-selector-button {
+    appearance: button;
+  }
+  [hidden]:where(:not([hidden="until-found"])) {
+    display: none !important;
+  }
+}
 
 /* The editor looks like the videos it makes: the same dark ground, the same pink, the same three typefaces. */
 @font-face {
@@ -35,11 +140,10 @@ body {
   font-weight: 500;
   font-size: 15px;
 }
-button,
-select,
-textarea {
-  font: inherit;
-  color: inherit;
+/* The editor's own layers stay inside it, so a dialog or a menu in the top layer always lies on
+   top. */
+#app {
+  isolation: isolate;
 }
 
 .btn {
@@ -111,4 +215,16 @@ kbd {
   font-size: 12px;
   color: var(--dim);
   letter-spacing: 0.02em;
+}
+
+/* While a panel edge is dragged, the monitor's iframe must not take the pointer, and the cursor
+   stays the resize cursor wherever the pointer goes. */
+html[data-resizing] iframe {
+  pointer-events: none;
+}
+html[data-resizing="vertical"] * {
+  cursor: col-resize !important;
+}
+html[data-resizing="horizontal"] * {
+  cursor: row-resize !important;
 }

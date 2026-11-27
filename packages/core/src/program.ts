@@ -280,7 +280,7 @@ async function program(name: string, video: Video, short: boolean): Promise<Prog
       // Keys belong to the editor, also while the pointer is over the picture.
       addEventListener("keydown", (event) => {
         if ([" ", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) event.preventDefault();
-        tell({ type: "key", key: event.key, code: event.code, shift: event.shiftKey, meta: event.metaKey || event.ctrlKey });
+        tell({ type: "key", key: event.key, code: event.code, shiftKey: event.shiftKey, metaKey: event.metaKey, ctrlKey: event.ctrlKey, altKey: event.altKey });
       });
       // For checking playback from outside: where the clock is and what each player is doing.
       window.__program = { get time() { return time; }, get playing() { return playing; }, clips, players, scenes };

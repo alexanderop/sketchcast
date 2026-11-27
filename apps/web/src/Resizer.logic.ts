@@ -1,0 +1,48 @@
+// How far a panel may grow or shrink, in pixels, and where it starts.
+export interface Limits {
+  readonly min: number;
+  readonly max: number;
+  readonly initial: number;
+}
+
+// The editor's layout. The side columns are thought of in pixels whatever the window: the
+// monitor between them takes the rest and never gets narrower than its transport.
+export const SCENE_LIST: Limits = { min: 300, max: 520, initial: 340 };
+export const INSPECTOR: Limits = { min: 340, max: 600, initial: 380 };
+export const TIMELINE: Limits = { min: 150, max: 420, initial: 196 };
+export const MONITOR_MIN = 440;
+
+export const clampSize = (limits: Limits, size: number) =>
+  Math.round(Math.min(limits.max, Math.max(limits.min, size)));
+
+// A stored size, or the panel's own when nothing usable is stored.
+export function readSize(stored: string | null, limits: Limits) {
+  const size = Number(stored);
+  return stored && Number.isFinite(size) ? clampSize(limits, size) : limits.initial;
+}
+
+// `grows` is the screen direction that makes the panel larger: +1 right or down, -1 left or up.
+export const dragSize = (limits: Limits, start: number, travelled: number, grows: 1 | -1) =>
+  clampSize(limits, start + travelled * grows);
+
+const STEP = 16;
+const BIG_STEP = 64;
+
+// The size after a key on the handle, or undefined for a key the handle does not use.
+export function keySize(
+  limits: Limits,
+  size: number,
+  key: string,
+  orientation: "vertical" | "horizontal",
+  grows: 1 | -1,
+  shift = false,
+): number | undefined {
+  if (key === "Home") return limits.min;
+  if (key === "End") return limits.max;
+  const step = shift ? BIG_STEP : STEP;
+  const forward = orientation === "vertical" ? "ArrowRight" : "ArrowDown";
+  const back = orientation === "vertical" ? "ArrowLeft" : "ArrowUp";
+  if (key === forward) return clampSize(limits, size + step * grows);
+  if (key === back) return clampSize(limits, size - step * grows);
+  return undefined;
+}

@@ -1,0 +1,44 @@
+@scope ([data-c="Camera"]) to (:scope [data-c] > *) {
+  :scope {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 8px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+  }
+  video {
+    display: block;
+    width: 100%;
+    max-height: 300px;
+    border-radius: 8px;
+    background: #000;
+    object-fit: contain;
+    transform: scaleX(-1);
+  }
+  .go {
+    padding: 8px 12px;
+    border: 1.5px solid var(--rec);
+    border-radius: 9px;
+    background: transparent;
+    color: var(--rec);
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .go.on {
+    background: var(--rec);
+    color: #fff;
+  }
+  .problem {
+    margin: 0;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: #331a20;
+    color: #ffb3bd;
+    font-size: 13px;
+  }
+  small {
+    font-size: 12px;
+    color: var(--dim);
+  }
+}

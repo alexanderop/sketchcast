@@ -1,0 +1,337 @@
+// The editor's view: the header, the three panels over the docked timeline, and what opens over
+// them. The panels are in `Editor.panels.ts` and `Editor.inspector.ts`.
+import { Component, Mount, type View } from "@effect/ui";
+import type { Html } from "@effect/ui/html";
+import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
+
+import { clock60 } from "./App.logic.ts";
+import { keysOf } from "./actions.logic.ts";
+import { EditorDef, EditorMessage, type EditorModel } from "./Editor.def.ts";
+import { inspector } from "./Editor.inspector.ts";
+import {
+  actionsOfModel,
+  busyLabel,
+  isBusy,
+  isEmptyLibrary,
+  isUnreachable,
+  namesOf,
+  notesOf,
+  partsOf,
+  renderedOpenOf,
+  savedLabel,
+  stepsOfModel,
+  waitedOf,
+} from "./Editor.logic.ts";
+import { dock, edges, picturePanel, scriptPanel } from "./Editor.panels.ts";
+import { NewVideo } from "./NewVideo.ts";
+import { Notices } from "./Notices.ts";
+import { Palette } from "./Palette.ts";
+import { INSPECTOR, MONITOR_MIN, SCENE_LIST } from "./Resizer.logic.ts";
+import { Steps } from "./Steps.ts";
+import { Teleprompter } from "./Teleprompter.ts";
+import { Tour } from "./Tour.ts";
+import { TOUR_STEPS } from "./Tour.logic.ts";
+import { Empty } from "./ui/Empty.ts";
+import { Kbd } from "./ui/Kbd.ts";
+import { Modal } from "./ui/Modal.ts";
+import { Tip, TipGroup } from "./ui/Tip.ts";
+import "./Editor.css";
+
+// The rendered video stops at once when its sheet closes; the sheet fades out before it goes.
+const PauseWhenClosed = Mount.make(
+  "PauseWhenClosed",
+  { args: { open: Schema.Boolean } },
+  (node: HTMLVideoElement, _args, changes) =>
+    Stream.runForEach(changes, ({ open }) =>
+      Effect.sync(() => {
+        if (!open) node.pause();
+      }),
+    ).pipe(Effect.as(Component.noop)),
+);
+
+const headerTip = <B extends View.PartTarget<"button" | "a">>(
+  h: Html.H<EditorMessage>,
+  model: EditorModel,
+  key: string,
+  text: string,
+  trigger: B,
+  extra: { readonly kbds?: ReadonlyArray<string>; readonly describes?: boolean } = {},
+) =>
+  Tip(h, trigger, {
+    key,
+    text,
+    ...extra,
+    open: model.tip === key,
+    onRequestedOpen: EditorMessage.RequestedOpenTip({ key }),
+    onRequestedClose: EditorMessage.RequestedCloseTip({ key }),
+  });
+
+const header = EditorDef.fragment((h, model: EditorModel) => {
+  const { state } = model;
+  const busy = isBusy(model);
+  const busyText = busyLabel(model.activity);
+  const names = namesOf(h.queries.videos);
+  return h.header.children(
+    h.span.class("brand").children("sketchcast"),
+    h.select
+      .attr("aria-label", "Video")
+      .value(state?.name ?? names[0] ?? "")
+      .disabled(busy)
+      .on("change", ({ value }) => EditorMessage.ChangedVideoSelect({ name: value }))
+      .children(names.map((name) => h.option.key(name).attr("value", name).children(name))),
+    headerTip(
+      h,
+      model,
+      "palette",
+      "Go to a scene, or run a command",
+      h.button
+        .class("find")
+        .attr("data-tour", "keys")
+        .attr("aria-label", "Go to a scene, or run a command")
+        .attr("aria-keyshortcuts", "Meta+K Control+K")
+        .on("click", EditorMessage.ClickedPaletteButton())
+        .children("Go to", Kbd(h, "meta"), Kbd(h, "k")),
+    ),
+    headerTip(
+      h,
+      model,
+      "newVideo",
+      "Start a new video from an idea",
+      h.button
+        .class("btn", "ghost")
+        .disabled(busy)
+        .on("click", EditorMessage.ClickedNewVideo())
+        .children("+ New video"),
+      { describes: true },
+    ),
+    headerTip(
+      h,
+      model,
+      "undo",
+      "Undo",
+      h.button
+        .class("btn", "ghost")
+        .disabled(busy || !state?.history.undo)
+        .attr("aria-label", "Undo")
+        .on("click", EditorMessage.ClickedUndo())
+        .children("↶", h.span.class("word").children(" Undo")),
+      { kbds: keysOf("undo") },
+    ),
+    headerTip(
+      h,
+      model,
+      "redo",
+      "Redo",
+      h.button
+        .class("btn", "ghost")
+        .disabled(busy || !state?.history.redo)
+        .attr("aria-label", "Redo")
+        .on("click", EditorMessage.ClickedRedo())
+        .children("↷", h.span.class("word").children(" Redo")),
+      { kbds: keysOf("redo") },
+    ),
+    h.span
+      .class("meta", "saved", model.problems.length > 0 && "bad")
+      .children(state === null ? "" : savedLabel(model)),
+    h.span.class("grow"),
+    busyText !== "" &&
+      h.span.class("meta", "working").children(`${busyText}… ${waitedOf(model.activity)} s`),
+    headerTip(
+      h,
+      model,
+      "review",
+      "Claude looks at every scene and fixes what looks wrong",
+      h.button
+        .class("btn", "ghost")
+        .disabled(busy || state === null || model.drafting.agentWorking)
+        .on("click", EditorMessage.ClickedReview())
+        .children("Review"),
+      { describes: true },
+    ),
+    // In a box of its own, so the tour can point at it.
+    state !== null &&
+      h.div
+        .class("steps")
+        .attr("data-tour", "steps")
+        .children(
+          Steps(h, {
+            props: { steps: stepsOfModel(model), busy },
+            onEmit: { Chose: ({ id }) => EditorMessage.ChoseStep({ id }) },
+          }),
+        ),
+  );
+});
+
+// No video to open: the server is away, or the library is empty.
+const nothing = EditorDef.fragment((h, unreachable: boolean) =>
+  h.main.class("nothing").children(
+    unreachable
+      ? Empty(h, {
+          title: "The editor's server is not answering",
+          description: [
+            "It is started with ",
+            h.code("pnpm editor"),
+            ". The editor connects again by itself.",
+          ],
+        })
+      : Empty(h, {
+          title: "No videos yet",
+          description: "A video starts with an idea: a topic, a release or an article.",
+          actions: [
+            h.button
+              .class("btn", "solid")
+              .on("click", EditorMessage.ClickedNewVideo())
+              .children("New video"),
+          ],
+        }),
+  ),
+);
+
+// The rendered file, for a last look before you export.
+const renderedSheet = EditorDef.fragment((h, model: EditorModel) => {
+  const { state } = model;
+  const open = renderedOpenOf(model);
+  const busy = isBusy(model);
+  return Modal(h, {
+    key: "rendered",
+    open,
+    title: "Rendered video",
+    header: false,
+    panelClass: "sheet-panel",
+    onRequestedClose: EditorMessage.RequestedCloseRendered(),
+    children: [
+      state !== null &&
+        state.rendered > 0 &&
+        h.div.class("sheet").children(
+          h.div
+            .class("sheet-head")
+            .children(
+              h.strong("Rendered video"),
+              state.file !== undefined &&
+                h.span
+                  .class("meta")
+                  .children(
+                    `${clock60(state.file.seconds)} · ${state.file.megabytes} MB · 1080p · 30 fps`,
+                  ),
+              state.stale && h.span.class("stale").children("Out of date"),
+              h.span.class("grow"),
+              state.stale &&
+                h.button
+                  .class("btn")
+                  .disabled(busy)
+                  .on("click", EditorMessage.ClickedRenderAgain())
+                  .children("Render again"),
+              h.button
+                .class("btn", "solid")
+                .disabled(busy)
+                .on("click", EditorMessage.ClickedExport())
+                .children("Export MP4"),
+              h.button
+                .class("btn", "ghost")
+                .on("click", EditorMessage.RequestedCloseRendered())
+                .children("Close"),
+            ),
+          // The video has the focus when the sheet opens, so Space plays and pauses it.
+          h.video
+            .key(String(state.rendered))
+            .attr("src", `/media/${state.name}/video?v=${state.rendered}`)
+            .attr("controls", "")
+            .attr("autoplay", "")
+            .attr("autofocus", "")
+            .onMount(PauseWhenClosed({ open })),
+          model.warnings.length > 0 &&
+            h.ul
+              .class("warnings")
+              .children(model.warnings.map((warning) => h.li.key(warning).children(warning))),
+        ),
+    ],
+  });
+});
+
+export const editorView = EditorDef.view((h, model) => {
+  const { state, draft } = model;
+  const videos = h.queries.videos;
+  const busy = isBusy(model);
+  const problems = notesOf(model)
+    .video.filter((note) => note.kind === "problem")
+    .map((note) => note.text);
+  return TipGroup(
+    h,
+    h.div
+      .attr("data-c", "Editor")
+      .class("app")
+      .style({
+        "--tl": `${model.timelineHeight}px`,
+        "--left": `${model.sceneListWidth}px`,
+        "--right": `${model.inspectorWidth}px`,
+        "--monitor": `${MONITOR_MIN}px`,
+        "--left-min": `${SCENE_LIST.min}px`,
+        "--right-min": `${INSPECTOR.min}px`,
+      })
+      .children(
+        Notices(h, {
+          props: { notices: model.notices },
+          onEmit: {
+            Dismissed: ({ id }) => EditorMessage.DismissedNotice({ id }),
+            RequestedShowRender: () => EditorMessage.RequestedShowRenderNotices(),
+          },
+        }),
+        header(h, model),
+        problems.length > 0 &&
+          h.div
+            .class("banners")
+            .children(
+              problems.map((problem) => h.p.key(problem).class("banner", "bad").children(problem)),
+            ),
+        state !== null && draft !== null
+          ? h.div
+              .class("panels")
+              .children(
+                scriptPanel(h, model, state, draft),
+                picturePanel(h, model, state, draft),
+                inspector(h, model, state),
+                edges(h, model),
+                dock(h, model, state, draft),
+              )
+          : (isUnreachable(videos) || isEmptyLibrary(videos)) && nothing(h, isUnreachable(videos)),
+        NewVideo(h, model.drafting, busy),
+        renderedSheet(h, model),
+        state !== null &&
+          model.recording !== null &&
+          Teleprompter(h, {
+            props: {
+              state,
+              parts: partsOf(model),
+              start: model.recording,
+              initialMic: h.props.initialPreferences.mic,
+              initialSize: h.props.initialPreferences.teleprompterSize,
+            },
+            onEmit: {
+              RequestedClose: () => EditorMessage.RequestedCloseTeleprompter(),
+              Updated: ({ state: next }) => EditorMessage.UpdatedTeleprompterVideo({ state: next }),
+            },
+          }),
+        Tour(h, {
+          props: { steps: TOUR_STEPS, open: model.touring },
+          // Finished or skipped, the tour does not start by itself again.
+          onEmit: { RequestedClose: () => EditorMessage.EndedTour() },
+        }),
+        Palette(h, {
+          props: {
+            open: model.paletteOpen,
+            parts: draft?.parts ?? [],
+            videos: namesOf(videos),
+            ...(state === null ? {} : { current: state.name }),
+            busy,
+            actions: actionsOfModel(model),
+          },
+          onEmit: {
+            RequestedClose: () => EditorMessage.RequestedClosePalette(),
+            Chose: ({ run }) => EditorMessage.RanPaletteItem({ run }),
+          },
+        }),
+      ),
+  );
+});

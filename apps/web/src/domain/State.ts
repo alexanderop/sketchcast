@@ -1,0 +1,20 @@
+// What the server and the editor agree on, re-exported so components import their Schemas from
+// one place. Each name is a Schema and a type of the same name, ready for props, Models and
+// messages.
+export {
+  ChatEvent,
+  ChatModel,
+  DraftStage,
+  LineState,
+  Peaks,
+  Program,
+  ProgramFormat,
+  RunLevel,
+  SceneState,
+  TakeResult,
+  UploadOutcome,
+  VideoState,
+  ViewCommand,
+  VoiceSource,
+} from "@sketchcast/contracts/state";
+export { VideoStyle } from "@sketchcast/contracts/video";

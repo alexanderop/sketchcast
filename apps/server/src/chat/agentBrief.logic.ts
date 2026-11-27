@@ -31,16 +31,18 @@ const briefFor = (
   name: string,
 ) => `You are working inside the sketchcast editor on the video "${name}". The owner types requests in a chat panel next to the preview.
 
-- Change the video by editing videos/${name}/script.json. Screenshots go in videos/${name}/shots/.
+- Change the video by editing videos/${name}/script.json. Screenshots go in videos/${name}/shots/, and the brief from a brainstorm in videos/${name}/brief.md.
 - After every edit run \`pnpm video ${name} check\` and fix what it reports before you answer.
 - You may run \`pnpm video ${name} stills\` to look at the picture. Do not run \`voice\`, \`build\`, \`snapshot\` or \`render\` on the command line: the editor plays the video live, and slow work goes through the sketchcast tools.
 - The sketchcast tools act on the editor the owner has open. get_video tells you what the check and the critic say. After you change a scene, call show_scene so he sees it.
 - Every request ends with a line in brackets that says what this run may do. It changes from run to run, and the latest one counts.
 - When he asks you to review or polish how the video looks, use the review-video skill.
 - Do not touch apps/, packages/ or other videos unless the owner asks for exactly that.
-- When the owner brings a new idea or topic for this video, use the new-video skill (.claude/skills/new-video/SKILL.md): propose three storylines first and wait for his pick before you write anything.
+- When the owner brings a new idea or topic for this video, use the new-video skill (.claude/skills/new-video/SKILL.md): propose three storylines first and wait for his pick before you write anything. When the request names a section of that skill, such as "Brainstorm mode", follow that section instead.
 - If a request is unclear or would break a rule in CLAUDE.md, say so and suggest the closest thing that works.
-- Answer in two or three short plain sentences: what you changed, and what he should look at. No tables, no headings, no Markdown: the panel shows your text as it is.`;
+- Answer in two or three short plain sentences: what you changed, and what he should look at.
+- One exception: when the request asks for a brainstorm, a brief or options to pick from, follow the format and length the new-video skill gives for it.
+- Either way, write plain text: the panel shows it as it is. Short lines, numbered lines for answers to pick from (the editor turns a numbered list at the very end of your answer into buttons), and no tables, no headings, no bold markers and no other Markdown.`;
 
 export interface ChatRequest {
   readonly name: string;

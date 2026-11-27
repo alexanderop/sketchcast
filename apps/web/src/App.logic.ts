@@ -1,124 +1,145 @@
-import type { LineState, SceneData } from "./types";
-
-export interface DraftPart {
-  name: string;
-  scenes: SceneData[];
-}
-
-// Scenes are numbered through the whole video; each lives in the list of one part.
-export const locate = (parts: ReadonlyArray<DraftPart>, index: number) => {
-  let left = index;
-  for (const [part, { scenes }] of parts.entries()) {
-    if (left < scenes.length) return { part, at: left };
-    left -= scenes.length;
-  }
-  return { part: parts.length - 1, at: 0 };
-};
-
-const firstOf = (parts: ReadonlyArray<DraftPart>, part: number) =>
-  parts.slice(0, part).reduce((sum, each) => sum + each.scenes.length, 0);
-
-const indexOf = (parts: ReadonlyArray<DraftPart>, scene: SceneData) =>
-  parts.flatMap((part) => part.scenes).indexOf(scene);
-
-// The outline operations change `parts` in place, because the draft is reactive, and return the
-// number of the scene that should be selected afterwards.
-
-export const insertScene = (parts: DraftPart[], part: number, at: number, scene: SceneData) => {
-  parts[part]?.scenes.splice(at, 0, scene);
-  return firstOf(parts, part) + at;
-};
-
-export const removeScene = (parts: DraftPart[], index: number) => {
-  const { part, at } = locate(parts, index);
-  parts[part]?.scenes.splice(at, 1);
-  return Math.max(0, index - 1);
-};
-
-export const copyScene = (parts: DraftPart[], index: number) => {
-  const { part, at } = locate(parts, index);
-  const original = parts[part]?.scenes[at];
-  if (!original) return index;
-  // A diagram's node ids stay; they only have to be unique inside one scene. The copy goes
-  // through JSON because the draft is a reactive proxy, which structuredClone refuses.
-  const twin: SceneData = JSON.parse(JSON.stringify(original));
-  parts[part]?.scenes.splice(at + 1, 0, twin);
-  return index + 1;
-};
-
-// Moves a scene one place. At the edge of a part it crosses into the neighbouring part.
-export const moveScene = (parts: DraftPart[], index: number, by: number) => {
-  const { part, at } = locate(parts, index);
-  const list = parts[part]?.scenes;
-  const moved = list?.splice(at, 1)[0];
-  if (!list || !moved) return index;
-  const target = at + by;
-  const previous = parts[part - 1];
-  const following = parts[part + 1];
-  if (target < 0 && previous) previous.scenes.push(moved);
-  else if (target > list.length && following) following.scenes.unshift(moved);
-  else list.splice(Math.min(Math.max(target, 0), list.length), 0, moved);
-  return indexOf(parts, moved);
-};
-
-// Puts a scene in front of another one, anywhere in the video. Dropped at the very end, it joins
-// the last part.
-export const placeScene = (parts: DraftPart[], from: number, before: number) => {
-  const all = parts.flatMap((part) => part.scenes);
-  const moved = all[from];
-  const next = all[before];
-  if (!moved || moved === next) return from;
-  const origin = locate(parts, from);
-  parts[origin.part]?.scenes.splice(origin.at, 1);
-  const target = next ? parts.find((part) => part.scenes.includes(next)) : parts.at(-1);
-  if (!target) return from;
-  target.scenes.splice(next ? target.scenes.indexOf(next) : target.scenes.length, 0, moved);
-  return indexOf(parts, moved);
-};
-
-export interface PartView {
-  index: number;
-  name: string;
-  // The number of the part's first scene in the whole video.
-  first: number;
-  scenes: SceneData[];
-  lines: LineState[];
-  recorded: number;
-  seconds: number;
-}
-
-export const partViews = (
-  parts: ReadonlyArray<DraftPart>,
-  lines: ReadonlyArray<LineState>,
-): PartView[] =>
-  parts.map((part, index) => {
-    const own = lines.filter((line) => line.part === index);
-    return {
-      index,
-      name: part.name,
-      first: firstOf(parts, index),
-      scenes: part.scenes,
-      lines: own,
-      recorded: own.filter((line) => line.source === "recorded").length,
-      seconds: own.reduce((sum, line) => sum + line.seconds, 0),
-    };
-  });
+import type { Note } from "./domain/Editor.ts";
+import type { LineState } from "./domain/State.ts";
+import type { Step, StepId } from "./domain/Steps.ts";
 
 // The video the editor opens when it starts: the one you had open last, if it still exists.
 export const videoToOpen = (videos: ReadonlyArray<string>, last: string | null) =>
   last !== null && videos.includes(last) ? last : videos[0];
 
-// The first part that still has a sentence without a recording.
-export const nextToRecord = (parts: ReadonlyArray<PartView>) =>
-  parts.find((part) => part.recorded < part.lines.length)?.index ?? 0;
+export interface Progress {
+  lines: ReadonlyArray<Pick<LineState, "source">>;
+  // When the last render was made, 0 for never.
+  rendered: number;
+  stale: boolean;
+  problems: number;
+  // The part the Record step opens the teleprompter on.
+  nextPart: number;
+}
 
-// The check names the scene at the start of each problem: "Scene 3 (code): ...".
-export const problemsOfScene = (problems: ReadonlyArray<string>, scene: number) => {
-  const prefix = `Scene ${scene + 1} (`;
+const recordAction = (recorded: number, total: number, part: number) => {
+  if (total > 0 && recorded === total) return "Record again";
+  return recorded ? `Continue recording with part ${part + 1}` : "Start recording";
+};
+
+// Exactly one step is next: AI voice until every sentence has a voice, then Record while
+// recording is started but unfinished (a video may go out with the AI voice alone, so an
+// unstarted recording is skipped), then Render until the render is current, then Export.
+export const stepsOf = ({ lines, rendered, stale, problems, nextPart }: Progress): Step[] => {
+  const total = lines.length;
+  const voiced = lines.filter((line) => line.source !== "none").length;
+  const recorded = lines.filter((line) => line.source === "recorded").length;
+  const current = rendered > 0 && !stale;
+  const next: StepId =
+    voiced < total
+      ? "voice"
+      : recorded > 0 && recorded < total
+        ? "record"
+        : current
+          ? "export"
+          : "render";
+  const step = (
+    id: StepId,
+    label: string,
+    fields: Pick<Step, "detail" | "says" | "action" | "done" | "blocked">,
+  ): Step => ({ id, label, ...fields, next: id === next });
+  return [
+    step("voice", "AI voice", {
+      detail: `${voiced}/${total}`,
+      says: `${voiced} of ${total} sentences have a voice`,
+      action: "Generate AI voice",
+      done: total > 0 && voiced === total,
+      blocked: false,
+    }),
+    step("record", "Record", {
+      detail: `${recorded}/${total}`,
+      says: `${recorded} of ${total} sentences recorded`,
+      action: recordAction(recorded, total, nextPart),
+      done: total > 0 && recorded === total,
+      blocked: false,
+    }),
+    step("render", "Render", {
+      detail: current ? "current" : rendered ? "stale" : "none",
+      says: current ? "up to date" : rendered ? "out of date" : "not rendered yet",
+      action: current ? "Show render" : "Render",
+      done: current,
+      blocked: problems > 0,
+    }),
+    step("export", "Export", {
+      detail: "MP4",
+      says: current ? "MP4 ready to save" : "renders first",
+      action: current ? "Export MP4" : "Render, then export MP4",
+      done: false,
+      blocked: problems > 0,
+    }),
+  ];
+};
+
+const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+const ONE_SCENE = /^Scene (\d+)(?: \([^)]*\))?: (.+)$/s;
+const SCENE_RANGE = /^Scenes (\d+) to (\d+)\b/;
+
+// Which scenes a text is about, counted from 0, and the text without its "Scene 3 (code): "
+// prefix. A text that names no scene, or one that does not exist, is about the whole video.
+const placeOf = (text: string, count: number) => {
+  const inRange = (first: number, last: number) => first >= 1 && first <= last && last <= count;
+  const one = ONE_SCENE.exec(text);
+  if (one) {
+    const at = Number(one[1]);
+    if (inRange(at, at)) return { scenes: [at - 1], text: capitalized(one[2]!) };
+  }
+  const range = SCENE_RANGE.exec(text);
+  if (range) {
+    const [first, last] = [Number(range[1]), Number(range[2])];
+    if (inRange(first, last))
+      return { scenes: Array.from({ length: last - first + 1 }, (_, i) => first - 1 + i), text };
+  }
+  return { scenes: [], text };
+};
+
+/** The check's problems and the critic's tips, sorted by the scene they are about, problems first. */
+export const notesByScene = (
+  problems: ReadonlyArray<string>,
+  advice: ReadonlyArray<string>,
+  count: number,
+) => {
+  const scenes: Note[][] = Array.from({ length: count }, () => []);
+  const video: Note[] = [];
+  const notes = [
+    ...problems.map((text) => ({ kind: "problem" as const, text })),
+    ...advice.map((text) => ({ kind: "tip" as const, text })),
+  ];
+  for (const { kind, text } of notes) {
+    const place = placeOf(text, count);
+    const note = { kind, text: place.text };
+    if (!place.scenes.length) video.push(note);
+    for (const at of place.scenes) scenes[at]!.push(note);
+  }
+  return { scenes, video };
+};
+
+export const counted = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
+
+/** The mark on a scene: red when one of its notes blocks saving, amber for tips only. */
+export const markOf = (notes: ReadonlyArray<Note> = []) => {
+  if (!notes.length) return undefined;
+  const problems = notes.filter((note) => note.kind === "problem").length;
+  const tips = notes.length - problems;
   return {
-    scene: problems.filter((problem) => problem.startsWith(prefix)),
-    other: problems.filter((problem) => !problem.startsWith(prefix)),
+    kind: problems ? ("problem" as const) : ("tip" as const),
+    count: notes.length,
+    label: [problems && counted(problems, "problem"), tips && counted(tips, "tip")]
+      .filter(Boolean)
+      .join(", "),
   };
+};
+
+/** The next scene after `current` that has something to fix, wrapping around to the start. */
+export const nextToFix = (scenes: ReadonlyArray<ReadonlyArray<Note>>, current: number) => {
+  for (let step = 1; step <= scenes.length; step++) {
+    const at = (current + step) % scenes.length;
+    if (scenes[at]!.length) return at;
+  }
+  return undefined;
 };
 
 export const clock60 = (seconds: number) => {

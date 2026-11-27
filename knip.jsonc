@@ -6,7 +6,8 @@
   "ignoreBinaries": ["ffmpeg", "ffprobe", "uv", "uvx"],
   "workspaces": {
     "apps/web": {
-      "entry": ["index.html"],
+      // `*.cases.ts` are the workbench's entries: the DevTools plugin loads them by glob.
+      "entry": ["index.html", "src/**/*.cases.ts"],
     },
     "packages/contracts": {
       // Every file is a public entry of the package (`./*`).

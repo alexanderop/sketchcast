@@ -1,0 +1,242 @@
+@scope ([data-c="SceneForm"]) to (:scope [data-c] > *) {
+  :scope {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .head {
+    margin: 0;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .note {
+    margin: 0;
+    padding: 8px 10px;
+    border-radius: 8px;
+    font-size: 13px;
+  }
+  .note.problem {
+    background: #331a20;
+    color: #ffb3bd;
+  }
+  .note.tip {
+    background: #2a2412;
+    color: #f0dca0;
+  }
+  label,
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+  }
+  label > span,
+  .field > span {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    align-items: baseline;
+    font-size: 13px;
+    font-weight: 700;
+  }
+  em {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-style: normal;
+    font-weight: 400;
+    color: var(--dim);
+  }
+  em.over {
+    color: var(--rec);
+  }
+  small {
+    font-size: 12px;
+    color: var(--dim);
+  }
+  input,
+  textarea,
+  select {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1.5px solid var(--line);
+    border-radius: 9px;
+    background: var(--ground);
+    line-height: 1.4;
+  }
+  textarea {
+    field-sizing: content;
+    resize: vertical;
+  }
+  input:focus,
+  textarea:focus,
+  select:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+  .mono {
+    font-family: var(--mono);
+    font-size: 13px;
+  }
+  .code {
+    white-space: pre;
+    overflow-x: auto;
+    tab-size: 2;
+  }
+  code {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: #c6ccd6;
+  }
+  .inline {
+    display: flex;
+    gap: 10px;
+    align-items: flex-end;
+  }
+  .inline > label:first-child,
+  .inline > .field {
+    flex: 1;
+  }
+  .narrow {
+    flex: 0 0 110px !important;
+  }
+  .small {
+    padding: 4px 9px;
+    font-size: 13px;
+    align-self: flex-start;
+  }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .chip {
+    min-width: 30px;
+    padding: 4px 8px;
+    border: 1.5px solid var(--line);
+    border-radius: 8px;
+    background: transparent;
+    font-family: var(--mono);
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .chip.wide {
+    font-family: inherit;
+    font-size: 13px;
+  }
+  .chip.mono {
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+  .chip:hover {
+    border-color: var(--dim);
+  }
+  .chip.on {
+    border-color: var(--accent);
+    background: rgba(255, 107, 237, 0.14);
+    color: var(--accent);
+  }
+  .chip.good.on {
+    border-color: var(--good);
+    background: rgba(87, 194, 106, 0.14);
+    color: var(--good);
+  }
+  .chip.bad.on {
+    border-color: var(--rec);
+    background: rgba(255, 77, 94, 0.14);
+    color: var(--rec);
+  }
+  .trim {
+    display: block;
+    width: 100%;
+    border-radius: 9px;
+    border: 1.5px solid var(--line);
+    background: #000;
+  }
+  input[type="range"] {
+    padding: 0;
+    border: 0;
+    accent-color: var(--accent);
+  }
+  .picker {
+    position: relative;
+    border-radius: 9px;
+    overflow: hidden;
+    border: 1.5px solid var(--line);
+    cursor: crosshair;
+    touch-action: none;
+    user-select: none;
+  }
+  .picker img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    object-position: top;
+  }
+  .region {
+    position: absolute;
+    border: 2px solid var(--accent);
+    border-radius: 3px;
+    box-shadow: 0 0 0 100vmax rgba(12, 15, 19, 0.5);
+    pointer-events: none;
+  }
+  .row,
+  .step {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+  }
+  .node {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    padding-bottom: 6px;
+    border-bottom: 1px dashed var(--line);
+  }
+  .node-tools {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .id {
+    width: 76px;
+    flex: none;
+    padding: 4px 8px;
+  }
+  .check {
+    flex-direction: row;
+    align-items: center;
+    gap: 5px;
+    font-size: 13px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .check input {
+    width: auto;
+  }
+  .line {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 6px;
+    align-items: center;
+    padding-bottom: 6px;
+    border-bottom: 1px dashed var(--line);
+  }
+  .line > input {
+    grid-column: 1 / 2;
+  }
+  .line > .check {
+    grid-column: 2 / 4;
+    justify-self: start;
+  }
+  .line > .btn {
+    grid-column: 3;
+    justify-self: end;
+    grid-row: 2;
+  }
+}

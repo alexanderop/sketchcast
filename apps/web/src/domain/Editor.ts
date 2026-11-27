@@ -1,0 +1,128 @@
+import * as Schema from "effect/Schema";
+
+import { SceneData } from "./Draft.ts";
+import { LineState, RunLevel } from "./State.ts";
+import { StepId } from "./Steps.ts";
+
+// What more than one component of the editor passes around, as Schemas. The plain interfaces of
+// the same shape in the `.logic.ts` files stay assignable to these.
+
+// A problem from the check blocks saving; a tip from the critic does not.
+export const Note = Schema.Struct({
+  kind: Schema.Literals(["problem", "tip"]),
+  text: Schema.String,
+});
+export type Note = typeof Note.Type;
+
+// How a job ended, shown as a toast. `inTab` marks the tab's title too while it is hidden.
+export const Notice = Schema.Struct({
+  tone: Schema.Literals(["done", "failed"]),
+  title: Schema.String,
+  description: Schema.optional(Schema.String),
+  // A button on the note: "ShowRender" opens the rendered video.
+  action: Schema.optional(Schema.Literal("ShowRender")),
+  inTab: Schema.Boolean,
+});
+export type Notice = typeof Notice.Type;
+
+// A notice on screen. The owner gives each one an id, so two equal notices stay two rows.
+export const ShownNotice = Schema.Struct({ id: Schema.Number, notice: Notice });
+export type ShownNotice = typeof ShownNotice.Type;
+
+// One part of the script with its scenes and the voice of its sentences.
+export const PartView = Schema.Struct({
+  index: Schema.Number,
+  name: Schema.String,
+  // The number of the part's first scene in the whole video.
+  first: Schema.Number,
+  scenes: Schema.Array(SceneData),
+  lines: Schema.Array(LineState),
+  recorded: Schema.Number,
+  seconds: Schema.Number,
+});
+export type PartView = typeof PartView.Type;
+
+export const VoiceVersion = Schema.Literals(["ai", "recorded"]);
+export type VoiceVersion = typeof VoiceVersion.Type;
+
+// What a right-click menu on a scene, a part or a voice clip chose. `Ask` names one of
+// `SCENE_ACTIONS` by its label: an action holds functions, which a message cannot carry.
+export const MenuDo = Schema.Union([
+  Schema.TaggedStruct("AddScene", {
+    part: Schema.Number,
+    at: Schema.Number,
+    kind: Schema.Number,
+  }),
+  Schema.TaggedStruct("MoveScene", { scene: Schema.Number, by: Schema.Number }),
+  Schema.TaggedStruct("CopyScene", { scene: Schema.Number }),
+  Schema.TaggedStruct("RemoveScene", { scene: Schema.Number }),
+  Schema.TaggedStruct("Ask", { scene: Schema.Number, action: Schema.String }),
+  Schema.TaggedStruct("PlayFrom", { scene: Schema.Number }),
+  Schema.TaggedStruct("Listen", { part: Schema.Number }),
+  Schema.TaggedStruct("Record", { part: Schema.Number }),
+  Schema.TaggedStruct("RenamePart", { part: Schema.Number }),
+  Schema.TaggedStruct("AddPart", { after: Schema.Number }),
+  Schema.TaggedStruct("RemovePart", { part: Schema.Number }),
+  Schema.TaggedStruct("Audition", { line: Schema.Number, source: VoiceVersion }),
+  Schema.TaggedStruct("UseVoice", { line: Schema.Number, source: VoiceVersion }),
+  Schema.TaggedStruct("RemoveTake", { line: Schema.Number }),
+]);
+export type MenuDo = typeof MenuDo.Type;
+
+// Everything the editor can do from the keyboard, the palette and the "?" sheet.
+export const ActionId = Schema.Union([
+  Schema.Literals([
+    "play",
+    "frameBack",
+    "frameForward",
+    "tenBack",
+    "tenForward",
+    "previousScene",
+    "nextScene",
+    "start",
+    "end",
+    "nextToFix",
+    "duplicateScene",
+    "deleteScene",
+    "moveSceneUp",
+    "moveSceneDown",
+    "undo",
+    "redo",
+    "switchPanel",
+    "newVideo",
+    "settings",
+    "shape",
+    "review",
+    "shortcuts",
+    "tour",
+    "palette",
+  ]),
+  StepId,
+]);
+export type ActionId = typeof ActionId.Type;
+
+export const Action = Schema.Struct({
+  id: ActionId,
+  label: Schema.String,
+  group: Schema.Literals(["Playback", "Go to", "Edit", "Video", "Help"]),
+  // "meta" is the command key on a Mac and Ctrl elsewhere.
+  kbds: Schema.optional(Schema.Array(Schema.String)),
+  // A second key that does the same, bound but not listed.
+  alsoKbds: Schema.optional(Schema.Array(Schema.String)),
+  disabled: Schema.Boolean,
+  // The key also works while a field has the focus.
+  inFields: Schema.optional(Schema.Boolean),
+});
+export type Action = typeof Action.Type;
+
+// A request the app sends to the agent for you, as if you had typed it into the chat.
+export const Seed = Schema.Struct({
+  id: Schema.Number,
+  text: Schema.String,
+  level: RunLevel,
+  // Starts a new conversation.
+  fresh: Schema.optional(Schema.Boolean),
+  // What you type after it runs at this level too.
+  keepsLevel: Schema.optional(Schema.Boolean),
+});
+export type Seed = typeof Seed.Type;

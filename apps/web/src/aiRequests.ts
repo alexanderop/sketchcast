@@ -1,4 +1,5 @@
-import type { RunLevel, SceneData } from "./types";
+import type { SceneData } from "./domain/Draft.ts";
+import type { RunLevel, VideoStyle } from "./domain/State.ts";
 
 // A request the app sends to the agent for you, as if you had typed it into the chat.
 export interface Seed {
@@ -8,6 +9,8 @@ export interface Seed {
   // Starts a new conversation. A request that stands on its own does not need the old one, and
   // every run of a long conversation pays to read all of it again.
   fresh?: boolean;
+  // What you type or pick after it runs at this level too: the chat's level select changes to it.
+  keepsLevel?: boolean;
 }
 
 export interface SceneAction {
@@ -15,6 +18,8 @@ export interface SceneAction {
   title: string;
   // Whether the action makes sense for this scene.
   fits: (scene: SceneData) => boolean;
+  // Only worth a click while the check or the critic says something about the scene.
+  needsNotes?: boolean;
   request: (scene: number) => string;
 }
 
@@ -47,6 +52,7 @@ export const SCENE_ACTIONS: ReadonlyArray<SceneAction> = [
     label: "Fix problems",
     title: "Fix what the check says about this scene",
     fits: always,
+    needsNotes: true,
     request: (scene) =>
       `Fix what the check and the critic say about scene ${scene}. Split the scene if a limit is in the way; do not change scenes that have no problem.`,
   },
@@ -55,8 +61,26 @@ export const SCENE_ACTIONS: ReadonlyArray<SceneAction> = [
 export const reviewRequest =
   "Review how this video looks. Use the review-video skill. Do not change anything yet: list what you would fix, most important first, and wait for me to say which ones.";
 
-export const draftRequest = (idea: string) =>
-  `Draft a new video from this idea. Use the new-video skill in draft mode: pick the storyline you would recommend and write the whole script now, without stopping for my pick.\n\n${idea}`;
+// The two ways a video can teach. The owner picks one in the New video dialog.
+export const STYLES: ReadonlyArray<{
+  readonly value: VideoStyle;
+  readonly label: string;
+  readonly hint: string;
+}> = [
+  {
+    value: "explainer",
+    label: "Explainer",
+    hint: "LearnVue style: fast, on real pages and demos, one to three minutes",
+  },
+  {
+    value: "tutorial",
+    label: "Tutorial",
+    hint: "Matt Pocock style: one small example built step by step, three to five minutes",
+  },
+];
+
+export const draftRequest = (idea: string, style: VideoStyle) =>
+  `Draft a new video from this idea, in the ${style} style. Use the new-video skill in draft mode: pick the storyline you would recommend and write the whole script now, without stopping for my pick. Set "style": "${style}" at the top of the script.\n\n${idea}`;
 
 export const articleRequest = (url: string, note: string) =>
   `Make a short video that shares what this article teaches: ${url}\n\nUse the new-video skill, section "From an article": read the whole article, capture its headline and the passages you point at, and write the full script now without stopping for my pick.${note ? `\n\nWhat I want from it: ${note}` : ""}`;
@@ -66,3 +90,15 @@ export const firstVersionRequest =
 
 export const otherAngleRequest =
   "Try another angle. Tell me in two lines each the two storylines you did not pick for this draft, and wait for me to choose one. Do not change the script yet.";
+
+const brainstormTurn =
+  'Use the new-video skill, section "Brainstorm mode": give me the idea in one sentence, the rough story with what each part shows, the opening line, and then ask me one question at a time with numbered answers and your recommendation. Do not write the script yet.';
+
+export const brainstormRequest = (idea: string, style: VideoStyle) =>
+  `Let's brainstorm a new video from this idea, in the ${style} style. ${brainstormTurn}\n\n${idea}`;
+
+export const articleBrainstormRequest = (url: string, note: string) =>
+  `Let's brainstorm a short video that shares what this article teaches: ${url}\n\nIt is an article recap (section "From an article" decides its shape), so read the whole article first. ${brainstormTurn}${note ? `\n\nWhat I want from it: ${note}` : ""}`;
+
+export const draftFromBriefRequest = (style: VideoStyle) =>
+  `Go: draft the video from our brainstorm. Use the new-video skill, section "Draft from the brief": save the brief as brief.md in this video's folder, then write the whole script from it now. Set "style": "${style}" at the top of the script.`;

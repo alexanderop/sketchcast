@@ -1,0 +1,116 @@
+/* The notes sit over the top right of the picture: clear of the header, the transport, the
+   timeline and the chat's prompt. `--inspector` is the inspector's width, which the owner sets. */
+@scope ([data-c="Notices"]) to (:scope [data-c] > *) {
+  :scope {
+    position: fixed;
+    top: 104px;
+    right: calc(var(--inspector, 390px) + 16px);
+    z-index: 100;
+    width: min(24rem, calc(100% - 2rem));
+    outline: none;
+  }
+  :scope.empty {
+    pointer-events: none;
+  }
+  ol {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .note {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    overflow: hidden;
+    padding: 12px;
+    border-left: 2px solid var(--good);
+    border-radius: 6px;
+    background: var(--panel);
+    box-shadow:
+      0 0 0 1px var(--line),
+      0 20px 25px -5px rgb(0 0 0 / 0.1),
+      0 8px 10px -6px rgb(0 0 0 / 0.1);
+    animation: notices-in 200ms ease-out;
+  }
+  .note.failed {
+    border-left-color: var(--rec);
+  }
+  .wrapper {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    width: 0;
+  }
+  .title {
+    margin: 0;
+    font-family: var(--loud);
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 20px;
+    color: var(--ink);
+  }
+  .description {
+    margin: 4px 0 0;
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--dim);
+    overflow-wrap: break-word;
+  }
+  .actions {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    margin-top: 10px;
+  }
+  /* A small outlined button in the primary colour. */
+  .show {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 8px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 50%, transparent);
+    color: var(--accent);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 16px;
+    cursor: pointer;
+  }
+  .show:hover {
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+  }
+  .close {
+    display: inline-flex;
+    flex-shrink: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--dim);
+    cursor: pointer;
+  }
+  .close:hover {
+    color: var(--ink);
+  }
+  .close svg {
+    width: 20px;
+    height: 20px;
+  }
+  .show:focus-visible,
+  .close:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+@keyframes notices-in {
+  from {
+    transform: translateY(-100%);
+  }
+}

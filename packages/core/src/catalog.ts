@@ -201,7 +201,7 @@ export function describeCatalog(): string {
     entries
       .map((entry) => `- ${entry.name}: ${entry.use}\n  ${JSON.stringify(entry.example)}`)
       .join("\n");
-  return `A script is { "title", "parts": [{ "name", "scenes": [...] }] }. Optional: "pronounce", "sound": false, "music": { "file", "volume" }.
+  return `A script is { "title", "parts": [{ "name", "scenes": [...] }] }. Optional: "style": "tutorial" (a step by step tutorial; left out, a fast explainer), "pronounce", "sound": false, "music": { "file", "volume" }.
 Every scene has "say": one sentence the voice speaks. "sketch" and "blocks" scenes have "steps" instead, each with its own "say".
 
 SCENE TYPES

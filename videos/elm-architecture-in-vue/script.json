@@ -1,5 +1,6 @@
 {
   "title": "The Elm Architecture in Vue, Step by Step",
+  "style": "tutorial",
   "thumbnail": {
     "kicker": "Step by step",
     "text": "Model. Message. Update."

@@ -3,9 +3,10 @@ import { defineRule, type ESTree } from "@oxlint/plugins";
 const BROWSER_TEST_FILE = /\.browser\.test\.[cm]?[jt]sx?$/u;
 const LIFECYCLE_HOOKS = new Set(["afterAll", "afterEach", "beforeAll", "beforeEach"]);
 const TEST_RUNNERS = new Set(["@effect/vitest", "vite-plus/test", "vitest"]);
-// Mounting through these directly leaves the unmount to the test.
-const RAW_RENDERERS = new Set(["vitest-browser-vue", "@vue/test-utils"]);
+// `test/render` mounts an Effect UI component and unmounts it when the screen is disposed.
 const RENDER_HELPER = /(?:^|\/)test\/render(?:\.ts)?$/u;
+// Effect UI's own browser mount, which leaves the unmount to the test.
+const EFFECT_UI_HTML = "@effect/ui/html";
 const HELPER = "Render with `await using screen = await render(...)` from apps/web/test/render.ts";
 
 const MESSAGES = {
@@ -32,7 +33,7 @@ export default defineRule({
     type: "problem",
     docs: {
       description:
-        "Require Vue component tests to render through the disposable test helper instead of mounting by hand or using lifecycle hooks.",
+        "Require component tests to render through the disposable test helper instead of mounting by hand or using lifecycle hooks.",
     },
   },
   create(context) {
@@ -44,8 +45,16 @@ export default defineRule({
       ImportDeclaration(node) {
         const source = stringValue(node.source);
         if (source === undefined) return;
-        if (RAW_RENDERERS.has(source) && node.importKind !== "type") {
-          context.report({ node, message: MESSAGES.rawRenderer });
+        if (isBrowserTest && source === EFFECT_UI_HTML && node.importKind !== "type") {
+          for (const specifier of node.specifiers) {
+            if (
+              specifier.type === "ImportSpecifier" &&
+              specifier.importKind !== "type" &&
+              importedName(specifier) === "BrowserHost"
+            ) {
+              context.report({ node: specifier, message: MESSAGES.rawRenderer });
+            }
+          }
         }
         for (const specifier of node.specifiers) {
           if (specifier.type !== "ImportSpecifier") continue;

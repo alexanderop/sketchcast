@@ -1,0 +1,630 @@
+/* The editor: three panels over a docked timeline, like a video editor. */
+@scope ([data-c="Editor"]) to (:scope [data-c] > *) {
+  /* Below the panels' smallest sizes the page scrolls sideways instead of overlapping. */
+  :scope {
+    height: 100vh;
+    display: grid;
+    grid-template-rows: auto auto minmax(0, 1fr);
+    overflow: auto hidden;
+    background: #0c0f13;
+  }
+  :scope > header {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 14px;
+    background: #10141a;
+    border-bottom: 1px solid var(--line);
+  }
+  :scope > header .btn {
+    padding: 6px 12px;
+    white-space: nowrap;
+  }
+  .brand {
+    font-family: var(--hand);
+    font-size: 24px;
+    line-height: 1;
+    padding-bottom: 3px;
+    margin-right: 4px;
+    background: linear-gradient(var(--accent), var(--accent)) left bottom / 100% 3px no-repeat;
+  }
+  :scope > header select {
+    flex: 0 1 210px;
+    min-width: 110px;
+    padding: 6px 10px;
+    border: 1.5px solid var(--line);
+    border-radius: 9px;
+    background: var(--deep);
+  }
+  /* The palette's door: quiet, like a search field that is not one yet. */
+  .find {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 6px 4px 10px;
+    border: 1.5px solid var(--line);
+    border-radius: 9px;
+    background: transparent;
+    color: var(--dim);
+    font-family: var(--mono);
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .find:hover,
+  .find:focus-visible {
+    border-color: var(--dim);
+    color: var(--ink);
+  }
+  .find:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+  .find kbd {
+    min-width: 1.6em;
+    padding: 0 5px;
+    font-size: 11px;
+  }
+  .find kbd:first-of-type {
+    margin-left: 4px;
+  }
+  /* In a narrow window Undo and Redo keep only their arrows, so the header fits. */
+  @media (max-width: 1320px) {
+    :scope > header .word {
+      display: none;
+    }
+  }
+  .saved.bad {
+    color: var(--rec);
+  }
+  .grow {
+    flex: 1;
+  }
+  .working {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--ink);
+  }
+  .working::before {
+    content: "";
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 2px solid var(--line);
+    border-top-color: var(--accent);
+    animation: editor-spin 700ms linear infinite;
+  }
+  .banner {
+    margin: 0;
+    padding: 7px 16px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--line);
+    font-size: 14px;
+  }
+  .banner.bad {
+    background: #331a20;
+    color: #ffb3bd;
+  }
+
+  /* Three panels over a docked timeline, like a video editor. */
+  .nothing {
+    grid-row: 3;
+    display: grid;
+    place-items: center;
+  }
+  .panels {
+    grid-row: 3;
+    min-height: 0;
+    display: grid;
+    /* The side columns take their chosen width and give it up, down to their minimum, before the
+       monitor gets narrower than its transport. */
+    min-width: calc(var(--left-min) + var(--monitor) + var(--right-min));
+    grid-template-columns:
+      minmax(var(--left-min), var(--left))
+      minmax(var(--monitor), 1fr)
+      minmax(var(--right-min), var(--right));
+    grid-template-rows: minmax(0, 1fr) 5px var(--tl);
+  }
+  .panel {
+    min-height: 0;
+    min-width: 0;
+    /* One column no wider than the panel: its content cannot widen the track and spill over. */
+    grid-template-columns: minmax(0, 1fr);
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    background: #12161c;
+  }
+  .left {
+    border-right: 1px solid var(--line);
+  }
+  .right {
+    border-left: 1px solid var(--line);
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+  .middle {
+    position: relative;
+    background: #0a0c10;
+  }
+  .panel-title {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    padding: 7px 14px;
+    border-bottom: 1px solid var(--line);
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--dim);
+  }
+  .scroll {
+    min-height: 0;
+    overflow-y: auto;
+    padding: 12px;
+  }
+  .scroll.list {
+    padding: 8px 10px;
+  }
+  .scroll.pad {
+    padding: 14px;
+  }
+  .scroll.chat {
+    padding: 0;
+    overflow: hidden;
+  }
+  /* Panels and edges share the first row, so every one is placed by hand. */
+  .left,
+  .middle,
+  .right,
+  .panels > [data-c="Resizer"][data-edge="sceneListWidth"],
+  .panels > [data-c="Resizer"][data-edge="inspectorWidth"] {
+    grid-row: 1;
+  }
+  .left {
+    grid-column: 1;
+  }
+  .middle {
+    grid-column: 2;
+  }
+  .right {
+    grid-column: 3;
+  }
+  .panels > [data-c="Resizer"][data-edge="sceneListWidth"] {
+    grid-column: 2;
+  }
+  .panels > [data-c="Resizer"][data-edge="inspectorWidth"] {
+    grid-column: 3;
+  }
+  .panels > [data-c="Resizer"][data-edge="timelineHeight"] {
+    grid-column: 1 / -1;
+  }
+  /* The timeline's box, so the tour can point at it: the timeline fills it. */
+  .dock {
+    grid-column: 1 / -1;
+    min-height: 0;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+  }
+  /* The steps' box, so the tour can point at them. */
+  .steps {
+    display: flex;
+    flex-shrink: 0;
+  }
+
+  .script-head {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 6px 8px 7px 14px;
+    border-bottom: 1px solid var(--line);
+  }
+  .title-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+  .title-row > h1 {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    font-family: var(--hand);
+    font-weight: 400;
+    font-size: 19px;
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .meta-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-right: 6px;
+  }
+  .meta-row .meta {
+    flex-shrink: 0;
+    font-size: 11px;
+  }
+  .segments {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    gap: 1px;
+    height: 4px;
+  }
+  .segments span {
+    min-width: 1px;
+    border-radius: 2px;
+    background: var(--line);
+  }
+  .segments .ai {
+    background: #6a3566;
+  }
+  .segments .recorded {
+    background: var(--good);
+  }
+  .shape {
+    display: inline-flex;
+    margin: 0 10px;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    overflow: hidden;
+    vertical-align: middle;
+  }
+  .shape button {
+    padding: 2px 9px;
+    border: 0;
+    background: transparent;
+    color: var(--dim);
+    font: inherit;
+    letter-spacing: 0;
+    cursor: pointer;
+  }
+  .shape button.on {
+    background: rgba(255, 107, 237, 0.16);
+    color: var(--accent);
+  }
+  /* It stays on top while the list scrolls, so the next scene to fix is one click away. */
+  .advice-row {
+    position: sticky;
+    top: -8px;
+    z-index: 2;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 6px;
+    margin: -8px -10px 0;
+    padding: 8px 10px;
+    background: #12161c;
+  }
+  /* Open, the tips take the whole width and scroll away with the list. */
+  .advice-row:has(.advice[open]) {
+    position: static;
+  }
+  .advice[open] {
+    flex-basis: 100%;
+  }
+  .advice {
+    flex: 1;
+    min-width: 0;
+    padding: 2px 10px;
+    border: 1px solid #5a4a1e;
+    border-radius: 8px;
+    background: #2a2412;
+    font-size: 12px;
+    color: #f0dca0;
+  }
+  .advice summary {
+    cursor: pointer;
+    font-weight: 700;
+  }
+  .advice[open] {
+    padding-bottom: 8px;
+  }
+  .to-fix {
+    flex: none;
+    margin-left: auto;
+    padding: 2px 10px;
+    border: 1px solid #5a4a1e;
+    border-radius: 8px;
+    background: #2a2412;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 18px;
+    color: #f0dca0;
+    cursor: pointer;
+  }
+  .to-fix.problem {
+    border-color: #5c2530;
+    background: #331a20;
+    color: #ffb3bd;
+  }
+  .to-fix:hover {
+    filter: brightness(1.2);
+  }
+  .advice ul {
+    margin: 8px 0 0;
+    padding-left: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    line-height: 1.4;
+  }
+
+  .tabs {
+    display: flex;
+    gap: 2px;
+    padding: 5px 8px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .tab {
+    position: relative;
+    padding: 6px 13px;
+    border: 1px solid transparent;
+    border-bottom: 0;
+    border-radius: 8px 8px 0 0;
+    background: transparent;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--dim);
+    cursor: pointer;
+  }
+  .tab.on {
+    border-color: var(--line);
+    background: #0c0f13;
+    color: var(--ink);
+  }
+  .dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-left: 8px;
+    border-radius: 50%;
+    background: var(--warn);
+  }
+  .dot.live {
+    background: var(--accent);
+    animation: editor-pulse 1s ease-in-out infinite;
+  }
+  .pad > fieldset {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+  }
+  .pad > fieldset:disabled {
+    opacity: 0.45;
+  }
+  .stages {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--line);
+    background: #3a2540;
+  }
+  .stage {
+    padding: 2px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    color: var(--dim);
+    font-size: 12px;
+  }
+  .stage.on {
+    border-color: var(--accent);
+    color: var(--ink);
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+  .draft {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--line);
+    background: var(--deep);
+    font-size: 13px;
+  }
+  .draft p {
+    margin: 0 0 8px;
+  }
+  .lock {
+    margin: 0 0 12px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: #3a2540;
+    color: #ffc9f8;
+    font-size: 13px;
+  }
+
+  .voice {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 16px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--line);
+  }
+  .head {
+    margin: 0;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--good);
+  }
+  .said {
+    margin: 0;
+    font-weight: 700;
+    line-height: 1.35;
+  }
+  .version {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 11px;
+    border: 1.5px solid var(--line);
+    border-radius: 10px;
+  }
+  .version strong {
+    flex-basis: 100%;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+  }
+  .version.active {
+    border-color: var(--ink);
+  }
+  .version.missing {
+    opacity: 0.6;
+  }
+  .version .btn,
+  .row .btn {
+    padding: 5px 10px;
+    font-size: 13px;
+  }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .used {
+    color: var(--good);
+  }
+  .key {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    display: inline-block;
+  }
+  .key.you {
+    background: var(--good);
+  }
+  .key.ai {
+    background: var(--accent);
+  }
+
+  /* The rendered video's sheet: as wide as the window allows a 16:9 picture under its bar. */
+  .ui-modal-panel.sheet-panel {
+    width: min(1100px, 92vw, calc((100dvh - 9rem) * 16 / 9));
+    max-width: none;
+    gap: 0;
+    overflow-y: auto;
+  }
+  .sheet-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+  }
+  .sheet video {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    background: #000;
+  }
+  .stale {
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--warn);
+    color: #201a05;
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .warnings {
+    margin: 0;
+    padding: 10px 14px 12px 30px;
+    color: var(--warn);
+    font-size: 13px;
+  }
+}
+
+/* The chips that ask Claude about the selected scene. They sit inside the scene form, which places
+   them, so they carry a `data-c` of their own. */
+@scope ([data-c="SceneAsk"]) to (:scope [data-c] > *) {
+  :scope {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+  }
+  .claude {
+    margin-right: 1px;
+    color: var(--accent);
+    font-size: 13px;
+  }
+  .ask-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border: 1.5px solid var(--line);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      border-color 120ms,
+      background 120ms;
+  }
+  .ask-chip:hover:not(:disabled) {
+    border-color: var(--dim);
+    background: rgba(255, 255, 255, 0.04);
+  }
+  .ask-chip:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+  .ask-chip:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+  .ask-chip.problem {
+    border-color: var(--rec);
+    color: #ffb3bd;
+  }
+  .ask-chip.problem:hover:not(:disabled) {
+    background: rgba(255, 77, 94, 0.12);
+  }
+  .ask-chip.tip {
+    border-color: var(--warn);
+    color: #f0dca0;
+  }
+  .ask-chip.tip:hover:not(:disabled) {
+    background: rgba(232, 193, 90, 0.12);
+  }
+  .count {
+    min-width: 16px;
+    padding: 0 4px;
+    border-radius: 999px;
+    color: #14080b;
+    font-family: var(--mono);
+    font-size: 10px;
+    line-height: 15px;
+    text-align: center;
+  }
+  .ask-chip.problem .count {
+    background: var(--rec);
+  }
+  .ask-chip.tip .count {
+    background: var(--warn);
+  }
+}
+
+@keyframes editor-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@keyframes editor-pulse {
+  50% {
+    opacity: 0.3;
+  }
+}

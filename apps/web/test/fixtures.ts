@@ -1,4 +1,4 @@
-import type { Program, VideoState } from "../src/types";
+import type { Program, VideoState } from "../src/domain/State.ts";
 
 const SCENE_SECONDS = 4;
 

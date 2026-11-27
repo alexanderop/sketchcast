@@ -1,0 +1,194 @@
+/* The script as a list of parts and their scene cards, in the left panel. */
+@scope ([data-c="Outline"]) to (:scope [data-c] > *) {
+  :scope {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .part {
+    padding: 8px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--panel);
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+  .num {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--line);
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+  .num.some {
+    background: var(--warn);
+    color: #201a05;
+  }
+  .num.done {
+    background: var(--good);
+    color: #06200c;
+  }
+  .name {
+    flex: 1;
+    min-width: 0;
+    padding: 3px 6px;
+    border: 1.5px solid transparent;
+    border-radius: 7px;
+    background: transparent;
+    font-weight: 900;
+    font-size: 16px;
+  }
+  .name:hover {
+    border-color: var(--line);
+  }
+  .name:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+  .small {
+    padding: 4px 9px;
+    font-size: 13px;
+  }
+  .scene {
+    display: grid;
+    grid-template-columns: 88px 1fr;
+    gap: 8px;
+    padding: 6px;
+    border: 1.5px solid transparent;
+    border-radius: 10px;
+    cursor: pointer;
+    scroll-margin-top: 40px;
+  }
+  .scene:hover {
+    background: rgba(255, 255, 255, 0.03);
+  }
+  .scene.on {
+    border-color: var(--accent);
+    background: rgba(255, 107, 237, 0.06);
+  }
+  .thumb {
+    aspect-ratio: 16 / 9;
+    border-radius: 6px;
+    border: 1px solid var(--line);
+    overflow: hidden;
+  }
+  .text {
+    min-width: 0;
+  }
+  .text p {
+    margin: 2px 0 0;
+    font-size: 13.5px;
+    line-height: 1.35;
+    color: #d6dae1;
+  }
+  .src {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-right: 6px;
+    border-radius: 2px;
+    background: var(--line);
+    vertical-align: 1px;
+  }
+  .src.recorded {
+    background: var(--good);
+  }
+  .src.ai {
+    background: var(--accent);
+  }
+  .head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2px 6px;
+  }
+  .mark {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    margin-left: 4px;
+    font-size: 11px;
+    vertical-align: 1px;
+  }
+  .mark i {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  .mark.problem {
+    color: var(--rec);
+  }
+  .mark.tip {
+    color: var(--warn);
+  }
+  .tools {
+    display: flex;
+    gap: 2px;
+  }
+  .tool {
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--dim);
+    font-size: 13px;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .tool:hover:not(:disabled),
+  .tool:focus-visible {
+    border-color: var(--line);
+    color: var(--ink);
+  }
+  .tool:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+  .kinds {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin: 8px 0 4px;
+  }
+  .kind {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 10px;
+    border: 1.5px solid var(--line);
+    border-radius: 9px;
+    background: var(--ground);
+    text-align: left;
+    cursor: pointer;
+  }
+  .kind:hover {
+    border-color: var(--accent);
+  }
+  footer {
+    display: flex;
+    gap: 6px;
+    margin-top: 2px;
+  }
+  footer .small {
+    padding: 2px 6px;
+    font-size: 12px;
+  }
+  /* The part's right-click target wraps its header without a box of its own. */
+  .aim {
+    display: contents;
+  }
+}

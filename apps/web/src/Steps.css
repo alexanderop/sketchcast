@@ -1,0 +1,47 @@
+@scope ([data-c="Steps"]) to (:scope [data-c] > *) {
+  :scope {
+    display: flex;
+    align-items: center;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    flex-shrink: 0;
+  }
+  li {
+    display: flex;
+    align-items: center;
+  }
+  li + li::before {
+    content: "";
+    width: 14px;
+    height: 1.5px;
+    margin: 0 2px;
+    background: var(--line);
+  }
+  .btn {
+    gap: 6px;
+    padding: 6px 10px;
+    white-space: nowrap;
+  }
+  .check {
+    color: var(--good);
+  }
+  .detail {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 500;
+    opacity: 0.75;
+  }
+  /* While a job runs, its label takes the room of the details. */
+  :scope.busy .detail {
+    display: none;
+  }
+  @media (max-width: 1180px) {
+    .detail {
+      display: none;
+    }
+    li + li::before {
+      width: 8px;
+    }
+  }
+}

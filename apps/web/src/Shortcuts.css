@@ -1,0 +1,111 @@
+@scope ([data-c="Shortcuts"]) to (:scope [data-c] > *) {
+  /* The button sits in the monitor's title bar as if the wrapper were not there. */
+  :scope,
+  .anchor {
+    display: contents;
+  }
+  .help {
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 1.5px solid var(--line);
+    border-radius: 50%;
+    background: transparent;
+    color: var(--dim);
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0;
+    cursor: pointer;
+  }
+  .help:hover,
+  .help:focus-visible {
+    border-color: var(--dim);
+    color: var(--ink);
+  }
+  .help:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+  .positioner {
+    z-index: 50;
+  }
+  .sheet {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    width: min(360px, calc(100vw - 16px));
+    max-height: var(--available-height, calc(100vh - 104px));
+    padding: 4px 14px 12px;
+    overflow-y: auto;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--panel);
+    color: var(--ink);
+    font-family: var(--loud);
+    font-size: 13px;
+    letter-spacing: 0;
+    text-transform: none;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
+    outline: none;
+  }
+  section {
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  section:last-of-type {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+  h2 {
+    margin: 0 0 8px;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 400;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--dim);
+  }
+  dl {
+    display: grid;
+    grid-template-columns: 9.5em 1fr;
+    gap: 7px 14px;
+    align-items: baseline;
+    margin: 0;
+  }
+  dt {
+    display: flex;
+    gap: 4px;
+  }
+  dt.pointer {
+    font-weight: 700;
+  }
+  dd {
+    margin: 0;
+    color: var(--dim);
+  }
+  .tour {
+    align-self: flex-start;
+    margin-top: 10px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--dim);
+    font-size: 12px;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+  }
+  .tour:hover,
+  .tour:focus-visible {
+    color: var(--ink);
+  }
+  kbd {
+    min-width: 1.7em;
+    padding: 1px 6px;
+    font-size: 11px;
+  }
+}

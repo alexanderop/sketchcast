@@ -1,0 +1,35 @@
+@scope ([data-c="DropOverlay"]) to (:scope [data-c] > *) {
+  :scope {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    background: rgb(12 15 19 / 0.86);
+    outline: 2px dashed var(--accent);
+    outline-offset: -12px;
+  }
+  /* Nothing is dragged: the element stays, out of the way. */
+  :scope[hidden] {
+    display: none;
+  }
+  p {
+    margin: 0;
+    max-width: 34ch;
+    text-align: center;
+    font-family: var(--hand);
+    font-size: 28px;
+    line-height: 1.25;
+    color: var(--ink);
+  }
+  :scope.quiet {
+    outline-color: var(--line);
+  }
+  :scope.quiet p {
+    font-family: var(--mono);
+    font-size: 13px;
+    letter-spacing: 0.02em;
+    color: var(--dim);
+  }
+}

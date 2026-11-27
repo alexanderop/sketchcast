@@ -1,0 +1,135 @@
+/* A scene at thumbnail size. It fills the box its caller gives it. */
+@scope ([data-c="SceneCard"]) to (:scope [data-c] > *) {
+  :scope {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    border-radius: inherit;
+    background: #13171d;
+    display: grid;
+    place-items: center;
+    container-type: size;
+  }
+  pre {
+    margin: 0;
+    padding: 6% 7%;
+    width: 100%;
+    height: 100%;
+    font-family: var(--mono);
+    font-size: clamp(5px, 9cqh, 11px);
+    line-height: 1.5;
+    color: #c9b8ff;
+    overflow: hidden;
+  }
+  pre span {
+    display: block;
+    white-space: pre;
+  }
+  pre .dim {
+    opacity: 0.35;
+  }
+  .dot {
+    position: absolute;
+    right: 6%;
+    bottom: 10%;
+    width: 14cqh;
+    height: 14cqh;
+    max-width: 12px;
+    max-height: 12px;
+    border-radius: 3px;
+    background: var(--rec);
+  }
+  .dot.ok {
+    background: var(--good);
+  }
+  .loud {
+    padding: 0 6%;
+    text-align: center;
+    font-weight: 900;
+    text-transform: uppercase;
+    font-size: clamp(6px, 15cqh, 15px);
+    line-height: 1.1;
+    color: #fff;
+    text-shadow:
+      0 0 2px #000,
+      0 0 2px #000;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+  }
+  .word {
+    font-family: var(--mono);
+    font-weight: 600;
+    font-size: clamp(7px, 20cqh, 16px);
+    border-bottom: 2px solid var(--accent);
+    padding-bottom: 1px;
+    max-width: 90%;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top;
+    opacity: 0.8;
+  }
+  .rec {
+    position: absolute;
+    right: 6%;
+    top: 12%;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--rec);
+  }
+  .half {
+    position: absolute;
+    left: 50%;
+    top: 12%;
+    bottom: 12%;
+    width: 1px;
+    background: var(--line);
+  }
+  img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top;
+    opacity: 0.75;
+  }
+  .region {
+    position: absolute;
+    border: 1.5px solid var(--accent);
+    border-radius: 2px;
+    box-shadow: 0 0 0 100vmax rgba(12, 15, 19, 0.45);
+  }
+  .nodes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    justify-content: center;
+    padding: 0 6%;
+    font-family: var(--hand);
+    font-size: clamp(6px, 13cqh, 13px);
+    line-height: 1.1;
+  }
+  .nodes span {
+    white-space: nowrap;
+  }
+  .nodes .box {
+    padding: 0 4px;
+    border: 1px solid var(--ink);
+    border-radius: 4px;
+  }
+  .nodes .accent {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+}

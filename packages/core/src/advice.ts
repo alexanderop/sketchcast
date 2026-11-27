@@ -27,7 +27,10 @@ export function advise(video: Video): string[] {
       `${quotes} of ${scenes.length} scenes are screenshots of the article. Keep the headline and one or two passages, and turn the rest into pictures that explain: a chart for numbers, a sketch for how things connect, code or a terminal for what happened.`,
     );
   }
-  if (!recap && scenes.length >= 6 && real / scenes.length < 1 / 3) {
+  // A tutorial is mostly code that grows, so it is not held to a third of real material. It still
+  // has to show the result running, which the check for a clip below asks for.
+  const tutorial = video.style === "tutorial";
+  if (!recap && !tutorial && scenes.length >= 6 && real / scenes.length < 1 / 3) {
     advice.push(
       `Only ${real} of ${scenes.length} scenes show something real. Add screenshots of the sources or a recording of the thing working, until it is at least a third.`,
     );
@@ -78,12 +81,26 @@ export function advise(video: Video): string[] {
       break;
     }
   }
+  const grows = scenes.some(
+    (scene) =>
+      scene.type === "blocks" &&
+      scene.steps.some((step) => step.moves?.some((move) => move.do === "morph")),
+  );
+  if (tutorial && !grows) {
+    advice.push(
+      "The code never grows on screen. In a tutorial each step adds to the code of the step before: use a blocks scene with morph moves.",
+    );
+  }
   const seconds = sentences.reduce((sum, say) => sum + words(say) / 2.7 + 1, 0);
   if (recap && seconds > 130) {
     advice.push(
       `This runs about ${Math.round(seconds)} seconds. A recap of an article is at most two minutes: keep every step of the explanation and cut the side points.`,
     );
-  } else if (seconds > 190) {
+  } else if (tutorial && seconds > 330) {
+    advice.push(
+      `This runs about ${Math.round((seconds / 60) * 10) / 10} minutes. A tutorial is three to five: cut a step that the example does not need, or make it two videos.`,
+    );
+  } else if (!tutorial && seconds > 190) {
     advice.push(
       `This runs about ${Math.round((seconds / 60) * 10) / 10} minutes. One idea fits in one to three; a second idea is a second video.`,
     );

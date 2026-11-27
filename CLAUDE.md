@@ -8,6 +8,17 @@ The owner drafts with an AI clone of his voice, then records his own voice in th
 
 When the owner brings a topic and not a script, use the `new-video` skill in `.claude/skills/new-video/`. It decides what the video says and shows: it finds the real sources, proposes three storylines, waits for his pick, captures the screenshots and writes the script. This file then defines the format that script has to follow.
 
+## Two styles
+
+A video is an **explainer** or a **tutorial**, and the owner says which when he asks for one. If he did not, ask before you write anything.
+
+| Style | What it is | Set in the script |
+| --- | --- | --- |
+| **Explainer** (LearnVue) | Fast, on real pages and demos, one to three minutes. The kinds in the table below are explainers | nothing: it is the default |
+| **Tutorial** (Matt Pocock) | One small example built step by step, three to five minutes: the problem, the plan, numbered steps where the code grows, the whole picture, the proof, a recap | `"style": "tutorial"` |
+
+`.claude/skills/new-video/references/tutorial.md` is the guide to the tutorial style, and `videos/elm-architecture-in-vue/script.json` is the example. The critic judges each style by its own measure: a tutorial is not held to a third of real material and may run to about five minutes, but its code has to grow on screen.
+
 ## Make a video
 
 1. `pnpm video schema` prints every scene type, block and move with a working example, and the limits. Read it first; it is generated from the code, so it is never out of date.
@@ -150,8 +161,8 @@ Music is one file under the whole video: `"music": { "file": "music/bed.mp3", "v
 | `packages/core/src/sketch/` | The diagram layout engine, copied from the blog repo |
 | `packages/core/src/align.ts`, `packages/core/src/record.ts` | Cutting a recorded take into sentences |
 | `packages/core/src/pipeline.ts` | The steps from script to video, shared by the command line and the editor |
-| `apps/web/` | The editor in the browser: outline, program monitor, inspector forms (`SceneForm.vue`, `BlocksForm.vue`), timeline, teleprompter, chat (Vue, with Nuxt UI for the chat). It reaches the server only through `packages/core/src/rpc/` |
-| `apps/web/src/program/` | The runtime for **programs**: state with side effects written as Model, Message, `update` and Commands. `README.md` there is the full guide; `Audition.program.ts` is the real example |
+| `apps/web/` | The editor in the browser, written with Effect UI: the `Editor` root (`src/Editor*.ts`) and its children, the outline, program monitor, inspector forms (`SceneForm.ts`, `BlocksForm.ts`), timeline, teleprompter and chat. `README.md` there is the guide to its code |
+| `apps/web/src/services/` | The editor's only way to the server (`EditorClient.ts`) and to localStorage (`Preferences.ts`) |
 | `apps/server/` | The editor's server, written in Effect: one service per domain folder (`video/`, `history/`, `voice/`, `render/`, `chat/`, `media/`), the `Editor` service that every transport calls, thin RPC handlers in `rpc.ts`, and HTTP routes for media and uploads in `http.ts` |
 | `packages/contracts/` | What the server and the browser agree on: the script schema (`video.ts`), the editor's state (`state.ts`), the errors and the RPC methods (`rpc.ts`). Schemas only |
 | `apps/server/src/history/ScriptHistory.ts` | One undo and redo history for every change to a script |
@@ -174,27 +185,26 @@ Every run has a level the owner picks in the chat panel, and each request ends w
 
 You reach the editor through the `sketchcast` tools (`apps/server/src/mcp/EditorTools.ts`): `get_video` for what the check and the critic say, `show_scene` and `play_from` to point the owner's editor at something, `undo_edit` and `redo_edit`, `report_stage` while making a new video, `make_image` for an illustration in the video's own look (drawn by Codex, about a minute, saved in the video's `images/` folder), and the slow ones (`generate_voice`, `render_video`, `make_thumbnail`, `make_short`). When a tool is switched off for the run, do the rest and say which level the request needs.
 
-**Draft the video** in the New video dialog asks for the draft mode of the `new-video` skill: the whole script at once, with `SOURCE NEEDED` cards where real material goes. **Make the first version** then replaces those cards and makes the voice. The buttons next to a scene (Rewrite, Shorten, Find a source, Fix problems) send one fixed request about that scene; change only that scene.
+**Brainstorm first** in the New video dialog asks for the brainstorm mode of the `new-video` skill: you sketch the rough story, then ask one question at a time, each with numbered answers and your recommendation, about the hook, the example and what is shown. You change no file until the owner presses **Draft the video**; then you save the decisions as `videos/<name>/brief.md` and write the script from them. **Draft right away** in the same dialog skips the questions and asks for the draft mode of the skill: the whole script at once, with `SOURCE NEEDED` cards where real material goes. **Make the first version** then replaces those cards and makes the voice. The buttons next to a scene (Rewrite, Shorten, Find a source, Fix problems) send one fixed request about that scene; change only that scene.
 
-The owner may be talking to you from the chat panel in the editor (`apps/server/src/chat/` starts you with `claude -p`). Then the system prompt names the open video. Edit only that video's `script.json`, `shots/` and `clips/`, run `pnpm video <name> check`, and do not run `voice`, `build`, `snapshot` or `render`: the editor does that. Answer in two or three plain sentences, because the panel is narrow.
+The owner may be talking to you from the chat panel in the editor (`apps/server/src/chat/` starts you with `claude -p`). Then the system prompt names the open video. Edit only that video's `script.json`, `brief.md`, `shots/` and `clips/`, run `pnpm video <name> check`, and do not run `voice`, `build`, `snapshot` or `render`: the editor does that. Answer in two or three plain sentences, because the panel is narrow.
 
 ## Changing the tool itself
 
 - `pnpm check` must pass: format, lint, unused code (knip), typecheck and every test. `pnpm scenarios` drives the real app in a browser.
 - The code is in four places and they depend in one direction: `apps/web` and `apps/server` use `packages/core` (the video pipeline) and `packages/contracts` (schemas), never each other. The lint config in `vite.config.ts` enforces it and names the way in.
 - On the server a capability is a method on a service in its domain folder, and the `Editor` service is what transports call. An RPC handler or an HTTP route unpacks the request, calls one `Editor` method and maps its errors. New server code is Effect: no `node:` imports, `Effect.fn("Service.method")` for methods, typed errors from `packages/contracts/src/errors.ts`.
-- In the editor, logic a component calls lives in `<Component>.logic.ts` with a unit test beside it. A `*.browser.test.ts` is only for what needs a real browser (layout, pointer, focus) and renders with `await using screen = await render(...)` from `apps/web/test/render.ts`. Tests never sleep, poll or read the clock; lint rejects those.
-- In the editor, state with side effects is a **program**, not refs and functions. Read `apps/web/src/program/README.md` before you add or change one. In short:
-  - Use it when state changes from more than one place, when there is a timer, a request, audio or a stream, or when two runs can overlap. A form that edits the draft in place and plain selection state stay refs.
-  - The slice lives in `<Name>.program.ts`: a Model (every state, as one tagged union), Messages (what happened: `ClickedListen`, `EndedClip`), and a pure `update(model, message, props)` that returns `[nextModel, ...commands]`.
-  - `update` never runs a side effect. It returns a Command, which is plain data. A runner in the component carries it out and answers with a Message. A failure is a Message too.
-  - `latestOnly` on the program makes a new run stop the old one. Do not write a counter or a flag to guard against a late answer.
-  - The component calls `useProgram(program, { props, runners })`; its template only reads `model` and calls `send`.
-  - Test it with `story(program, props)` from `apps/web/test/story.ts`: send Messages, end each Command yourself, check the Model. No browser and no clock.
+- The editor is written with Effect UI (`@effect/ui`, `@effect/ui-kit`). Read `apps/web/README.md` before you change it. In short:
+  - A component is `X.ts` with its Schemas (`XProps`, `XMessage`, `XEvents`), a Model that holds only what nobody outside stores, a pure `update`, and a `view`. Its styles are `X.css`, scoped to its root with `@scope ([data-c="X"])`.
+  - `update` never runs a side effect. It runs a Command (`Command.Service`), whose body calls a service (`EditorClient`, `Preferences`) and answers with a message. A failure is a message too. `mode: "switch"` makes a new run stop the old one: do not write a counter or a flag to guard against a late answer.
+  - A child reports with events and asks with request events; the owner keeps the state. The `Editor` root owns the draft and is split into `Editor.<area>.ts` slices.
+  - Logic a component calls lives in `X.logic.ts` with a unit test beside it.
+  - Test with `Story` (messages in, Model and Commands out), `HtmlScene` (clicks on the view) and `HtmlPlay` (the real runtime with fake Layers), all without a browser. A `*.browser.test.ts` is only for what needs a real browser (layout, pointer, focus) and renders with `await using screen = await render(...)` from `apps/web/test/render.ts`.
+  - Tests never sleep, poll or read the clock; lint rejects those.
 - A wire change (a new field of the script, a new editor action) starts in `packages/contracts`.
-- A new block needs: a variant in `Block` in `packages/contracts/src/video.ts`, a branch in `packages/core/src/scenes/blocks.ts`, a limit and a rule, an entry in `packages/core/src/catalog.ts` (the test then covers it), a branch in `apps/web/src/BlocksForm.vue`, and a scene in `videos/showcase/script.json`.
-- A new scene type needs: a schema in `packages/contracts/src/video.ts` (its field order is the order keys are written to `script.json`), limits in `packages/core/src/limits.ts` and `packages/core/src/rules.ts` with a test, a file in `packages/core/src/scenes/`, a case in `packages/core/src/build.ts`, a row in the table above, and for the editor an entry in `apps/web/src/scenes.ts`, a branch in `SceneForm.vue` and one in `SceneCard.vue`.
-- Every element a person can edit on the picture carries `data-edit="<field>"` (and `data-line` for code). Keep it when you change a scene's markup, and add it for new fields; `Monitor.vue` maps it back to the script.
+- A new block needs: a variant in `Block` in `packages/contracts/src/video.ts`, a branch in `packages/core/src/scenes/blocks.ts`, a limit and a rule, an entry in `packages/core/src/catalog.ts` (the test then covers it), a branch in `apps/web/src/BlocksForm.ts`, and a scene in `videos/showcase/script.json`.
+- A new scene type needs: a schema in `packages/contracts/src/video.ts` (its field order is the order keys are written to `script.json`), limits in `packages/core/src/limits.ts` and `packages/core/src/rules.ts` with a test, a file in `packages/core/src/scenes/`, a case in `packages/core/src/build.ts`, a row in the table above, and for the editor an entry in `apps/web/src/scenes.ts`, a branch in `SceneForm.ts` and one in `SceneCard.ts`.
+- Every element a person can edit on the picture carries `data-edit="<field>"` (and `data-line` for code). Keep it when you change a scene's markup, and add it for new fields; `Monitor.ts` maps it back to the script.
 - Scenes are built for two shapes. Never write a width as a number: use `within(px)` and `margin(px)` from `packages/core/src/theme.ts`, and check `pnpm video showcase short --stills` after changing a scene.
 - Scenes are HyperFrames compositions. Load the `hyperframes` skill before touching `packages/core/src/scenes/` or `packages/core/src/build.ts`. `pnpm video <name> build` must end with `0 errors`, and warnings are worth fixing.
 - The HyperFrames version is pinned in `package.json` under `config.hyperframes`.

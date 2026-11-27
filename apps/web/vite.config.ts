@@ -1,5 +1,4 @@
-import ui from "@nuxt/ui/vite";
-import vue from "@vitejs/plugin-vue";
+import { DevToolsVite } from "@effect/ui-devtools/node";
 import "vite-plus/test/config";
 import { defineConfig } from "vite-plus";
 import { playwright } from "vite-plus/test/browser-playwright";
@@ -9,9 +8,11 @@ const SERVER = `http://127.0.0.1:${process.env.SKETCHCAST_PORT ?? 4184}`;
 export default defineConfig({
   root: import.meta.dirname,
   plugins: [
-    vue(),
-    // Nuxt UI gives the chat panel its message list and prompt. The editor is always dark.
-    ui({ colorMode: false, router: false, ui: { colors: { primary: "pink", neutral: "slate" } } }),
+    // Effect UI's dev tools and workbench: the cases of every `*.cases.ts` file are under
+    // `/__workbench/`, so a component can be looked at on its own. Dev server only.
+    DevToolsVite.plugin({
+      workbench: { cases: "/src/**/*.cases.ts", setup: "/src/style.css" },
+    }),
   ],
   test: {
     projects: [

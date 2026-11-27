@@ -1,0 +1,5 @@
+/* A view function's elements live in the caller's markup, so its classes are global and start
+   with `ui-`. The box itself comes from the editor's `kbd` style in style.css. */
+.ui-kbd {
+  text-transform: uppercase;
+}

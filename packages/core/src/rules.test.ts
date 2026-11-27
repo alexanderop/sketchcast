@@ -304,3 +304,41 @@ it("the critic asks to split a diagram that would be drawn small", () => {
   );
   expect(advise(sketch([["a", "b", "c", "d", "e", "f"]])).join(" ")).toMatch(/drawn small/);
 });
+
+it("the critic judges a tutorial by its own measure", () => {
+  const code = {
+    type: "code" as const,
+    lang: "ts",
+    code: "a()",
+    say: Array(12).fill("word").join(" "),
+  };
+  const grows = {
+    type: "blocks" as const,
+    blocks: [{ id: "code", block: "code" as const, lang: "ts", code: "a()" }],
+    steps: [
+      { say: "It starts small." },
+      { say: "Then it grows.", moves: [{ on: "code", do: "morph" as const, to: "a()\nb()" }] },
+    ],
+  };
+  const video = (
+    scenes: number,
+    style?: "tutorial",
+    first: Video["parts"][number]["scenes"] = [],
+  ): Video => ({
+    title: "Tutorial",
+    ...(style ? { style } : {}),
+    parts: [{ name: "Part", scenes: [...first, ...Array.from({ length: scenes }, () => code)] }],
+  });
+
+  expect(advise(video(40)).join(" ")).toMatch(/show something real/);
+  expect(advise(video(40)).join(" ")).toMatch(/One idea fits in one to three/);
+
+  const tutorial = advise(video(40, "tutorial")).join(" ");
+  expect(tutorial).not.toMatch(/show something real/);
+  expect(tutorial).not.toMatch(/One idea fits in one to three/);
+  expect(tutorial).toMatch(/shown running/);
+  expect(tutorial).toMatch(/The code never grows on screen/);
+
+  expect(advise(video(40, "tutorial", [grows])).join(" ")).not.toMatch(/never grows/);
+  expect(advise(video(70, "tutorial")).join(" ")).toMatch(/A tutorial is three to five/);
+});

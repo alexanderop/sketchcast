@@ -50,6 +50,15 @@ describe("claudeArgs", () => {
     );
   });
 
+  it("keeps answers short unless the request asks for a brainstorm, and plain either way", () => {
+    const args = claudeArgs(request("edit"), "http://127.0.0.1:1/mcp");
+    const brief = args[args.indexOf("--append-system-prompt") + 1] ?? "";
+    expect(brief).toContain("two or three short plain sentences");
+    expect(brief).toMatch(/exception: when the request asks for a brainstorm, a brief or options/);
+    expect(brief).toContain("no tables, no headings, no bold markers");
+    expect(brief).toContain("videos/demo/brief.md");
+  });
+
   it("resumes a conversation when there is one", () => {
     const args = claudeArgs({ ...request("edit"), session: "s1" }, "http://127.0.0.1:1/mcp");
     expect(args.slice(-2)).toEqual(["--resume", "s1"]);

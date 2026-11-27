@@ -1,0 +1,64 @@
+/* The New video dialog. Global, with `new-video` classes: it is a view function of the editor. */
+.ui-modal-panel.new-video {
+  width: min(620px, 92vw);
+  padding: 22px;
+  gap: 12px;
+}
+.new-video-idea {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.new-video-idea textarea,
+.new-video-idea input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  background: var(--ground);
+  color: var(--ink);
+  line-height: 1.45;
+}
+.new-video-idea textarea:focus,
+.new-video-idea input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.new-video-styles {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.new-video-styles legend {
+  padding: 0;
+}
+.new-video-styles label {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  cursor: pointer;
+}
+.new-video-styles input {
+  width: auto;
+  margin: 3px 0 0;
+}
+.new-video-styles span span {
+  display: block;
+}
+.new-video-idea > label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.new-video-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.new-video-foot .btn {
+  padding: 5px 10px;
+  font-size: 13px;
+}

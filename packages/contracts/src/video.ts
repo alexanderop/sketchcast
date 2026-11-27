@@ -233,8 +233,15 @@ export const Thumbnail = Schema.Struct({
 });
 export interface Thumbnail extends Schema.Schema.Type<typeof Thumbnail> {}
 
+// How a video teaches. An explainer moves fast over real pages and demos; a tutorial builds one
+// small example step by step.
+export const VideoStyle = Schema.Literals(["explainer", "tutorial"]);
+export type VideoStyle = typeof VideoStyle.Type;
+
 export const Video = Schema.Struct({
   title: Schema.String,
+  // Left out, a video is an explainer. The critic judges each style by its own measure.
+  style: Schema.optionalKey(VideoStyle),
   // An article recap retells one article: `source` is its address, the critic then expects
   // screenshots of it and a length that fits a Short.
   source: Schema.optionalKey(Schema.String),

@@ -1,0 +1,815 @@
+// What a fact means for the editor, as functions from one step of `update` to the next. The
+// slices in `Editor.<area>.ts` call these, so one fact does everything it means in one update:
+// a finished job adopts its state, which may open a video, which reads that video's draft phase.
+import { Command, UiStruct } from "@effect/ui";
+
+import { namesOfIdea, nextToFix, videoToOpen } from "./App.logic.ts";
+import {
+  SCENE_ACTIONS,
+  draftFromBriefRequest,
+  firstVersionRequest,
+  otherAngleRequest,
+  reviewRequest,
+} from "./aiRequests.ts";
+import {
+  CheckVersion,
+  DownloadRender,
+  FocusPartName,
+  LoadChange,
+  PlayClip,
+  ReadPeaks,
+  RunJob,
+  SaveScript,
+  UploadMedia,
+} from "./Editor.commands.ts";
+import {
+  Activity,
+  Audition,
+  DraftPhase,
+  type DraftingModel,
+  type EditorModel,
+  type EditorStep,
+  Job,
+  type JobResult,
+  SavePhase,
+  type Tab,
+  type UploadUse,
+} from "./Editor.def.ts";
+import {
+  addPartIn,
+  addedNotice,
+  brainstormOfIdea,
+  canDraftFromBrief,
+  clampTime,
+  copySceneIn,
+  exportedNotice,
+  failedNotice,
+  insertSceneIn,
+  jumpTarget,
+  keepsDraft,
+  moveSceneIn,
+  needsSave,
+  nextPartOf,
+  noticeOf,
+  notesOf,
+  partsOf,
+  phaseOfStored,
+  placeSceneIn,
+  placedUpload,
+  removePartIn,
+  removeSceneIn,
+  renamePartIn,
+  renderIsFresh,
+  requestOfIdea,
+  sceneEndTime,
+  sceneIndexAt,
+  sceneStartTime,
+  scenesOf,
+  selectedSceneOf,
+  stepTime,
+  storedPhase,
+  toggledFocus,
+  type Edited,
+} from "./Editor.logic.ts";
+
+import {
+  draftOf,
+  replaceSceneAt,
+  setSetting,
+  type DraftVideo,
+  type SceneData,
+} from "./domain/Draft.ts";
+import type { ActionId, MenuDo, Notice, VoiceVersion } from "./domain/Editor.ts";
+import type {
+  DraftStage,
+  RunLevel,
+  UploadOutcome,
+  VideoState,
+  ViewCommand,
+} from "./domain/State.ts";
+import type { StepId } from "./domain/Steps.ts";
+import type { PaletteRun } from "./Palette.logic.ts";
+import { RefreshVideos } from "./queries/ListVideos.ts";
+import { KINDS } from "./scenes.ts";
+import { Preference, WritePreference, writePreference } from "./services/Preferences.ts";
+
+type S = EditorStep;
+
+const hasDraft = (model: EditorModel) => model.state !== null && model.draft !== null;
+const nameOf = (model: EditorModel) => model.state?.name ?? "";
+
+// Remembered in this browser, like the panel sizes.
+export const withTab = (s: S, tab: Tab): S =>
+  s.model.tab === tab ? s : s.evolve({ tab }).run(writePreference(Preference.tab, tab));
+
+const notify = (s: S, notice: Notice | undefined): S =>
+  notice === undefined
+    ? s
+    : s.evolve({
+        notices: (notices) => addedNotice(notices, s.model.nextNotice, notice),
+        nextNotice: (id) => id + 1,
+      });
+
+// Saving. An edit waits for the pause (the `pause` Subscription) so typing is one save; scenes
+// or parts that were added, moved or removed save at once. A new save stops the one going.
+const runSave = (s: S): S => {
+  const { state, draft } = s.model;
+  if (state === null || draft === null) return s;
+  return s.run(Command.interrupt(SaveScript), SaveScript.make({ name: state.name, draft }));
+};
+
+const edited = (s: S): S =>
+  hasDraft(s.model)
+    ? s
+        .evolve({ saving: SavePhase.Changed(), edits: (edits) => edits + 1 })
+        .run(Command.interrupt(SaveScript))
+    : s;
+
+const rearranged = (s: S): S =>
+  hasDraft(s.model) ? runSave(s.evolve({ saving: SavePhase.Saving() })) : s;
+
+export const waitedLongEnough = (s: S): S =>
+  s.model.saving._tag === "Changed" ? runSave(s.evolve({ saving: SavePhase.Saving() })) : s;
+
+/** The draft as a form or the monitor changed it, saved after the pause. */
+export const changedDraft = (s: S, draft: DraftVideo): S =>
+  s.model.draft === null ? s : edited(s.evolve({ draft }));
+
+const rearrangedDraft = (s: S, edit: (draft: DraftVideo) => Edited): S => {
+  if (s.model.draft === null) return s;
+  const { draft, selected } = edit(s.model.draft);
+  return rearranged(s.evolve({ draft, selectedScene: selected }));
+};
+
+// The job that waited for the save starts now, whatever the save answered.
+const startQueued = (s: S): S => {
+  const { activity } = s.model;
+  return activity._tag === "Queued"
+    ? s
+        .evolve({ activity: Activity.Running({ job: activity.job, waited: activity.waited }) })
+        .run(RunJob.make({ name: nameOf(s.model), job: activity.job }))
+    : s;
+};
+
+export const savedScript = (s: S, problems: ReadonlyArray<string>, state: VideoState): S => {
+  if (s.model.saving._tag !== "Saving") return s;
+  const ok = problems.length === 0;
+  const saved = s.evolve({ saving: ok ? SavePhase.Saved() : SavePhase.Unsaved(), problems });
+  return startQueued(ok ? showState(saved, state, false) : saved);
+};
+
+export const failedSave = (s: S, message: string): S =>
+  s.model.saving._tag === "Saving"
+    ? startQueued(
+        notify(
+          s.evolve({ saving: SavePhase.Unsaved() }),
+          failedNotice("Could not save the script", message),
+        ),
+      )
+    : s;
+
+// A video opens: what was going for the one before is for a state no longer shown. Its draft's
+// phase is read from what this browser remembers for it.
+const openedVideo = (s: S, name: string): S =>
+  s
+    .evolve({
+      checking: false,
+      lastVideo: name,
+      drafting: UiStruct.evolve({ phase: phaseOfStored(s.model.draftPhases[name]) }),
+    })
+    .run(
+      Command.interrupt(CheckVersion),
+      Command.interrupt(LoadChange),
+      writePreference(Preference.lastVideo, name),
+    );
+
+/** Shows a state. With `replaceDraft`, the draft becomes the script in it. */
+const showState = (s: S, state: VideoState, replaceDraft: boolean): S => {
+  const before = s.model.state?.name;
+  const count = state.video.parts.reduce((sum, part) => sum + part.scenes.length, 0);
+  const selectedScene = Math.max(0, Math.min(s.model.selectedScene, count - 1));
+  const shown = replaceDraft
+    ? s.evolve({ state, draft: draftOf(state.video), selectedScene })
+    : s.evolve({ state, selectedScene });
+  return before === state.name ? shown : openedVideo(shown, state.name);
+};
+
+/**
+ * A new state from elsewhere: the chat, the teleprompter, a change on disk, a job. The draft
+ * follows it unless `keepDraft` and there are edits to keep; then a save still waiting or going
+ * is for a draft that no longer exists.
+ */
+export const adopt = (s: S, state: VideoState, keepDraft: boolean): S => {
+  if (keepDraft && hasDraft(s.model)) return showState(s, state, false);
+  const cleared = s
+    .evolve({ saving: SavePhase.Saved(), problems: [] })
+    .run(Command.interrupt(SaveScript));
+  return startQueued(showState(cleared, state, true));
+};
+
+// Slow jobs, one at a time. A job that reads the script from disk waits for a save first.
+const start = (s: S, job: Job): S =>
+  !needsSave(job) || !hasDraft(s.model)
+    ? s
+        .evolve({ activity: Activity.Running({ job, waited: 0 }) })
+        .run(RunJob.make({ name: nameOf(s.model), job }))
+    : runSave(
+        s.evolve({ saving: SavePhase.Saving(), activity: Activity.Queued({ job, waited: 0 }) }),
+      );
+
+export const request = (s: S, job: Job): S =>
+  s.model.activity._tag === "Idle" ? start(s, job) : s;
+
+export const tickedJob = (s: S): S => {
+  const { activity } = s.model;
+  return activity._tag === "Idle"
+    ? s
+    : s.evolve({
+        activity:
+          activity._tag === "Queued"
+            ? Activity.Queued({ job: activity.job, waited: activity.waited + 1 })
+            : Activity.Running({ job: activity.job, waited: activity.waited + 1 }),
+      });
+};
+
+/** Saves the finished video to your downloads. */
+const download = (s: S): S => {
+  const { state } = s.model;
+  return state === null
+    ? s
+    : s.run(
+        DownloadRender.make({
+          name: state.name,
+          rendered: state.rendered,
+          title: state.video.title,
+          path: state.file?.path ?? "",
+        }),
+      );
+};
+
+export const finishedJob = (s: S, result: JobResult): S => {
+  const { activity } = s.model;
+  if (activity._tag !== "Running") return s;
+  const { job } = activity;
+  let next = s.evolve({ activity: Activity.Idle() });
+  if (job._tag === "Render" && result.warnings) next = next.evolve({ warnings: result.warnings });
+  if (job._tag === "Thumbnail" && result.file !== undefined)
+    next = next.evolve({ thumbnail: result.file });
+  if (job._tag === "Short" && result.file !== undefined) next = next.evolve({ short: result.file });
+  // The chat is on screen only while a video is open.
+  const chatShown = hasDraft(s.model);
+  if (result.state) next = adopt(next, result.state, keepsDraft(job));
+  if (job._tag === "Render" && job.thenExport) next = download(next);
+  if (job._tag === "Create") next = createdVideo(next, job.idea, chatShown);
+  return notify(next, noticeOf(job, { _tag: "Done", file: result.file }));
+};
+
+export const failedJob = (s: S, message: string): S => {
+  const { activity } = s.model;
+  return activity._tag === "Running"
+    ? notify(
+        s.evolve({ activity: Activity.Idle() }),
+        noticeOf(activity.job, { _tag: "Failed", message }),
+      )
+    : s;
+};
+
+/** Saves the finished video. Renders first when the render is out of date. */
+export const exportVideo = (s: S): S => {
+  if (s.model.activity._tag !== "Idle") return s;
+  return renderIsFresh(s.model.state) ? download(s) : start(s, Job.Render({ thenExport: true }));
+};
+
+export const exported = (s: S, title: string, path: string): S =>
+  notify(s, exportedNotice(title, path));
+
+// Adding a file: the music, or the selected scene when the file fits it.
+export const pickedFile = (s: S, file: File, use: UploadUse): S =>
+  hasDraft(s.model)
+    ? s
+        .evolve({ uploads: (uploads) => uploads + 1 })
+        .run(UploadMedia.make({ name: nameOf(s.model), file, use }))
+    : s;
+
+const uploadEnded = (s: S): S => s.evolve({ uploads: (uploads) => Math.max(0, uploads - 1) });
+
+export const uploaded = (s: S, use: UploadUse, outcome: UploadOutcome): S => {
+  const counted = uploadEnded(s);
+  if (!hasDraft(counted.model)) return counted;
+  const shown = showState(counted, outcome.state, false);
+  const draft = shown.model.draft!;
+  if (use === "music")
+    return rearranged(shown.evolve({ draft: setSetting(draft, "music", { file: outcome.image }) }));
+  const scene = placedUpload(selectedSceneOf(shown.model), outcome);
+  return scene === undefined
+    ? shown
+    : rearranged(shown.evolve({ draft: replaceSceneAt(draft, shown.model.selectedScene, scene) }));
+};
+
+export const failedUpload = (s: S, message: string): S =>
+  notify(uploadEnded(s), failedNotice("Could not add the file", message));
+
+export const rejectedFile = (s: S, reason: string): S =>
+  notify(s, failedNotice("Could not add the file", reason));
+
+// In step with the server. A change on disk is not picked up while you are mid-edit, a job runs
+// or the agent works; before the server answered at all, the list of videos is asked for again.
+export const tickedPoll = (s: S, unreachable: boolean): S => {
+  const { state, saving, activity, drafting, checking } = s.model;
+  if (state === null && unreachable) return s.run(RefreshVideos.make());
+  if (
+    state === null ||
+    saving._tag !== "Saved" ||
+    activity._tag !== "Idle" ||
+    drafting.agentWorking ||
+    checking
+  )
+    return s;
+  return s.evolve({ checking: true }).run(CheckVersion.make({ name: state.name }));
+};
+
+export const foundVersion = (s: S, name: string, version: number): S =>
+  name !== s.model.state?.name || version === s.model.state.version
+    ? s.evolve({ checking: false })
+    : s.run(LoadChange.make({ name }));
+
+export const loadedChange = (s: S, state: VideoState): S => {
+  const settled = s.evolve({ checking: false });
+  return state.name === s.model.state?.name ? adopt(settled, state, false) : settled;
+};
+
+/** The first video opens as soon as the list arrives: the one open last time, if it still exists. */
+export const listedVideos = (s: S, names: ReadonlyArray<string>): S => {
+  if (s.model.state !== null || s.model.activity._tag !== "Idle") return s;
+  const first = videoToOpen(names, s.model.lastVideo);
+  return first === undefined ? s : request(s, Job.Load({ name: first }));
+};
+
+export const changedVoice = (s: S): S =>
+  s.model.state === null ? s : s.run(ReadPeaks.make({ name: s.model.state.name }));
+
+export const readPeaks = (s: S, name: string, peaks: EditorModel["peaks"]): S =>
+  name === s.model.state?.name ? s.evolve({ peaks }) : s;
+
+/** What the agent asks this editor to show. It never takes you away from the chat. */
+export const viewed = (s: S, view: ViewCommand): S => {
+  if (view.type === "stage") return reportedStage(s, view.stage, view.note);
+  const count = scenesOf(s.model.draft).length;
+  if (count === 0) return s;
+  const index = Math.min(view.scene, count - 1);
+  const shown = s.evolve({
+    selectedScene: index,
+    selectedLine: null,
+    picked: null,
+    time: (time) => sceneEndTime(s.model.program, index) ?? time,
+  });
+  return view.type === "playFrom" && !s.model.playing ? shown.evolve({ playing: true }) : shown;
+};
+
+// Listening to the voice outside the monitor. Only one clip plays at a time.
+const silence = (s: S): S =>
+  s.evolve({ audition: Audition.Silent() }).run(Command.interrupt(PlayClip));
+
+// A part stops at its end, and at the first sentence that has no voice yet.
+const playPartFrom = (s: S, part: number, position: number): S => {
+  const line = partsOf(s.model)[part]?.lines[position];
+  if (line === undefined || line.source === "none" || s.model.state === null) return silence(s);
+  return s
+    .evolve({ audition: Audition.Part({ part, position }) })
+    .run(PlayClip.make({ name: s.model.state.name, line: line.index }));
+};
+
+/** Plays the current voice of a part, sentence after sentence. Clicked again, it stops. */
+export const listen = (s: S, part: number): S =>
+  s.model.audition._tag === "Part" && s.model.audition.part === part
+    ? silence(s)
+    : playPartFrom(s, part, 0);
+
+/** Plays one version of a sentence, to compare your take with the draft. Clicked again, it stops. */
+export const auditionVersion = (s: S, line: number, source: VoiceVersion): S => {
+  if (s.model.audition._tag === "Take" && s.model.audition.source === source) return silence(s);
+  if (s.model.state === null) return s;
+  return s
+    .evolve({ audition: Audition.Take({ source }) })
+    .run(PlayClip.make({ name: s.model.state.name, line, source }));
+};
+
+export const endedClip = (s: S): S =>
+  s.model.audition._tag === "Part"
+    ? playPartFrom(s, s.model.audition.part, s.model.audition.position + 1)
+    : s.evolve({ audition: Audition.Silent() });
+
+/** Opens the teleprompter on a part. Whatever plays falls silent. */
+export const record = (s: S, part: number): S => silence(s).evolve({ recording: part });
+
+// Making a video with the agent.
+export const evolveDrafting = (s: S, fields: UiStruct.EvolveFields<DraftingModel>): S =>
+  s.evolve({ drafting: UiStruct.evolve(fields) });
+
+const seeded = (s: S, text: string, level: RunLevel, fresh?: boolean, keepsLevel?: boolean): S =>
+  evolveDrafting(s, {
+    seed: {
+      id: (s.model.drafting.seed?.id ?? 0) + 1,
+      text,
+      level,
+      ...(fresh ? { fresh } : {}),
+      ...(keepsLevel ? { keepsLevel } : {}),
+    },
+  });
+
+const withoutKey = (record: Readonly<Record<string, string>>, key: string) =>
+  Object.fromEntries(Object.entries(record).filter(([name]) => name !== key));
+
+// The phase of the open video changes, and is remembered for it.
+const enterPhase = (s: S, phase: DraftPhase): S => {
+  const next = evolveDrafting(s, { phase });
+  const name = s.model.state?.name;
+  if (name === undefined) return next;
+  const stored = storedPhase(phase);
+  return next
+    .evolve({
+      draftPhases: (all) =>
+        stored === undefined ? withoutKey(all, name) : { ...all, [name]: stored },
+    })
+    .run(WritePreference.make({ key: Preference.draftPhase(name).key, value: stored ?? null }));
+};
+
+const ask = (s: S, text: string, level: RunLevel, fresh?: boolean): S => {
+  // A fresh conversation leaves the brainstorm behind: the agent no longer knows it.
+  const left =
+    fresh && s.model.drafting.phase._tag === "Brainstorm" ? enterPhase(s, DraftPhase.None()) : s;
+  return withTab(seeded(left, text, level, fresh), "chat");
+};
+
+const create = (s: S, startWith: DraftingModel["startWith"]): S => {
+  const idea = s.model.drafting.idea.trim();
+  if (!idea) return s;
+  return request(
+    evolveDrafting(s, { startWith }),
+    Job.Create({ ...namesOfIdea(idea, s.model.drafting.newName), idea }),
+  );
+};
+
+export const submittedIdea = (s: S): S => create(s, "draft");
+export const clickedBrainstorm = (s: S): S => create(s, "brainstorm");
+
+/**
+ * A new video exists: the dialog closes, the chat opens, and the agent gets the idea. A chat that
+ * appears with this update would take the seed for one it had before, so it waits a step then.
+ */
+const createdVideo = (s: S, idea: string, chatShown: boolean): S => {
+  const shown = withTab(
+    evolveDrafting(s, { creating: false, idea: "", newName: "", seedHeld: !chatShown }).evolve({
+      selectedScene: 0,
+    }),
+    "chat",
+  );
+  const { style, startWith } = shown.model.drafting;
+  if (startWith === "brainstorm")
+    // The whole brainstorm only looks, also what you type or pick in it.
+    return seeded(
+      enterPhase(shown, DraftPhase.Brainstorm({ style, answered: false })),
+      brainstormOfIdea(idea, style),
+      "look",
+      true,
+      true,
+    );
+  return seeded(
+    evolveDrafting(shown, { stage: { stage: "draft" } }),
+    requestOfIdea(idea, style),
+    "edit",
+  );
+};
+
+export const review = (s: S): S => ask(s, reviewRequest, "look", true);
+
+/** One of `SCENE_ACTIONS`, about the selected scene, counted from one. */
+export const sceneAction = (s: S, label: string): S => {
+  const action = SCENE_ACTIONS.find((each) => each.label === label);
+  return action === undefined ? s : ask(s, action.request(s.model.selectedScene + 1), "edit", true);
+};
+
+export const firstVersion = (s: S): S =>
+  ask(
+    enterPhase(evolveDrafting(s, { stage: { stage: "sources" } }), DraftPhase.None()),
+    firstVersionRequest,
+    "spend",
+    true,
+  );
+
+export const anotherAngle = (s: S): S => ask(s, otherAngleRequest, "look");
+
+// The brief lives in the conversation, so the draft continues it.
+export const draftFromBrief = (s: S): S => {
+  const { phase } = s.model.drafting;
+  if (!canDraftFromBrief(s.model.drafting) || phase._tag !== "Brainstorm") return s;
+  const next = enterPhase(evolveDrafting(s, { stage: { stage: "draft" } }), DraftPhase.None());
+  return withTab(seeded(next, draftFromBriefRequest(phase.style), "edit", false, true), "chat");
+};
+
+// "New chat": the conversation, and with it a brainstorm, is gone.
+export const clearedChat = (s: S): S =>
+  s.model.drafting.phase._tag === "Brainstorm" ? enterPhase(s, DraftPhase.None()) : s;
+
+export const settledAgent = (s: S): S => {
+  const { stage, phase } = s.model.drafting;
+  const settled = evolveDrafting(s, { agentWorking: false, stage: null });
+  // A draft that was being written now waits for your decision.
+  if (stage?.stage === "draft") return enterPhase(settled, DraftPhase.Waiting());
+  // The agent has answered the brainstorm, so the draft can start whenever you want.
+  if (phase._tag === "Brainstorm" && !phase.answered)
+    return enterPhase(settled, DraftPhase.Brainstorm({ style: phase.style, answered: true }));
+  return settled;
+};
+
+const reportedStage = (s: S, stage: DraftStage, note: string | undefined): S =>
+  evolveDrafting(s, {
+    stage: stage === "done" ? null : { stage, ...(note === undefined ? {} : { note }) },
+  });
+
+/** The agent changed the script on its own: make the voice, unless a new video is being made. */
+export const changedChatScript = (s: S): S =>
+  s.model.drafting.stage !== null || s.model.drafting.phase._tag !== "None"
+    ? s
+    : request(s, Job.Voice());
+
+// The selection and the playhead.
+export const selectScene = (s: S, index: number): S =>
+  withTab(
+    s.evolve({
+      selectedScene: index,
+      selectedLine: null,
+      picked: null,
+      // Stop on the frame where the scene is complete, so everything on it can be clicked.
+      time: (time) => sceneEndTime(s.model.program, index) ?? time,
+    }),
+    "edit",
+  );
+
+export const selectLine = (s: S, line: number): S => {
+  const found = s.model.state?.lines[line];
+  if (found === undefined) return s;
+  return withTab(
+    s.evolve({
+      selectedLine: line,
+      selectedScene: found.scene,
+      picked: null,
+      time: clampTime(s.model.program, found.start),
+    }),
+    "edit",
+  );
+};
+
+/** Something on the picture was clicked: open its scene and bring its field into view. */
+export const pick = (
+  s: S,
+  hit: {
+    readonly scene: number;
+    readonly edit?: string | undefined;
+    readonly line?: number | undefined;
+    readonly quiet?: boolean | undefined;
+    readonly alt?: boolean | undefined;
+  },
+): S => {
+  const picked = hit.edit
+    ? {
+        scene: hit.scene,
+        edit: hit.edit,
+        ...(hit.line === undefined ? {} : { line: hit.line }),
+        ...(hit.quiet === undefined ? {} : { quiet: hit.quiet }),
+      }
+    : null;
+  const next = withTab(s.evolve({ selectedScene: hit.scene, selectedLine: null, picked }), "edit");
+  const target = scenesOf(next.model.draft)[hit.scene];
+  if (
+    !hit.alt ||
+    hit.edit !== "code" ||
+    !hit.line ||
+    target === undefined ||
+    next.model.draft === null
+  )
+    return next;
+  return changedDraft(
+    next,
+    replaceSceneAt(next.model.draft, hit.scene, toggledFocus(target, hit.line)),
+  );
+};
+
+// When playback stops, the scene under the playhead becomes the selected one.
+const stopped = (s: S): S => {
+  const at = sceneIndexAt(s.model.program, s.model.time);
+  return at >= 0 ? s.evolve({ playing: false, selectedScene: at }) : s.evolve({ playing: false });
+};
+
+export const toggle = (s: S): S => (s.model.playing ? stopped(s) : s.evolve({ playing: true }));
+
+export const reachedEnd = (s: S): S => stopped(s);
+
+export const seek = (s: S, time: number): S => s.evolve({ time: clampTime(s.model.program, time) });
+
+export const stepFrames = (s: S, frames: number): S =>
+  s.evolve({ time: stepTime(s.model.program, s.model.time, frames) });
+
+/** Jumps to the scene before or after the playhead; the inspector follows it. */
+export const jump = (s: S, by: number): S => {
+  const target = jumpTarget(s.model.program, s.model.time, by);
+  if (target === undefined) return s;
+  return pick(s.evolve({ time: (time) => sceneEndTime(s.model.program, target) ?? time }), {
+    scene: target,
+  });
+};
+
+/** Plays the video from the start of a scene. */
+const playFrom = (s: S, index: number): S => {
+  const start = sceneStartTime(s.model.program, index);
+  if (start === undefined) return s;
+  return s.evolve({
+    selectedScene: index,
+    time: clampTime(s.model.program, start),
+    playing: true,
+  });
+};
+
+export const selectNextToFix = (s: S): S => {
+  const at = nextToFix(notesOf(s.model).scenes, s.model.selectedScene);
+  return at === undefined ? s : selectScene(s, at);
+};
+
+// The outline: every change to scenes or parts saves at once.
+export const addScene = (s: S, part: number, at: number, kind: number): S => {
+  const blank = KINDS[kind]?.blank(s.model.state?.shots[0], s.model.state?.clips[0]);
+  if (blank === undefined) return s;
+  return withTab(
+    rearrangedDraft(s, (draft) => insertSceneIn(draft, part, at, blank)),
+    "edit",
+  );
+};
+
+export const removeScene = (s: S, index: number): S =>
+  rearrangedDraft(s, (draft) => removeSceneIn(draft, index));
+
+export const copyScene = (s: S, index: number): S =>
+  rearrangedDraft(s, (draft) => copySceneIn(draft, index));
+
+export const moveScene = (s: S, index: number, by: number): S =>
+  rearrangedDraft(s, (draft) => moveSceneIn(draft, index, by));
+
+export const placeScene = (s: S, from: number, before: number): S =>
+  rearrangedDraft(s, (draft) => placeSceneIn(draft, from, before));
+
+export const addPart = (s: S, after: number | undefined): S =>
+  rearrangedDraft(s, (draft) => ({
+    draft: addPartIn(draft, after),
+    selected: s.model.selectedScene,
+  }));
+
+export const renamePart = (s: S, part: number, name: string): S =>
+  rearrangedDraft(s, (draft) => ({
+    draft: renamePartIn(draft, part, name),
+    selected: s.model.selectedScene,
+  }));
+
+export const removePart = (s: S, part: number): S =>
+  rearrangedDraft(s, (draft) => removePartIn(draft, part, s.model.selectedScene));
+
+/** The scene the form changed, saved after the pause. */
+export const changedScene = (s: S, scene: SceneData): S =>
+  s.model.draft === null
+    ? s
+    : changedDraft(s, replaceSceneAt(s.model.draft, s.model.selectedScene, scene));
+
+/** The music goes. That saves at once. */
+export const removedMusic = (s: S): S =>
+  s.model.draft === null
+    ? s
+    : rearranged(s.evolve({ draft: setSetting(s.model.draft, "music", undefined) }));
+
+/** The video's settings. Removing the music saves at once. */
+export const changedSettings = (s: S, draft: DraftVideo): S => {
+  if (s.model.draft === null) return s;
+  const removedMusic = s.model.draft.music !== undefined && draft.music === undefined;
+  return removedMusic ? rearranged(s.evolve({ draft })) : changedDraft(s, draft);
+};
+
+// What a right-click menu on a scene, a part or a voice clip chose.
+export const act = (s: S, does: MenuDo): S => {
+  switch (does._tag) {
+    case "AddScene":
+      return addScene(s, does.part, does.at, does.kind);
+    case "MoveScene":
+      return moveScene(s, does.scene, does.by);
+    case "CopyScene":
+      return copyScene(s, does.scene);
+    case "RemoveScene":
+      return removeScene(s, does.scene);
+    // The request names the selected scene: the right-click selected it already.
+    case "Ask":
+      return sceneAction(s.evolve({ selectedScene: does.scene }), does.action);
+    case "PlayFrom":
+      return playFrom(s, does.scene);
+    case "Listen":
+      return listen(s, does.part);
+    case "Record":
+      return record(s, does.part);
+    // The outline renames a part itself; from the timeline's menu its name field takes the focus.
+    case "RenamePart":
+      return s.run(FocusPartName.make({ part: does.part }));
+    case "AddPart":
+      return addPart(s, does.after);
+    case "RemovePart":
+      return removePart(s, does.part);
+    case "Audition":
+      return auditionVersion(s, does.line, does.source);
+    case "UseVoice":
+      return request(s, Job.Use({ line: does.line, source: does.source }));
+    case "RemoveTake":
+      return request(s, Job.RemoveTake({ line: does.line }));
+  }
+};
+
+// The path from a draft to an MP4, as the header's steps run it.
+export const choose = (s: S, step: StepId): S => {
+  switch (step) {
+    case "voice":
+      return request(s, Job.Voice());
+    case "record":
+      return record(s, nextPartOf(s.model));
+    case "export":
+      return exportVideo(s);
+    case "render":
+      return renderIsFresh(s.model.state)
+        ? s.evolve({ showRendered: true })
+        : request(s, Job.Render({ thenExport: false }));
+  }
+};
+
+// Everything the editor can do from the keyboard and the palette.
+export const runAction = (s: S, id: ActionId): S => {
+  const { selectedScene, program } = s.model;
+  switch (id) {
+    case "play":
+      return toggle(s);
+    case "frameBack":
+      return stepFrames(s, -1);
+    case "frameForward":
+      return stepFrames(s, 1);
+    case "tenBack":
+      return stepFrames(s, -10);
+    case "tenForward":
+      return stepFrames(s, 10);
+    case "previousScene":
+      return jump(s, -1);
+    case "nextScene":
+      return jump(s, 1);
+    case "start":
+      return seek(s, 0);
+    case "end":
+      return seek(s, program?.total ?? 0);
+    case "nextToFix":
+      return selectNextToFix(s);
+    case "duplicateScene":
+      return copyScene(s, selectedScene);
+    case "deleteScene":
+      return removeScene(s, selectedScene);
+    case "moveSceneUp":
+      return moveScene(s, selectedScene, -1);
+    case "moveSceneDown":
+      return moveScene(s, selectedScene, 1);
+    case "undo":
+      return request(s, Job.Undo());
+    case "redo":
+      return request(s, Job.Redo());
+    case "switchPanel":
+      return withTab(s, s.model.tab === "edit" ? "chat" : "edit");
+    case "newVideo":
+      return evolveDrafting(s, { creating: true });
+    case "settings":
+      return s.evolve({ settingsOpen: true });
+    case "shape":
+      return s.evolve({ tallView: (tall) => !tall });
+    case "voice":
+    case "record":
+    case "render":
+    case "export":
+      return choose(s, id);
+    case "review":
+      return review(s);
+    case "shortcuts":
+      return s.evolve({ shortcutsOpen: (open) => !open });
+    case "tour":
+      return s.evolve({ touring: true });
+    case "palette":
+      return s.evolve({ paletteOpen: (open) => !open });
+  }
+};
+
+export const ranPaletteItem = (s: S, run: PaletteRun): S => {
+  switch (run._tag) {
+    case "Scene":
+      return selectScene(s, run.index);
+    case "Video":
+      return request(s, Job.Load({ name: run.name }));
+    case "Action":
+      return runAction(s, run.id);
+  }
+};

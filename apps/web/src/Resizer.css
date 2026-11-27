@@ -1,0 +1,48 @@
+/* A wide hit area around a 1px line. The owner places the root with `data-edge`. */
+@scope ([data-c="Resizer"]) to (:scope [data-c] > *) {
+  :scope {
+    position: relative;
+    z-index: 4;
+    touch-action: none;
+    outline: none;
+  }
+  :scope::before {
+    content: "";
+    position: absolute;
+    background: transparent;
+    transition: background 120ms;
+  }
+  :scope.vertical {
+    width: 9px;
+    margin-left: -5px;
+    justify-self: start;
+    cursor: col-resize;
+  }
+  :scope.vertical::before {
+    inset: 0 4px;
+  }
+  :scope.horizontal {
+    height: 9px;
+    margin-top: -4px;
+    cursor: row-resize;
+  }
+  :scope.horizontal::before {
+    inset: 4px 0;
+    background: var(--line);
+  }
+  :scope:hover::before,
+  :scope:focus-visible::before,
+  :scope.dragging::before {
+    background: var(--accent);
+  }
+  :scope.vertical:hover::before,
+  :scope.vertical:focus-visible::before,
+  :scope.vertical.dragging::before {
+    inset: 0 3px;
+  }
+  :scope.horizontal:hover::before,
+  :scope.horizontal:focus-visible::before,
+  :scope.horizontal.dragging::before {
+    inset: 3px 0;
+  }
+}

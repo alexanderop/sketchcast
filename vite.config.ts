@@ -1,7 +1,6 @@
 import "vite-plus/test/config";
 import { defineConfig } from "vite-plus";
 
-const GENERATED = ["**/auto-imports.d.ts", "**/components.d.ts"];
 const IGNORED = [
   "node_modules",
   "dist",
@@ -10,7 +9,6 @@ const IGNORED = [
   "videos/**",
   "voice/**",
   "assets/**",
-  ...GENERATED,
 ];
 
 const TEST_FILES = "**/*.{test,spec}.{ts,tsx}";
@@ -20,10 +18,10 @@ const BOUNDARIES = {
   serverFromWeb: {
     group: ["@sketchcast/server", "@sketchcast/server/*", "**/apps/server/**"],
     message:
-      "The editor talks to the server through @sketchcast/contracts (the RPC group) and the commands in apps/web/src/rpc.",
+      "The editor talks to the server through @sketchcast/contracts (the RPC group) and EditorClient in apps/web/src/services.",
   },
   webFromServer: {
-    group: ["@sketchcast/web", "@sketchcast/web/*", "**/apps/web/**", "vue", "vue/*"],
+    group: ["@sketchcast/web", "@sketchcast/web/*", "**/apps/web/**", "@effect/ui", "@effect/ui/*"],
     message: "The server has no UI. What both sides share lives in @sketchcast/contracts.",
   },
   appsFromPackages: {
@@ -35,10 +33,15 @@ const BOUNDARIES = {
     message:
       "Contracts are schemas only, loaded by the server and the browser. Runtime logic goes in @sketchcast/core or a server service.",
   },
-  rawRpcOutsideRpcFolder: {
+  rawRpcOutsideServices: {
     group: ["effect/rpc/*", "@sketchcast/contracts/rpc"],
     message:
-      "Components call the commands in apps/web/src/rpc/commands.ts. The raw RPC client stays inside rpc/.",
+      "Components run a Command.Service or a Query.Service over apps/web/src/services/EditorClient.ts. The raw RPC client stays inside services/.",
+  },
+  vueInWeb: {
+    group: ["vue", "vue/*", "@vue/*", "@nuxt/*", "@effect/atom-vue", "tailwindcss", "*.vue"],
+    message:
+      "The editor is written with Effect UI (@effect/ui, @effect/ui-kit). See apps/web/README.md.",
   },
 };
 
@@ -60,7 +63,7 @@ export default defineConfig({
   },
   lint: {
     ignorePatterns: IGNORED,
-    plugins: ["eslint", "oxc", "unicorn", "typescript", "vue"],
+    plugins: ["eslint", "oxc", "unicorn", "typescript"],
     jsPlugins: ["./oxlint-plugin-sketchcast/index.ts"],
     categories: {
       correctness: "warn",
@@ -120,19 +123,27 @@ export default defineConfig({
         rules: { "sketchcast/prefer-effect-fn": "off" },
       },
       {
-        files: ["apps/web/src/**"],
+        files: ["apps/web/**"],
         rules: {
-          "sketchcast/no-unreasoned-watch-sync": "error",
-          "eslint/no-restricted-imports": ["error", { patterns: [BOUNDARIES.serverFromWeb] }],
+          "eslint/no-restricted-imports": [
+            "error",
+            { patterns: [BOUNDARIES.serverFromWeb, BOUNDARIES.vueInWeb] },
+          ],
         },
       },
       {
         files: ["apps/web/src/**"],
-        excludeFiles: ["apps/web/src/rpc/**", TEST_FILES],
+        excludeFiles: ["apps/web/src/services/**", TEST_FILES],
         rules: {
           "eslint/no-restricted-imports": [
             "error",
-            { patterns: [BOUNDARIES.serverFromWeb, BOUNDARIES.rawRpcOutsideRpcFolder] },
+            {
+              patterns: [
+                BOUNDARIES.serverFromWeb,
+                BOUNDARIES.vueInWeb,
+                BOUNDARIES.rawRpcOutsideServices,
+              ],
+            },
           ],
         },
       },

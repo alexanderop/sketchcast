@@ -12,14 +12,13 @@ import noPollingLoopInTests from "./rules/no-polling-loop-in-tests.ts";
 import noRealTimeWaitInTests from "./rules/no-real-time-wait-in-tests.ts";
 import noTestInLoop from "./rules/no-test-in-loop.ts";
 import noTestTimeoutOrUnreasonedSkip from "./rules/no-test-timeout-or-unreasoned-skip.ts";
-import noUnreasonedWatchSync from "./rules/no-unreasoned-watch-sync.ts";
 import noWallClockInTests from "./rules/no-wall-clock-in-tests.ts";
 import preferCatchTags from "./rules/prefer-catch-tags.ts";
 import preferEffectFn from "./rules/prefer-effect-fn.ts";
 import requireDisposableRender from "./rules/require-disposable-render.ts";
 import requireSuppressionReason from "./rules/require-suppression-reason.ts";
 
-// Every rule except the two about Vue comes from T3 Code (MIT, see LICENSE-t3code).
+// Several rules come from T3 Code (MIT, see LICENSE-t3code); the rest are this repo's own.
 export default definePlugin({
   meta: {
     name: "sketchcast",
@@ -37,7 +36,6 @@ export default definePlugin({
     "no-real-time-wait-in-tests": noRealTimeWaitInTests,
     "no-test-in-loop": noTestInLoop,
     "no-test-timeout-or-unreasoned-skip": noTestTimeoutOrUnreasonedSkip,
-    "no-unreasoned-watch-sync": noUnreasonedWatchSync,
     "no-wall-clock-in-tests": noWallClockInTests,
     "prefer-catch-tags": preferCatchTags,
     "prefer-effect-fn": preferEffectFn,

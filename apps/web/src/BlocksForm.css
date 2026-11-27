@@ -1,0 +1,187 @@
+@scope ([data-c="BlocksForm"]) to (:scope [data-c] > *) {
+  :scope,
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+  }
+  :scope {
+    gap: 14px;
+  }
+  .field > span {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    align-items: baseline;
+    font-size: 13px;
+    font-weight: 700;
+  }
+  em {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-style: normal;
+    font-weight: 400;
+    color: var(--dim);
+  }
+  em.over {
+    color: var(--rec);
+  }
+  small {
+    font-size: 12px;
+    color: var(--dim);
+  }
+  code {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: #c6ccd6;
+  }
+  input,
+  textarea,
+  select {
+    width: 100%;
+    min-width: 0;
+    padding: 7px 9px;
+    border: 1.5px solid var(--line);
+    border-radius: 9px;
+    background: var(--ground);
+    line-height: 1.4;
+  }
+  textarea {
+    field-sizing: content;
+    resize: vertical;
+  }
+  input:focus,
+  textarea:focus,
+  select:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+  .mono {
+    font-family: var(--mono);
+    font-size: 13px;
+  }
+  .code {
+    white-space: pre;
+    overflow-x: auto;
+    tab-size: 2;
+  }
+  .card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+  }
+  .bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .bar b {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .bar select {
+    width: auto;
+    padding: 3px 6px;
+  }
+  .id {
+    width: 90px;
+    flex: none;
+    padding: 3px 8px;
+  }
+  .grow {
+    flex: 1;
+  }
+  .icon {
+    padding: 2px 7px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--dim);
+    cursor: pointer;
+  }
+  .icon:hover:not(:disabled) {
+    background: var(--line);
+    color: var(--ink);
+  }
+  .icon:disabled,
+  .chip:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+  .pair {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  .pair > input[type="number"] {
+    flex: 0 0 90px;
+  }
+  .move {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 6px 0;
+    border-top: 1px dashed var(--line);
+  }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .chip {
+    flex: none;
+    padding: 4px 9px;
+    border: 1.5px solid var(--line);
+    border-radius: 8px;
+    background: transparent;
+    font-size: 13px;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .chip.mono {
+    min-width: 30px;
+    font-size: 12px;
+  }
+  .chip.start {
+    align-self: flex-start;
+  }
+  .chip:hover:not(:disabled) {
+    border-color: var(--dim);
+  }
+  .chip.on {
+    border-color: var(--accent);
+    background: rgba(255, 107, 237, 0.14);
+    color: var(--accent);
+  }
+  .chip.good.on {
+    border-color: var(--good);
+    background: rgba(87, 194, 106, 0.14);
+    color: var(--good);
+  }
+  .chip.bad.on {
+    border-color: var(--rec);
+    background: rgba(255, 77, 94, 0.14);
+    color: var(--rec);
+  }
+  .check {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+  }
+  .check input {
+    width: auto;
+  }
+  .meta {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--dim);
+  }
+}

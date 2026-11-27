@@ -1,0 +1,44 @@
+@scope ([data-c="FileDrop"]) to (:scope [data-c] > *) {
+  :scope {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px dashed var(--line);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 400;
+    text-align: center;
+    cursor: pointer;
+    transition: background 150ms ease-out;
+  }
+  :scope:hover {
+    border-color: var(--dim);
+  }
+  :scope:focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--accent) 25%, transparent);
+    border-color: var(--accent);
+  }
+  :scope[data-drag-over] {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+  }
+  :scope:disabled {
+    cursor: not-allowed;
+    opacity: 0.75;
+  }
+  /* Drag events stay on the zone itself, so moving over the text does not end the drag-over. */
+  span {
+    pointer-events: none;
+  }
+  .types {
+    margin-top: 2px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--dim);
+  }
+}

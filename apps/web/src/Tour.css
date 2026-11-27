@@ -1,0 +1,125 @@
+@scope ([data-c="Tour"]) to (:scope [data-c] > *) {
+  :scope {
+    display: contents;
+  }
+  /* A manual popover in the top layer; `TrackPosition` writes its place. */
+  .positioner {
+    z-index: 50;
+    border: 0;
+    padding: 0;
+    overflow: visible;
+    background: transparent;
+    color: inherit;
+  }
+  .card {
+    width: 300px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: var(--panel);
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent),
+      0 18px 50px rgba(0, 0, 0, 0.55);
+    color: var(--ink);
+    font-family: var(--loud);
+    transform-origin: var(--transform-origin);
+    animation: tour-in 100ms ease-out;
+  }
+  .count {
+    margin: 0;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--dim);
+  }
+  h2 {
+    margin: 4px 0 6px;
+    font-family: var(--hand);
+    font-size: 22px;
+    font-weight: 400;
+    color: var(--accent);
+  }
+  .body {
+    margin: 0 0 12px;
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .row .btn {
+    padding: 5px 12px;
+    font-size: 13px;
+  }
+  .row .skip {
+    padding-left: 4px;
+  }
+  .grow {
+    flex: 1;
+  }
+  /* A 14 by 7 arrow on the card's edge that faces the element. */
+  .arrow {
+    display: block;
+    width: 14px;
+    height: 7px;
+  }
+  .arrow svg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 14px;
+    height: 7px;
+    overflow: visible;
+  }
+  .arrow polygon {
+    fill: var(--panel);
+    stroke: color-mix(in srgb, var(--accent) 40%, transparent);
+  }
+  [data-side="top"] > .arrow {
+    bottom: -7px;
+  }
+  [data-side="bottom"] > .arrow {
+    top: -7px;
+  }
+  [data-side="bottom"] > .arrow svg {
+    transform: rotate(180deg);
+  }
+  [data-side="left"] > .arrow,
+  [data-side="right"] > .arrow {
+    width: 7px;
+    height: 14px;
+  }
+  [data-side="left"] > .arrow {
+    right: -7px;
+  }
+  [data-side="right"] > .arrow {
+    left: -7px;
+  }
+  [data-side="left"] > .arrow svg,
+  [data-side="right"] > .arrow svg {
+    left: -3.5px;
+    top: 3.5px;
+  }
+  [data-side="left"] > .arrow svg {
+    transform: rotate(-90deg);
+  }
+  [data-side="right"] > .arrow svg {
+    transform: rotate(90deg);
+  }
+}
+
+@keyframes tour-in {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+}
+
+/* The element the current step points at, anywhere in the page. Inset, so a panel's own overflow
+   does not clip it. */
+[data-tour-on] {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}

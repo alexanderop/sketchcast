@@ -1,0 +1,31 @@
+@scope ([data-c="Gallery"]) to (:scope [data-c] > *) {
+  :scope {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    padding: 24px;
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  /* The modal's panel is in this component's markup, so the caller sizes it from here. */
+  .idea-panel {
+    width: min(620px, 92vw);
+    padding: 22px;
+  }
+  textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1.5px solid var(--line);
+    border-radius: 10px;
+    background: var(--deep);
+    resize: vertical;
+  }
+  .actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+}

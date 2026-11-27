@@ -1,0 +1,169 @@
+@scope ([data-c="Palette"]) to (:scope [data-c] > *) {
+  :scope {
+    display: contents;
+  }
+  /* The search is the whole panel: no padding, and the list scrolls inside it. */
+  .panel {
+    gap: 0;
+    width: min(640px, calc(100vw - 32px));
+    max-height: min(560px, 72vh);
+    overflow: hidden;
+  }
+  [data-c="PaletteSearch"] {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+}
+
+@scope ([data-c="PaletteSearch"]) to (:scope [data-c] > *) {
+  .root {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
+  .field {
+    border-bottom: 1px solid var(--line);
+  }
+  input {
+    box-sizing: border-box;
+    width: 100%;
+    height: 48px;
+    padding: 0 16px;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-size: 15px;
+    outline: none;
+  }
+  input::placeholder {
+    color: var(--dim);
+  }
+  .content {
+    position: relative;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .viewport {
+    position: relative;
+    flex: 1;
+    overflow-y: auto;
+    scroll-padding-block: 4px;
+    outline: none;
+  }
+  .viewport:empty {
+    display: none;
+  }
+  .group {
+    isolation: isolate;
+    padding: 6px;
+  }
+  .group + .group {
+    border-top: 1px solid var(--line);
+  }
+  .label {
+    padding: 8px 8px 4px;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 400;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--dim);
+  }
+  .item {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    width: 100%;
+    padding: 6px 8px;
+    border-radius: 8px;
+    color: var(--ink);
+    font-size: 14px;
+    cursor: pointer;
+    user-select: none;
+    outline: none;
+  }
+  .item::before {
+    content: "";
+    position: absolute;
+    inset: 1px;
+    z-index: -1;
+    border-radius: 8px;
+  }
+  .item[data-highlighted]:not([data-disabled]) {
+    box-shadow: inset 2px 0 0 var(--accent);
+  }
+  .item[data-highlighted]:not([data-disabled])::before {
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+  }
+  .item[data-disabled] {
+    cursor: not-allowed;
+    opacity: 0.4;
+  }
+  .wrapper {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    text-align: start;
+  }
+  .item-label,
+  .description {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .item-label {
+    color: var(--dim);
+  }
+  .base {
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .suffix {
+    margin-inline-start: 6px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--dim);
+  }
+  .description {
+    font-size: 13px;
+    color: var(--dim);
+  }
+  mark {
+    background: transparent;
+    color: var(--accent);
+  }
+  .trailing {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-inline-start: auto;
+  }
+  /* The keys show only on a wide window. */
+  .kbds {
+    display: none;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 4px;
+  }
+  @media (min-width: 1024px) {
+    .kbds {
+      display: inline-flex;
+    }
+  }
+  .empty:not(:empty) {
+    padding: 32px 0;
+    font-size: 14px;
+    text-align: center;
+    color: var(--dim);
+  }
+}

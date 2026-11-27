@@ -1,0 +1,322 @@
+{
+  "title": "Effect UI: The Elm Architecture, One Component at a Time",
+  "style": "explainer",
+  "pronounce": {
+    "Effect UI": "Effect U I",
+    "Foldkit": "fold kit",
+    "DevTools": "dev tools",
+    "npm": "N P M",
+    "T3 Code": "T three code",
+    "OpenCode": "open code"
+  },
+  "thumbnail": {
+    "text": "Only the button redraws",
+    "kicker": "Effect UI"
+  },
+  "parts": [
+    {
+      "name": "One click, the whole app",
+      "scenes": [
+        {
+          "type": "clip",
+          "video": "clips/one-click.webm",
+          "label": "one click, two ways",
+          "say": "What if a click only redrew the one button you clicked, and nothing above it?"
+        },
+        {
+          "type": "sketch",
+          "rows": [
+            [
+              { "id": "model", "text": "Model", "sub": "the state" },
+              { "id": "view", "text": "view", "sub": "draws the screen" }
+            ],
+            [
+              { "id": "update", "text": "update", "sub": "makes a new Model", "accent": true },
+              { "id": "message", "text": "Message", "sub": "a click, as data" }
+            ]
+          ],
+          "lines": [
+            { "from": "model", "to": "view", "arrow": true },
+            { "from": "view", "to": "message", "arrow": true },
+            { "from": "message", "to": "update", "arrow": true },
+            { "from": "update", "to": "model", "arrow": true }
+          ],
+          "steps": [
+            {
+              "show": ["model"],
+              "say": "Let's say your whole app keeps its state in one place, called the Model."
+            },
+            {
+              "show": ["view", "model-view"],
+              "say": "The view draws the screen from that Model."
+            },
+            {
+              "show": ["message", "view-message", "update", "message-update", "update-model"],
+              "say": "A click sends a Message, and update makes a new Model. That's the Elm Architecture."
+            }
+          ]
+        },
+        {
+          "type": "shot",
+          "image": "shots/messages-done.png",
+          "focus": { "x": 0.276, "y": 0.355, "w": 0.283, "h": 0.5 },
+          "label": "every view re-runs",
+          "say":"But in a big app, every click runs through the root and redraws everything."
+        }
+      ]
+    },
+    {
+      "name": "Meet Effect UI",
+      "scenes": [
+        {
+          "type": "shot",
+          "image": "shots/headline.png",
+          "focus": { "x": 0.33, "y": 0.14, "w": 0.38, "h": 0.38 },
+          "label": "public preview",
+          "say":"Now the Effect team has an answer. It's called Effect UI, and it's in public preview."
+        },
+        {
+          "type": "shot",
+          "image": "shots/components.png",
+          "focus": { "x": 0.567, "y": 0.308, "w": 0.287, "h": 0.349 },
+          "label": "one loop each",
+          "say":"It keeps that loop, but every component gets its own Model, update and view."
+        },
+        {
+          "type": "sketch",
+          "rows": [
+            [
+              { "id": "page", "text": "Page", "box": true },
+              { "id": "counter", "text": "Counter", "sub": "own Model", "box": true, "accent": true }
+            ]
+          ],
+          "lines": [
+            { "from": "page", "to": "counter", "arrow": true, "label": "props" },
+            { "from": "counter", "to": "page", "arrow": true, "label": "events", "curve": true }
+          ],
+          "steps": [
+            {
+              "show": ["page"],
+              "say": "Let's say a Page shows a Counter."
+            },
+            {
+              "show": ["counter", "page-counter"],
+              "say": "The Page passes props down to the Counter."
+            },
+            {
+              "show": ["counter-page"],
+              "say": "And the Counter sends events back up. That's all the Page knows about it."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Old way, new way",
+      "scenes": [
+        {
+          "type": "blocks",
+          "layout": "split",
+          "blocks": [
+            {
+              "id": "old",
+              "block": "list",
+              "items": ["stores the Counter's Model", "wraps its Messages", "forwards them down"]
+            },
+            { "id": "oldVerdict", "block": "verdict", "ok": false, "text": "Page: 62 lines" },
+            {
+              "id": "new",
+              "block": "list",
+              "items": ["renders the Counter", "passes its props"],
+              "side": "right"
+            },
+            { "id": "newVerdict", "block": "verdict", "ok": true, "text": "Page: 34 lines", "side": "right" }
+          ],
+          "steps": [
+            {
+              "say": "In the old version, the Page stores the Counter's Model, wraps its Messages and forwards them.",
+              "moves": [
+                { "on": "old", "do": "reveal" },
+                { "on": "old", "do": "reveal" },
+                { "on": "old", "do": "reveal" }
+              ]
+            },
+            {
+              "say": "That's sixty-two lines for a page with one counter.",
+              "moves": [{ "on": "oldVerdict", "do": "pop" }]
+            },
+            {
+              "say": "In Effect UI, the Page just renders the Counter and passes its props.",
+              "moves": [
+                { "on": "old", "do": "dim" },
+                { "on": "oldVerdict", "do": "dim" },
+                { "on": "new", "do": "enter" },
+                { "on": "new", "do": "reveal" },
+                { "on": "new", "do": "reveal" }
+              ]
+            },
+            {
+              "say": "Thirty-four lines. And the Counter's view only re-runs when its props change.",
+              "moves": [{ "on": "newVerdict", "do": "pop" }]
+            }
+          ]
+        },
+        {
+          "type": "shot",
+          "image": "shots/code.png",
+          "focus": { "x": 0.33, "y": 0.07, "w": 0.47, "h": 0.1 },
+          "label": "62 lines to 34",
+          "say": "Their page has both versions side by side, so you can read every line."
+        }
+      ]
+    },
+    {
+      "name": "See it work",
+      "scenes": [
+        {
+          "type": "clip",
+          "video": "clips/page-demo.webm",
+          "from": 1,
+          "label": "the Page, live",
+          "say": "Here's that Page running on their site, counting up, then hiding and showing the Counter."
+        },
+        {
+          "type": "shot",
+          "image": "shots/devtools.png",
+          "focus": { "x": 0.42, "y": 0.38, "w": 0.57, "h": 0.48 },
+          "label": "ClickedIncrement",
+          "say": "Now click plus and open DevTools. There's the Message, and count went from two to three."
+        },
+        {
+          "type": "blocks",
+          "blocks": [
+            {
+              "id": "msg",
+              "block": "code",
+              "lang": "ts",
+              "code": "const CounterMessage = UiSchema.TaggedEnum({\n  ClickedDecrement: {},\n  ClickedIncrement: {}\n})"
+            },
+            { "id": "why", "block": "verdict", "ok": true, "text": "every click is a record" }
+          ],
+          "steps": [
+            {
+              "say": "Because a Message is just data with a name, like ClickedIncrement.",
+              "moves": [{ "on": "msg", "do": "highlight", "lines": [3] }]
+            },
+            {
+              "say": "So DevTools can list every one, and even step back to an earlier one.",
+              "moves": [{ "on": "why", "do": "pop" }]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "The catch",
+      "scenes": [
+        {
+          "type": "blocks",
+          "blocks": [
+            {
+              "id": "install",
+              "block": "terminal",
+              "lines": ["$ pnpm add effect \\", "  https://pkg.pr.new/…/@effect/ui@main"]
+            },
+            { "id": "npm", "block": "verdict", "ok": false, "text": "not on npm yet" }
+          ],
+          "steps": [
+            {
+              "say": "But it's a preview. You install it from snapshot builds, straight from their main branch.",
+              "moves": [
+                { "on": "install", "do": "reveal" },
+                { "on": "install", "do": "reveal" }
+              ]
+            },
+            {
+              "say": "It isn't on npm yet, and it doesn't have everything the old version has.",
+              "moves": [{ "on": "npm", "do": "pop" }]
+            }
+          ]
+        },
+        {
+          "type": "blocks",
+          "blocks": [
+            {
+              "id": "speed",
+              "block": "chart",
+              "unit": "×",
+              "best": "low",
+              "bars": [
+                { "label": "Vanilla JS", "value": 1 },
+                { "label": "Vue", "value": 3.72 },
+                { "label": "Effect UI", "value": 4.06 },
+                { "label": "React", "value": 5.97 },
+                { "label": "Foldkit 0.x", "value": 6.27 }
+              ]
+            }
+          ],
+          "steps": [
+            {
+              "say": "And it's fast, but not the fastest. In their own benchmark, Vue still beats it.",
+              "moves": [
+                { "on": "speed", "do": "reveal" },
+                { "on": "speed", "do": "reveal" },
+                { "on": "speed", "do": "reveal" }
+              ]
+            },
+            {
+              "say": "It does beat React, though, and it's way ahead of the old version.",
+              "moves": [
+                { "on": "speed", "do": "reveal" },
+                { "on": "speed", "do": "reveal" }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "shot",
+          "image": "shots/benchmark.png",
+          "focus": { "x": 0.33, "y": 0.22, "w": 0.47, "h": 0.33 },
+          "label": "js-framework-benchmark",
+          "say":"That's script time compared to plain JavaScript, and lower is better."
+        }
+      ]
+    },
+    {
+      "name": "My take",
+      "scenes": [
+        {
+          "type": "shot",
+          "image": "shots/stays-same.png",
+          "focus": { "x": 0.33, "y": 0.128, "w": 0.3, "h": 0.046 },
+          "label": "what stays the same",
+          "say":"So while it's early and not the fastest, they call it an agent-friendly architecture."
+        },
+        {
+          "type": "statement",
+          "text": "Strict patterns. Made for agents.",
+          "say": "I've always liked functional programming. And with AI, strict patterns like Elm might finally win."
+        },
+        {
+          "type": "shot",
+          "image": "shots/t3code-effect.png",
+          "focus": { "x": 0.21, "y": 0, "w": 0.4, "h": 0.43 },
+          "label": "T3 Code",
+          "say": "And Effect already runs in real tools. T3 Code's server depends on it."
+        },
+        {
+          "type": "shot",
+          "image": "shots/opencode-effect.png",
+          "focus": { "x": 0.21, "y": 0, "w": 0.4, "h": 0.43 },
+          "label": "OpenCode",
+          "say": "And so does the command line of OpenCode."
+        },
+        {
+          "type": "statement",
+          "text": "Do functional patterns win?",
+          "say": "I'm not sure it goes mainstream. So do functional patterns win once agents write the code?"
+        }
+      ]
+    }
+  ]
+}

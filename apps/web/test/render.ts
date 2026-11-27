@@ -1,68 +1,97 @@
-import ui from "@nuxt/ui/vue-plugin";
+// Mounts an Effect UI component for one browser test.
+// Acquire it with `await using screen = await render(...)`: the tree unmounts and its container
+// goes away when the test ends, pass or fail.
+import type { Component, Renderer, View } from "@effect/ui";
+import { BrowserHost, type Html } from "@effect/ui/html";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Layer from "effect/Layer";
+import * as Scope from "effect/Scope";
 import { page, utils, type Locator, type LocatorSelectors } from "vite-plus/test/browser";
-import { createApp, h, nextTick, shallowRef, type Component } from "vue";
 
-type PropsOf<C> = C extends new (...args: any) => { $props: infer Props }
-  ? Props
-  : Record<string, unknown>;
-
-export interface RenderOptions<C> {
-  // Listeners go in as props too: `onSeek` receives the `seek` event.
-  readonly props?: PropsOf<C>;
+export interface RenderOptions<Props, R> {
+  readonly props: Props;
+  // What the component needs and does not provide itself: fakes of its Commands and queries
+  // (`SaveNote.toLayer(...)`), or of the services they capture (`EditorClient.layerTest(...)`).
+  readonly layer?: Layer.Layer<R> | undefined;
   // Element to render into, for tests that size or style it before the first render.
-  readonly container?: HTMLElement;
+  readonly container?: HTMLElement | undefined;
 }
 
-// Queries are scoped to the container; use `page` for anything a component teleports out of it.
-export interface Screen<C> extends LocatorSelectors, AsyncDisposable {
+// Queries are scoped to the container. A popover or a kit dialog stays inside it in the DOM.
+export interface Screen<Props, Model, Events> extends LocatorSelectors, AsyncDisposable {
   readonly container: HTMLElement;
   readonly locator: Locator;
-  readonly rerender: (props: Partial<PropsOf<C>>) => Promise<void>;
+  // The root's Model now, for a check a locator cannot make.
+  readonly model: () => Model | undefined;
+  // Every event the root emitted, in order.
+  readonly emitted: ReadonlyArray<Events>;
+  // New props, as a parent gives them. Nothing is dispatched; the next render reads them.
+  readonly rerender: (props: Props) => Promise<void>;
   // Unmounts early, to test cleanup. Dispose still removes the container.
-  readonly unmount: () => void;
+  readonly unmount: () => Promise<void>;
 }
 
-// Renders a component for one test. Acquire it with `await using` so it unmounts and its
-// container goes away when the test ends, pass or fail.
-export async function render<C extends Component>(
-  component: C,
-  { props, container = document.createElement("div") }: RenderOptions<C> = {},
-): Promise<Screen<C>> {
-  if (!container.isConnected) document.body.append(container);
-  const current = shallowRef<Record<string, unknown>>(Object.assign({}, props));
-  const app = createApp({ render: () => h(component, current.value) }).use(ui);
+// The host renders on a microtask after a change.
+const flushed = () => new Promise<void>((resolve) => queueMicrotask(resolve));
 
+export async function render<
+  Name extends string,
+  Props,
+  Model,
+  Msg,
+  Events,
+  R,
+  V extends View.Elements,
+>(
+  component: Component.Members<Name, Props, Model, Msg, Events, R, V, any> &
+    BrowserHost.HtmlRoot<V>,
+  options: RenderOptions<Props, Exclude<R, Html.Host>>,
+): Promise<Screen<Props, Model, Events>> {
+  const container = options.container ?? document.createElement("div");
+  if (!container.isConnected) document.body.append(container);
+  const emitted: Array<Events> = [];
+  const scope = Effect.runSync(Scope.make());
   let mounted = false;
-  const unmount = () => {
+  const unmount = async () => {
     if (!mounted) return;
     mounted = false;
-    app.unmount();
+    await Effect.runPromise(Scope.close(scope, Exit.void));
   };
-  const screen: Screen<C> = {
-    ...utils.getElementLocatorSelectors(container),
-    container,
-    locator: page.elementLocator(container),
-    rerender: async (next) => {
-      current.value = { ...current.value, ...next };
-      await nextTick();
-    },
-    unmount,
-    async [Symbol.asyncDispose]() {
-      try {
-        unmount();
-      } finally {
-        container.remove();
-      }
-    },
+  const remove = async () => {
+    try {
+      await unmount();
+    } finally {
+      container.remove();
+    }
   };
 
   try {
-    app.mount(container);
+    const root = await Effect.runPromise(
+      BrowserHost.mountEffect(component, options.props, container, {
+        onEmit: (event) => void emitted.push(event),
+      }).pipe(
+        Effect.provide((options.layer ?? Layer.empty) as Layer.Layer<Exclude<R, Html.Host>>),
+        Scope.provide(scope),
+      ) as Effect.Effect<Renderer.Root<Model, Msg, Props>>,
+    );
     mounted = true;
-    await nextTick();
+    await flushed();
+    return {
+      ...utils.getElementLocatorSelectors(container),
+      container,
+      locator: page.elementLocator(container),
+      model: root.model,
+      emitted,
+      rerender: async (props) => {
+        root.setProps(props);
+        await flushed();
+      },
+      unmount,
+      [Symbol.asyncDispose]: remove,
+    };
   } catch (error) {
-    await screen[Symbol.asyncDispose]();
+    await remove();
     throw error;
   }
-  return screen;
 }

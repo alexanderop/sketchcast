@@ -1,0 +1,186 @@
+import type { SceneData } from "./domain/Draft.ts";
+import type { PartView } from "./domain/Editor.ts";
+import type { LineState, Program, SceneState } from "./domain/State.ts";
+import { partMenu, sceneMenu, voiceMenu, type Menu } from "./menus.logic.ts";
+
+export interface PartBlock {
+  index: number;
+  name: string;
+  // The number of the part's first scene in the whole video: a click selects it.
+  first: number;
+  scenes: number;
+  // Seconds into the video. A part without scenes starts and ends at the same second.
+  start: number;
+  end: number;
+  // Sentences of the part with the owner's recording, out of all its sentences.
+  recorded: number;
+  total: number;
+}
+
+// Only what the blocks read, so a test can pass a part without its scenes and lines.
+type PartOfTimeline = Pick<PartView, "index" | "name" | "first" | "recorded"> & {
+  readonly scenes: ReadonlyArray<unknown>;
+  readonly lines: ReadonlyArray<unknown>;
+};
+
+// One block per part in the timeline's parts row, from the start of its first scene to the end of
+// its last. Times come from the built program when there is one, else from the video's state.
+export const partBlocks = (
+  parts: ReadonlyArray<PartOfTimeline>,
+  scenes: ReadonlyArray<SceneState>,
+  program?: Pick<Program, "scenes"> | undefined,
+): PartBlock[] => {
+  const times = program
+    ? program.scenes.map((scene) => ({ start: scene.start, end: scene.start + scene.duration }))
+    : scenes.map((scene) => ({ start: scene.start, end: scene.start + scene.seconds }));
+  let previous = 0;
+  return parts.map((part) => {
+    const own = times.slice(part.first, part.first + part.scenes.length);
+    const start = own[0]?.start ?? previous;
+    const end = own.at(-1)?.end ?? start;
+    previous = end;
+    return {
+      index: part.index,
+      name: part.name,
+      first: part.first,
+      scenes: part.scenes.length,
+      start,
+      end,
+      recorded: part.recorded,
+      total: part.lines.length,
+    };
+  });
+};
+
+// The part that holds a scene, so the timeline can light it up while that scene is selected.
+export const partOfScene = (blocks: ReadonlyArray<PartBlock>, scene: number | undefined) =>
+  scene === undefined
+    ? undefined
+    : blocks.find((block) => scene >= block.first && scene < block.first + block.scenes)?.index;
+
+// Pixels per second: the zoom of the timeline, between these two.
+const MIN_SCALE = 6;
+const MAX_SCALE = 80;
+const ZOOM_STEP = 1.35;
+
+export const zoomedIn = (scale: number) => Math.min(MAX_SCALE, Math.round(scale * ZOOM_STEP));
+export const zoomedOut = (scale: number) => Math.max(MIN_SCALE, Math.round(scale / ZOOM_STEP));
+
+// The zoom that shows the whole video in a scroller `room` pixels wide, with a margin.
+export const fittedScale = (room: number, total: number) =>
+  Math.min(MAX_SCALE, Math.max(MIN_SCALE, Math.floor((room - 40) / Math.max(1, total))));
+
+// The seconds under the ruler: closer together when zoomed in, so the labels never overlap.
+export const ticksOf = (scale: number, total: number): number[] => {
+  const step = scale >= 60 ? 1 : scale >= 26 ? 2 : scale >= 12 ? 5 : 10;
+  return Array.from({ length: Math.floor(total / step) + 1 }, (_, i) => i * step);
+};
+
+export const stampOf = (seconds: number) =>
+  `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
+
+// "sounds/key-tick.mp3" reads "key tick".
+export const soundNameOf = (src: string) =>
+  (src.split("/").pop() ?? src).replace(".mp3", "").replace("-", " ");
+
+// Where a dragged scene lands: before the first scene whose middle is right of `at` seconds, or
+// after the last one.
+export const dropBefore = (
+  scenes: ReadonlyArray<{ readonly start: number; readonly duration: number }>,
+  at: number,
+) => {
+  const before = scenes.findIndex((scene) => at < scene.start + scene.duration / 2);
+  return before < 0 ? scenes.length : before;
+};
+
+// The second where the pink drop line shows, for a scene that would land before `before`.
+export const dropSecond = (
+  scenes: ReadonlyArray<{ readonly start: number; readonly duration: number }>,
+  before: number,
+) => {
+  const next = scenes[before];
+  const last = scenes.at(-1);
+  if (next) return next.start;
+  return last ? last.start + last.duration : undefined;
+};
+
+// Dropping a scene next to itself changes nothing.
+export const movesScene = (from: number, before: number) => before !== from && before !== from + 1;
+
+// The new scroll position that keeps the playhead at `x` pixels in view, or `undefined` while it
+// already is. Playing, the view turns a page at a time; a seek puts the playhead a third in.
+export const followScroll = (view: {
+  readonly x: number;
+  readonly scrollLeft: number;
+  readonly width: number;
+  readonly playing: boolean;
+}) =>
+  view.x < view.scrollLeft || view.x > view.scrollLeft + view.width - 60
+    ? Math.max(0, view.x - (view.playing ? 40 : view.width / 3))
+    : undefined;
+
+// What a right-click on the timeline lands on, named as the menu's target key: "scene-2",
+// "part-0" or "line-5".
+export type TimelineTarget =
+  | { readonly kind: "scene"; readonly index: number }
+  | { readonly kind: "part"; readonly index: number }
+  | { readonly kind: "line"; readonly index: number };
+
+export const targetKey = (target: TimelineTarget) => `${target.kind}-${target.index}`;
+
+export const targetOf = (key: string): TimelineTarget | undefined => {
+  const [kind, index] = key.split("-");
+  const at = Number(index);
+  if (!Number.isInteger(at)) return undefined;
+  return kind === "scene" || kind === "part" || kind === "line" ? { kind, index: at } : undefined;
+};
+
+export interface TimelineMenuInput {
+  // The draft's scenes in order through all parts.
+  readonly scenes: ReadonlyArray<SceneData>;
+  readonly parts: ReadonlyArray<PartOfTimeline>;
+  readonly blocks: ReadonlyArray<PartBlock>;
+  readonly lines: ReadonlyArray<LineState>;
+  readonly notes: ReadonlyArray<ReadonlyArray<unknown>>;
+  readonly busy: boolean;
+  readonly agentWorking: boolean;
+  readonly auditioning: "" | "ai" | "recorded";
+  readonly playingPart: number | undefined;
+}
+
+// The menu of a target, or `undefined` when there is nothing to offer: a scene or a part that is
+// gone, or a sentence without any voice, which has nothing but its name.
+export const timelineMenu = (
+  target: TimelineTarget,
+  input: TimelineMenuInput,
+): Menu | undefined => {
+  if (target.kind === "scene") {
+    const scene = input.scenes[target.index];
+    if (!scene) return undefined;
+    return sceneMenu({
+      index: target.index,
+      scene,
+      parts: input.parts,
+      notes: input.notes[target.index]?.length ?? 0,
+      busy: input.busy,
+      agentWorking: input.agentWorking,
+      playable: true,
+    });
+  }
+  if (target.kind === "part") {
+    const block = input.blocks.find((each) => each.index === target.index);
+    if (!block) return undefined;
+    return partMenu({
+      index: block.index,
+      name: block.name,
+      scenes: block.scenes,
+      parts: input.parts.length,
+      playing: input.playingPart === block.index,
+      busy: input.busy,
+    });
+  }
+  const line = input.lines[target.index];
+  if (!line) return undefined;
+  const menu = voiceMenu({ line, auditioning: input.auditioning, busy: input.busy });
+  return menu.length < 2 ? undefined : menu;
+};

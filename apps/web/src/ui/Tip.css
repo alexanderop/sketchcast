@@ -1,0 +1,68 @@
+/* The editor's tooltip: a small dark card in the editor's own type, with its keys always shown. */
+.ui-tip-anchor {
+  display: contents;
+}
+/* The positioner is a manual popover: the browser gives it a box of its own, which goes. */
+.ui-tip {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: visible;
+  color: inherit;
+}
+.ui-tip-card {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  max-width: min(360px, 80vw);
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--deep);
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 8px 24px rgba(0, 0, 0, 0.5);
+  color: var(--ink);
+  font-family: var(--loud);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  /* The card sits in its trigger's markup, so it would inherit a panel title's capitals. */
+  text-transform: none;
+  letter-spacing: normal;
+  user-select: none;
+  transform-origin: var(--transform-origin);
+  animation: ui-tip-in 100ms ease-out;
+}
+.ui-tip-card[data-instant] {
+  animation: none;
+}
+.ui-tip-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-tip-keys {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: 2px;
+}
+.ui-tip-keys .ui-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 18px;
+  min-width: 18px;
+  padding: 0 4px;
+  border-bottom-width: 1.5px;
+  border-radius: 5px;
+  font-size: 11px;
+  text-transform: none;
+}
+@keyframes ui-tip-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}

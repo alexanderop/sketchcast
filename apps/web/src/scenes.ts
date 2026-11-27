@@ -1,6 +1,6 @@
 // What the editor knows about each kind of scene: its name, and what a new one starts as.
 import { LIMITS } from "@sketchcast/core/limits";
-import type { SceneData } from "./types";
+import type { SceneData } from "./domain/Draft.ts";
 
 export { LIMITS };
 
@@ -45,118 +45,111 @@ export const KINDS: {
     type: "blocks",
     label: "Before and after",
     hint: "Two pieces of code, side by side",
-    blank: () =>
-      ({
-        type: "blocks",
-        layout: "split",
-        blocks: [
-          { id: "old", block: "code", lang: "ts", code: "doItByHand({\n  every: 'time',\n})" },
-          { id: "bad", block: "verdict", ok: false, text: "by hand" },
-          { id: "new", block: "code", lang: "ts", code: "doIt()", side: "right" },
-          { id: "good", block: "verdict", ok: true, text: "one call", side: "right" },
-        ],
-        steps: [
-          {
-            say: "This is the old way.",
-            moves: [
-              { on: "bad", do: "pop" },
-              { on: "new", do: "enter" },
-              { on: "good", do: "pop" },
-            ],
-          },
-        ],
-      }) as unknown as SceneData,
+    blank: () => ({
+      type: "blocks",
+      layout: "split",
+      blocks: [
+        { id: "old", block: "code", lang: "ts", code: "doItByHand({\n  every: 'time',\n})" },
+        { id: "bad", block: "verdict", ok: false, text: "by hand" },
+        { id: "new", block: "code", lang: "ts", code: "doIt()", side: "right" },
+        { id: "good", block: "verdict", ok: true, text: "one call", side: "right" },
+      ],
+      steps: [
+        {
+          say: "This is the old way.",
+          moves: [
+            { on: "bad", do: "pop" },
+            { on: "new", do: "enter" },
+            { on: "good", do: "pop" },
+          ],
+        },
+      ],
+    }),
   },
   {
     type: "blocks",
     label: "Code that changes",
     hint: "Code morphs from one version to the next",
-    blank: () =>
-      ({
-        type: "blocks",
-        blocks: [
-          { id: "code", block: "code", lang: "ts", code: "function greet () {\n  return 'hi'\n}" },
-        ],
-        steps: [
-          { say: "Start with the code as it is." },
-          {
-            say: "Then say what changes.",
-            moves: [
-              {
-                on: "code",
-                do: "morph",
-                to: "function greet (name: string) {\n  return `hi ${name}`\n}",
-              },
-            ],
-          },
-        ],
-      }) as unknown as SceneData,
+    blank: () => ({
+      type: "blocks",
+      blocks: [
+        { id: "code", block: "code", lang: "ts", code: "function greet () {\n  return 'hi'\n}" },
+      ],
+      steps: [
+        { say: "Start with the code as it is." },
+        {
+          say: "Then say what changes.",
+          moves: [
+            {
+              on: "code",
+              do: "morph",
+              to: "function greet (name: string) {\n  return `hi ${name}`\n}",
+            },
+          ],
+        },
+      ],
+    }),
   },
   {
     type: "blocks",
     label: "Terminal",
     hint: "Commands typed out, with their output",
-    blank: () =>
-      ({
-        type: "blocks",
-        blocks: [
-          { id: "term", block: "terminal", lines: ["$ pnpm add vue@latest", "+ vue 3.6.0"] },
-        ],
-        steps: [
-          {
-            say: "Say what you install or run.",
-            moves: [
-              { on: "term", do: "reveal" },
-              { on: "term", do: "reveal" },
-            ],
-          },
-        ],
-      }) as unknown as SceneData,
+    blank: () => ({
+      type: "blocks",
+      blocks: [{ id: "term", block: "terminal", lines: ["$ pnpm add vue@latest", "+ vue 3.6.0"] }],
+      steps: [
+        {
+          say: "Say what you install or run.",
+          moves: [
+            { on: "term", do: "reveal" },
+            { on: "term", do: "reveal" },
+          ],
+        },
+      ],
+    }),
   },
   {
     type: "blocks",
     label: "Numbers",
     hint: "A bar chart for a benchmark or a size",
-    blank: () =>
-      ({
-        type: "blocks",
-        blocks: [
-          { id: "title", block: "text", text: "bundle size", style: "hand" },
-          {
-            id: "chart",
-            block: "chart",
-            unit: " kB",
-            best: "low",
-            bars: [
-              { label: "before", value: 48 },
-              { label: "after", value: 12 },
-            ],
-          },
-        ],
-        steps: [{ say: "Say what was measured and who wins." }],
-      }) as unknown as SceneData,
+    blank: () => ({
+      type: "blocks",
+      blocks: [
+        { id: "title", block: "text", text: "bundle size", style: "hand" },
+        {
+          id: "chart",
+          block: "chart",
+          unit: " kB",
+          best: "low",
+          bars: [
+            { label: "before", value: 48 },
+            { label: "after", value: 12 },
+          ],
+        },
+      ],
+      steps: [{ say: "Say what was measured and who wins." }],
+    }),
   },
   {
     type: "blocks",
     label: "Files",
     hint: "A file tree, with the file that matters",
-    blank: () =>
-      ({
-        type: "blocks",
-        blocks: [
-          {
-            id: "files",
-            block: "tree",
-            lines: ["src/", "  components/", "    App.vue", "  main.ts"],
-          },
-        ],
-        steps: [
-          {
-            say: "Say where the file lives.",
-            moves: [{ on: "files", do: "highlight", lines: [3] }],
-          },
-        ],
-      }) as unknown as SceneData,
+    blank: () => ({
+      type: "blocks",
+      blocks: [
+        {
+          id: "files",
+          block: "tree",
+          lines: ["src/", "  components/", "    App.vue", "  main.ts"],
+        },
+      ],
+      steps: [
+        {
+          say: "Say where the file lives.",
+          moves: [{ on: "files", do: "highlight", lines: [3] }],
+        },
+      ],
+    }),
   },
   {
     type: "statement",
@@ -198,6 +191,3 @@ export const wordsIn = (text: string) => text.trim().split(/\s+/).filter(Boolean
 /** The sentences a scene speaks: one, or one per step of a diagram. */
 export const sentencesOf = (scene: SceneData): string[] =>
   scene.steps ? scene.steps.map((step) => step.say) : [scene.say ?? ""];
-/** The nodes of a diagram, whatever shape its rows are stored in. */
-export const nodesOf = (scene: SceneData): { id: string; text: string }[] =>
-  (scene.rows ?? []).flatMap((row: any) => (Array.isArray(row) ? row : row.nodes));

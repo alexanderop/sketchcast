@@ -1,0 +1,312 @@
+// The left panel (the script as a list of scenes), the middle one (the picture), the three edges
+// between the panels and the docked timeline.
+import { clock60, counted } from "./App.logic.ts";
+import { DropOverlay } from "./DropOverlay.ts";
+import { EditorDef, EditorMessage, type EditorModel } from "./Editor.def.ts";
+import {
+  actionsOfModel,
+  auditioningOf,
+  isBusy,
+  notesOf,
+  partsOf,
+  playingPartOf,
+  scenesOf,
+  selectedSceneOf,
+  toFixOf,
+} from "./Editor.logic.ts";
+import { Monitor } from "./Monitor.ts";
+import { Outline } from "./Outline.ts";
+import { Resizer } from "./Resizer.ts";
+import { INSPECTOR, SCENE_LIST, TIMELINE } from "./Resizer.logic.ts";
+import { Shortcuts } from "./Shortcuts.ts";
+import { Timeline } from "./Timeline.ts";
+import { VideoSettings } from "./VideoSettings.ts";
+import type { DraftVideo } from "./domain/Draft.ts";
+import type { VideoState } from "./domain/State.ts";
+import { Tip } from "./ui/Tip.ts";
+
+export const scriptPanel = EditorDef.fragment(
+  (h, model: EditorModel, state: VideoState, draft: DraftVideo) => {
+    const notes = notesOf(model);
+    const tips = notes.video.filter((note) => note.kind === "tip").map((note) => note.text);
+    const toFix = toFixOf(model);
+    const recorded = state.lines.filter((line) => line.source === "recorded").length;
+    const busy = isBusy(model);
+    return h.aside
+      .class("panel", "left")
+      .attr("data-tour", "script")
+      .children(
+        h.div.class("script-head").children(
+          h.div.class("title-row").children(
+            h.h1.attr("title", state.video.title).children(state.video.title),
+            VideoSettings(h, {
+              props: {
+                draft,
+                name: state.name,
+                shots: state.shots,
+                blocked: busy || model.problems.length > 0,
+                thumbnail: model.thumbnail,
+                short: model.short,
+                open: model.settingsOpen,
+              },
+              onEmit: {
+                RequestedOpen: () => EditorMessage.RequestedOpenVideoSettings(),
+                RequestedClose: () => EditorMessage.RequestedCloseVideoSettings(),
+                RequestedChange: ({ draft: next }) =>
+                  EditorMessage.RequestedChangeVideoSettings({ draft: next }),
+                PickedMusic: ({ file }) => EditorMessage.ChoseVideoSettingsMusic({ file }),
+                RequestedRemoveMusic: () => EditorMessage.RequestedRemoveMusicVideoSettings(),
+                RequestedThumbnail: () => EditorMessage.RequestedThumbnailVideoSettings(),
+                RequestedShort: ({ part }) => EditorMessage.RequestedShortVideoSettings({ part }),
+              },
+            }),
+          ),
+          h.div.class("meta-row").children(
+            h.span
+              .class("meta")
+              .children(
+                `${scenesOf(draft).length} scenes · ${clock60(model.program?.total ?? state.total)}`,
+              ),
+            h.span
+              .class("segments")
+              .attr("title", `Your voice in ${recorded} of ${state.lines.length} sentences`)
+              .attr("aria-hidden", "true")
+              .children(
+                state.lines.map((line) =>
+                  h.span
+                    .key(String(line.index))
+                    .class(line.source)
+                    .style({ flexGrow: String(Math.max(line.seconds, 1)) }),
+                ),
+              ),
+          ),
+        ),
+        h.div.class("scroll", "list").children(
+          (tips.length > 0 || toFix.count > 0) &&
+            h.div.class("advice-row").children(
+              tips.length > 0 &&
+                h.details
+                  .class("advice")
+                  .children(
+                    h.summary(`${counted(tips.length, "tip")} for the whole video`),
+                    h.ul(tips.map((tip) => h.li.key(tip).children(tip))),
+                  ),
+              toFix.count > 0 &&
+                h.button
+                  .class("to-fix", toFix.kind)
+                  .attr(
+                    "title",
+                    `Select the next scene with a problem or a tip (${counted(toFix.count, "scene")} marked)`,
+                  )
+                  .on("click", EditorMessage.ClickedNextToFix())
+                  .children(
+                    `${counted(toFix.count, "scene")} to fix`,
+                    h.span.attr("aria-hidden", "true").children(" ›"),
+                  ),
+            ),
+          Outline(h, {
+            props: {
+              state,
+              parts: partsOf(model),
+              selected: model.selectedScene,
+              busy,
+              agentWorking: model.drafting.agentWorking,
+              playingPart: playingPartOf(model),
+              notes: notes.scenes,
+            },
+            onEmit: {
+              RequestedSelect: ({ scene }) => EditorMessage.SelectedOutlineScene({ index: scene }),
+              RequestedAddScene: ({ part, at, kind }) =>
+                EditorMessage.RequestedAddOutlineScene({ part, at, kind }),
+              RequestedRemoveScene: ({ scene }) =>
+                EditorMessage.RequestedRemoveOutlineScene({ index: scene }),
+              RequestedMoveScene: ({ scene, by }) =>
+                EditorMessage.RequestedMoveOutlineScene({ index: scene, by }),
+              RequestedCopyScene: ({ scene }) =>
+                EditorMessage.RequestedCopyOutlineScene({ index: scene }),
+              RequestedAddPart: ({ after }) =>
+                EditorMessage.RequestedAddOutlinePart(after === undefined ? {} : { after }),
+              RequestedRenamePart: ({ part, name }) =>
+                EditorMessage.RenamedOutlinePart({ part, name }),
+              RequestedRemovePart: ({ part }) => EditorMessage.RequestedRemoveOutlinePart({ part }),
+              RequestedRecord: ({ part }) => EditorMessage.RequestedRecordOutlinePart({ part }),
+              RequestedListen: ({ part }) => EditorMessage.RequestedListenOutlinePart({ part }),
+              Chose: ({ does }) => EditorMessage.ChoseOutlineMenu({ does }),
+            },
+          }),
+        ),
+      );
+  },
+);
+
+const shapeTip = EditorDef.fragment(
+  (h, model: EditorModel, tall: boolean, text: string, label: string) => {
+    const key = tall ? "tall" : "wide";
+    const on = model.tallView === tall;
+    return Tip(
+      h,
+      h.button
+        .class(on && "on")
+        .attr("aria-pressed", String(on))
+        .on("click", tall ? EditorMessage.ClickedTall() : EditorMessage.ClickedWide())
+        .children(label),
+      {
+        key,
+        text,
+        describes: true,
+        open: model.tip === key,
+        onRequestedOpen: EditorMessage.RequestedOpenTip({ key }),
+        onRequestedClose: EditorMessage.RequestedCloseTip({ key }),
+      },
+    );
+  },
+);
+
+export const picturePanel = EditorDef.fragment(
+  (h, model: EditorModel, state: VideoState, draft: DraftVideo) => {
+    const scene = selectedSceneOf(model);
+    return h.main
+      .class("panel", "middle")
+      .attr("data-tour", "picture")
+      .children(
+        h.div.class("panel-title").children(
+          "Program",
+          h.span
+            .class("shape")
+            .attr("role", "group")
+            .attr("aria-label", "Shape of the picture")
+            .children(
+              shapeTip(h, model, false, "The wide video, as it renders", "16:9"),
+              shapeTip(
+                h,
+                model,
+                true,
+                "The same scenes, laid out as a vertical Short with captions",
+                "9:16 Short",
+              ),
+            ),
+          h.span.class("grow"),
+          Shortcuts(h, {
+            props: { actions: actionsOfModel(model), open: model.shortcutsOpen },
+            onEmit: {
+              RequestedOpen: () => EditorMessage.RequestedOpenShortcuts(),
+              RequestedClose: () => EditorMessage.RequestedCloseShortcuts(),
+              RequestedTour: () => EditorMessage.RequestedTourShortcuts(),
+            },
+          }),
+        ),
+        Monitor(h, {
+          props: {
+            name: state.name,
+            video: draft,
+            time: model.time,
+            playing: model.playing,
+            selectedScene: model.selectedScene,
+            tall: model.tallView,
+            ...(model.picked === null ? {} : { picked: model.picked }),
+          },
+          onEmit: {
+            Built: ({ program }) => EditorMessage.BuiltMonitorProgram({ program }),
+            Advanced: ({ time }) => EditorMessage.AdvancedMonitor({ time }),
+            ReachedEnd: () => EditorMessage.ReachedMonitorEnd(),
+            RequestedToggle: () => EditorMessage.RequestedToggleMonitor(),
+            RequestedStep: ({ frames }) => EditorMessage.RequestedStepMonitor({ frames }),
+            RequestedJump: ({ by }) => EditorMessage.RequestedJumpMonitor({ by }),
+            RequestedSeek: ({ time }) => EditorMessage.RequestedSeekMonitor({ time }),
+            Picked: ({ _tag: _, ...hit }) => EditorMessage.PickedMonitorTarget(hit),
+            RequestedChange: ({ video }) => EditorMessage.RequestedChangeMonitor({ video }),
+          },
+        }),
+        DropOverlay(h, {
+          props: {
+            ...(scene === undefined ? {} : { sceneType: scene.type }),
+            scene: model.selectedScene + 1,
+          },
+          onEmit: {
+            Chose: ({ file }) => EditorMessage.ChoseDropFile({ file }),
+            Rejected: ({ reason }) => EditorMessage.RejectedDropFile({ reason }),
+          },
+        }),
+      );
+  },
+);
+
+// The edges between the panels. Each one remembers its size itself.
+export const edges = EditorDef.fragment((h, model: EditorModel) => [
+  Resizer(h, {
+    key: "sceneList",
+    props: {
+      label: "Resize the scene list",
+      orientation: "vertical",
+      limits: SCENE_LIST,
+      grows: 1,
+      size: model.sceneListWidth,
+      preference: "sceneListWidth",
+    },
+    onEmit: { RequestedSize: ({ size }) => EditorMessage.RequestedSizeSceneList({ size }) },
+  }),
+  Resizer(h, {
+    key: "inspector",
+    props: {
+      label: "Resize the inspector",
+      orientation: "vertical",
+      limits: INSPECTOR,
+      grows: -1,
+      size: model.inspectorWidth,
+      preference: "inspectorWidth",
+    },
+    onEmit: { RequestedSize: ({ size }) => EditorMessage.RequestedSizeInspector({ size }) },
+  }),
+  Resizer(h, {
+    key: "timeline",
+    props: {
+      label: "Resize the timeline",
+      orientation: "horizontal",
+      limits: TIMELINE,
+      grows: -1,
+      size: model.timelineHeight,
+      preference: "timelineHeight",
+    },
+    onEmit: { RequestedSize: ({ size }) => EditorMessage.RequestedSizeTimeline({ size }) },
+  }),
+]);
+
+// The timeline sits in a box of its own, so the tour can point at it.
+export const dock = EditorDef.fragment(
+  (h, model: EditorModel, state: VideoState, draft: DraftVideo) => {
+    const notes = notesOf(model);
+    return h.div
+      .class("dock")
+      .attr("data-tour", "timeline")
+      .children(
+        Timeline(h, {
+          props: {
+            state,
+            ...(model.program === null ? {} : { program: model.program }),
+            scenes: scenesOf(draft),
+            peaks: model.peaks,
+            ...(model.selectedLine === null ? {} : { selectedLine: model.selectedLine }),
+            selectedScene: model.selectedScene,
+            notes: notes.scenes,
+            parts: partsOf(model),
+            busy: isBusy(model),
+            agentWorking: model.drafting.agentWorking,
+            auditioning: auditioningOf(model),
+            playingPart: playingPartOf(model),
+            time: model.time,
+            playing: model.playing,
+            initialZoom: h.props.initialPreferences.zoom,
+          },
+          onEmit: {
+            RequestedSeek: ({ seconds }) => EditorMessage.RequestedSeekTimeline({ time: seconds }),
+            RequestedSelectScene: ({ scene }) =>
+              EditorMessage.SelectedTimelineScene({ index: scene }),
+            RequestedSelectLine: ({ line }) => EditorMessage.SelectedTimelineLine({ line }),
+            RequestedReorder: ({ from, before }) =>
+              EditorMessage.RequestedPlaceTimelineScene({ from, before }),
+            ChoseMenuItem: ({ does }) => EditorMessage.ChoseTimelineMenu({ does }),
+          },
+        }),
+      );
+  },
+);
