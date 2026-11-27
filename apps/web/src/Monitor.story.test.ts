@@ -50,6 +50,7 @@ const props: MonitorProps = {
   playing: false,
   selectedScene: 0,
   tall: false,
+  voice: "",
 };
 
 const built = (program: Program) => MonitorMessage.SucceededBuildProgram({ program });
@@ -129,6 +130,18 @@ describe("building after an edit", () => {
       assert.deepStrictEqual(s.subscriptions, [
         `draft:${JSON.stringify(draftKey({ ...props, video: edit(1) }))}`,
       ]);
+    }),
+  );
+
+  it.effect("builds again when the voice changed, though the script did not", () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(MonitorNoDeps, props);
+      s.resolve(BuildProgram, built(NEW));
+      // A take was recorded: the same script, another voice.
+      const recorded = { ...props, voice: "vapor:recorded4truetrue" };
+      s.props(recorded);
+      assert.notStrictEqual(draftKey(recorded), draftKey(props));
+      assert.deepStrictEqual(s.subscriptions, [`draft:${JSON.stringify(draftKey(recorded))}`]);
     }),
   );
 

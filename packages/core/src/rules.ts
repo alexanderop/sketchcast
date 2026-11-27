@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { layoutSketch } from "./sketch/diagramLayout.ts";
+import { idsOf } from "./sketch/diagrams.ts";
 import { LIMITS } from "./limits.ts";
 import { scenesOf, type Graphic, type Video } from "./types.ts";
 
@@ -128,7 +129,10 @@ export function checkVideo(video: Video, dir?: string): string[] {
   }
   scenesOf(video).forEach((scene, i) => {
     const at = `Scene ${i + 1} (${scene.type})`;
-    const spoken = scene.type === "sketch" || scene.type === "blocks" ? scene.steps : [scene];
+    const spoken =
+      scene.type === "sketch" || scene.type === "diagram" || scene.type === "blocks"
+        ? scene.steps
+        : [scene];
     for (const item of spoken) {
       if (!item.say.trim()) {
         problems.push(`${at}: a "say" is empty. Every scene and step needs one sentence.`);
@@ -424,6 +428,130 @@ export function checkVideo(video: Video, dir?: string): string[] {
           problems.push(
             `${at}: the list "${block.id}" holds at most ${LIMITS.listItems} items of ${LIMITS.itemWords} words.`,
           );
+        }
+      }
+    }
+    if (scene.type === "diagram") {
+      const d = scene.diagram;
+      const ids = idsOf(d);
+      const items =
+        d.kind === "sequence"
+          ? d.messages.length
+          : d.kind === "mindmap"
+            ? ids.length
+            : d.kind === "entities"
+              ? d.entities.length
+              : d.kind === "c4"
+                ? d.rows.flat().length
+                : ids.length;
+      if (!ids.length || items > LIMITS.diagramItems) {
+        problems.push(
+          `${at}: a ${d.kind} diagram with ${items} items. Show 1 to ${LIMITS.diagramItems}; more than that is two scenes.`,
+        );
+      }
+      if (new Set(ids).size !== ids.length) {
+        problems.push(`${at}: two items of the diagram share an id.`);
+      }
+      if (!scene.steps.length || scene.steps.length > LIMITS.sketchSteps) {
+        problems.push(`${at}: ${scene.steps.length} steps. Use 1 to ${LIMITS.sketchSteps}.`);
+      }
+      const shown = scene.steps.flatMap((step) => step.show);
+      for (const id of new Set(shown)) {
+        if (!ids.includes(id)) {
+          problems.push(`${at}: a step shows "${id}", which is not an item of the diagram.`);
+        }
+      }
+      for (const id of ids) {
+        const times = shown.filter((each) => each === id).length;
+        if (times !== 1) {
+          problems.push(
+            `${at}: "${id}" is ${times === 0 ? "never shown" : "shown more than once"}. Every item is shown by exactly one step.`,
+          );
+        }
+      }
+      if (d.kind === "sequence") {
+        const actors = new Set(d.actors.map((actor) => actor.id));
+        if (d.actors.length < 2 || d.actors.length > 5) {
+          problems.push(`${at}: a sequence has 2 to 5 actors.`);
+        }
+        for (const message of d.messages) {
+          if (!actors.has(message.from) || !actors.has(message.to)) {
+            problems.push(
+              `${at}: the message "${message.id}" goes from or to an actor that does not exist.`,
+            );
+          }
+        }
+      }
+      if (d.kind === "gantt" && d.bars.some((bar) => !(bar.to > bar.from))) {
+        problems.push(`${at}: every bar runs from a smaller "from" to a larger "to".`);
+      }
+      if (
+        d.kind === "pie" &&
+        (d.slices.length < 2 || d.slices.some((slice) => !(slice.value > 0)))
+      ) {
+        problems.push(`${at}: a pie has at least 2 slices, each with a value above 0.`);
+      }
+      if (
+        d.kind === "quadrant" &&
+        d.points.some((point) => point.x < 0 || point.x > 1 || point.y < 0 || point.y > 1)
+      ) {
+        problems.push(`${at}: a point's "x" and "y" are shares from 0 to 1.`);
+      }
+      if (d.kind === "entities") {
+        const known = new Set(d.entities.map((entity) => entity.id));
+        if (
+          d.entities.length > 4 ||
+          d.entities.some((e) => e.fields.length > LIMITS.diagramFields)
+        ) {
+          problems.push(
+            `${at}: at most 4 records with ${LIMITS.diagramFields} fields each fit beside each other.`,
+          );
+        }
+        for (const link of d.links) {
+          if (!known.has(link.from) || !known.has(link.to)) {
+            problems.push(
+              `${at}: the link "${link.from}-${link.to}" names a record that does not exist.`,
+            );
+          }
+        }
+      }
+    }
+    if (scene.type === "diagram" && scene.diagram.kind === "c4") {
+      const d = scene.diagram;
+      const known = new Set(d.rows.flat().map((element) => element.id));
+      if (d.rows.length > 3 || d.rows.some((row) => !row.length || row.length > 4)) {
+        problems.push(`${at}: a C4 diagram has at most 3 rows of 1 to 4 elements.`);
+      }
+      if (d.rows.flat().some((element) => words(element.about ?? "") > 8)) {
+        problems.push(`${at}: what an element is "about" has at most 8 words.`);
+      }
+      for (const link of d.links) {
+        if (!known.has(link.from) || !known.has(link.to) || link.from === link.to) {
+          problems.push(
+            `${at}: the link "${link.from}-${link.to}" needs two different elements that exist.`,
+          );
+        }
+      }
+      const held = new Set(d.boundary?.holds ?? []);
+      const cells = d.rows.flatMap((row, r) => row.map((element, c) => ({ id: element.id, r, c })));
+      const inside = cells.filter((cell) => held.has(cell.id));
+      for (const cell of cells) {
+        if (
+          inside.length &&
+          !held.has(cell.id) &&
+          cell.r >= Math.min(...inside.map((each) => each.r)) &&
+          cell.r <= Math.max(...inside.map((each) => each.r)) &&
+          cell.c >= Math.min(...inside.map((each) => each.c)) &&
+          cell.c <= Math.max(...inside.map((each) => each.c))
+        ) {
+          problems.push(
+            `${at}: "${cell.id}" stands inside the boundary's frame but is not held by it. Move it to another row or to the end of its row.`,
+          );
+        }
+      }
+      for (const id of d.boundary?.holds ?? []) {
+        if (!known.has(id)) {
+          problems.push(`${at}: the boundary holds "${id}", which is not an element.`);
         }
       }
     }

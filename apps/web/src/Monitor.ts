@@ -39,6 +39,10 @@ export const MonitorProps = Schema.Struct({
   selectedScene: Schema.Number,
   // The vertical Short instead of the wide video.
   tall: Schema.Boolean,
+  // Changes whenever a voice file of the video may have changed: a take was recorded, the AI
+  // voice was made, or a sentence switched between the two. The picture is timed to the voice
+  // and names its files, so it is built again.
+  voice: Schema.String,
   // What is selected, marked on the picture.
   picked: Schema.optionalKey(Picked),
 });
@@ -200,8 +204,8 @@ const hashOf = (video: DraftVideo): string => {
 };
 export const shapeKey = (props: Pick<MonitorProps, "name" | "tall">) =>
   `${props.name}|${formatOf(props.tall)}`;
-export const draftKey = (props: Pick<MonitorProps, "name" | "tall" | "video">) =>
-  `${shapeKey(props)}|${hashOf(props.video)}`;
+export const draftKey = (props: Pick<MonitorProps, "name" | "tall" | "video" | "voice">) =>
+  `${shapeKey(props)}|${hashOf(props.video)}|${props.voice}`;
 
 const buildFor = (props: MonitorProps) =>
   BuildProgram.make({ name: props.name, draft: props.video, format: formatOf(props.tall) });

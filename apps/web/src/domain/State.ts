@@ -13,6 +13,7 @@ export {
   SceneState,
   TakeResult,
   UploadOutcome,
+  FoundVideo,
   VideoState,
   VideoSummary,
   ViewCommand,

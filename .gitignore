@@ -18,3 +18,6 @@ apps/web/components.d.ts
 
 # Screenshots a scenario takes.
 scripts/scenarios/.output
+
+# The frames and transcript of a reference video are someone else's work: measured, not kept.
+videos/*/reference/

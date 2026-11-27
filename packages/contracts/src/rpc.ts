@@ -12,6 +12,7 @@ import {
   VideoNotFound,
 } from "./errors.ts";
 import {
+  FoundVideo,
   ChatEvent,
   ChatModel,
   Peaks,
@@ -36,6 +37,12 @@ export const ListVideos = Rpc.make("listVideos", {
 
 export const ListSummaries = Rpc.make("listSummaries", {
   success: Schema.Array(VideoSummary),
+});
+
+export const FindReferences = Rpc.make("findReferences", {
+  payload: { idea: Schema.String },
+  success: Schema.Array(FoundVideo),
+  error: PipelineFailed,
 });
 
 export const CreateVideo = Rpc.make("createVideo", {
@@ -161,6 +168,7 @@ export const WatchView = Rpc.make("watchView", {
 export const EditorRpcGroup = RpcGroup.make(
   ListVideos,
   ListSummaries,
+  FindReferences,
   CreateVideo,
   GetVideo,
   SaveScript,

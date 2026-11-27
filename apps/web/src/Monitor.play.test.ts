@@ -31,6 +31,7 @@ const props: MonitorProps = {
   playing: false,
   selectedScene: 0,
   tall: false,
+  voice: "",
 };
 
 // The page names the title it was built from, so a test can tell versions apart.

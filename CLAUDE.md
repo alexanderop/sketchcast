@@ -70,8 +70,11 @@ For every kind: the first scene shows something real, the topic is named within 
 | `cuts` | Several pictures under one sentence, each filling the frame and cut hard to the next: the scene of a report. A picture may carry a marker over a quote, a zoom, a few loud words, a name tag and a cut-out figure, float tilted on the dark ground, or be a drawn `graphic` (a number grid, a line with points, comparison bars, a number that counts up, a logo card, a quote card). `notes` draw an arrow, a red box, a sticker or a pointer onto it |
 | `blocks` | A scene assembled from blocks, with moves on each sentence (see below) |
 | `sketch` | A hand-drawn diagram built up step by step |
+| `diagram` | A hand-drawn diagram of another kind, built up step by step: `sequence` (who sends what to whom), `timeline`, `gantt`, `pie`, `mindmap`, `quadrant`, `entities` (records and their links) and `c4` (the people, systems and containers of an architecture) |
 | `statement` | A claim in capitals. A full stop starts a new line. `kicker` adds a small line above, like "Tip 3" |
 | `keyword` | One identifier in the middle, underlined |
+
+A `diagram` scene holds `"diagram": { "kind": ... }` and steps like a sketch's. The camera starts close on what the first step shows and pulls back with every step, so order the steps so that each one adds neighbours of what is already there. Its title stays fixed at the top, and items are coloured by kind. `videos/c4-explained/script.json` and `videos/diagrams-in-action/script.json` are the examples. Its layout is drawn by `packages/core/src/sketch/diagrams.ts` with the same pen. Reach for a `sketch` for boxes and arrows, and for a `diagram` when the sentence is about order in time (`sequence`, `timeline`, `gantt`), about shares (`pie`), about how an idea branches (`mindmap`), about two scales (`quadrant`) about data (`entities`) or about architecture (`c4`: one level of zoom per scene, first the context, then the containers of one system). In a `c4` diagram the nth element of every row stands in the same column, a `database` is drawn as a cylinder and a `queue` as a pipe, and `icon` puts a small drawn picture in a card's corner.
 
 In a sketch, a node is `{ id, text, sub?, box?, accent? }`. Most nodes are plain text; use `box` rarely and `accent` once. A line is `{ from, to, label?, arrow?, curve? }`. A step's `show` lists node ids and lines as `from-to`. Every node and line must be shown by exactly one step.
 
@@ -112,6 +115,7 @@ About two thirds of a LearnVue video is real material: the release page, the doc
 - a part has at most 5 scenes
 - a `shot` names a file that exists, its `focus` stays inside the image, and its label has at most 4 words
 - a `cuts` scene has 1 to 6 pictures; each names one file that exists or holds one `graphic` (a grid of at most 100 cells, a line of at most 6 points, 2 to 4 bars, or a count), its caption and tag have at most 4 words, it has at most 3 marks, and the word in `on` is in the sentence, in order
+- a `diagram` has at most 8 items and 5 steps, and every item is shown by exactly one step
 - a `blocks` scene has at most 4 blocks and 5 steps; a list has 5 items, a terminal 5 lines, a tree 7 lines, a chart 2 to 5 bars
 - a move names a block of its scene and fits its kind
 
@@ -209,6 +213,7 @@ The owner may be talking to you from the chat panel in the editor (`apps/server/
   - Tests never sleep, poll or read the clock; lint rejects those.
 - A wire change (a new field of the script, a new editor action) starts in `packages/contracts`.
 - A new block needs: a variant in `Block` in `packages/contracts/src/video.ts`, a branch in `packages/core/src/scenes/blocks.ts`, a limit and a rule, an entry in `packages/core/src/catalog.ts` (the test then covers it), a branch in `apps/web/src/BlocksForm.ts`, and a scene in `videos/showcase/script.json`.
+- A new kind of diagram needs: a variant in `Diagram` in `packages/contracts/src/video.ts`, a layout function and its ids in `packages/core/src/sketch/diagrams.ts`, a rule, a line in the catalogue's entry, and a scene in `videos/showcase/script.json`. It needs no renderer: every kind becomes the same boxes, paths and texts.
 - A new scene type needs: a schema in `packages/contracts/src/video.ts` (its field order is the order keys are written to `script.json`), limits in `packages/core/src/limits.ts` and `packages/core/src/rules.ts` with a test, a file in `packages/core/src/scenes/`, a case in `packages/core/src/build.ts`, a row in the table above, and for the editor an entry in `apps/web/src/scenes.ts`, a branch in `SceneForm.ts` and one in `SceneCard.ts`.
 - Every element a person can edit on the picture carries `data-edit="<field>"` (and `data-line` for code). Keep it when you change a scene's markup, and add it for new fields; `Monitor.ts` maps it back to the script.
 - Scenes are built for two shapes. Never write a width as a number: use `within(px)` and `margin(px)` from `packages/core/src/theme.ts`, and check `pnpm video showcase short --stills` after changing a scene.

@@ -133,6 +133,26 @@ export class UploadMedia extends Command.Service<UploadMedia>()("editor/UploadMe
   );
 }
 
+// Looks on YouTube for videos that match an idea. A new search replaces one still running.
+export class FindReferences extends Command.Service<FindReferences>()("editor/FindReferences", {
+  args: { idea: Schema.String },
+  success: EditorMessage,
+  mode: "switch",
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* EditorClient;
+      return ({ idea }) =>
+        client.findReferences(idea).pipe(
+          Effect.match({
+            onSuccess: (videos) => EditorMessage.SucceededFindReferences({ videos }),
+            onFailure: ({ message }) => EditorMessage.FailedFindReferences({ message }),
+          }),
+        );
+    }),
+  );
+}
+
 // Asks which version of the script is on disk, to notice an edit made elsewhere.
 export class CheckVersion extends Command.Service<CheckVersion>()("editor/CheckVersion", {
   args: { name: Schema.String },

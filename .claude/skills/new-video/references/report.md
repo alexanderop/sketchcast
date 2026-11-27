@@ -8,7 +8,7 @@ A report tells one news story fast, the way Fireship's "The Code Report" does: s
 | --- | --- |
 | Length | 4:31 to 6:43, most near 5:40 |
 | Speaking speed | 200 to 220 words a minute |
-| Hard cuts | one every 4.0 to 6.5 seconds |
+| Hard cuts | one every 2.7 to 6.5 seconds |
 | Something new on screen (a cut, or an overlay landing) | about every 2 seconds |
 | Sentence length | 18 to 25 words on average: a long setup of 25 to 45 words, then a punch of 3 to 8 |
 | Jokes | 2.5 to 4 a minute, most of them before the intro line, almost none while a mechanism is explained |

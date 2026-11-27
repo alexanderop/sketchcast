@@ -32,6 +32,7 @@ const props: MonitorProps = {
   playing: false,
   selectedScene: 0,
   tall: false,
+  voice: "",
 };
 
 const frames = (time: number, playing: boolean, total = 0) =>

@@ -215,3 +215,30 @@ export const sketchFields = SceneFormDef.fragment((h) => {
     ),
   ];
 });
+
+// A diagram of another kind (a sequence, a timeline, a mind map). Its sentences are edited
+// here; what it draws is laid out from the script, which the agent changes.
+export const diagramFields = SceneFormDef.fragment((h) => {
+  const scene = h.props.scene;
+  const diagram = scene["diagram"] as { readonly kind?: string } | undefined;
+  return [
+    h.small(`A ${diagram?.kind ?? "drawn"} diagram. Ask the agent to change what it draws.`),
+    ...(scene.steps ?? []).map((step, s) =>
+      h.label.key(String(s)).children(
+        h.span(
+          `Step ${s + 1} says `,
+          counted(
+            h,
+            wordsIn(step.say) > LIMITS.sayWords,
+            `${wordsIn(step.say)} / ${LIMITS.sayWords}`,
+          ),
+        ),
+        h.textarea
+          .attr("rows", "2")
+          .attr("aria-label", `Step ${s + 1} says`)
+          .value(step.say)
+          .on("input", ({ value }) => SceneFormMessage.UpdatedStepSay({ step: s, value })),
+      ),
+    ),
+  ];
+});

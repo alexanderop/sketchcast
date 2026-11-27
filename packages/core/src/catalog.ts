@@ -73,6 +73,29 @@ export const SCENES: Entry<Scene>[] = [
     },
   },
   {
+    name: "diagram",
+    use: 'A hand-drawn diagram of a kind a sketch cannot draw, built up step by step. "diagram" has a "kind": "sequence" (who sends what to whom: "actors", "messages" with "from", "to" and "reply"), "timeline" ("events" with "when"), "gantt" ("bars" with "from" and "to" on one scale, and a "unit"), "pie" ("slices" with "value"), "mindmap" ("root", "branches" with "leaves"), "quadrant" ("x" and "y" as [low, high], "points" with "x" and "y" from 0 to 1) and "entities" (records with "title" and "fields", and "links" shown as "from-to") and "c4" (the C4 model: "rows" of elements that each have "is": "person", "system", "container", "component", "database" (drawn as a cylinder) or "queue" (a pipe), an optional "tech", "about", "external" and "icon" ("browser", "mobile", "server", "cloud", "clock", "mail", "lock" or "gear"), an optional "boundary" with "text" and the ids it "holds", and "links" with "text", "tech" and "both", shown as "from-to"). Every item has an "id" and "text", and every step shows items by id, each exactly once.',
+    example: {
+      type: "diagram",
+      title: "A tool call",
+      diagram: {
+        kind: "sequence",
+        actors: [
+          { id: "agent", text: "Agent" },
+          { id: "page", text: "Your page" },
+        ],
+        messages: [
+          { id: "ask", from: "agent", to: "page", text: "list tools" },
+          { id: "answer", from: "page", to: "agent", text: "add_to_cart", reply: true },
+        ],
+      },
+      steps: [
+        { show: ["agent", "page", "ask"], say: "The agent asks the page what it can do." },
+        { show: ["answer"], say: "The page answers with its tools." },
+      ],
+    },
+  },
+  {
     name: "blocks",
     use: "Anything the other types do not cover: before and after, code that changes, a terminal, a file tree, a chart, a list that fills up.",
     example: {

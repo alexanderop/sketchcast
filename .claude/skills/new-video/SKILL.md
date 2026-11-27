@@ -153,10 +153,14 @@ Aim for 60 to 180 seconds. Longer ideas become two videos.
 
 Run `pnpm video <name> check` until it prints `Script ok`. Then read the critic's advice under it and fix what it names.
 
-Then, depending on where you run:
+Then look at your own work. A passing check says the script can be built, not that it looks right, and nobody has seen a frame yet.
 
-- **In a terminal:** run `pnpm video <name> stills` (fast, no voice) and look at every still. Tiny or cut-off text, and a focus region that misses its line, are script problems. Fix them and run it again.
-- **In the editor's chat:** stop after the check. The owner sees the video live in the program monitor, and the editor makes the voice.
+1. Run `pnpm video <name> stills` (fast, no voice). It saves one frame per scene to `out/stills/`, and one per extra picture of a `cuts` scene to `out/stills/cuts/`.
+2. Read **every** frame. Look for: text that is tiny, cut off or overlapping; a zoom, a marker or a note that misses its line; a caption over the words it is about; an empty or nearly empty frame; three frames in a row that look the same; a white page that glares where the others are dark.
+3. Fix each one in the script: shorten the text, move the region, split the scene, add a second picture.
+4. Run the stills again and look again. Stop when a round finds nothing, or after three rounds. Say in your answer how many rounds it took and what you fixed, and name anything you could not fix.
+
+This holds in a terminal and in the editor's chat. The one exception is draft mode, which stops after the check: its cards are placeholders, and the look is judged in the first version.
 
 ## 7. Hand it over
 
@@ -169,6 +173,19 @@ Tell the owner, in a few sentences:
 Also give him the title, and a description that ends with a "RESOURCES" list of every source shown, the way LearnVue's descriptions do.
 
 Do not say the video is good. You have not heard it.
+
+## With a reference video
+
+The owner may pick a video by someone else as the model for how this one is made. The request then ends with "Reference video:" and its address. You take its **format**: how fast it speaks, how often the picture changes, the order of its sections and what its pictures are made of. You never take its words, its jokes, its footage or its pictures.
+
+1. Run `pnpm video <name> reference <address>` before you write anything. It measures the video and writes `reference.md` and `reference.json` into the video's folder, and the transcript and a frame every 8 seconds into `reference/`.
+2. Read `reference/transcript.txt`. Under "Sections" in `reference.md`, write the order of its sections: what each one does (the hook, the promise, the background, the twist, the take) and about how many words it takes. This is the order of your parts.
+3. Look at every `reference/sheet-*.png`. Under "Pictures", write what the frames are made of and how often each kind appears: captured pages, code, drawn graphics, a face, and what is drawn on top (markers, arrows, loud words). These are the devices your scenes use.
+4. Set `"style"` and `"speed"` as the table in `reference.md` says. A reference that cuts every few seconds is a report, whatever style the dialog named: say so in your answer.
+5. Write the script as usual, to that order and with those devices. The critic then holds the draft against the reference's numbers and says where it is slower.
+6. In your answer, name the reference and the two or three things you took from it.
+
+In brainstorm mode, do steps 1 to 3 first and bring what you found into the rough story.
 
 ## Draft mode
 

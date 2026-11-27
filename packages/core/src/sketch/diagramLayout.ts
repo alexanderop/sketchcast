@@ -22,6 +22,10 @@ export interface PlacedText {
   anchor: "start" | "middle";
   /** The id a step uses to show this text: a node id, `from-to` for a line, `row0` for a row label. */
   owner: string;
+  /** A colour of its own, for a diagram that colours its items by kind. */
+  tint?: string | undefined;
+  /** True for what frames other items: it is drawn, but the camera does not aim at it. */
+  aside?: boolean;
 }
 
 export interface PlacedBox {
@@ -32,11 +36,14 @@ export interface PlacedBox {
   y: number;
   width: number;
   height: number;
+  tint?: string | undefined;
 }
 
 export interface PlacedPath {
   d: string;
   owner: string;
+  tint?: string | undefined;
+  aside?: boolean;
 }
 
 export interface SketchLayout {

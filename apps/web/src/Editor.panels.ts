@@ -13,6 +13,7 @@ import {
   scenesOf,
   selectedSceneOf,
   toFixOf,
+  voiceSignature,
 } from "./Editor.logic.ts";
 import { Monitor } from "./Monitor.ts";
 import { Outline } from "./Outline.ts";
@@ -203,6 +204,7 @@ export const picturePanel = EditorDef.fragment(
             playing: model.playing,
             selectedScene: model.selectedScene,
             tall: model.tallView,
+            voice: voiceSignature(state),
             ...(model.picked === null ? {} : { picked: model.picked }),
           },
           onEmit: {

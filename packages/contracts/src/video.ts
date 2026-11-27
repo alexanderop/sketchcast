@@ -81,6 +81,129 @@ export const SketchScene = Schema.Struct({
 });
 export interface SketchScene extends Schema.Schema.Type<typeof SketchScene> {}
 
+const Named = { id: Schema.String, text: Schema.String };
+
+// A diagram that is more than boxes and arrows. Every item has an id, and a step shows items by
+// their ids, as a step of a sketch does.
+export const Diagram = Schema.Union([
+  // Who sends what to whom, top to bottom. A `reply` is written smaller.
+  Schema.Struct({
+    kind: Schema.tag("sequence"),
+    actors: Schema.Array(Schema.Struct(Named)),
+    messages: Schema.Array(
+      Schema.Struct({
+        ...Named,
+        from: Schema.String,
+        to: Schema.String,
+        reply: Schema.optionalKey(Schema.Boolean),
+      }),
+    ),
+  }),
+  // What happened when, left to right. `when` is a year, a date or a version.
+  Schema.Struct({
+    kind: Schema.tag("timeline"),
+    events: Schema.Array(Schema.Struct({ ...Named, when: Schema.String })),
+  }),
+  // How long things take and what overlaps: one bar per row, from and to on one scale.
+  Schema.Struct({
+    kind: Schema.tag("gantt"),
+    unit: Schema.optionalKey(Schema.String),
+    bars: Schema.Array(Schema.Struct({ ...Named, from: Schema.Number, to: Schema.Number })),
+  }),
+  // How a whole splits.
+  Schema.Struct({
+    kind: Schema.tag("pie"),
+    slices: Schema.Array(Schema.Struct({ ...Named, value: Schema.Number })),
+  }),
+  // How an idea branches: the idea, its branches, and a few leaves on each.
+  Schema.Struct({
+    kind: Schema.tag("mindmap"),
+    root: Schema.String,
+    branches: Schema.Array(
+      Schema.Struct({ ...Named, leaves: Schema.optionalKey(Schema.Array(Schema.Struct(Named))) }),
+    ),
+  }),
+  // Where things sit on two scales. `x` and `y` name the low and the high end; a point's place
+  // is a share from 0 to 1 on each.
+  Schema.Struct({
+    kind: Schema.tag("quadrant"),
+    x: Schema.Tuple([Schema.String, Schema.String]),
+    y: Schema.Tuple([Schema.String, Schema.String]),
+    points: Schema.Array(Schema.Struct({ ...Named, x: Schema.Number, y: Schema.Number })),
+  }),
+  // What records hold and how they point at each other. A step shows a link as `from-to`.
+  Schema.Struct({
+    kind: Schema.tag("entities"),
+    entities: Schema.Array(
+      Schema.Struct({
+        id: Schema.String,
+        title: Schema.String,
+        fields: Schema.Array(Schema.String),
+      }),
+    ),
+    links: Schema.Array(
+      Schema.Struct({
+        from: Schema.String,
+        to: Schema.String,
+        text: Schema.optionalKey(Schema.String),
+      }),
+    ),
+  }),
+  // The C4 model: the people and the software of a system, at one level of zoom. `rows` places
+  // the elements, a `boundary` frames the ones that belong to one system, and a step shows a
+  // link as `from-to`. `external` marks what is not yours.
+  Schema.Struct({
+    kind: Schema.tag("c4"),
+    rows: Schema.Array(
+      Schema.Array(
+        Schema.Struct({
+          ...Named,
+          is: Schema.Literals(["person", "system", "container", "component", "database", "queue"]),
+          // A small drawn picture in the corner of the card.
+          icon: Schema.optionalKey(
+            Schema.Literals([
+              "browser",
+              "mobile",
+              "server",
+              "cloud",
+              "clock",
+              "mail",
+              "lock",
+              "gear",
+            ]),
+          ),
+          tech: Schema.optionalKey(Schema.String),
+          about: Schema.optionalKey(Schema.String),
+          external: Schema.optionalKey(Schema.Boolean),
+        }),
+      ),
+    ),
+    boundary: Schema.optionalKey(
+      Schema.Struct({ text: Schema.String, holds: Schema.Array(Schema.String) }),
+    ),
+    links: Schema.Array(
+      Schema.Struct({
+        from: Schema.String,
+        to: Schema.String,
+        text: Schema.optionalKey(Schema.String),
+        // How it talks, written under the label as "[HTTPS]".
+        tech: Schema.optionalKey(Schema.String),
+        // An arrow head at both ends.
+        both: Schema.optionalKey(Schema.Boolean),
+      }),
+    ),
+  }),
+]);
+export type Diagram = typeof Diagram.Type;
+
+export const DiagramScene = Schema.Struct({
+  type: Schema.tag("diagram"),
+  title: Schema.optionalKey(Schema.String),
+  diagram: Diagram,
+  steps: Schema.Array(SketchStep),
+});
+export interface DiagramScene extends Schema.Schema.Type<typeof DiagramScene> {}
+
 // Shares of the image: 0 is the left or top edge, 1 the right or bottom.
 export const Focus = Schema.Struct({
   x: Schema.Number,
@@ -347,6 +470,7 @@ export const Scene = Schema.Union([
   StatementScene,
   CodeScene,
   SketchScene,
+  DiagramScene,
   ShotScene,
   ClipScene,
   CutsScene,

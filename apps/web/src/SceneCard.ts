@@ -127,6 +127,11 @@ const content = <M>(h: Html.H<M>, { name, scene }: SceneCardProps) => {
       blocks.layout === "split" && h.i.class("half"),
     ];
   }
+  const diagram = sceneAs(scene, "diagram");
+  if (diagram) {
+    // Named by its kind and its title, as its picture is drawn only when the video is built.
+    return [h.span.class("word").children(diagram.title ?? diagram.diagram?.kind ?? "diagram")];
+  }
   const sketch = sceneAs(scene, "sketch");
   if (sketch) {
     return [

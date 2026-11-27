@@ -6,7 +6,7 @@ import { codeScene } from "./scenes/code.ts";
 import { cutsScene } from "./scenes/cuts.ts";
 import { keywordScene } from "./scenes/keyword.ts";
 import { shotScene } from "./scenes/shot.ts";
-import { sketchScene } from "./scenes/sketch.ts";
+import { diagramScene, sketchScene } from "./scenes/sketch.ts";
 import { statementScene } from "./scenes/statement.ts";
 import { esc } from "./scenes/shared.ts";
 import { linesOf } from "./speech.ts";
@@ -46,6 +46,8 @@ export async function renderScene(
       return codeScene(scene, plan, sceneId, cue);
     case "sketch":
       return sketchScene(scene, plan, sceneId, cue);
+    case "diagram":
+      return diagramScene(scene, plan, sceneId, cue);
     case "shot":
       return shotScene(scene, plan, sceneId, assets.url(scene.image), cue);
     case "clip":

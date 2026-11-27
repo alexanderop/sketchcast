@@ -9,6 +9,9 @@ export const theme = {
   box: "#2c3034",
   good: "#57c26a",
   bad: "#f0556a",
+  // The colours a diagram gives its kinds of items, in the order it runs through them.
+  tones: ["#6cb6ff", "#ff6bed", "#57c26a", "#f2c14e", "#c79bff", "#ff9f6b"],
+  quiet: "#98a2ae",
   codeTheme: "dracula",
   codeFont: '"JetBrains Mono", monospace',
   loudFont: '"Nunito", sans-serif',

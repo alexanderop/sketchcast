@@ -575,6 +575,518 @@
           "say": "A report marks up a page by hand, sets logos against each other, sets a quote as a card, and puts words on dimmed footage."
         }
       ]
+    },
+    {
+      "name": "Diagrams",
+      "scenes": [
+        {
+          "type": "diagram",
+          "title": "A tool call",
+          "diagram": {
+            "kind": "sequence",
+            "actors": [
+              {
+                "id": "agent",
+                "text": "Agent"
+              },
+              {
+                "id": "page",
+                "text": "Your page"
+              },
+              {
+                "id": "shop",
+                "text": "Shop API"
+              }
+            ],
+            "messages": [
+              {
+                "id": "ask",
+                "from": "agent",
+                "to": "page",
+                "text": "list tools"
+              },
+              {
+                "id": "answer",
+                "from": "page",
+                "to": "agent",
+                "text": "add_to_cart",
+                "reply": true
+              },
+              {
+                "id": "call",
+                "from": "agent",
+                "to": "page",
+                "text": "add_to_cart(oolong)"
+              },
+              {
+                "id": "order",
+                "from": "page",
+                "to": "shop",
+                "text": "POST /cart"
+              },
+              {
+                "id": "check",
+                "from": "shop",
+                "to": "shop",
+                "text": "in stock?"
+              }
+            ]
+          },
+          "steps": [
+            {
+              "show": [
+                "agent",
+                "page",
+                "ask",
+                "answer"
+              ],
+              "say": "A sequence diagram shows who asks whom, from top to bottom."
+            },
+            {
+              "show": [
+                "shop",
+                "call",
+                "order",
+                "check"
+              ],
+              "say": "Each step adds the next messages while you explain them."
+            }
+          ]
+        },
+        {
+          "type": "diagram",
+          "diagram": {
+            "kind": "timeline",
+            "events": [
+              {
+                "id": "e1",
+                "when": "2014",
+                "text": "Vue is released"
+              },
+              {
+                "id": "e2",
+                "when": "2020",
+                "text": "Vue 3 and the Composition API"
+              },
+              {
+                "id": "e3",
+                "when": "2024",
+                "text": "Vapor mode is announced"
+              },
+              {
+                "id": "e4",
+                "when": "2026",
+                "text": "Vue 3.6 ships it"
+              }
+            ]
+          },
+          "steps": [
+            {
+              "show": [
+                "e1",
+                "e2"
+              ],
+              "say": "A timeline puts events on one line, in the order they happened."
+            },
+            {
+              "show": [
+                "e3",
+                "e4"
+              ],
+              "say": "The later ones appear when their sentence comes."
+            }
+          ]
+        },
+        {
+          "type": "diagram",
+          "title": "Where the build time goes",
+          "diagram": {
+            "kind": "gantt",
+            "unit": "s",
+            "bars": [
+              {
+                "id": "install",
+                "text": "install",
+                "from": 0,
+                "to": 14
+              },
+              {
+                "id": "check",
+                "text": "typecheck",
+                "from": 14,
+                "to": 22
+              },
+              {
+                "id": "test",
+                "text": "tests",
+                "from": 14,
+                "to": 41
+              },
+              {
+                "id": "bundle",
+                "text": "bundle",
+                "from": 41,
+                "to": 48
+              }
+            ]
+          },
+          "steps": [
+            {
+              "show": [
+                "install",
+                "check",
+                "test",
+                "bundle"
+              ],
+              "say": "A gantt chart shows how long each thing takes, and what runs at the same time."
+            }
+          ]
+        },
+        {
+          "type": "diagram",
+          "diagram": {
+            "kind": "mindmap",
+            "root": "State",
+            "branches": [
+              {
+                "id": "local",
+                "text": "local",
+                "leaves": [
+                  {
+                    "id": "ref",
+                    "text": "ref"
+                  },
+                  {
+                    "id": "reactive",
+                    "text": "reactive"
+                  }
+                ]
+              },
+              {
+                "id": "shared",
+                "text": "shared",
+                "leaves": [
+                  {
+                    "id": "pinia",
+                    "text": "Pinia"
+                  },
+                  {
+                    "id": "composable",
+                    "text": "a composable"
+                  }
+                ]
+              },
+              {
+                "id": "server",
+                "text": "server",
+                "leaves": [
+                  {
+                    "id": "query",
+                    "text": "a query"
+                  }
+                ]
+              }
+            ]
+          },
+          "steps": [
+            {
+              "show": [
+                "local",
+                "ref",
+                "reactive"
+              ],
+              "say": "A mind map lets an idea branch, one branch at a time."
+            },
+            {
+              "show": [
+                "shared",
+                "pinia",
+                "composable",
+                "server",
+                "query"
+              ],
+              "say": "And the leaves say what belongs to each branch."
+            }
+          ]
+        },
+        {
+          "type": "diagram",
+          "title": "Which to pick",
+          "diagram": {
+            "kind": "quadrant",
+            "x": [
+              "simple",
+              "powerful"
+            ],
+            "y": [
+              "slow",
+              "fast"
+            ],
+            "points": [
+              {
+                "id": "a",
+                "text": "Petite Vue",
+                "x": 0.15,
+                "y": 0.8
+              },
+              {
+                "id": "b",
+                "text": "Vue",
+                "x": 0.62,
+                "y": 0.66
+              },
+              {
+                "id": "c",
+                "text": "Vapor",
+                "x": 0.7,
+                "y": 0.93
+              }
+            ]
+          },
+          "steps": [
+            {
+              "show": [
+                "a",
+                "b",
+                "c"
+              ],
+              "say": "A quadrant places things on two scales at once."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "More diagrams",
+      "scenes": [
+        {
+          "type": "diagram",
+          "title": "Where the bundle goes",
+          "diagram": {
+            "kind": "pie",
+            "slices": [
+              {
+                "id": "framework",
+                "text": "framework",
+                "value": 42
+              },
+              {
+                "id": "app",
+                "text": "your code",
+                "value": 33
+              },
+              {
+                "id": "deps",
+                "text": "other libraries",
+                "value": 25
+              }
+            ]
+          },
+          "steps": [
+            {
+              "show": [
+                "framework",
+                "app",
+                "deps"
+              ],
+              "say": "A pie shows how a whole splits into its parts."
+            }
+          ]
+        },
+        {
+          "type": "diagram",
+          "diagram": {
+            "kind": "entities",
+            "entities": [
+              {
+                "id": "user",
+                "title": "User",
+                "fields": [
+                  "id",
+                  "email",
+                  "name"
+                ]
+              },
+              {
+                "id": "order",
+                "title": "Order",
+                "fields": [
+                  "id",
+                  "user_id",
+                  "total"
+                ]
+              },
+              {
+                "id": "item",
+                "title": "Item",
+                "fields": [
+                  "id",
+                  "order_id",
+                  "sku"
+                ]
+              }
+            ],
+            "links": [
+              {
+                "from": "order",
+                "to": "user",
+                "text": "belongs to"
+              },
+              {
+                "from": "item",
+                "to": "order",
+                "text": "belongs to"
+              },
+              {
+                "from": "item",
+                "to": "user"
+              }
+            ]
+          },
+          "steps": [
+            {
+              "show": [
+                "user",
+                "order",
+                "order-user"
+              ],
+              "say": "Records and their fields, with the links between them."
+            },
+            {
+              "show": [
+                "item",
+                "item-order",
+                "item-user"
+              ],
+              "say": "A link that skips a record goes over it."
+            }
+          ]
+        },
+        {
+          "type": "diagram",
+          "title": "The shop, one level in",
+          "diagram": {
+            "kind": "c4",
+            "rows": [
+              [
+                {
+                  "id": "buyer",
+                  "text": "Buyer",
+                  "is": "person",
+                  "about": "Wants to order tea"
+                }
+              ],
+              [
+                {
+                  "id": "web",
+                  "text": "Web app",
+                  "is": "container",
+                  "tech": "Vue",
+                  "about": "Shows the shop",
+                  "icon": "browser"
+                },
+                {
+                  "id": "api",
+                  "text": "Shop API",
+                  "is": "container",
+                  "tech": "Node",
+                  "about": "Takes the orders",
+                  "icon": "server"
+                },
+                {
+                  "id": "bank",
+                  "text": "Payment",
+                  "is": "system",
+                  "about": "Charges the card",
+                  "external": true,
+                  "icon": "lock"
+                }
+              ],
+              [
+                {
+                  "id": "db",
+                  "text": "Orders",
+                  "is": "database",
+                  "tech": "Postgres"
+                },
+                {
+                  "id": "jobs",
+                  "text": "Mail jobs",
+                  "is": "queue",
+                  "tech": "Redis",
+                  "icon": "mail"
+                }
+              ]
+            ],
+            "boundary": {
+              "text": "Tea shop",
+              "holds": [
+                "web",
+                "api",
+                "db",
+                "jobs"
+              ]
+            },
+            "links": [
+              {
+                "from": "buyer",
+                "to": "web",
+                "text": "orders tea"
+              },
+              {
+                "from": "web",
+                "to": "api",
+                "text": "calls",
+                "tech": "HTTPS",
+                "both": true
+              },
+              {
+                "from": "api",
+                "to": "bank",
+                "text": "charges"
+              },
+              {
+                "from": "api",
+                "to": "db",
+                "text": "reads and writes"
+              },
+              {
+                "from": "api",
+                "to": "jobs",
+                "text": "queues mail"
+              }
+            ]
+          },
+          "steps": [
+            {
+              "show": [
+                "buyer",
+                "web",
+                "buyer-web"
+              ],
+              "say": "A C4 diagram starts with a person and the software they use."
+            },
+            {
+              "show": [
+                "api",
+                "db",
+                "web-api",
+                "api-db",
+                "jobs",
+                "api-jobs"
+              ],
+              "say": "A frame holds the containers that make up one system."
+            },
+            {
+              "show": [
+                "bank",
+                "api-bank"
+              ],
+              "say": "And what is not yours stays outside it."
+            }
+          ]
+        }
+      ]
     }
   ],
   "thumbnail": {

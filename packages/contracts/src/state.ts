@@ -139,6 +139,16 @@ export const VideoSummary = Schema.Struct({
 });
 export interface VideoSummary extends Schema.Schema.Type<typeof VideoSummary> {}
 
+// A video on YouTube that matches an idea: a candidate for the model a new video follows.
+export const FoundVideo = Schema.Struct({
+  id: Schema.String,
+  title: Schema.String,
+  channel: Schema.String,
+  seconds: Schema.Number,
+  views: Schema.Number,
+});
+export interface FoundVideo extends Schema.Schema.Type<typeof FoundVideo> {}
+
 export const ChatModel = Schema.Literals(["opus", "sonnet"]);
 export type ChatModel = typeof ChatModel.Type;
 

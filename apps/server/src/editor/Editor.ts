@@ -13,11 +13,13 @@ import type {
   ProgramFormat,
   TakeOutcome,
   UploadOutcome,
+  FoundVideo,
   VideoState,
   VideoSummary,
   ViewCommand,
 } from "@sketchcast/contracts/state";
 import type { Video } from "@sketchcast/contracts/video";
+import { findVideos } from "@sketchcast/core/reference";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -28,6 +30,7 @@ import * as AgentChat from "../chat/AgentChat.ts";
 import * as ScriptHistory from "../history/ScriptHistory.ts";
 import * as ImageMaker from "../image/ImageMaker.ts";
 import * as MediaLibrary from "../media/MediaLibrary.ts";
+import { runPipeline } from "../pipeline.ts";
 import * as Renderer from "../render/Renderer.ts";
 import * as VideoLibrary from "../video/VideoLibrary.ts";
 import * as ViewChannel from "../view/ViewChannel.ts";
@@ -43,6 +46,10 @@ export class Editor extends Context.Service<
   {
     readonly listVideos: Effect.Effect<ReadonlyArray<string>>;
     readonly listSummaries: Effect.Effect<ReadonlyArray<VideoSummary>>;
+    // Videos on YouTube that match an idea, for the owner to pick a model from.
+    readonly findReferences: (
+      idea: string,
+    ) => Effect.Effect<ReadonlyArray<FoundVideo>, PipelineFailed>;
     readonly createVideo: (input: {
       readonly name: string;
       readonly title: string;
@@ -218,9 +225,14 @@ const make = Effect.gen(function* () {
   const watchView = (name: string) =>
     Stream.unwrap(Effect.as(library.dirOf(name), view.watch(name)));
 
+  const findReferences = Effect.fn("Editor.findReferences")((idea: string) =>
+    runPipeline("references", () => findVideos(idea)),
+  );
+
   return Editor.of({
     listVideos: library.list,
     listSummaries: states.summaries,
+    findReferences,
     createVideo,
     getVideo: states.read,
     saveScript,

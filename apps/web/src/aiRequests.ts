@@ -87,11 +87,19 @@ export const STYLES: ReadonlyArray<{
 export const draftRequest = (idea: string, style: VideoStyle) =>
   `Draft a new video from this idea, in the ${style} style. Use the new-video skill in draft mode: pick the storyline you would recommend and write the whole script now, without stopping for my pick. Set "style": "${style}" at the top of the script.\n\n${idea}`;
 
+// The video the owner picked as the model, added to the first request of a new video.
+export const referenceNote = (
+  video: { readonly id: string; readonly title: string; readonly channel: string } | undefined,
+) =>
+  video === undefined
+    ? ""
+    : `\n\nReference video: https://www.youtube.com/watch?v=${video.id} ("${video.title}" by ${video.channel}). I picked it as the model for how this video is made. Follow the section "With a reference video" of the new-video skill: measure it first with \`pnpm video <this video> reference <that address>\`, then match its format. Never copy its words or its pictures.`;
+
 export const articleRequest = (url: string, note: string) =>
   `Make a short video that shares what this article teaches: ${url}\n\nUse the new-video skill, section "From an article": read the whole article, capture its headline and the passages you point at, and write the full script now without stopping for my pick.${note ? `\n\nWhat I want from it: ${note}` : ""}`;
 
 export const firstVersionRequest =
-  "Turn this draft into the first version, the way the new-video skill says for the kind of draft this is: replace every SOURCE NEEDED and PROOF NEEDED card with the real thing if there are any, run the check until it passes, and then make the AI voice with generate_voice. Report each stage with report_stage, and finish with stage done.";
+  "Turn this draft into the first version, the way the new-video skill says for the kind of draft this is: replace every SOURCE NEEDED and PROOF NEEDED card with the real thing if there are any, run the check until it passes, then look at your own work as the skill's step 6 says (build the stills, look at every frame, fix, at most three rounds), and then make the AI voice with generate_voice. Report each stage with report_stage, and finish with stage done.";
 
 export const otherAngleRequest =
   "Try another angle. Tell me in two lines each the two storylines you did not pick for this draft, and wait for me to choose one. Do not change the script yet.";

@@ -8,6 +8,7 @@ import * as Schema from "effect/Schema";
 import type {
   CheckVersion,
   DownloadRender,
+  FindReferences,
   LoadChange,
   PlayClip,
   ReadPeaks,
@@ -20,6 +21,7 @@ import { PaletteRun } from "./Palette.logic.ts";
 import { DraftVideo, Picked, SceneData } from "./domain/Draft.ts";
 import { ActionId, MenuDo, Seed, ShownNotice, VoiceVersion } from "./domain/Editor.ts";
 import {
+  FoundVideo,
   Peaks,
   Program,
   UploadOutcome,
@@ -107,6 +109,13 @@ export const DraftingModel = Schema.Struct({
   ),
   phase: DraftPhase,
   agentWorking: Schema.Boolean,
+  // Videos on YouTube that match the idea, and the one picked as the model for this video.
+  references: Schema.Array(FoundVideo),
+  finding: Schema.Boolean,
+  findFailed: Schema.NullOr(Schema.String),
+  reference: Schema.NullOr(Schema.String),
+  // The one playing in the dialog.
+  watching: Schema.NullOr(Schema.String),
   // The last request handed to the chat. A new id makes the chat send it.
   seed: Schema.NullOr(Seed),
   // The chat does not get the seed yet: it is in a video that has only just opened, and the chat
@@ -234,6 +243,12 @@ export const EditorMessage = UiSchema.TaggedEnum({
   TypedName: { text: Schema.String },
   PickedStyle: { style: VideoStyle },
   SubmittedIdea: {},
+  // Reference videos: found for the idea, played in the dialog, and one picked as the model.
+  ClickedFindReferences: {},
+  SucceededFindReferences: { videos: Schema.Array(FoundVideo) },
+  FailedFindReferences: { message: Schema.String },
+  ClickedWatchReference: { id: Schema.String },
+  PickedReference: { id: Schema.String },
   ClickedBrainstorm: {},
   ClickedReview: {},
   // An action of `SCENE_ACTIONS`, by its label.
@@ -368,6 +383,7 @@ export type EditorRequirements =
   | RunJob
   | DownloadRender
   | UploadMedia
+  | FindReferences
   | CheckVersion
   | LoadChange
   | ReadPeaks

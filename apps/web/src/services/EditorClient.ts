@@ -10,6 +10,7 @@ import {
   RunLevel,
   TakeOutcome,
   UploadOutcome,
+  FoundVideo,
   VideoState,
   VideoSummary,
   ViewCommand,
@@ -44,6 +45,8 @@ export interface ChatRequest {
 
 export interface EditorClientShape {
   readonly listVideos: Effect.Effect<ReadonlyArray<string>, EditorError>;
+  // Videos on YouTube that match an idea.
+  readonly findReferences: (idea: string) => Effect.Effect<ReadonlyArray<FoundVideo>, EditorError>;
   // Every video in short, for the library.
   readonly listSummaries: Effect.Effect<ReadonlyArray<VideoSummary>, EditorError>;
   readonly createVideo: (name: string, title: string) => Effect.Effect<VideoState, EditorError>;
@@ -160,6 +163,9 @@ const make = Effect.gen(function* () {
 
   return EditorClient.of({
     listVideos: asEditorError(rpc.listVideos()).pipe(Effect.withSpan("EditorClient.listVideos")),
+    findReferences: Effect.fn("EditorClient.findReferences")((idea: string) =>
+      asEditorError(rpc.findReferences({ idea })),
+    ),
     listSummaries: asEditorError(rpc.listSummaries()).pipe(
       Effect.withSpan("EditorClient.listSummaries"),
     ),
@@ -269,6 +275,7 @@ const notFaked = (method: string) =>
 
 const unfaked: EditorClientShape = {
   listVideos: notFaked("listVideos"),
+  findReferences: () => notFaked("findReferences"),
   // A test that does not show the library needs no summaries.
   listSummaries: Effect.succeed([]),
   createVideo: () => notFaked("createVideo"),

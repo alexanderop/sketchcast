@@ -193,10 +193,68 @@ export const KINDS: {
       steps: [{ show: ["a", "b", "a-b"], say: "Say what the diagram shows." }],
     }),
   },
+  {
+    type: "diagram",
+    label: "Sequence",
+    hint: "Who sends what to whom",
+    blank: () => ({
+      type: "diagram",
+      diagram: {
+        kind: "sequence",
+        actors: [
+          { id: "a", text: "Browser" },
+          { id: "b", text: "Server" },
+        ],
+        messages: [
+          { id: "ask", from: "a", to: "b", text: "request" },
+          { id: "answer", from: "b", to: "a", text: "response", reply: true },
+        ],
+      },
+      steps: [{ show: ["a", "b", "ask", "answer"], say: "Say who talks to whom." }],
+    }),
+  },
+  {
+    type: "diagram",
+    label: "Timeline",
+    hint: "What happened when",
+    blank: () => ({
+      type: "diagram",
+      diagram: {
+        kind: "timeline",
+        events: [
+          { id: "first", when: "2020", text: "It starts" },
+          { id: "then", when: "2026", text: "It ships" },
+        ],
+      },
+      steps: [{ show: ["first", "then"], say: "Say what happened, in order." }],
+    }),
+  },
+  {
+    type: "diagram",
+    label: "Mind map",
+    hint: "An idea and its branches",
+    blank: () => ({
+      type: "diagram",
+      diagram: {
+        kind: "mindmap",
+        root: "Idea",
+        branches: [
+          { id: "one", text: "First", leaves: [{ id: "one-a", text: "a detail" }] },
+          { id: "two", text: "Second" },
+        ],
+      },
+      steps: [{ show: ["one", "one-a", "two"], say: "Say how the idea branches." }],
+    }),
+  },
 ];
 
+// A blocks scene and a diagram come in several kinds, so they are named by their type.
 export const labelOf = (type: string) =>
-  type === "blocks" ? "Blocks" : (KINDS.find((kind) => kind.type === type)?.label ?? type);
+  type === "blocks"
+    ? "Blocks"
+    : type === "diagram"
+      ? "Diagram"
+      : (KINDS.find((kind) => kind.type === type)?.label ?? type);
 export const wordsIn = (text: string) => text.trim().split(/\s+/).filter(Boolean).length;
 /** The sentences a scene speaks: one, or one per step of a diagram. */
 export const sentencesOf = (scene: SceneData): string[] =>

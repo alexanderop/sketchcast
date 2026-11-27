@@ -11,17 +11,44 @@ import {
   sceneAction,
   settledAgent,
   submittedIdea,
+  findReferences,
 } from "./Editor.steps.ts";
 
 export const draftingUpdate = {
+  // The reference videos belong to an idea. A dialog that opens empty starts without them.
   ClickedNewVideo: EditorDef.update("ClickedNewVideo", ($) =>
-    evolveDrafting($, { creating: true }),
+    $.model.drafting.idea.trim() === ""
+      ? evolveDrafting($, {
+          creating: true,
+          references: [],
+          reference: null,
+          watching: null,
+          findFailed: null,
+        })
+      : evolveDrafting($, { creating: true }),
   ),
+  // Closing stops the video that plays in it.
   // What you typed stays when the dialog closes without a new video.
-  ClosedDialog: EditorDef.update("ClosedDialog", ($) => evolveDrafting($, { creating: false })),
+  ClosedDialog: EditorDef.update("ClosedDialog", ($) =>
+    evolveDrafting($, { creating: false, watching: null }),
+  ),
   TypedIdea: EditorDef.update("TypedIdea", ($, { text }) => evolveDrafting($, { idea: text })),
   TypedName: EditorDef.update("TypedName", ($, { text }) => evolveDrafting($, { newName: text })),
   PickedStyle: EditorDef.update("PickedStyle", ($, { style }) => evolveDrafting($, { style })),
+  ClickedFindReferences: EditorDef.update("ClickedFindReferences", ($) => findReferences($)),
+  SucceededFindReferences: EditorDef.update("SucceededFindReferences", ($, { videos }) =>
+    evolveDrafting($, { references: videos, finding: false }),
+  ),
+  FailedFindReferences: EditorDef.update("FailedFindReferences", ($, { message }) =>
+    evolveDrafting($, { finding: false, findFailed: message }),
+  ),
+  ClickedWatchReference: EditorDef.update("ClickedWatchReference", ($, { id }) =>
+    evolveDrafting($, { watching: (watching) => (watching === id ? null : id) }),
+  ),
+  // A second press on the picked one takes the pick back.
+  PickedReference: EditorDef.update("PickedReference", ($, { id }) =>
+    evolveDrafting($, { reference: (picked) => (picked === id ? null : id) }),
+  ),
   SubmittedIdea: EditorDef.update("SubmittedIdea", ($) => submittedIdea($)),
   ClickedBrainstorm: EditorDef.update("ClickedBrainstorm", ($) => clickedBrainstorm($)),
   ClickedReview: EditorDef.update("ClickedReview", ($) => review($)),

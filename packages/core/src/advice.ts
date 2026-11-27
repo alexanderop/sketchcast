@@ -6,12 +6,20 @@ import { scenesOf, type Scene, type Video } from "./types.ts";
 const words = (text: string) => text.trim().split(/\s+/).filter(Boolean).length;
 
 /** What would make this script a better video. An empty list means the critic has nothing to add. */
-export function advise(video: Video): string[] {
+export function advise(
+  video: Video,
+  /** The video the owner picked as the model, measured. The draft is held against it. */
+  reference?: {
+    readonly title: string;
+    readonly wordsPerMinute: number;
+    readonly secondsPerCut: number;
+  },
+): string[] {
   const scenes = scenesOf(video);
   if (!scenes.length) return [];
   const advice: string[] = [];
   const sentences = scenes.flatMap((scene) =>
-    scene.type === "sketch" || scene.type === "blocks"
+    scene.type === "sketch" || scene.type === "diagram" || scene.type === "blocks"
       ? scene.steps.map((step) => step.say)
       : [scene.say],
   );
@@ -78,7 +86,7 @@ export function advise(video: Video): string[] {
   }
   scenes.forEach((scene, i) => {
     const said =
-      scene.type === "sketch" || scene.type === "blocks"
+      scene.type === "sketch" || scene.type === "diagram" || scene.type === "blocks"
         ? scene.steps.map((step) => step.say)
         : [scene.say];
     // Several pictures share the sentence, so each one holds for its share of the words.
@@ -179,6 +187,33 @@ export function advise(video: Video): string[] {
     advice.push(
       `This runs about ${Math.round((seconds / 60) * 10) / 10} minutes. One idea fits in one to three; a second idea is a second video.`,
     );
+  }
+  if (reference && scenes.length >= 6) {
+    // The AI voice speaks about 170 words a minute at speed 1, with the pauses of the style.
+    const spoken = sentences.reduce((sum, say) => sum + words(say), 0);
+    const pace = Math.round(170 * (video.speed ?? 1));
+    if (
+      reference.wordsPerMinute > 0 &&
+      Math.abs(pace - reference.wordsPerMinute) / reference.wordsPerMinute > 0.1
+    ) {
+      const speed = Math.min(
+        1.5,
+        Math.max(0.8, Math.round((reference.wordsPerMinute / 170) * 20) / 20),
+      );
+      advice.push(
+        `Your reference "${reference.title}" speaks ${reference.wordsPerMinute} words a minute, and this draft about ${pace}. Set "speed": ${speed}.`,
+      );
+    }
+    const pictures = scenes.reduce(
+      (sum, scene) => sum + (scene.type === "cuts" ? scene.cuts.length : 1),
+      0,
+    );
+    const hold = ((spoken / pace) * 60) / pictures;
+    if (reference.secondsPerCut > 0 && hold > reference.secondsPerCut * 1.4) {
+      advice.push(
+        `Your reference changes the picture every ${reference.secondsPerCut} seconds, and this draft every ${hold.toFixed(1)}. Give the long sentences a second picture: a "cuts" scene, or another step in a "blocks" scene.`,
+      );
+    }
   }
   return advice;
 }

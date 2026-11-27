@@ -17,7 +17,7 @@ import {
   reviewRequest,
   SCENE_ACTIONS,
 } from "./aiRequests.ts";
-import { RunJob } from "./Editor.commands.ts";
+import { FindReferences, RunJob } from "./Editor.commands.ts";
 import {
   DraftPhase,
   EditorMessage,
@@ -150,6 +150,88 @@ describe("a new video", () => {
         s.model.drafting.seed?.text,
         articleRequest("https://example.com/a-post", "only the numbers"),
       );
+      wrote(s);
+    }),
+  );
+});
+
+describe("reference videos", () => {
+  const found = [
+    {
+      id: "aaaaaaaaaaa",
+      title: "Vapor Mode is the Future",
+      channel: "LearnVue",
+      seconds: 249,
+      views: 30104,
+    },
+    {
+      id: "bbbbbbbbbbb",
+      title: "Vapor: The Future Of Vue",
+      channel: "Theo",
+      seconds: 620,
+      views: 137065,
+    },
+  ];
+
+  it.effect("looks for videos that match the idea, and shows why when the search fails", () =>
+    Effect.gen(function* () {
+      const s = (yield* dialog({ idea: "  Vapor mode  " })).send(
+        EditorMessage.ClickedFindReferences(),
+      );
+      assert.isTrue(s.model.drafting.finding);
+      s.expectExact(FindReferences.make({ idea: "Vapor mode" }));
+      s.resolve(FindReferences, EditorMessage.SucceededFindReferences({ videos: found }));
+      assert.deepInclude(s.model.drafting, { finding: false, references: found });
+
+      s.send(EditorMessage.ClickedFindReferences()).resolve(
+        FindReferences,
+        EditorMessage.FailedFindReferences({ message: "yt-dlp is not installed" }),
+      );
+      assert.deepInclude(s.model.drafting, {
+        finding: false,
+        references: [],
+        findFailed: "yt-dlp is not installed",
+      });
+    }),
+  );
+
+  it.effect("does not search for an empty idea", () =>
+    Effect.gen(function* () {
+      const s = (yield* dialog({ idea: "   " })).send(EditorMessage.ClickedFindReferences());
+      assert.isFalse(s.model.drafting.finding);
+      s.expectNone();
+    }),
+  );
+
+  it.effect("plays one in the dialog and picks one, and a second press takes it back", () =>
+    Effect.gen(function* () {
+      const s = (yield* dialog({ idea: "Vapor mode", references: found }))
+        .send(EditorMessage.ClickedWatchReference({ id: "aaaaaaaaaaa" }))
+        .send(EditorMessage.PickedReference({ id: "bbbbbbbbbbb" }));
+      assert.deepInclude(s.model.drafting, { watching: "aaaaaaaaaaa", reference: "bbbbbbbbbbb" });
+      s.send(EditorMessage.ClickedWatchReference({ id: "aaaaaaaaaaa" })).send(
+        EditorMessage.PickedReference({ id: "bbbbbbbbbbb" }),
+      );
+      assert.deepInclude(s.model.drafting, { watching: null, reference: null });
+      s.expectNone();
+    }),
+  );
+
+  it.effect("tells the agent which video is the model, in the first request", () =>
+    Effect.gen(function* () {
+      const s = (yield* dialog({
+        idea: "Vapor mode",
+        newName: "vapor",
+        references: found,
+        reference: "bbbbbbbbbbb",
+      }))
+        .send(EditorMessage.SubmittedIdea())
+        .resolve(RunJob, created());
+      const text = s.model.drafting.seed?.text ?? "";
+      assert.isTrue(text.startsWith(draftRequest("Vapor mode", "explainer")));
+      assert.include(text, "Reference video: https://www.youtube.com/watch?v=bbbbbbbbbbb");
+      assert.include(text, '"Vapor: The Future Of Vue" by Theo');
+      assert.include(text, 'section "With a reference video"');
       wrote(s);
     }),
   );

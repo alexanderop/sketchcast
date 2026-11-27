@@ -1,0 +1,172 @@
+{
+  "title": "One checkout, seven hand-drawn diagrams",
+  "thumbnail": { "kicker": "sketchcast", "text": "Seven diagrams. One checkout." },
+  "parts": [
+    {
+      "name": "Who talks to whom",
+      "scenes": [
+        {
+          "type": "diagram",
+          "title": "Sequence: one click on Buy",
+          "diagram": {
+            "kind": "sequence",
+            "actors": [
+              { "id": "browser", "text": "Browser" },
+              { "id": "shop", "text": "Shop API" },
+              { "id": "bank", "text": "Payment" }
+            ],
+            "messages": [
+              { "id": "buy", "from": "browser", "to": "shop", "text": "POST /order" },
+              { "id": "stock", "from": "shop", "to": "shop", "text": "in stock?" },
+              { "id": "charge", "from": "shop", "to": "bank", "text": "charge 24 €" },
+              { "id": "paid", "from": "bank", "to": "shop", "text": "paid", "reply": true },
+              { "id": "done", "from": "shop", "to": "browser", "text": "order 1042", "reply": true }
+            ]
+          },
+          "steps": [
+            { "show": ["browser", "shop", "buy"], "say": "You click Buy, and the browser sends one request to the shop." },
+            { "show": ["stock"], "say": "The shop first asks itself one thing: is this still in stock?" },
+            { "show": ["bank", "charge", "paid"], "say": "Then it asks the payment service for the money, and waits for the answer." },
+            { "show": ["done"], "say": "Only then does your browser hear back, with an order number." }
+          ]
+        },
+        {
+          "type": "statement",
+          "kicker": "Sequence diagram",
+          "text": "Six more kinds. Same checkout.",
+          "say": "That was a sequence diagram, and the same checkout fits six more kinds."
+        }
+      ]
+    },
+    {
+      "name": "When things happen",
+      "scenes": [
+        {
+          "type": "diagram",
+          "title": "Gantt: where the 900 ms go",
+          "diagram": {
+            "kind": "gantt",
+            "unit": "ms",
+            "bars": [
+              { "id": "stock", "text": "stock check", "from": 0, "to": 120 },
+              { "id": "fraud", "text": "fraud check", "from": 0, "to": 310 },
+              { "id": "charge", "text": "charge", "from": 310, "to": 780 },
+              { "id": "mail", "text": "send mail", "from": 780, "to": 900 }
+            ]
+          },
+          "steps": [
+            { "show": ["stock", "fraud"], "say": "A gantt chart shows time. The stock check and the fraud check start together." },
+            { "show": ["charge"], "say": "The charge can't start before both are done, and it is the longest bar." },
+            { "show": ["mail"], "say": "The mail comes last, so that is the one to move out of the request." }
+          ]
+        },
+        {
+          "type": "diagram",
+          "title": "Timeline: one order",
+          "diagram": {
+            "kind": "timeline",
+            "events": [
+              { "id": "placed", "when": "Mon", "text": "Order placed" },
+              { "id": "packed", "when": "Tue", "text": "Packed" },
+              { "id": "shipped", "when": "Wed", "text": "Shipped" },
+              { "id": "arrived", "when": "Fri", "text": "Delivered" }
+            ]
+          },
+          "steps": [
+            { "show": ["placed", "packed"], "say": "A timeline is for days, not milliseconds. The order is placed on Monday and packed on Tuesday." },
+            { "show": ["shipped", "arrived"], "say": "It ships on Wednesday and arrives on Friday." }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "How things split",
+      "scenes": [
+        {
+          "type": "diagram",
+          "title": "Pie: where the 24 € go",
+          "diagram": {
+            "kind": "pie",
+            "slices": [
+              { "id": "goods", "text": "the tea", "value": 14 },
+              { "id": "ship", "text": "shipping", "value": 5 },
+              { "id": "tax", "text": "tax", "value": 4 },
+              { "id": "fee", "text": "payment fee", "value": 1 }
+            ]
+          },
+          "steps": [
+            { "show": ["goods"], "say": "A pie splits a whole. Fourteen of the twenty-four euros are the tea itself." },
+            { "show": ["ship", "tax", "fee"], "say": "Shipping, tax and the payment fee share the rest." }
+          ]
+        },
+        {
+          "type": "diagram",
+          "title": "Mind map: what can go wrong",
+          "diagram": {
+            "kind": "mindmap",
+            "root": "Checkout fails",
+            "branches": [
+              { "id": "you", "text": "the buyer", "leaves": [{ "id": "card", "text": "card declined" }, { "id": "typo", "text": "wrong address" }] },
+              { "id": "us", "text": "the shop", "leaves": [{ "id": "empty", "text": "out of stock" }] },
+              { "id": "them", "text": "the bank", "leaves": [{ "id": "slow", "text": "timeout" }, { "id": "down", "text": "outage" }] }
+            ]
+          },
+          "steps": [
+            { "show": ["you", "card", "typo"], "say": "A mind map lets one idea branch. A checkout can fail because of the buyer." },
+            { "show": ["us", "empty"], "say": "It can fail because of the shop." },
+            { "show": ["them", "slow", "down"], "say": "Or because of the bank, which is the branch you don't control." }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Where things stand",
+      "scenes": [
+        {
+          "type": "diagram",
+          "title": "Quadrant: what to fix first",
+          "diagram": {
+            "kind": "quadrant",
+            "x": ["rare", "frequent"],
+            "y": ["cheap", "costly"],
+            "points": [
+              { "id": "typo", "text": "wrong address", "x": 0.72, "y": 0.22 },
+              { "id": "empty", "text": "out of stock", "x": 0.3, "y": 0.4 },
+              { "id": "slow", "text": "bank timeout", "x": 0.8, "y": 0.85 }
+            ]
+          },
+          "steps": [
+            { "show": ["typo", "empty"], "say": "A quadrant places things on two scales: how often it happens, and what it costs you." },
+            { "show": ["slow"], "say": "The bank timeout is frequent and costly, so it sits in the corner you fix first." }
+          ]
+        },
+        {
+          "type": "diagram",
+          "title": "Entities: what gets stored",
+          "diagram": {
+            "kind": "entities",
+            "entities": [
+              { "id": "user", "title": "User", "fields": ["id", "email"] },
+              { "id": "order", "title": "Order", "fields": ["id", "user_id", "total"] },
+              { "id": "payment", "title": "Payment", "fields": ["id", "order_id", "status"] }
+            ],
+            "links": [
+              { "from": "order", "to": "user", "text": "belongs to" },
+              { "from": "payment", "to": "order", "text": "pays" }
+            ]
+          },
+          "steps": [
+            { "show": ["user", "order", "order-user"], "say": "And an entity diagram shows the data. Every order belongs to one user." },
+            { "show": ["payment", "payment-order"], "say": "Every payment points at the order it pays for." }
+          ]
+        },
+        {
+          "type": "statement",
+          "kicker": "My take",
+          "text": "Pick the diagram. By the question.",
+          "say": "Seven kinds, one pen. I pick the diagram by the question the sentence asks."
+        }
+      ]
+    }
+  ]
+}

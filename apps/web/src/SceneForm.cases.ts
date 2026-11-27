@@ -40,6 +40,18 @@ export const showcase = {
     cuts: [sourceCut, demoCut],
     say: "A report shows the source, then how it runs.",
   },
+  diagram: {
+    type: "diagram",
+    diagram: {
+      kind: "sequence",
+      actors: [
+        { id: "agent", text: "Agent" },
+        { id: "page", text: "Your page" },
+      ],
+      messages: [{ id: "ask", from: "agent", to: "page", text: "list tools" }],
+    },
+    steps: [{ show: ["agent", "page", "ask"], say: "The agent asks the page." }],
+  },
   blocks: {
     type: "blocks",
     blocks: [
@@ -109,6 +121,7 @@ export const SceneFormCases = Case.make(SceneFormHost, {
   shot: { props: propsFor(showcase.shot) },
   clip: { props: propsFor(showcase.clip) },
   cuts: { props: propsFor(showcase.cuts) },
+  diagram: { props: propsFor(showcase.diagram) },
   blocks: { props: propsFor(showcase.blocks) },
   statement: { props: propsFor(showcase.statement) },
   keyword: { props: propsFor(showcase.keyword) },

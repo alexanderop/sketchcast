@@ -406,6 +406,10 @@ export const canDraftFromBrief = (drafting: DraftingModel) =>
 export const activeStage = (drafting: DraftingModel): ShownStage | undefined =>
   drafting.phase._tag === "Brainstorm" ? "story" : drafting.stage?.stage;
 
+/** The video picked as the model for the next one, if one is picked. */
+export const pickedReference = (drafting: DraftingModel) =>
+  drafting.references.find((video) => video.id === drafting.reference);
+
 // A link is retold as an article recap, which has a shape of its own whatever the style.
 export const requestOfIdea = (idea: string, style: VideoStyle) => {
   const article = articleOf(idea);

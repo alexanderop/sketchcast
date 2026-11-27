@@ -8,6 +8,86 @@ import "./NewVideo.css";
 const PLACEHOLDER =
   "Vue 3.6 ships Vapor mode. What is it, and should I switch?  ·  or  ·  https://example.com/blog/a-post-worth-sharing";
 
+const lengthOf = (seconds: number) =>
+  `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+const viewsOf = (views: number) =>
+  views >= 1_000_000
+    ? `${(views / 1_000_000).toFixed(1)}M views`
+    : views >= 1_000
+      ? `${Math.round(views / 1_000)}K views`
+      : `${views} views`;
+
+// Videos by other people on the same idea. One of them can be the model for how yours is made:
+// its pace, its cuts and its order, never its words.
+const references = EditorDef.fragment((h, drafting: DraftingModel) =>
+  h.div.class("new-video-refs").children(
+    h.div.class("new-video-refs-head").children(
+      h.span
+        .class("meta")
+        .children(
+          drafting.reference === null
+            ? "Optional: pick a video whose style yours should follow."
+            : "The draft will follow the style of the picked video.",
+        ),
+      h.button
+        .attr("type", "button")
+        .class("btn", "ghost", "small")
+        .disabled(!drafting.idea.trim() || drafting.finding)
+        .on("click", EditorMessage.ClickedFindReferences())
+        .children(drafting.finding ? "Searching YouTube…" : "Find reference videos"),
+    ),
+    drafting.findFailed !== null &&
+      h.p.class("meta").attr("role", "alert").children(`The search failed: ${drafting.findFailed}`),
+    drafting.references.length > 0 &&
+      h.ul.attr("aria-label", "Reference videos").children(
+        drafting.references.map((video) => {
+          const picked = drafting.reference === video.id;
+          const watching = drafting.watching === video.id;
+          return h.li
+            .key(video.id)
+            .class(picked && "picked")
+            .children(
+              watching
+                ? h.iframe.attrs({
+                    src: `https://www.youtube-nocookie.com/embed/${video.id}?autoplay=1`,
+                    title: video.title,
+                    allow: "autoplay; encrypted-media; picture-in-picture",
+                    allowfullscreen: "",
+                  })
+                : h.img.attrs({
+                    src: `https://i.ytimg.com/vi/${video.id}/mqdefault.jpg`,
+                    alt: "",
+                    loading: "lazy",
+                  }),
+              h.span.class("about").children(
+                h.strong(video.title),
+                h.span
+                  .class("meta")
+                  .children(
+                    `${video.channel} · ${lengthOf(video.seconds)} · ${viewsOf(video.views)}`,
+                  ),
+                h.span.class("acts").children(
+                  h.button
+                    .attr("type", "button")
+                    .class("btn", "ghost", "small")
+                    .attr("aria-label", `${watching ? "Stop" : "Watch"} ${video.title}`)
+                    .on("click", EditorMessage.ClickedWatchReference({ id: video.id }))
+                    .children(watching ? "Stop" : "Watch"),
+                  h.button
+                    .attr("type", "button")
+                    .class("btn", picked ? "solid" : "ghost", "small")
+                    .attr("aria-pressed", picked ? "true" : "false")
+                    .attr("aria-label", `Use the style of ${video.title}`)
+                    .on("click", EditorMessage.PickedReference({ id: video.id }))
+                    .children(picked ? "Picked" : "Use this style"),
+                ),
+              ),
+            );
+        }),
+      ),
+  ),
+);
+
 export const NewVideo = EditorDef.fragment((h, drafting: DraftingModel, busy: boolean) => {
   const blocked = !drafting.idea.trim() || busy;
   return Modal(h, {
@@ -46,6 +126,7 @@ export const NewVideo = EditorDef.fragment((h, drafting: DraftingModel, busy: bo
               ),
             ),
           ),
+          references(h, drafting),
           h.label.class("meta").children(
             "Folder name, optional ",
             h.input

@@ -31,7 +31,7 @@ it("the guide moves when you pause after a sentence, not before", () => {
         [true, 3],
       ],
     ),
-  ).toEqual([3.4]);
+  ).toEqual([3.6]);
 });
 
 it("it waits for a slow reader instead of running ahead", () => {
@@ -45,7 +45,7 @@ it("it waits for a slow reader instead of running ahead", () => {
         [true, 2],
       ],
     ),
-  ).toEqual([3.8]);
+  ).toEqual([4]);
 });
 
 it("a breath in the middle of a sentence does not end it", () => {
@@ -61,18 +61,18 @@ it("a breath in the middle of a sentence does not end it", () => {
         [true, 2],
       ],
     ),
-  ).toEqual([4.9]);
+  ).toEqual([5.1]);
 });
 
 it("it learns your pace: after one fast sentence the next can end sooner", () => {
-  // You read the first sentence in half the draft's time. The second is then expected to be short too.
+  // You read the first sentence in two thirds of the draft's time. The second is then expected to be short too.
   const changes = run(
     [4, 4, 4],
     [
-      [true, 2.3],
-      [false, 0.5],
-      [true, 1.6],
-      [false, 0.5],
+      [true, 2.7],
+      [false, 0.6],
+      [true, 1.9],
+      [false, 0.6],
       [true, 2],
     ],
   );
@@ -88,4 +88,33 @@ it("real speech dips between syllables and still counts as speaking", () => {
   const choppy: [boolean, number][] = [];
   for (let i = 0; i < 20; i++) choppy.push([true, 0.09], [false, 0.06]);
   expect(run([3, 3], [...choppy, [false, 0.7], [true, 2]]).length).toBe(1);
+});
+
+it("a stop at a comma late in a sentence does not end it", () => {
+  // Half a second at a comma after 60% of a five second sentence, then the rest.
+  expect(
+    run(
+      [5, 2],
+      [
+        [true, 3],
+        [false, 0.5],
+        [true, 2],
+        [false, 0.7],
+        [true, 2],
+      ],
+    ),
+  ).toEqual([6.1]);
+});
+
+it("a quiet microphone is followed like a loud one", () => {
+  // Speech that only reaches 0.06, under the level a normal voice has, over a silent room.
+  const follower = createFollower([3, 3]);
+  let index = 0;
+  const feed = (level: number, seconds: number) => {
+    for (let t = 0; t < seconds; t += 0.02) index = follower.step(level, 0.02);
+  };
+  feed(0.06, 3);
+  expect(index).toBe(0);
+  feed(0.005, 0.7);
+  expect(index).toBe(1);
 });

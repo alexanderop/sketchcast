@@ -1,7 +1,8 @@
-// pnpm video schema  |  pnpm video <name> [check|voice|build|stills|snapshot|render|publish]
+// pnpm video schema  |  pnpm video <name> [check|voice|build|stills|snapshot|render|publish|reference]
 import { advise } from "./advice.ts";
 import { describeCatalog } from "./catalog.ts";
 import { publish } from "./publish.ts";
+import { measureReference, readReference } from "./reference.ts";
 import { makeShort, shortStills } from "./short.ts";
 import { makeThumbnail } from "./thumbnail.ts";
 import { paceOf } from "./theme.ts";
@@ -30,6 +31,7 @@ const COMMANDS = [
   "publish",
   "thumbnail",
   "short",
+  "reference",
 ];
 const [name, command = "build", ...flags] = process.argv.slice(2);
 // The catalogue belongs to no video: it is what a script can contain.
@@ -50,8 +52,25 @@ if (!name || !COMMANDS.includes(command)) {
   render    build, then render videos/<name>/out/<name>.mp4
   publish   subtitles and chapters for YouTube, in videos/<name>/out/
   thumbnail videos/<name>/out/thumbnail.png at 1280 x 720, from "thumbnail" in the script
+  reference <address>  measure a YouTube video the owner picked as the model: its pace and cuts go to reference.md and reference.json, its transcript and frames to reference/
   short     a vertical 9:16 video, laid out again for that shape, with captions; --part 2 makes only part 2, --stills only frames`);
   process.exit(1);
+}
+
+// A reference is measured before there is a script worth checking.
+if (command === "reference") {
+  const address = flags[0];
+  if (!address) {
+    console.error("Usage: pnpm video <name> reference <address of a YouTube video>");
+    process.exit(1);
+  }
+  const reference = measureReference(dirOf(name), address);
+  console.log(
+    `Reference: "${reference.title}" by ${reference.channel}
+  ${reference.wordsPerMinute} words a minute, a hard cut every ${reference.secondsPerCut} s (${reference.hardCuts} in ${reference.seconds} s)
+  videos/${name}/reference.md says what to do with it; the transcript and the frames are in videos/${name}/reference/`,
+  );
+  process.exit(0);
 }
 
 function fail(title: string, problems: string[]): never {
@@ -70,7 +89,7 @@ console.log(
   `Script ok: ${video.parts.length} parts, ${scenesOf(video).length} scenes, ${lines.length} sentences.`,
 );
 // The critic speaks after the rules pass. Its advice never stops a build.
-const advice = advise(video);
+const advice = advise(video, readReference(dirOf(name)));
 if (advice.length) {
   console.log(`\nAdvice from the critic:\n${advice.map((a) => `  - ${a}`).join("\n")}\n`);
 }

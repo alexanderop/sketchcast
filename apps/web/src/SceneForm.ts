@@ -48,7 +48,7 @@ import {
 } from "./SceneForm.logic.ts";
 import { setField } from "./domain/Draft.ts";
 import { clipFields, shotFields } from "./SceneForm.media.ts";
-import { sketchFields } from "./SceneForm.sketch.ts";
+import { diagramFields, sketchFields } from "./SceneForm.sketch.ts";
 import { labelOf } from "./scenes.ts";
 import "./SceneForm.css";
 
@@ -146,7 +146,7 @@ export const SceneForm = SceneFormDef.make({
           .class("note", note.kind)
           .children(note.text),
       ),
-      type !== "sketch" && type !== "blocks" && sayField(h),
+      type !== "sketch" && type !== "diagram" && type !== "blocks" && sayField(h),
       type === "keyword" && keywordField(h),
       type === "statement" && statementField(h),
       (type === "keyword" || type === "statement") && kickerField(h),
@@ -163,6 +163,7 @@ export const SceneForm = SceneFormDef.make({
           },
         }),
       type === "sketch" && sketchFields(h),
+      type === "diagram" && diagramFields(h),
     );
   },
 });

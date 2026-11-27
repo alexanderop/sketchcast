@@ -7,6 +7,8 @@ export type {
   CodeScene,
   Cut,
   CutsScene,
+  Diagram,
+  DiagramScene,
   Graphic,
   Note,
   KeywordScene,

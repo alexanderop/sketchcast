@@ -77,6 +77,7 @@ export const caseProps: MonitorProps = {
   playing: false,
   selectedScene: 1,
   tall: false,
+  voice: "",
 };
 
 // The build answers with the fake page at once, or fails.

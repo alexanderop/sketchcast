@@ -1,0 +1,370 @@
+{
+  "title": "How SSR Works in Nuxt Under the Hood",
+  "style": "explainer",
+  "thumbnail": { "kicker": "Nuxt SSR", "text": "Your app runs twice" },
+  "pronounce": {
+    "SSR": "S S R",
+    "useFetch": "use fetch",
+    "onMounted": "on mounted",
+    "HTML": "H T M L"
+  },
+  "parts": [
+    {
+      "name": "What happens before the page shows?",
+      "scenes": [
+        {
+          "type": "statement",
+          "kicker": "PROOF NEEDED",
+          "text": "Nuxt page. JavaScript off. Click the button.",
+          "say": "Let's say we open a Nuxt page with JavaScript off. It's there, but the button is dead."
+        },
+        {
+          "type": "sketch",
+          "rows": [
+            [
+              { "id": "req", "text": "Your request" },
+              { "id": "what", "text": "?", "box": true, "accent": true },
+              { "id": "page", "text": "A page", "sub": "visible, not clickable" }
+            ]
+          ],
+          "lines": [
+            { "from": "req", "to": "what", "arrow": true },
+            { "from": "what", "to": "page", "arrow": true }
+          ],
+          "steps": [
+            {
+              "show": ["req", "page"],
+              "say": "So the HTML came from somewhere, without any JavaScript in the browser."
+            },
+            {
+              "show": ["what", "req-what", "what-page"],
+              "say": "And what has to happen before that button works?"
+            }
+          ]
+        },
+        {
+          "type": "blocks",
+          "blocks": [
+            {
+              "id": "road",
+              "block": "list",
+              "items": ["What the server sends", "How the page wakes up", "Where it breaks"]
+            }
+          ],
+          "steps": [
+            {
+              "say": "That's SSR in Nuxt, so let's look at what the server really sends,",
+              "moves": [{ "on": "road", "do": "reveal" }]
+            },
+            {
+              "say": "how the page wakes up in the browser,",
+              "moves": [{ "on": "road", "do": "reveal" }]
+            },
+            { "say": "and where this breaks.", "moves": [{ "on": "road", "do": "reveal" }] }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "A Vue app without SSR",
+      "scenes": [
+        {
+          "type": "blocks",
+          "blocks": [
+            {
+              "id": "config",
+              "block": "code",
+              "lang": "ts",
+              "code": "export default defineNuxtConfig({\n  ssr: false\n})"
+            },
+            {
+              "id": "html",
+              "block": "code",
+              "lang": "html",
+              "code": "<body>\n  <div id=\"__nuxt\"></div>\n  <script src=\"/_nuxt/entry.js\"></script>\n</body>"
+            }
+          ],
+          "steps": [
+            {
+              "say": "To get there, let's first turn SSR off and see what a plain Vue app does.",
+              "moves": [{ "on": "config", "do": "highlight", "lines": [2] }]
+            },
+            {
+              "say": "Now this is all the server sends: an empty div and a script tag.",
+              "moves": [
+                { "on": "config", "do": "dim" },
+                { "on": "html", "do": "enter" },
+                { "on": "html", "do": "highlight", "lines": [2, 3] }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "sketch",
+          "rows": [
+            [
+              { "id": "empty", "text": "Empty HTML" },
+              { "id": "js", "text": "Load JS", "sub": "and run the app" },
+              { "id": "data", "text": "Fetch data" },
+              { "id": "page", "text": "Page", "box": true, "accent": true }
+            ]
+          ],
+          "lines": [
+            { "from": "empty", "to": "js", "arrow": true },
+            { "from": "js", "to": "data", "arrow": true },
+            { "from": "data", "to": "page", "arrow": true }
+          ],
+          "steps": [
+            {
+              "show": ["empty", "js", "empty-js"],
+              "say": "So the browser downloads the JavaScript and runs the app,"
+            },
+            { "show": ["data", "js-data"], "say": "then the app fetches its data," },
+            { "show": ["page", "data-page"], "say": "and only then do we see a page." }
+          ]
+        },
+        {
+          "type": "statement",
+          "kicker": "PROOF NEEDED",
+          "text": "View source. One empty div.",
+          "say": "And if we view the page source, there's nothing in it."
+        },
+        {
+          "type": "blocks",
+          "blocks": [
+            { "id": "white", "block": "verdict", "ok": false, "text": "white screen until JS ran" }
+          ],
+          "steps": [
+            {
+              "say": "So on a slow phone, that's a white screen until all of it is done.",
+              "moves": [{ "on": "white", "do": "pop" }]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Run the app on the server first",
+      "scenes": [
+        {
+          "type": "sketch",
+          "rows": [
+            [
+              { "id": "req", "text": "Request" },
+              { "id": "server", "text": "Nuxt server", "sub": "runs the Vue app", "box": true, "accent": true },
+              { "id": "html", "text": "Finished HTML", "sub": "content included" }
+            ]
+          ],
+          "lines": [
+            { "from": "req", "to": "server", "arrow": true },
+            { "from": "server", "to": "html", "arrow": true }
+          ],
+          "steps": [
+            {
+              "show": ["req", "server", "req-server"],
+              "say": "But what if the server ran our Vue components first?"
+            },
+            {
+              "show": ["html", "server-html"],
+              "say": "Then it could send finished HTML, and the browser shows it right away."
+            }
+          ]
+        },
+        {
+          "type": "statement",
+          "kicker": "SOURCE NEEDED",
+          "text": "Nuxt docs. Rendering modes.",
+          "say": "And that's server-side rendering. Nuxt calls it universal rendering, and it's on by default."
+        },
+        {
+          "type": "code",
+          "lang": "ts",
+          "code": "import { renderToString }\n  from 'vue/server-renderer'\n\nconst html = await renderToString(app)",
+          "focus": [4],
+          "say": "Under the hood, Vue has a function that turns the whole app into one string of HTML."
+        },
+        {
+          "type": "statement",
+          "kicker": "PROOF NEEDED",
+          "text": "View source. The list is there.",
+          "say": "So now when we view the source, our list is right there in the HTML."
+        }
+      ]
+    },
+    {
+      "name": "How the page wakes up",
+      "scenes": [
+        {
+          "type": "blocks",
+          "blocks": [
+            {
+              "id": "btn",
+              "block": "code",
+              "lang": "html",
+              "code": "<button>\n  Add to cart\n</button>"
+            },
+            { "id": "dead", "block": "verdict", "ok": false, "text": "no click handler" }
+          ],
+          "steps": [
+            {
+              "say": "But HTML is just text, so the click handler on our button didn't survive the trip.",
+              "moves": [{ "on": "dead", "do": "pop" }]
+            }
+          ]
+        },
+        {
+          "type": "sketch",
+          "rows": [
+            [
+              { "id": "html", "text": "HTML on screen" },
+              { "id": "js", "text": "Same app loads", "sub": "runs a second time" },
+              { "id": "attach", "text": "Listeners attached", "box": true, "accent": true }
+            ]
+          ],
+          "lines": [
+            { "from": "html", "to": "js", "arrow": true },
+            { "from": "js", "to": "attach", "arrow": true, "label": "no new elements" }
+          ],
+          "steps": [
+            {
+              "show": ["html", "js", "html-js"],
+              "say": "So the browser still downloads the same app, and runs it a second time."
+            },
+            { "show": ["attach"], "say": "But this time Vue doesn't create the elements." },
+            {
+              "show": ["js-attach"],
+              "say": "It walks the ones already there and attaches the listeners."
+            }
+          ]
+        },
+        {
+          "type": "keyword",
+          "text": "Hydration",
+          "say": "And that's hydration. The page looks done before it works."
+        },
+        {
+          "type": "statement",
+          "kicker": "PROOF NEEDED",
+          "text": "Slow network. Click before hydration.",
+          "say": "And if we slow the network down, the button only works once hydration is done."
+        }
+      ]
+    },
+    {
+      "name": "Is the data fetched twice?",
+      "scenes": [
+        {
+          "type": "blocks",
+          "blocks": [
+            {
+              "id": "fetch",
+              "block": "code",
+              "lang": "ts",
+              "code": "const { data } = await useFetch(\n  '/api/products'\n)"
+            },
+            {
+              "id": "payload",
+              "block": "code",
+              "lang": "html",
+              "code": "<script id=\"__NUXT_DATA__\"\n  type=\"application/json\">\n  [ ...the products ]\n</script>"
+            }
+          ],
+          "steps": [
+            {
+              "say": "Now, if the app runs twice, does it fetch twice? Let's say we load products with useFetch.",
+              "moves": [{ "on": "fetch", "do": "highlight", "lines": [1, 2] }]
+            },
+            {
+              "say": "The server fetches them, and writes the result into the HTML, in a script tag.",
+              "moves": [
+                { "on": "fetch", "do": "dim" },
+                { "on": "payload", "do": "enter" }
+              ]
+            },
+            {
+              "say": "And when the app starts in the browser, useFetch reads that instead of calling the API.",
+              "moves": [
+                { "on": "fetch", "do": "bright" },
+                { "on": "payload", "do": "highlight", "lines": [3] }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "statement",
+          "kicker": "PROOF NEEDED",
+          "text": "Network tab. No products request.",
+          "say": "So if we filter the network tab, there's no request for products on the first load."
+        }
+      ]
+    },
+    {
+      "name": "Where it breaks, and my take",
+      "scenes": [
+        {
+          "type": "blocks",
+          "blocks": [
+            {
+              "id": "width",
+              "block": "code",
+              "lang": "ts",
+              "code": "const width = ref(window.innerWidth)"
+            },
+            { "id": "crash", "block": "verdict", "ok": false, "text": "window is not defined" },
+            { "id": "fixed", "block": "verdict", "ok": true, "text": "runs only in the browser" }
+          ],
+          "steps": [
+            {
+              "say": "But here's the catch: our code now runs in two places, and the server has no window.",
+              "moves": [{ "on": "crash", "do": "pop" }]
+            },
+            {
+              "say": "So anything that needs the browser goes in onMounted, which only runs on the client.",
+              "moves": [
+                {
+                  "on": "width",
+                  "do": "morph",
+                  "to": "const width = ref(0)\nonMounted(() => {\n  width.value = window.innerWidth\n})"
+                },
+                { "on": "crash", "do": "leave" },
+                { "on": "fixed", "do": "pop" }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "statement",
+          "kicker": "PROOF NEEDED",
+          "text": "Timestamp. Hydration mismatch in console.",
+          "say": "And if the two runs disagree, like on a timestamp, we get a hydration mismatch warning."
+        },
+        {
+          "type": "blocks",
+          "blocks": [
+            {
+              "id": "rules",
+              "block": "code",
+              "lang": "ts",
+              "code": "export default defineNuxtConfig({\n  routeRules: {\n    '/admin/**': { ssr: false }\n  }\n})"
+            }
+          ],
+          "steps": [
+            {
+              "say": "So while SSR shows the page sooner, our code runs twice, and both runs have to agree."
+            },
+            { "say": "My rule of thumb: if a page is public, keep SSR on." },
+            {
+              "say": "And if it's a dashboard behind a login, turning it off is fine.",
+              "moves": [{ "on": "rules", "do": "highlight", "lines": [3] }]
+            }
+          ]
+        },
+        {
+          "type": "statement",
+          "text": "Public page. Keep SSR on.",
+          "say": "Let me know where hydration has bitten you."
+        }
+      ]
+    }
+  ]
+}

@@ -16,6 +16,7 @@ import {
   ReadPeaks,
   RunJob,
   SaveScript,
+  FindReferences,
   UploadMedia,
 } from "./Editor.commands.ts";
 import {
@@ -83,6 +84,11 @@ export const initialModel = ({
     stage: null,
     phase: DraftPhase.None(),
     agentWorking: false,
+    references: [],
+    finding: false,
+    findFailed: null,
+    reference: null,
+    watching: null,
     seed: null,
     seedHeld: false,
   },
@@ -204,6 +210,7 @@ export const editorCommands = Layer.mergeAll(
   RunJob.layer,
   DownloadRender.layer,
   UploadMedia.layer,
+  FindReferences.layer,
   CheckVersion.layer,
   LoadChange.layer,
   ReadPeaks.layer,

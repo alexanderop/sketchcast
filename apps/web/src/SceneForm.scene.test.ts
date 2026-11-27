@@ -31,7 +31,7 @@ const scene = (props: SceneFormProps) =>
     slots: (h) => ({ actions: [h.button.attr("type", "button").children("Rewrite")] }),
   });
 
-const { code, shot, clip, cuts, blocks, statement, keyword, sketch } = showcase;
+const { code, shot, clip, cuts, diagram, blocks, statement, keyword, sketch } = showcase;
 
 describe("SceneForm", () => {
   it.effect("names the scene, places the actions and shows the notes", () =>
@@ -86,6 +86,20 @@ describe("SceneForm", () => {
           .emitted(changed({ ...cuts, cuts: [first, second, { image: "shots/release.png" }] }))
           .click(button("Remove picture 1"))
           .emitted(changed({ ...cuts, cuts: [{ video: second.video, caption: second.caption }] }));
+      }),
+    );
+  });
+
+  describe("given a diagram of another kind", () => {
+    it.effect("names its kind and asks for a step's new sentence", () =>
+      Effect.gen(function* () {
+        const s = yield* scene(propsFor(diagram));
+        s.expect(Locator.text("Scene 5 · Diagram"))
+          .toExist()
+          .expect(Locator.text("A sequence diagram. Ask the agent to change what it draws."))
+          .toExist()
+          .type(HtmlLocator.role("textbox", { name: "Step 1 says" }), "New words.")
+          .emitted(changed({ ...diagram, steps: [{ ...diagram.steps[0]!, say: "New words." }] }));
       }),
     );
   });

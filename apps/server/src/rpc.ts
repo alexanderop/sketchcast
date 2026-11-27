@@ -10,6 +10,7 @@ export const layer = EditorRpcGroup.toLayer(
     return EditorRpcGroup.of({
       listVideos: () => editor.listVideos,
       listSummaries: () => editor.listSummaries,
+      findReferences: ({ idea }) => editor.findReferences(idea),
       createVideo: (input) => editor.createVideo(input),
       getVideo: ({ name }) => editor.getVideo(name),
       saveScript: ({ name, video }) => editor.saveScript(name, video),

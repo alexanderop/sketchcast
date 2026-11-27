@@ -1,0 +1,564 @@
+{
+  "title": "How WebMCP works",
+  "style": "explainer",
+  "pronounce": {
+    "WebMCP": "web M C P",
+    "MCP": "M C P",
+    "AI": "A.I.",
+    "API": "A P I"
+  },
+  "thumbnail": {
+    "text": "Pages that talk to agents",
+    "kicker": "WebMCP"
+  },
+  "parts": [
+    {
+      "name": "What does an agent see?",
+      "scenes": [
+        {
+          "type": "clip",
+          "video": "clips/agent-clicks.webm",
+          "from": 0,
+          "label": "an agent shopping",
+          "say": "When an AI agent buys something on a website for you, what does it actually see?"
+        },
+        {
+          "type": "shot",
+          "image": "shots/shop.png",
+          "focus": {
+            "x": 0.03,
+            "y": 0.18,
+            "w": 0.29,
+            "h": 0.56
+          },
+          "label": "what the agent sees",
+          "say": "Not the code, and not your click handler. Just pixels."
+        },
+        {
+          "type": "blocks",
+          "blocks": [
+            {
+              "id": "road",
+              "block": "list",
+              "items": [
+                "How agents use pages today",
+                "What WebMCP changes",
+                "What happens on a tool call"
+              ]
+            }
+          ],
+          "steps": [
+            {
+              "say": "So let's look at how agents use a page today,",
+              "moves": [
+                {
+                  "on": "road",
+                  "do": "reveal"
+                }
+              ]
+            },
+            {
+              "say": "what WebMCP changes,",
+              "moves": [
+                {
+                  "on": "road",
+                  "do": "reveal"
+                }
+              ]
+            },
+            {
+              "say": "and what happens when an agent calls a tool.",
+              "moves": [
+                {
+                  "on": "road",
+                  "do": "reveal"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "How agents use a page today",
+      "scenes": [
+        {
+          "type": "sketch",
+          "rows": [
+            [
+              {
+                "id": "agent",
+                "text": "Agent"
+              },
+              {
+                "id": "page",
+                "text": "Your page",
+                "box": true
+              }
+            ]
+          ],
+          "lines": [
+            {
+              "from": "agent",
+              "to": "page",
+              "arrow": true,
+              "label": "screenshot\nguess\nclick",
+              "curve": true
+            }
+          ],
+          "steps": [
+            {
+              "show": [
+                "agent",
+                "page"
+              ],
+              "say": "A browser agent today takes a screenshot of the page and guesses which box is the button."
+            },
+            {
+              "show": [
+                "agent-page"
+              ],
+              "say": "Then it clicks, takes another screenshot, and checks if anything happened."
+            }
+          ]
+        },
+        {
+          "type": "cuts",
+          "cuts": [
+            {
+              "image": "shots/shop.png",
+              "tag": "today"
+            },
+            {
+              "image": "shots/shop-moved.png",
+              "on": "Move",
+              "tag": "after a redesign",
+              "notes": [
+                {
+                  "note": "sticker",
+                  "text": "which one?",
+                  "x": 0.55,
+                  "y": 0.12,
+                  "color": "red"
+                }
+              ]
+            }
+          ],
+          "say": "And that's the problem. Move the button or change the label, and the agent gets lost."
+        }
+      ]
+    },
+    {
+      "name": "But what if the page told it?",
+      "scenes": [
+        {
+          "type": "blocks",
+          "layout": "split",
+          "blocks": [
+            {
+              "id": "old",
+              "block": "text",
+              "text": "a picture of a button",
+              "style": "hand"
+            },
+            {
+              "id": "oldv",
+              "block": "verdict",
+              "ok": false,
+              "text": "guess what it does"
+            },
+            {
+              "id": "new",
+              "block": "list",
+              "items": [
+                "add_to_cart(productId)",
+                "checkout()"
+              ],
+              "side": "right"
+            },
+            {
+              "id": "newv",
+              "block": "verdict",
+              "ok": true,
+              "text": "a name and an input",
+              "side": "right"
+            }
+          ],
+          "steps": [
+            {
+              "say": "But what if the page could just tell the agent what it can do?",
+              "moves": [
+                {
+                  "on": "oldv",
+                  "do": "pop"
+                }
+              ]
+            },
+            {
+              "say": "Not a picture of a button, but a list of actions, with names and inputs.",
+              "moves": [
+                {
+                  "on": "old",
+                  "do": "dim"
+                },
+                {
+                  "on": "oldv",
+                  "do": "dim"
+                },
+                {
+                  "on": "new",
+                  "do": "enter"
+                },
+                {
+                  "on": "new",
+                  "do": "reveal"
+                },
+                {
+                  "on": "new",
+                  "do": "reveal"
+                },
+                {
+                  "on": "newv",
+                  "do": "pop"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "keyword",
+          "text": "WebMCP",
+          "say": "And that's WebMCP."
+        },
+        {
+          "type": "shot",
+          "image": "shots/explainer.png",
+          "focus": {
+            "x": 0.13,
+            "y": 0.33,
+            "w": 0.54,
+            "h": 0.13
+          },
+          "label": "the WebMCP explainer",
+          "say": "It's a proposed browser API that takes the idea of MCP tools and puts them inside the page."
+        }
+      ]
+    },
+    {
+      "name": "Register a tool",
+      "scenes": [
+        {
+          "type": "blocks",
+          "blocks": [
+            {
+              "id": "code",
+              "block": "code",
+              "lang": "ts",
+              "code": "function addToCart({ id }) {\n  cart.add(id)\n}"
+            }
+          ],
+          "steps": [
+            {
+              "say": "Let's say we have a shop, and a function that adds an item to the cart."
+            },
+            {
+              "say": "With WebMCP, we register that function as a tool, with a name and a description.",
+              "moves": [
+                {
+                  "on": "code",
+                  "do": "morph",
+                  "to": "document.modelContext.registerTool({\n  name: 'add_to_cart',\n  description: 'Add a product to the cart',\n})"
+                }
+              ]
+            },
+            {
+              "say": "Then a schema for its input, and the function itself as execute.",
+              "moves": [
+                {
+                  "on": "code",
+                  "do": "morph",
+                  "to": "document.modelContext.registerTool({\n  name: 'add_to_cart',\n  inputSchema: { /* id */ },\n  execute: addToCart,\n})"
+                },
+                {
+                  "on": "code",
+                  "do": "highlight",
+                  "lines": [
+                    3,
+                    4
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "blocks",
+          "blocks": [
+            {
+              "id": "term",
+              "block": "terminal",
+              "lines": [
+                "$ agent-browser webmcp list",
+                "add_to_cart",
+                "  Add a product to the cart",
+                "  http://localhost:8765"
+              ]
+            }
+          ],
+          "steps": [
+            {
+              "say": "Now let's ask a real agent in that tab what it can do.",
+              "moves": [
+                {
+                  "on": "term",
+                  "do": "reveal"
+                }
+              ]
+            },
+            {
+              "say": "It sees add to cart, with our description. No screenshot needed.",
+              "moves": [
+                {
+                  "on": "term",
+                  "do": "reveal"
+                },
+                {
+                  "on": "term",
+                  "do": "reveal"
+                },
+                {
+                  "on": "term",
+                  "do": "reveal"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "What happens on a tool call",
+      "scenes": [
+        {
+          "type": "sketch",
+          "rows": [
+            [
+              {
+                "id": "agent",
+                "text": "Agent"
+              },
+              {
+                "id": "browser",
+                "text": "Browser",
+                "box": true
+              },
+              {
+                "id": "fn",
+                "text": "addToCart()",
+                "sub": "in your tab",
+                "accent": true
+              }
+            ]
+          ],
+          "lines": [
+            {
+              "from": "agent",
+              "to": "browser",
+              "arrow": true,
+              "label": "call add_to_cart"
+            },
+            {
+              "from": "browser",
+              "to": "fn",
+              "arrow": true,
+              "label": "execute"
+            }
+          ],
+          "steps": [
+            {
+              "show": [
+                "agent",
+                "browser",
+                "agent-browser"
+              ],
+              "say": "So what happens when the agent calls it? First, it asks the browser."
+            },
+            {
+              "show": [
+                "fn",
+                "browser-fn"
+              ],
+              "say": "Then the browser runs our own function, right there in the tab."
+            }
+          ]
+        },
+        {
+          "type": "blocks",
+          "blocks": [
+            {
+              "id": "gets",
+              "block": "list",
+              "items": [
+                "the user's session",
+                "their cookies",
+                "their cart"
+              ]
+            },
+            {
+              "id": "no",
+              "block": "verdict",
+              "ok": true,
+              "text": "no server, no API key"
+            }
+          ],
+          "steps": [
+            {
+              "say": "And that's the part I like most. It runs with the user's session, their cookies, their cart.",
+              "moves": [
+                {
+                  "on": "gets",
+                  "do": "reveal"
+                },
+                {
+                  "on": "gets",
+                  "do": "reveal"
+                },
+                {
+                  "on": "gets",
+                  "do": "reveal"
+                }
+              ]
+            },
+            {
+              "say": "There's no separate server, and no API key to hand out.",
+              "moves": [
+                {
+                  "on": "no",
+                  "do": "pop"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "clip",
+          "video": "clips/tool-call.webm",
+          "from": 1.5,
+          "label": "a real tool call",
+          "say": "So the agent can only do what the page already lets a user do."
+        }
+      ]
+    },
+    {
+      "name": "The catch and my take",
+      "scenes": [
+        {
+          "type": "shot",
+          "image": "shots/status.png",
+          "focus": {
+            "x": 0.28,
+            "y": 0.44,
+            "w": 0.38,
+            "h": 0.09
+          },
+          "label": "Chrome 149 origin trial",
+          "say": "The catch is big for now. It's still a proposal, in an origin trial in Chrome."
+        },
+        {
+          "type": "blocks",
+          "blocks": [
+            {
+              "id": "tab",
+              "block": "text",
+              "text": "3 a.m. — the tab is closed",
+              "style": "hand"
+            },
+            {
+              "id": "none",
+              "block": "verdict",
+              "ok": false,
+              "text": "no page, no tools"
+            }
+          ],
+          "steps": [
+            {
+              "say": "And the tab has to be open. An agent can't call your tools at three in the morning.",
+              "moves": [
+                {
+                  "on": "none",
+                  "do": "pop"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "blocks",
+          "layout": "split",
+          "blocks": [
+            {
+              "id": "web",
+              "block": "text",
+              "text": "users do it in the page",
+              "style": "hand"
+            },
+            {
+              "id": "webv",
+              "block": "verdict",
+              "ok": true,
+              "text": "WebMCP tool"
+            },
+            {
+              "id": "srv",
+              "block": "text",
+              "text": "runs without a browser",
+              "style": "hand",
+              "side": "right"
+            },
+            {
+              "id": "srvv",
+              "block": "verdict",
+              "ok": true,
+              "text": "MCP server",
+              "side": "right"
+            }
+          ],
+          "steps": [
+            {
+              "say": "So while WebMCP is still early, it fixes the most fragile part of browser agents."
+            },
+            {
+              "say": "My rule: if users already do the task in your page, a WebMCP tool is the cheapest way.",
+              "moves": [
+                {
+                  "on": "webv",
+                  "do": "pop"
+                }
+              ]
+            },
+            {
+              "say": "If it has to run without a browser, build a normal MCP server.",
+              "moves": [
+                {
+                  "on": "web",
+                  "do": "dim"
+                },
+                {
+                  "on": "webv",
+                  "do": "dim"
+                },
+                {
+                  "on": "srvv",
+                  "do": "pop"
+                }
+              ]
+            },
+            {
+              "say": "Let me know which tool you'd add to your app first."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

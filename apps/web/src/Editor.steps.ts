@@ -10,10 +10,12 @@ import {
   firstVersionRequest,
   otherAngleRequest,
   reviewRequest,
+  referenceNote,
 } from "./aiRequests.ts";
 import {
   CheckVersion,
   DownloadRender,
+  FindReferences,
   FocusPartName,
   LoadChange,
   PlayClip,
@@ -60,6 +62,7 @@ import {
   removeSceneIn,
   renamePartIn,
   renderIsFresh,
+  pickedReference,
   requestOfIdea,
   sceneEndTime,
   sceneIndexAt,
@@ -462,6 +465,19 @@ export const endedClip = (s: S): S =>
 export const record = (s: S, part: number): S => silence(s).evolve({ recording: part });
 
 // Making a video with the agent.
+/** Looks for videos that match the idea. The picks made for an earlier search are dropped. */
+export const findReferences = (s: S): S => {
+  const idea = s.model.drafting.idea.trim();
+  if (idea === "") return s;
+  return evolveDrafting(s, {
+    finding: true,
+    findFailed: null,
+    references: [],
+    reference: null,
+    watching: null,
+  }).run(FindReferences.make({ idea }));
+};
+
 export const evolveDrafting = (s: S, fields: UiStruct.EvolveFields<DraftingModel>): S =>
   s.evolve({ drafting: UiStruct.evolve(fields) });
 
@@ -528,14 +544,14 @@ const createdVideo = (s: S, idea: string, chatShown: boolean): S => {
     // The whole brainstorm only looks, also what you type or pick in it.
     return seeded(
       enterPhase(shown, DraftPhase.Brainstorm({ style, answered: false })),
-      brainstormOfIdea(idea, style),
+      brainstormOfIdea(idea, style) + referenceNote(pickedReference(shown.model.drafting)),
       "look",
       true,
       true,
     );
   return seeded(
     evolveDrafting(shown, { stage: { stage: "draft" } }),
-    requestOfIdea(idea, style),
+    requestOfIdea(idea, style) + referenceNote(pickedReference(shown.model.drafting)),
     "edit",
   );
 };

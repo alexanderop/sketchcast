@@ -25,6 +25,8 @@ export const LIMITS = {
   linePoints: 6,
   compareBars: 4,
   notes: 4,
+  diagramItems: 8,
+  diagramFields: 5,
   logos: 12,
   quoteWords: 40,
 };
