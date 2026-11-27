@@ -21,6 +21,7 @@ import {
   ViewCommand,
   VideoState,
   VoiceSource,
+  VideoSummary,
 } from "./state.ts";
 import { Video } from "./video.ts";
 
@@ -31,6 +32,10 @@ const VideoOrPipelineError = Schema.Union([VideoNotFound, ScriptUnreadable, Pipe
 
 export const ListVideos = Rpc.make("listVideos", {
   success: Schema.Array(Schema.String),
+});
+
+export const ListSummaries = Rpc.make("listSummaries", {
+  success: Schema.Array(VideoSummary),
 });
 
 export const CreateVideo = Rpc.make("createVideo", {
@@ -155,6 +160,7 @@ export const WatchView = Rpc.make("watchView", {
 
 export const EditorRpcGroup = RpcGroup.make(
   ListVideos,
+  ListSummaries,
   CreateVideo,
   GetVideo,
   SaveScript,

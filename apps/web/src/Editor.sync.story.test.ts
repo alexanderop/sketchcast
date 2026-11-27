@@ -25,14 +25,14 @@ const peaksOf = (seconds: number): Peaks => ({ ai: [seconds] });
 const start = (model: EditorModel = opened(vapor)) =>
   Effect.gen(function* () {
     const s = yield* Story.make(EditorNoDeps, props);
-    return s.given(model, { videos: ["intro", "vapor"] });
+    return s.given(model, { videos: ["intro", "vapor"], summaries: [] });
   });
 
 // Nothing listed yet: the first `loaded` of the list sends `ListedVideos`.
 const startUnlisted = (model: EditorModel) =>
   Effect.gen(function* () {
     const s = yield* Story.make(EditorNoDeps, props);
-    return s.given(model);
+    return s.given(model, { summaries: [] });
   });
 
 describe("the poll", () => {
@@ -326,31 +326,64 @@ describe("the address", () => {
     Effect.gen(function* () {
       const s = yield* Story.make(EditorNoDeps, { ...props, route: video("intro", 2) });
       assert.strictEqual(s.model.lastVideo, "intro");
-      s.loaded("videos", ["intro", "vapor"]).expectExact(
-        RunJob.make({ name: "", job: Job.Load({ name: "intro" }) }),
-      );
+      s.loaded("summaries", [])
+        .loaded("videos", ["intro", "vapor"])
+        .expectExact(RunJob.make({ name: "", job: Job.Load({ name: "intro" }) }));
       // The video opens on the scene the address names.
       s.resolve(RunJob, EditorMessage.SucceededRunJob({ result: { state: stateOf("intro") } }));
       assert.strictEqual(wrote(s).model.selectedScene, 1);
     }),
   );
 
-  it.effect("writes the first video over the plain address, and a scene over its own entry", () =>
+  it.effect("opens no video on the plain address: that is the library", () =>
     Effect.gen(function* () {
-      const s = (yield* start()).send(EditorMessage.MovedPlace());
-      assert.deepStrictEqual(pending(s), [Command.nameOf(Router.Replace)]);
-      s.resolve(Router.Replace, "navigated");
+      const s = yield* Story.make(EditorNoDeps, { ...props, route: AppRoute.Home() });
+      s.loaded("summaries", []).loaded("videos", ["intro", "vapor"]).expectNone();
+      assert.isNull(s.model.state);
+    }),
+  );
 
-      // The Router reports the new address, and nothing more is written for it.
-      s.send(EditorMessage.ChangedRoute({ route: video("vapor") })).send(
+  it.effect("goes to a video from its card, and back to the library with the video kept", () =>
+    Effect.gen(function* () {
+      const s = (yield* start()).send(EditorMessage.ClickedLibrary());
+      assert.deepStrictEqual(pending(s), [Command.nameOf(Router.Push)]);
+      s.resolve(Router.Push, "navigated");
+
+      // In the library the open video stays loaded, and its address is not written back.
+      s.send(EditorMessage.ChangedRoute({ route: AppRoute.Home() })).send(
         EditorMessage.MovedPlace(),
       );
+      assert.strictEqual(s.model.left, "vapor");
+      assert.strictEqual(s.model.state?.name, "vapor");
       s.expectNone();
 
-      s.send(EditorMessage.SelectedOutlineScene({ index: 2 })).send(EditorMessage.MovedPlace());
-      assert.deepStrictEqual(pending(s), [Command.nameOf(Router.Replace)]);
-      s.resolve(Router.Replace, "navigated");
+      s.send(EditorMessage.OpenedLibraryVideo({ name: "intro" }));
+      assert.deepStrictEqual(pending(s), [Command.nameOf(Router.Push)]);
+      s.resolve(Router.Push, "navigated");
     }),
+  );
+
+  it.effect(
+    "writes a video that opens in the library as a new entry, and a scene over its own",
+    () =>
+      Effect.gen(function* () {
+        // A new video was made from the library: nothing was open before it.
+        const s = (yield* start(opened(vapor, { route: AppRoute.Home(), left: null }))).send(
+          EditorMessage.MovedPlace(),
+        );
+        assert.deepStrictEqual(pending(s), [Command.nameOf(Router.Push)]);
+        s.resolve(Router.Push, "navigated");
+
+        // The Router reports the new address, and nothing more is written for it.
+        s.send(EditorMessage.ChangedRoute({ route: video("vapor") })).send(
+          EditorMessage.MovedPlace(),
+        );
+        s.expectNone();
+
+        s.send(EditorMessage.SelectedOutlineScene({ index: 2 })).send(EditorMessage.MovedPlace());
+        assert.deepStrictEqual(pending(s), [Command.nameOf(Router.Replace)]);
+        s.resolve(Router.Replace, "navigated");
+      }),
   );
 
   it.effect("makes another video a new entry, so Back returns to the one before", () =>

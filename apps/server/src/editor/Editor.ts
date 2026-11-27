@@ -14,6 +14,7 @@ import type {
   TakeOutcome,
   UploadOutcome,
   VideoState,
+  VideoSummary,
   ViewCommand,
 } from "@sketchcast/contracts/state";
 import type { Video } from "@sketchcast/contracts/video";
@@ -41,6 +42,7 @@ export class Editor extends Context.Service<
   Editor,
   {
     readonly listVideos: Effect.Effect<ReadonlyArray<string>>;
+    readonly listSummaries: Effect.Effect<ReadonlyArray<VideoSummary>>;
     readonly createVideo: (input: {
       readonly name: string;
       readonly title: string;
@@ -218,6 +220,7 @@ const make = Effect.gen(function* () {
 
   return Editor.of({
     listVideos: library.list,
+    listSummaries: states.summaries,
     createVideo,
     getVideo: states.read,
     saveScript,

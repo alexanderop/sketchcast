@@ -11,7 +11,8 @@ import type { Program, VideoState, VoiceSource } from "./domain/State.ts";
 import { WritePreference } from "./services/Preferences.ts";
 
 export const props: EditorProps = {
-  route: AppRoute.Home(),
+  // The address of a video: the plain address is the library, which opens none.
+  route: AppRoute.Video({ params: { name: "vapor" }, search: { scene: 1 } }),
   initialPreferences: {
     tab: "edit",
     sceneListWidth: null,
@@ -112,6 +113,7 @@ export const opened = (state: VideoState = stateOf(), patch: Partial<EditorModel
   state,
   draft: draftOf(state.video),
   lastVideo: state.name,
+  route: AppRoute.Video({ params: { name: state.name }, search: { scene: 1 } }),
   ...patch,
 });
 

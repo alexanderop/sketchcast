@@ -14,6 +14,7 @@ export {
   TakeResult,
   UploadOutcome,
   VideoState,
+  VideoSummary,
   ViewCommand,
   VoiceSource,
 } from "@sketchcast/contracts/state";

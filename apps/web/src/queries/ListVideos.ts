@@ -2,6 +2,7 @@ import { Command, Query } from "@effect/ui";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
+import { VideoSummary } from "../domain/State.ts";
 import { VideosTag } from "../domain/Tags.ts";
 import { EditorClient, EditorError } from "../services/EditorClient.ts";
 
@@ -30,4 +31,20 @@ export class RefreshVideos extends Command.Service<RefreshVideos>()("editor/Refr
   invalidates: () => [VideosTag],
 }) {
   static readonly layer = this.toLayer(Effect.succeed(() => Effect.void));
+}
+
+// Every video in short: what the library draws its cards from. It shares the tag of the list, so
+// whatever changes the library fetches both again.
+export class ListSummaries extends Query.Service<ListSummaries>()("editor/ListSummaries", {
+  success: Schema.Array(VideoSummary),
+  error: EditorError,
+  staleTime: "30 seconds",
+  tags: [VideosTag],
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* EditorClient;
+      return () => client.listSummaries;
+    }),
+  );
 }

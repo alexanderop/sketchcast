@@ -20,7 +20,10 @@ const start = (patch: Partial<EditorModel> = {}) =>
   Effect.gen(function* () {
     const s = yield* Story.make(EditorNoDeps, props);
     // Sentence 1 is the selected one, for the versions in the inspector.
-    return s.given(opened(state, { selectedLine: 1, ...patch }), { videos: ["vapor"] });
+    return s.given(opened(state, { selectedLine: 1, ...patch }), {
+      videos: ["vapor"],
+      summaries: [],
+    });
   });
 
 const clip = (line: number, source?: "ai" | "recorded") =>

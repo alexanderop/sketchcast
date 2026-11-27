@@ -26,6 +26,14 @@ is at `~/Projects/opensource/effect-ui`, same commit). This file is what this re
 - **Services** (`src/services/`): `EditorClient` is the one connection to the server, `Preferences`
   is localStorage. Only these files may import the raw RPC client.
 
+## The library
+
+The plain address `/` is the library (`Library.ts`): a card per video with its next step, the one to continue with, filters and a search. The `Editor` root shows it whenever the route is not a video's, and the editor's panels otherwise.
+
+- The cards come from the `ListSummaries` query, which asks the server for a short summary of every video (`VideoSummary` in the contracts). The server reads it without measuring any audio, so it stays quick: add a field there only if it is as cheap.
+- `Library.logic.ts` turns a summary into what a card says. `stepOf` is the one open step, in the order of the path in the editor's header.
+- A card asks to open its video, and the root answers by pushing the video's address. The name in the editor's header pushes `/` again. The open video stays loaded behind the library.
+
 ## The address
 
 The open video and the selected scene are in the address: `/v/<name>?scene=<n>`, with scenes counted from 1 and scene 1 left out. `src/routes.ts` defines it as `AppRoute`.

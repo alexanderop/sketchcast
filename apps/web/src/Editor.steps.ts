@@ -193,8 +193,9 @@ const sceneOfRoute = (route: AppRoute, name: string): number | undefined =>
  * the open video selects it. The editor's own writes come back here too and change nothing.
  */
 export const changedRoute = (s: S, route: AppRoute): S => {
-  const held = s.evolve({ route });
-  if (route._tag !== "Video") return held;
+  // Arriving at the library remembers the video that stays loaded behind it.
+  if (route._tag !== "Video") return s.evolve({ route, left: s.model.state?.name ?? null });
+  const held = s.evolve({ route, left: null });
   const open = held.model.state?.name;
   if (route.params.name !== open) return request(held, Job.Load({ name: route.params.name }));
   const count = scenesOf(held.model.draft).length;
@@ -202,21 +203,35 @@ export const changedRoute = (s: S, route: AppRoute): S => {
   return index === held.model.selectedScene ? held : selectScene(held, index);
 };
 
+/** A card of the library: its video becomes the address, and the address opens it. */
+export const openedFromLibrary = (s: S, name: string): S =>
+  s.run(
+    Router.push(AppRoute, AppRoute.Video({ params: { name }, search: { scene: 1 } })).pipe(
+      Command.asNoop,
+    ),
+  );
+
+/** Back to the library. The video stays loaded, so returning to it is instant. */
+export const wentToLibrary = (s: S): S =>
+  s.run(Router.push(AppRoute, AppRoute.Home()).pipe(Command.asNoop));
+
 /**
  * Writes where the editor is into the address. Another video is a new entry, so Back returns to
  * the one before; another scene replaces the entry, so Back does not walk through every click.
  */
 export const movedPlace = (s: S): S => {
-  const { state, selectedScene, route } = s.model;
+  const { state, selectedScene, route, left } = s.model;
   if (state === null) return s;
+  // In the library nothing is written, until another video opens: a new one, or one a job made.
+  if (route._tag !== "Video" && state.name === left) return s;
   const same = route._tag === "Video" && route.params.name === state.name;
   if (same && route.search.scene === selectedScene + 1) return s;
   const here = AppRoute.Video({
     params: { name: state.name },
     search: { scene: selectedScene + 1 },
   });
-  // From the plain address the first video replaces it, so Back does not land on an empty page.
-  const write = route._tag === "Video" && !same ? Router.push : Router.replace;
+  // A scene rewrites its entry. Another video, from the library too, is a new one.
+  const write = same ? Router.replace : Router.push;
   return s.run(write(AppRoute, here).pipe(Command.asNoop));
 };
 
@@ -382,6 +397,8 @@ export const loadedChange = (s: S, state: VideoState): S => {
 
 /** The first video opens as soon as the list arrives: the one open last time, if it still exists. */
 export const listedVideos = (s: S, names: ReadonlyArray<string>): S => {
+  // The plain address is the library: a video opens only when the address names one.
+  if (s.model.route._tag !== "Video") return s;
   if (s.model.state !== null || s.model.activity._tag !== "Idle") return s;
   const first = videoToOpen(names, s.model.lastVideo);
   return first === undefined ? s : request(s, Job.Load({ name: first }));

@@ -9,9 +9,11 @@ import {
   listedVideos,
   loadedChange,
   movedPlace,
+  openedFromLibrary,
   readPeaks,
   tickedPoll,
   viewed,
+  wentToLibrary,
 } from "./Editor.steps.ts";
 
 export const syncUpdate = {
@@ -34,4 +36,8 @@ export const syncUpdate = {
   Viewed: EditorDef.update("Viewed", ($, { view }) => viewed($, view)),
   ChangedRoute: EditorDef.update("ChangedRoute", ($, { route }) => changedRoute($, route)),
   MovedPlace: EditorDef.update("MovedPlace", ($) => movedPlace($)),
+  OpenedLibraryVideo: EditorDef.update("OpenedLibraryVideo", ($, { name }) =>
+    openedFromLibrary($, name),
+  ),
+  ClickedLibrary: EditorDef.update("ClickedLibrary", ($) => wentToLibrary($)),
 };

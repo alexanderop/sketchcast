@@ -20,7 +20,7 @@ const KEYS = '@effect/ui/html/document:"keydown"';
 const start = (patch: Partial<EditorModel> = {}, model: EditorModel = opened(vapor)) =>
   Effect.gen(function* () {
     const s = yield* Story.make(EditorNoDeps, props);
-    return s.given({ ...model, program, ...patch }, { videos: ["vapor"] });
+    return s.given({ ...model, program, ...patch }, { videos: ["vapor"], summaries: [] });
   });
 
 const saved = EditorMessage.SucceededSaveScript({ problems: [], state: vapor });

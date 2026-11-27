@@ -11,6 +11,7 @@ import {
   TakeOutcome,
   UploadOutcome,
   VideoState,
+  VideoSummary,
   ViewCommand,
 } from "@sketchcast/contracts/state";
 import { EditorRpcGroup, RPC_PATH } from "@sketchcast/contracts/rpc";
@@ -43,6 +44,8 @@ export interface ChatRequest {
 
 export interface EditorClientShape {
   readonly listVideos: Effect.Effect<ReadonlyArray<string>, EditorError>;
+  // Every video in short, for the library.
+  readonly listSummaries: Effect.Effect<ReadonlyArray<VideoSummary>, EditorError>;
   readonly createVideo: (name: string, title: string) => Effect.Effect<VideoState, EditorError>;
   readonly getVideo: (name: string) => Effect.Effect<VideoState, EditorError>;
   // The draft is checked against the script's schema first; a draft that fails never leaves.
@@ -157,6 +160,9 @@ const make = Effect.gen(function* () {
 
   return EditorClient.of({
     listVideos: asEditorError(rpc.listVideos()).pipe(Effect.withSpan("EditorClient.listVideos")),
+    listSummaries: asEditorError(rpc.listSummaries()).pipe(
+      Effect.withSpan("EditorClient.listSummaries"),
+    ),
     createVideo: Effect.fn("EditorClient.createVideo")((name: string, title: string) =>
       asEditorError(rpc.createVideo({ name, title })),
     ),
@@ -263,6 +269,8 @@ const notFaked = (method: string) =>
 
 const unfaked: EditorClientShape = {
   listVideos: notFaked("listVideos"),
+  // A test that does not show the library needs no summaries.
+  listSummaries: Effect.succeed([]),
   createVideo: () => notFaked("createVideo"),
   getVideo: () => notFaked("getVideo"),
   saveScript: () => notFaked("saveScript"),

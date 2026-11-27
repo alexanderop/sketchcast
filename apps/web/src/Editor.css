@@ -28,6 +28,10 @@
     padding-bottom: 3px;
     margin-right: 4px;
     background: linear-gradient(var(--accent), var(--accent)) left bottom / 100% 3px no-repeat;
+    /* It is the way back to the library, so it is a button that looks like the name. */
+    border: 0;
+    color: inherit;
+    cursor: pointer;
   }
   :scope > header select {
     flex: 0 1 210px;

@@ -48,7 +48,7 @@ import { syncUpdate } from "./Editor.sync.ts";
 import { workUpdate } from "./Editor.work.ts";
 import { AppRoute } from "./routes.ts";
 import { shouldStartTour } from "./Tour.logic.ts";
-import { ListVideos, RefreshVideos } from "./queries/ListVideos.ts";
+import { ListSummaries, ListVideos, RefreshVideos } from "./queries/ListVideos.ts";
 import { EditorClient } from "./services/EditorClient.ts";
 import { Preferences, WritePreference } from "./services/Preferences.ts";
 
@@ -58,6 +58,7 @@ export const initialModel = ({
   route,
 }: EditorProps): EditorModel => ({
   route,
+  left: null,
   state: null,
   draft: null,
   saving: SavePhase.Saved(),
@@ -188,6 +189,8 @@ export const EditorNoDeps = EditorDef.make({
     // A new video's chat gets its first request once it is on screen.
     model.drafting.seedHeld &&
       model.state !== null &&
+      // In the library there are no panels yet: the request waits until the editor shows.
+      model.route._tag === "Video" &&
       Subscription.make("showChat", model.state.name, () =>
         Stream.make(EditorMessage.ShowedChat()),
       ),
@@ -206,6 +209,7 @@ export const editorCommands = Layer.mergeAll(
   ReadPeaks.layer,
   PlayClip.layer,
   ListVideos.layer,
+  ListSummaries.layer,
   RefreshVideos.layer,
   WritePreference.layer,
 );

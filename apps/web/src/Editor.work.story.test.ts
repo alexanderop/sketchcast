@@ -27,7 +27,7 @@ const pause = (edits: number) => Subscription.keyOf("pause", edits);
 const start = (model: EditorModel = opened()) =>
   Effect.gen(function* () {
     const s = yield* Story.make(EditorNoDeps, props);
-    return s.given(model, { videos: ["vapor"] });
+    return s.given(model, { videos: ["vapor"], summaries: [] });
   });
 
 const noticesOf = (model: EditorModel): ReadonlyArray<Notice> =>

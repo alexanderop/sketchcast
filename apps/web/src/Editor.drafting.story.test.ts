@@ -42,7 +42,7 @@ const showChat = writePreference(Preference.tab, "chat");
 const start = (model: EditorModel) =>
   Effect.gen(function* () {
     const s = yield* Story.make(EditorNoDeps, props);
-    return s.given(model, { videos: ["vapor"] });
+    return s.given(model, { videos: ["vapor"], summaries: [] });
   });
 
 // The open video, with scene 3 selected.

@@ -25,6 +25,7 @@ import {
   waitedOf,
 } from "./Editor.logic.ts";
 import { dock, edges, picturePanel, scriptPanel } from "./Editor.panels.ts";
+import { Library } from "./Library.ts";
 import { NewVideo } from "./NewVideo.ts";
 import { Notices } from "./Notices.ts";
 import { Palette } from "./Palette.ts";
@@ -74,7 +75,12 @@ const header = EditorDef.fragment((h, model: EditorModel) => {
   const busyText = busyLabel(model.activity);
   const names = namesOf(h.queries.videos);
   return h.header.children(
-    h.span.class("brand").children("sketchcast"),
+    h.button
+      .attr("type", "button")
+      .class("brand")
+      .attr("aria-label", "All videos")
+      .on("click", EditorMessage.ClickedLibrary())
+      .children("← sketchcast"),
     h.select
       .attr("aria-label", "Video")
       .value(state?.name ?? names[0] ?? "")
@@ -253,6 +259,9 @@ const renderedSheet = EditorDef.fragment((h, model: EditorModel) => {
 export const editorView = EditorDef.view((h, model) => {
   const { state, draft } = model;
   const videos = h.queries.videos;
+  const summaries = h.queries.summaries;
+  // The plain address is the library; a video's address is the editor.
+  const inLibrary = model.route._tag !== "Video";
   const busy = isBusy(model);
   const problems = notesOf(model)
     .video.filter((note) => note.kind === "problem")
@@ -278,24 +287,41 @@ export const editorView = EditorDef.view((h, model) => {
             RequestedShowRender: () => EditorMessage.RequestedShowRenderNotices(),
           },
         }),
-        header(h, model),
-        problems.length > 0 &&
+        inLibrary
+          ? Library(h, {
+              props: {
+                videos: summaries._tag === "Success" ? summaries.value : [],
+                loading: summaries._tag !== "Success" && summaries._tag !== "Failure",
+                unreachable: summaries._tag === "Failure",
+                lastVideo: model.lastVideo,
+              },
+              onEmit: {
+                Opened: ({ name }) => EditorMessage.OpenedLibraryVideo({ name }),
+                RequestedNew: () => EditorMessage.ClickedNewVideo(),
+              },
+            })
+          : header(h, model),
+        !inLibrary &&
+          problems.length > 0 &&
           h.div
             .class("banners")
             .children(
               problems.map((problem) => h.p.key(problem).class("banner", "bad").children(problem)),
             ),
-        state !== null && draft !== null
-          ? h.div
-              .class("panels")
-              .children(
-                scriptPanel(h, model, state, draft),
-                picturePanel(h, model, state, draft),
-                inspector(h, model, state),
-                edges(h, model),
-                dock(h, model, state, draft),
-              )
-          : (isUnreachable(videos) || isEmptyLibrary(videos)) && nothing(h, isUnreachable(videos)),
+        inLibrary
+          ? false
+          : state !== null && draft !== null
+            ? h.div
+                .class("panels")
+                .children(
+                  scriptPanel(h, model, state, draft),
+                  picturePanel(h, model, state, draft),
+                  inspector(h, model, state),
+                  edges(h, model),
+                  dock(h, model, state, draft),
+                )
+            : (isUnreachable(videos) || isEmptyLibrary(videos)) &&
+              nothing(h, isUnreachable(videos)),
         NewVideo(h, model.drafting, busy),
         renderedSheet(h, model),
         state !== null &&

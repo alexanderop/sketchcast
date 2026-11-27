@@ -91,7 +91,7 @@ export const articleRequest = (url: string, note: string) =>
   `Make a short video that shares what this article teaches: ${url}\n\nUse the new-video skill, section "From an article": read the whole article, capture its headline and the passages you point at, and write the full script now without stopping for my pick.${note ? `\n\nWhat I want from it: ${note}` : ""}`;
 
 export const firstVersionRequest =
-  "Turn this draft into the first version, the way the new-video skill says for the kind of draft this is: replace every SOURCE NEEDED card with the real thing if there are any, run the check until it passes, and then make the AI voice with generate_voice. Report each stage with report_stage, and finish with stage done.";
+  "Turn this draft into the first version, the way the new-video skill says for the kind of draft this is: replace every SOURCE NEEDED and PROOF NEEDED card with the real thing if there are any, run the check until it passes, and then make the AI voice with generate_voice. Report each stage with report_stage, and finish with stage done.";
 
 export const otherAngleRequest =
   "Try another angle. Tell me in two lines each the two storylines you did not pick for this draft, and wait for me to choose one. Do not change the script yet.";

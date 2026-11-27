@@ -9,6 +9,7 @@ export const layer = EditorRpcGroup.toLayer(
     const editor = yield* Editor.Editor;
     return EditorRpcGroup.of({
       listVideos: () => editor.listVideos,
+      listSummaries: () => editor.listSummaries,
       createVideo: (input) => editor.createVideo(input),
       getVideo: ({ name }) => editor.getVideo(name),
       saveScript: ({ name, video }) => editor.saveScript(name, video),

@@ -49,8 +49,10 @@ const remembered = {
   ...props,
   initialPreferences: { ...props.initialPreferences, lastVideo: "vapor" },
 };
-// The address bar of a test: a history in memory that starts on the plain address.
-const router = Router.memory({ routes: AppRoute, url: "/" });
+// The address bar of a test: a history in memory that starts on the video's address.
+const router = Router.memory({ routes: AppRoute, url: "/v/vapor" });
+// The library: the plain address, with no video open.
+const atLibrary = { ...props, route: AppRoute.Home() };
 
 describe("the editor", () => {
   it.layer(
@@ -315,7 +317,7 @@ const createFrom = (play: { readonly root: { readonly send: (message: EditorMess
 
 describe("a new video", () => {
   for (const [title, names, preferences] of [
-    ["is the first one", [], props],
+    ["is the first one, made from the library", [], atLibrary],
     ["follows an open one", ["vapor"], remembered],
   ] as const)
     it.layer(
@@ -323,7 +325,7 @@ describe("a new video", () => {
         library(names),
         Preferences.layerMemory(),
         Media.layerTest({ played: [], downloaded: [] }),
-        router,
+        preferences === atLibrary ? Router.memory({ routes: AppRoute, url: "/" }) : router,
       ).pipe(Layer.provideMerge(TestHost.layer())),
       { buildPerTest: true },
     )(title, (it) => {

@@ -10,6 +10,15 @@ export const estimateSeconds = (say: string) => Math.max(1.2, say.trim().split(/
 export const isStale = (renderedAt: number, sourceTimes: ReadonlyArray<number>) =>
   renderedAt > 0 && sourceTimes.some((time) => time > renderedAt);
 
+/** How many parts are recorded in full: every sentence of the part is your own voice. */
+export const recordedParts = (
+  parts: number,
+  lines: ReadonlyArray<{ readonly part: number; readonly recorded: boolean }>,
+) =>
+  Array.from({ length: parts }, (_, part) => lines.filter((line) => line.part === part)).filter(
+    (own) => own.length > 0 && own.every((line) => line.recorded),
+  ).length;
+
 export const takesPerPart = (parts: number, takes: ReadonlyArray<string>) =>
   Array.from(
     { length: parts },

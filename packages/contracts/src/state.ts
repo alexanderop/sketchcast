@@ -1,6 +1,6 @@
 import * as Schema from "effect/Schema";
 
-import { Video } from "./video.ts";
+import { Video, VideoStyle } from "./video.ts";
 
 export const VoiceSource = Schema.Literals(["recorded", "ai", "none"]);
 export type VoiceSource = typeof VoiceSource.Type;
@@ -110,6 +110,34 @@ export const UploadOutcome = Schema.Struct({
   state: VideoState,
 });
 export interface UploadOutcome extends Schema.Schema.Type<typeof UploadOutcome> {}
+
+// One video as the library shows it: enough to name it, picture it and say what its next step
+// is. It is read without opening the video, so it holds nothing that takes time to measure.
+export const VideoSummary = Schema.Struct({
+  name: Schema.String,
+  title: Schema.String,
+  style: VideoStyle,
+  // It retells an article: the script names its source.
+  recap: Schema.Boolean,
+  scenes: Schema.Number,
+  // How long it runs, estimated from its sentences.
+  seconds: Schema.Number,
+  // What the check reports. A script that cannot be read counts as one.
+  problems: Schema.Number,
+  // Every sentence has a voice, the AI draft or your own.
+  voiced: Schema.Boolean,
+  parts: Schema.Number,
+  // Parts where every sentence is your own recording.
+  recordedParts: Schema.Number,
+  rendered: Schema.Boolean,
+  // The script changed after the last render.
+  stale: Schema.Boolean,
+  // When the script was last written, in milliseconds since the epoch.
+  editedAt: Schema.Number,
+  // A frame of its first scene exists, to show as its picture.
+  still: Schema.Boolean,
+});
+export interface VideoSummary extends Schema.Schema.Type<typeof VideoSummary> {}
 
 export const ChatModel = Schema.Literals(["opus", "sonnet"]);
 export type ChatModel = typeof ChatModel.Type;

@@ -1,5 +1,5 @@
 import type { ScriptUnreadable, VideoNotFound } from "@sketchcast/contracts/errors";
-import type { VideoState } from "@sketchcast/contracts/state";
+import type { VideoState, VideoSummary } from "@sketchcast/contracts/state";
 import { advise } from "@sketchcast/core/advice";
 import { checkVideo } from "@sketchcast/core/rules";
 import { linesOf } from "@sketchcast/core/speech";
@@ -17,7 +17,13 @@ import * as Schema from "effect/Schema";
 import * as ScriptHistory from "../history/ScriptHistory.ts";
 import * as MediaProbe from "../media/MediaProbe.ts";
 import * as VideoLibrary from "./VideoLibrary.ts";
-import { estimateSeconds, isStale, roundTo, takesPerPart } from "./videoState.logic.ts";
+import {
+  estimateSeconds,
+  isStale,
+  recordedParts,
+  roundTo,
+  takesPerPart,
+} from "./videoState.logic.ts";
 
 const RenderPlan = Schema.fromJsonString(Schema.Array(Schema.Number));
 const decodeRenderPlan = Schema.decodeUnknownEffect(RenderPlan);
@@ -27,6 +33,8 @@ export class VideoStateReader extends Context.Service<
   VideoStateReader,
   {
     readonly read: (name: string) => Effect.Effect<VideoState, VideoNotFound | ScriptUnreadable>;
+    // Every video in short, for the library. It measures no audio, so it stays quick.
+    readonly summaries: Effect.Effect<ReadonlyArray<VideoSummary>>;
   }
 >()("@sketchcast/server/video/VideoStateReader") {}
 
@@ -140,7 +148,62 @@ const make = Effect.gen(function* () {
     return state;
   });
 
-  return VideoStateReader.of({ read });
+  const summarize = Effect.fn("VideoStateReader.summarize")(function* (name: string) {
+    const dir = yield* library.dirOf(name);
+    const renderedAt = yield* probe.modifiedAt(path.join(dir, "out", `${name}.mp4`));
+    const editedAt = yield* probe.modifiedAt(path.join(dir, "script.json"));
+    const still = yield* fs.exists(path.join(dir, "out", "stills", "01.png")).pipe(Effect.orDie);
+    const base = {
+      name,
+      rendered: renderedAt > 0,
+      stale: isStale(renderedAt, [editedAt]),
+      editedAt,
+      still,
+    };
+    const loaded = yield* Effect.result(library.load(name));
+    // A script that cannot be read still has a card, so it can be opened and fixed.
+    if (loaded._tag === "Failure") {
+      return {
+        ...base,
+        title: name,
+        style: "explainer" as const,
+        recap: false,
+        scenes: 0,
+        seconds: 0,
+        problems: 1,
+        voiced: false,
+        parts: 0,
+        recordedParts: 0,
+      };
+    }
+    const video = loaded.success;
+    const script = linesOf(video);
+    const voices = script.map((line) => voiceOf(dir, line));
+    return {
+      ...base,
+      title: video.title,
+      style: video.style ?? ("explainer" as const),
+      recap: video.source !== undefined,
+      scenes: scenesOf(video).length,
+      seconds: Math.round(script.reduce((sum, line) => sum + estimateSeconds(line.say), 0)),
+      problems: checkVideo(video, dir).length,
+      voiced: script.length > 0 && voices.every((voice) => voice.source !== "none"),
+      parts: video.parts.length,
+      recordedParts: recordedParts(
+        video.parts.length,
+        script.map((line, index) => ({
+          part: line.part,
+          recorded: voices[index]?.source === "recorded",
+        })),
+      ),
+    };
+  });
+
+  const summaries = Effect.flatMap(library.list, (names) =>
+    Effect.forEach(names, (name) => Effect.orDie(summarize(name)), { concurrency: 8 }),
+  );
+
+  return VideoStateReader.of({ read, summaries });
 });
 
 export const layer = Layer.effect(VideoStateReader, make);

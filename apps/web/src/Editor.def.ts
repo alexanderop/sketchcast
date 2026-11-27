@@ -28,7 +28,7 @@ import {
   ViewCommand,
 } from "./domain/State.ts";
 import { StepId } from "./domain/Steps.ts";
-import { ListVideos, type RefreshVideos } from "./queries/ListVideos.ts";
+import { ListSummaries, ListVideos, type RefreshVideos } from "./queries/ListVideos.ts";
 import { AppRoute } from "./routes.ts";
 import { InitialPreferences, type WritePreference } from "./services/Preferences.ts";
 
@@ -129,6 +129,9 @@ export const EditorModel = Schema.Struct({
   // Where the address bar is. The open video and the selected scene are written to it, and a
   // change from outside (Back, a link, a typed address) is followed.
   route: AppRoute,
+  // The video that was open when you went to the library. It stays loaded, and only another one
+  // takes you from the library back into the editor.
+  left: Schema.NullOr(Schema.String),
   // The open video as the server has it, and the script as you are editing it.
   state: Schema.NullOr(VideoState),
   draft: Schema.NullOr(DraftVideo),
@@ -207,6 +210,9 @@ export const EditorMessage = UiSchema.TaggedEnum({
   ChangedRoute: { route: AppRoute },
   // Another video is open or another scene is selected, so the address may be out of date.
   MovedPlace: {},
+  // The library: a card was chosen, and the way back to it from a video.
+  OpenedLibraryVideo: { name: Schema.String },
+  ClickedLibrary: {},
   EndedClip: {},
   ReadyForTour: {},
   PressedShortcut: { id: ActionId },
@@ -333,6 +339,8 @@ export const EditorDef = Html.component({
       onChange: (result) =>
         EditorMessage.ListedVideos({ names: result._tag === "Success" ? result.value : [] }),
     },
+    // What the library shows of every video.
+    summaries: { query: ListSummaries, args: () => ({}) },
   },
 });
 
