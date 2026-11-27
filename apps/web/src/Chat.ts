@@ -461,6 +461,7 @@ const save = (model: ChatModel, name: string) =>
 
 const ChatDef = Html.component({
   name: "Chat",
+  restore: false,
   props: ChatProps,
   model: ChatModel,
   message: ChatMessage,

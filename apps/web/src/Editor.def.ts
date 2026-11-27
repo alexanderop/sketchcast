@@ -1,7 +1,7 @@
 // The root of the editor: its props, its Model and every message it handles, as Schemas, and the
 // definition the update slices and the view are typed against. `Editor.ts` finishes it.
 import { UiSchema } from "@effect/ui";
-import type { Component } from "@effect/ui";
+import type { Component, Router } from "@effect/ui";
 import { Html } from "@effect/ui/html";
 import * as Schema from "effect/Schema";
 
@@ -29,6 +29,7 @@ import {
 } from "./domain/State.ts";
 import { StepId } from "./domain/Steps.ts";
 import { ListVideos, type RefreshVideos } from "./queries/ListVideos.ts";
+import { AppRoute } from "./routes.ts";
 import { InitialPreferences, type WritePreference } from "./services/Preferences.ts";
 
 // The slow jobs, each one request to the server. Part 0 of a Short is the whole video.
@@ -117,10 +118,17 @@ export type DraftingModel = typeof DraftingModel.Type;
 export const Tab = Schema.Literals(["edit", "chat"]);
 export type Tab = typeof Tab.Type;
 
-export const EditorProps = Schema.Struct({ initialPreferences: InitialPreferences });
+export const EditorProps = Schema.Struct({
+  initialPreferences: InitialPreferences,
+  // The address the editor opens on. Later ones arrive through the Router's subscription.
+  route: AppRoute,
+});
 export type EditorProps = typeof EditorProps.Type;
 
 export const EditorModel = Schema.Struct({
+  // Where the address bar is. The open video and the selected scene are written to it, and a
+  // change from outside (Back, a link, a typed address) is followed.
+  route: AppRoute,
   // The open video as the server has it, and the script as you are editing it.
   state: Schema.NullOr(VideoState),
   draft: Schema.NullOr(DraftVideo),
@@ -195,6 +203,10 @@ export const EditorMessage = UiSchema.TaggedEnum({
   SucceededReadPeaks: { name: Schema.String, peaks: Schema.Array(Peaks) },
   FailedReadPeaks: {},
   Viewed: { view: ViewCommand },
+  // The address changed: on load, by Back or forward, or because the editor wrote it.
+  ChangedRoute: { route: AppRoute },
+  // Another video is open or another scene is selected, so the address may be out of date.
+  MovedPlace: {},
   EndedClip: {},
   ReadyForTour: {},
   PressedShortcut: { id: ActionId },
@@ -310,6 +322,7 @@ export type EditorMessage = typeof EditorMessage.Type;
 
 export const EditorDef = Html.component({
   name: "Editor",
+  restore: false,
   props: EditorProps,
   model: EditorModel,
   message: EditorMessage,
@@ -353,6 +366,8 @@ export type EditorRequirements =
   | PlayClip
   | RefreshVideos
   | WritePreference
+  | Router.Push
+  | Router.Replace
   | EditorClient;
 
 // One step of `update`, as the helpers in `Editor.steps.ts` take and return it.

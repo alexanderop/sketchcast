@@ -45,6 +45,7 @@ const LABEL = "Shortcuts and how to edit on the picture";
 
 export const Shortcuts = Html.component({
   name: "Shortcuts",
+  restore: false,
   props: ShortcutsProps,
   model: ShortcutsModel,
   message: ShortcutsMessage,

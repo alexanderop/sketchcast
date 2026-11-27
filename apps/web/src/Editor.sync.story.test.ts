@@ -1,7 +1,7 @@
 // In step with the server and the agent. The poll and the waveforms are Subscriptions, the list
 // of videos is the `videos` query, and what the agent asks for (open, adopt, show a scene, report
 // a stage) is in the Model.
-import { Component, Subscription } from "@effect/ui";
+import { Command, Component, Router, Subscription } from "@effect/ui";
 import { Story } from "@effect/ui/testing";
 import { assert, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
@@ -10,6 +10,7 @@ import { CheckVersion, LoadChange, ReadPeaks, RunJob } from "./Editor.commands.t
 import { Activity, EditorMessage, Job, SavePhase, type EditorModel } from "./Editor.def.ts";
 import { closed, opened, programOf, props, stateOf, wrote } from "./Editor.fixtures.ts";
 import { sceneEndTime, voiceSignature } from "./Editor.logic.ts";
+import { AppRoute } from "./routes.ts";
 import { EditorNoDeps } from "./Editor.ts";
 import { draftOf } from "./domain/Draft.ts";
 import type { Peaks } from "./domain/State.ts";
@@ -311,6 +312,73 @@ describe("the waveforms", () => {
         .subscription(voice, EditorMessage.ChangedVoice())
         .resolve(ReadPeaks, EditorMessage.FailedReadPeaks());
       assert.deepStrictEqual(s.model.peaks, [peaksOf(2)]);
+    }),
+  );
+});
+
+describe("the address", () => {
+  const pending = (s: { pending: ReadonlyArray<{ command: { name: string } }> }) =>
+    s.pending.map((each) => each.command.name);
+  const video = (name: string, scene = 1) =>
+    AppRoute.Video({ params: { name }, search: { scene } });
+
+  it.effect("opens the video an address names in place of the remembered one", () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(EditorNoDeps, { ...props, route: video("intro", 2) });
+      assert.strictEqual(s.model.lastVideo, "intro");
+      s.loaded("videos", ["intro", "vapor"]).expectExact(
+        RunJob.make({ name: "", job: Job.Load({ name: "intro" }) }),
+      );
+      // The video opens on the scene the address names.
+      s.resolve(RunJob, EditorMessage.SucceededRunJob({ result: { state: stateOf("intro") } }));
+      assert.strictEqual(wrote(s).model.selectedScene, 1);
+    }),
+  );
+
+  it.effect("writes the first video over the plain address, and a scene over its own entry", () =>
+    Effect.gen(function* () {
+      const s = (yield* start()).send(EditorMessage.MovedPlace());
+      assert.deepStrictEqual(pending(s), [Command.nameOf(Router.Replace)]);
+      s.resolve(Router.Replace, "navigated");
+
+      // The Router reports the new address, and nothing more is written for it.
+      s.send(EditorMessage.ChangedRoute({ route: video("vapor") })).send(
+        EditorMessage.MovedPlace(),
+      );
+      s.expectNone();
+
+      s.send(EditorMessage.SelectedOutlineScene({ index: 2 })).send(EditorMessage.MovedPlace());
+      assert.deepStrictEqual(pending(s), [Command.nameOf(Router.Replace)]);
+      s.resolve(Router.Replace, "navigated");
+    }),
+  );
+
+  it.effect("makes another video a new entry, so Back returns to the one before", () =>
+    Effect.gen(function* () {
+      const s = (yield* start(opened(stateOf("intro"), { route: video("vapor") }))).send(
+        EditorMessage.MovedPlace(),
+      );
+      assert.deepStrictEqual(pending(s), [Command.nameOf(Router.Push)]);
+      s.resolve(Router.Push, "navigated");
+    }),
+  );
+
+  it.effect("follows an address from outside: another scene is selected, another video opens", () =>
+    Effect.gen(function* () {
+      const s = (yield* start(opened(vapor, { route: video("vapor") }))).send(
+        EditorMessage.ChangedRoute({ route: video("vapor", 3) }),
+      );
+      assert.strictEqual(s.model.selectedScene, 2);
+      // A scene past the end is the last one.
+      s.send(EditorMessage.ChangedRoute({ route: video("vapor", 99) }));
+      assert.strictEqual(s.model.selectedScene, 3);
+      s.expectNone();
+
+      s.send(EditorMessage.ChangedRoute({ route: video("intro") })).expectExact(
+        RunJob.make({ name: "vapor", job: Job.Load({ name: "intro" }) }),
+      );
+      s.resolve(RunJob, EditorMessage.SucceededRunJob({ result: { state: stateOf("intro") } }));
+      assert.strictEqual(wrote(s).model.state?.name, "intro");
     }),
   );
 });

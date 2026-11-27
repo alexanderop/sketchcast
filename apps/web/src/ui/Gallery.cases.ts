@@ -21,6 +21,7 @@ const GalleryMessage = UiSchema.TaggedEnum({
 
 export const Gallery = Html.component({
   name: "Gallery",
+  restore: false,
   model: Schema.Struct({ tip: Schema.NullOr(Schema.String), modal: Schema.Boolean }),
   message: GalleryMessage,
 }).make({

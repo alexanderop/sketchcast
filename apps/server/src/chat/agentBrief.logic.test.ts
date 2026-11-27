@@ -8,31 +8,45 @@ const request = (level: ChatRequest["level"]): ChatRequest => ({
   model: "sonnet",
   level,
 });
-const allowed = (level: ChatRequest["level"]) => {
-  const args = claudeArgs(request(level), "http://127.0.0.1:1/mcp");
-  return (args[args.indexOf("--allowedTools") + 1] ?? "").split(",");
-};
+const argsFor = (level: ChatRequest["level"]) =>
+  claudeArgs(request(level), "http://127.0.0.1:1/mcp");
+const after = (args: ReadonlyArray<string>, flag: string) =>
+  args.includes(flag) ? (args[args.indexOf(flag) + 1] ?? "").split(",") : [];
 const SLOW = "mcp__sketchcast__generate_voice";
 
 describe("claudeArgs", () => {
   it("a run that may only look cannot edit files or start slow work", () => {
-    const args = claudeArgs(request("look"), "http://127.0.0.1:1/mcp");
-    expect(args[args.indexOf("--disallowedTools") + 1]).toBe("Edit,Write,NotebookEdit");
-    expect(args).not.toContain("acceptEdits");
-    expect(allowed("look")).not.toContain("Edit");
-    expect(allowed("look")).not.toContain(SLOW);
-    expect(allowed("look")).toContain("mcp__sketchcast__get_video");
+    const args = argsFor("look");
+    expect(after(args, "--disallowedTools")).toEqual(
+      expect.arrayContaining(["Edit", "Write", "NotebookEdit", "mcp__sketchcast__undo_edit", SLOW]),
+    );
+    expect(args).not.toContain("--dangerously-skip-permissions");
+    expect(after(args, "--allowedTools")).not.toContain("Edit");
+    expect(after(args, "--allowedTools")).not.toContain(SLOW);
+    expect(after(args, "--allowedTools")).toContain("mcp__sketchcast__get_video");
   });
 
-  it("a run that may edit can change the script but not start slow work", () => {
-    expect(allowed("edit")).toContain("Edit");
-    expect(allowed("edit")).toContain("mcp__sketchcast__undo_edit");
-    expect(allowed("edit")).not.toContain(SLOW);
+  it("a run that only looks can still read its sources: the web, GitHub and the browser", () => {
+    const allowed = after(argsFor("look"), "--allowedTools");
+    expect(allowed).toEqual(
+      expect.arrayContaining(["WebFetch", "WebSearch", "Bash(gh:*)", "Bash(agent-browser:*)"]),
+    );
   });
 
-  it("only a run that may spend can start slow work", () => {
-    expect(allowed("spend")).toContain(SLOW);
-    expect(allowed("spend")).toContain("mcp__sketchcast__render_video");
+  it("a run that may edit has every permission, except starting slow work", () => {
+    const args = argsFor("edit");
+    // Nobody can answer a prompt in a headless run, so nothing may ask.
+    expect(args).toContain("--dangerously-skip-permissions");
+    expect(args).not.toContain("--allowedTools");
+    expect(after(args, "--disallowedTools")).toContain(SLOW);
+    expect(after(args, "--disallowedTools")).toContain("mcp__sketchcast__render_video");
+  });
+
+  it("only a run that may spend can start slow work, and nothing is refused", () => {
+    const args = argsFor("spend");
+    expect(args).toContain("--dangerously-skip-permissions");
+    expect(args).not.toContain("--disallowedTools");
+    expect(args).not.toContain("--allowedTools");
   });
 
   it("points the agent at the editor's own tools and nothing else", () => {

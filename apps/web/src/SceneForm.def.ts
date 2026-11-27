@@ -101,6 +101,15 @@ export const SceneFormMessage = UiSchema.TaggedEnum({
   ClickedDrawIn: { step: Index, id: Schema.String },
   ClickedRemoveStep: { step: Index },
   ClickedAddStep: {},
+  // The pictures of a `cuts` scene.
+  UpdatedCutText: {
+    index: Index,
+    field: Schema.Literals(["on", "caption", "tag"]),
+    value: Schema.String,
+  },
+  ChoseCutFile: { index: Index, value: Schema.String },
+  ClickedAddCut: {},
+  ClickedRemoveCut: { index: Index },
 });
 export type SceneFormMessage = typeof SceneFormMessage.Type;
 
@@ -116,6 +125,7 @@ export type SceneFormEvents = typeof SceneFormEvents.Type;
 
 export const SceneFormDef = Html.component({
   name: "SceneForm",
+  restore: false,
   props: SceneFormProps,
   model: SceneFormModel,
   message: SceneFormMessage,

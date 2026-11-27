@@ -35,6 +35,7 @@ const RightMenuDemoMessage = UiSchema.TaggedEnum({
 
 export const RightMenuDemo = Html.component({
   name: "RightMenuDemo",
+  restore: false,
   model: Schema.Struct({
     open: Schema.Boolean,
     target: Schema.String,

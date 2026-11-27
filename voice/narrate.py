@@ -5,7 +5,8 @@
 """Speak sentences in the cloned voice, one mp3 per sentence.
 
 Usage: uv run voice/narrate.py <jobs.json>
-<jobs.json> is a JSON array of {"out": "<path>.mp3", "text": "<sentence>"}.
+<jobs.json> is a JSON array of {"out": "<path>.mp3", "text": "<sentence>", "tempo": 1.2}.
+"tempo" is optional: how much faster than generated the clip plays.
 
 The voice comes from voice/ref.wav and its exact transcript voice/ref.txt:
 20 to 30 seconds of speech that starts and ends on a full sentence.
@@ -23,6 +24,12 @@ from qwen_tts import Qwen3TTSModel
 
 VOICE = Path(__file__).parent
 BATCH = 4
+
+
+def tempo_filter(job: dict) -> str:
+    """Speeds the clip up or slows it down without changing its pitch."""
+    tempo = float(job.get("tempo", 1))
+    return "" if tempo == 1 else f"atempo={tempo},"
 
 
 def main() -> None:
@@ -56,7 +63,7 @@ def main() -> None:
                 sf.write(tmp.name, wav, rate)
                 subprocess.run(
                     ["ffmpeg", "-loglevel", "error", "-y", "-i", tmp.name,
-                     "-af", "loudnorm=I=-16:TP=-1.5", "-ac", "1", "-b:a", "96k", str(out)],
+                     "-af", tempo_filter(job) + "loudnorm=I=-16:TP=-1.5", "-ac", "1", "-b:a", "96k", str(out)],
                     check=True,
                 )
             print(f"[{start + len(batch)}/{len(jobs)}] {job['text'][:60]}", flush=True)

@@ -6,6 +6,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
@@ -14,8 +15,9 @@ import { normalize } from "./align.ts";
 import { buildProject } from "./build.ts";
 import { transcribe } from "./record.ts";
 import { checkVideo } from "./rules.ts";
+import { cutTimes } from "./scenes/cuts.ts";
 import { linesOf, type Line } from "./speech.ts";
-import { withFormat } from "./theme.ts";
+import { paceOf, withFormat } from "./theme.ts";
 import { plan, type ScenePlan } from "./timeline.ts";
 import { scenesOf, type Video } from "./types.ts";
 import { voiceClips, voiceOf } from "./voice.ts";
@@ -71,7 +73,7 @@ export interface Built {
 export async function buildVideo(name: string, draft = false): Promise<Built> {
   const video = loadVideo(name);
   const lines = linesOf(video);
-  const plans = plan(lines, voiceClips(video, dirOf(name), lines, draft));
+  const plans = plan(lines, voiceClips(video, dirOf(name), lines, draft), paceOf(video));
   const out = join(dirOf(name), "build");
   const total = await withFormat("wide", () => buildProject(name, video, plans, dirOf(name), out));
 
@@ -99,8 +101,23 @@ export async function buildVideo(name: string, draft = false): Promise<Built> {
 /** One frame from the end of each scene, where everything is on screen. Returns the image files in scene order. */
 export function snapshotVideo(name: string, plans: ScenePlan[]): string[] {
   const out = join(dirOf(name), "build");
+  // A scene of several pictures is judged picture by picture: each one just before it is cut away.
+  const scenes = scenesOf(loadVideo(name));
+  const earlier = plans.flatMap((p, index) => {
+    const scene = scenes[index];
+    if (scene?.type !== "cuts" || !p.beats[0]) return [];
+    return cutTimes(scene, p.beats[0])
+      .slice(1)
+      .map((time, n) => ({ scene: index, cut: n, at: p.start + time - 0.1 }));
+  });
   hyperframes(
-    ["snapshot", "--at", plans.map((p) => (p.start + p.duration - 0.25).toFixed(2)).join(",")],
+    [
+      "snapshot",
+      "--at",
+      [...plans.map((p) => p.start + p.duration - 0.25), ...earlier.map((frame) => frame.at)]
+        .map((time) => time.toFixed(2))
+        .join(","),
+    ],
     out,
   );
   const dir = newest(join(out, ".hyperframes/artifacts/snapshots"))!;
@@ -110,11 +127,27 @@ export function snapshotVideo(name: string, plans: ScenePlan[]): string[] {
     .slice(0, plans.length);
   const stills = join(dirOf(name), "out", "stills");
   mkdirSync(stills, { recursive: true });
-  return frames.map((frame, i) => {
-    const file = join(stills, `${String(i + 1).padStart(2, "0")}.png`);
-    copyFileSync(join(dir, frame), file);
-    return file;
+  const cuts = join(stills, "cuts");
+  rmSync(cuts, { recursive: true, force: true });
+  const all = readdirSync(dir)
+    .filter((f) => f.endsWith(".png"))
+    .sort();
+  const extra = earlier.flatMap((frame, i) => {
+    const source = all[plans.length + i];
+    if (!source) return [];
+    mkdirSync(cuts, { recursive: true });
+    const file = join(cuts, `${String(frame.scene + 1).padStart(2, "0")}-${frame.cut + 1}.png`);
+    copyFileSync(join(dir, source), file);
+    return [file];
   });
+  return [
+    ...frames.map((frame, i) => {
+      const file = join(stills, `${String(i + 1).padStart(2, "0")}.png`);
+      copyFileSync(join(dir, frame), file);
+      return file;
+    }),
+    ...extra,
+  ];
 }
 
 /** Renders the built project to `videos/<name>/out/<name>.mp4`, and notes where each scene starts in it. */

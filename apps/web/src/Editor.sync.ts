@@ -3,10 +3,12 @@
 import { EditorDef } from "./Editor.def.ts";
 import { isUnreachable } from "./Editor.logic.ts";
 import {
+  changedRoute,
   changedVoice,
   foundVersion,
   listedVideos,
   loadedChange,
+  movedPlace,
   readPeaks,
   tickedPoll,
   viewed,
@@ -30,4 +32,6 @@ export const syncUpdate = {
   // The old waveforms stay.
   FailedReadPeaks: EditorDef.update("FailedReadPeaks", ($) => $.model),
   Viewed: EditorDef.update("Viewed", ($, { view }) => viewed($, view)),
+  ChangedRoute: EditorDef.update("ChangedRoute", ($, { route }) => changedRoute($, route)),
+  MovedPlace: EditorDef.update("MovedPlace", ($) => movedPlace($)),
 };

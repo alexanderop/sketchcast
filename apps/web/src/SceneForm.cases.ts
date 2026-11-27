@@ -4,6 +4,14 @@ import type { SceneData } from "./domain/Draft.ts";
 import { SceneFormHost } from "../test/SceneFormHost.ts";
 import type { SceneFormProps } from "./SceneForm.ts";
 
+// The two pictures of the `cuts` scene: a page with a marker and a name tag, then a recording.
+export const sourceCut = {
+  image: "shots/release.png",
+  marks: [{ x: 0.1, y: 0.2, w: 0.5, h: 0.06 }],
+  tag: "the release notes",
+};
+export const demoCut = { video: "clips/demo.webm", on: "runs", caption: "it works" };
+
 // One scene of each type, as `videos/showcase/script.json` has them.
 export const showcase = {
   code: {
@@ -26,6 +34,11 @@ export const showcase = {
     video: "clips/demo.webm",
     label: "sold out = refused",
     say: "Here the agent adds oolong, and the sold out matcha is refused.",
+  },
+  cuts: {
+    type: "cuts",
+    cuts: [sourceCut, demoCut],
+    say: "A report shows the source, then how it runs.",
   },
   blocks: {
     type: "blocks",
@@ -95,6 +108,7 @@ export const SceneFormCases = Case.make(SceneFormHost, {
   code: { props: propsFor(showcase.code) },
   shot: { props: propsFor(showcase.shot) },
   clip: { props: propsFor(showcase.clip) },
+  cuts: { props: propsFor(showcase.cuts) },
   blocks: { props: propsFor(showcase.blocks) },
   statement: { props: propsFor(showcase.statement) },
   keyword: { props: propsFor(showcase.keyword) },

@@ -3,6 +3,7 @@
 // index. Pass `slots: { actions: [chips] }` as an array: TypeScript 6 finds a bare element there
 // "excessively deep". Needs no Layers: Camera provides its own.
 import { BlocksForm } from "./BlocksForm.ts";
+import { cutsFields } from "./SceneForm.cuts.ts";
 import type { SceneData } from "./domain/Draft.ts";
 import {
   PickField,
@@ -19,6 +20,7 @@ import {
   statementField,
 } from "./SceneForm.fields.ts";
 import {
+  addCut,
   addLine,
   addNode,
   addRow,
@@ -26,6 +28,9 @@ import {
   changeLineEnd,
   chooseVerdict,
   drawIn,
+  removeCut,
+  setCutFile,
+  setCutText,
   filmedClip,
   regionBetween,
   removeLine,
@@ -121,6 +126,10 @@ export const SceneForm = SceneFormDef.make({
       ClickedDrawIn: ({ step, id }) => change(drawIn(scene, step, id)),
       ClickedRemoveStep: ({ step }) => change(removeSketchStep(scene, step)),
       ClickedAddStep: () => change(addSketchStep(scene)),
+      UpdatedCutText: ({ index, field, value }) => change(setCutText(scene, index, field, value)),
+      ChoseCutFile: ({ index, value }) => change(setCutFile(scene, index, value)),
+      ClickedAddCut: () => change(addCut(scene, $.props.shots)),
+      ClickedRemoveCut: ({ index }) => change(removeCut(scene, index)),
     });
   },
   view: (h, model) => {
@@ -144,6 +153,7 @@ export const SceneForm = SceneFormDef.make({
       type === "code" && codeFields(h),
       type === "shot" && shotFields(h, model),
       type === "clip" && clipFields(h, model),
+      type === "cuts" && cutsFields(h),
       type === "blocks" &&
         BlocksForm(h, {
           props: { scene, shots: h.props.shots },

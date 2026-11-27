@@ -86,6 +86,17 @@ const content = <M>(h: Html.H<M>, { name, scene }: SceneCardProps) => {
         }),
     ];
   }
+  const cuts = sceneAs(scene, "cuts");
+  if (cuts) {
+    // The first still stands for the scene, with how many pictures it holds.
+    const all = cuts.cuts ?? [];
+    const still = all.find((cut) => cut.image)?.image;
+    return [
+      still !== undefined &&
+        h.img.attrs({ src: `/media/${name}/file/${still}`, alt: "", loading: "lazy" }),
+      h.span.class("word").children(`${all.length} cuts`),
+    ];
+  }
   const clip = sceneAs(scene, "clip");
   if (clip) {
     const src = clip.video ? `/media/${name}/file/${clip.video}#t=${(clip.from ?? 0) + 1}` : "";

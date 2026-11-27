@@ -2,11 +2,92 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { layoutSketch } from "./sketch/diagramLayout.ts";
 import { LIMITS } from "./limits.ts";
-import { scenesOf, type Video } from "./types.ts";
+import { scenesOf, type Graphic, type Video } from "./types.ts";
 
 export { LIMITS };
 
 const words = (text: string) => text.trim().split(/\s+/).filter(Boolean).length;
+
+/** What is wrong with a drawn picture, in the limits that keep it readable. */
+function graphicProblems(graphic: Graphic, dir?: string): string[] {
+  const problems: string[] = [];
+  if (graphic.kind === "grid") {
+    const from = graphic.from ?? 1;
+    if (graphic.count < 4 || graphic.count > LIMITS.gridCells) {
+      problems.push(`the grid has ${graphic.count} cells. Use 4 to ${LIMITS.gridCells}.`);
+    }
+    if (!graphic.lit.length || graphic.lit.some((n) => n < from || n >= from + graphic.count)) {
+      problems.push(
+        `"lit" names the cells that light up, from ${from} to ${from + graphic.count - 1}.`,
+      );
+    }
+    if (graphic.label !== undefined && words(graphic.label) > LIMITS.itemWords) {
+      problems.push(
+        `the grid's label has ${words(graphic.label)} words. Use at most ${LIMITS.itemWords}.`,
+      );
+    }
+  }
+  if (graphic.kind === "line") {
+    if (!(graphic.to > graphic.from)) problems.push(`the line runs from "from" up to "to".`);
+    if (graphic.points.length < 1 || graphic.points.length > LIMITS.linePoints) {
+      problems.push(`the line has ${graphic.points.length} points. Use 1 to ${LIMITS.linePoints}.`);
+    }
+    const inside = (n: number) => n >= graphic.from && n <= graphic.to;
+    if (
+      graphic.points.some((point) => !inside(point.at) || !point.label.trim()) ||
+      (graphic.band && (!inside(graphic.band.from) || !inside(graphic.band.to)))
+    ) {
+      problems.push(
+        `every point and the band lie between ${graphic.from} and ${graphic.to}, and a point has a label.`,
+      );
+    }
+    if (graphic.points.some((point) => words(point.label) > LIMITS.labelWords)) {
+      problems.push(`a point's label has at most ${LIMITS.labelWords} words.`);
+    }
+  }
+  if (
+    graphic.kind === "compare" &&
+    (graphic.bars.length < 2 ||
+      graphic.bars.length > LIMITS.compareBars ||
+      graphic.bars.some((bar) => !(bar.value > 0) || !bar.label.trim() || !bar.text.trim()))
+  ) {
+    problems.push(
+      `a comparison holds 2 to ${LIMITS.compareBars} bars, each with a label, a value above 0 and the text on it.`,
+    );
+  }
+  if (graphic.kind === "count" && (!(graphic.to > 0) || !graphic.unit.trim())) {
+    problems.push(`a count needs a number above 0 in "to" and a "unit".`);
+  }
+  if (graphic.kind === "logos") {
+    if (!graphic.logos.length || graphic.logos.length > LIMITS.logos) {
+      problems.push(`${graphic.logos.length} logos. Show 1 to ${LIMITS.logos}.`);
+    }
+    for (const logo of graphic.logos) {
+      if (!logo || (dir && !existsSync(join(dir, logo))))
+        problems.push(`there is no file ${logo}.`);
+    }
+    if (graphic.joiner !== undefined && graphic.logos.length !== 2) {
+      problems.push(`a "joiner" stands between exactly two logos.`);
+    }
+    if (graphic.label !== undefined && words(graphic.label) > LIMITS.itemWords) {
+      problems.push(
+        `the label has ${words(graphic.label)} words. Use at most ${LIMITS.itemWords}.`,
+      );
+    }
+  }
+  if (graphic.kind === "quote") {
+    if (!graphic.text.trim() || words(graphic.text) > LIMITS.quoteWords) {
+      problems.push(`the quote has ${words(graphic.text)} words. Quote 1 to ${LIMITS.quoteWords}.`);
+    }
+    if (graphic.mark !== undefined && !graphic.text.includes(graphic.mark)) {
+      problems.push(`"mark" is not part of the quote. Copy the words from "text" exactly.`);
+    }
+    if (!graphic.by.trim() || words(graphic.by) > LIMITS.itemWords) {
+      problems.push(`"by" names who said it, in at most ${LIMITS.itemWords} words.`);
+    }
+  }
+  return problems;
+}
 
 /** Problems with a script. An empty list means it can be built. With `dir`, files the script names are checked too. */
 export function checkVideo(video: Video, dir?: string): string[] {
@@ -26,6 +107,11 @@ export function checkVideo(video: Video, dir?: string): string[] {
         `Part "${part.name}" has ${part.scenes.length} scenes. You record a part in one take, so keep it to ${LIMITS.partScenes}.`,
       );
     }
+  }
+  if (video.speed !== undefined && !(video.speed >= 0.8 && video.speed <= 1.5)) {
+    problems.push(
+      `"speed" is ${video.speed}. The AI voice can speak from 0.8 to 1.5 times as fast.`,
+    );
   }
   if (video.thumbnail) {
     if (!video.thumbnail.text?.trim() || words(video.thumbnail.text) > LIMITS.thumbnailWords) {
@@ -120,6 +206,115 @@ export function checkVideo(video: Video, dir?: string): string[] {
           `${at}: the label has ${words(scene.label)} words. Use at most ${LIMITS.labelWords}.`,
         );
       }
+    }
+    if (scene.type === "cuts") {
+      if (!scene.cuts.length || scene.cuts.length > LIMITS.cuts) {
+        problems.push(
+          `${at}: ${scene.cuts.length} pictures. One sentence carries 1 to ${LIMITS.cuts}; more than that is two scenes.`,
+        );
+      }
+      let reached = -1;
+      scene.cuts.forEach((cut, n) => {
+        const picture = `${at}, picture ${n + 1}`;
+        const file = cut.image ?? cut.video;
+        const sources = [cut.image, cut.video, cut.graphic].filter(
+          (source) => source !== undefined,
+        );
+        if (sources.length !== 1 || (cut.graphic === undefined && !file)) {
+          problems.push(
+            `${picture}: give it one thing to show: a file in "image" or "video", or a "graphic".`,
+          );
+        } else if (cut.graphic !== undefined) {
+          problems.push(
+            ...graphicProblems(cut.graphic, dir).map((problem) => `${picture}: ${problem}`),
+          );
+          if (cut.zoom !== undefined || cut.marks !== undefined || cut.tilt !== undefined) {
+            problems.push(
+              `${picture}: "zoom", "marks" and "tilt" work on an image, not a graphic.`,
+            );
+          }
+        } else if (file && dir && !existsSync(join(dir, file))) {
+          problems.push(`${picture}: there is no file ${file}.`);
+        }
+        if (cut.cutout && dir && !existsSync(join(dir, cut.cutout))) {
+          problems.push(`${picture}: there is no file ${cut.cutout}.`);
+        }
+        for (const [name, text] of [
+          ["caption", cut.caption],
+          ["tag", cut.tag],
+        ] as const) {
+          if (text !== undefined && (!text.trim() || words(text) > LIMITS.labelWords)) {
+            problems.push(
+              `${picture}: the ${name} has ${words(text)} words. Use 1 to ${LIMITS.labelWords}.`,
+            );
+          }
+        }
+        if (
+          cut.header !== undefined &&
+          (!cut.header.trim() || words(cut.header) > LIMITS.labelWords)
+        ) {
+          problems.push(
+            `${picture}: the header has ${words(cut.header)} words. Use 1 to ${LIMITS.labelWords}.`,
+          );
+        }
+        if ((cut.notes?.length ?? 0) > LIMITS.notes) {
+          problems.push(
+            `${picture}: ${cut.notes!.length} notes. Draw at most ${LIMITS.notes} on one picture.`,
+          );
+        }
+        for (const note of cut.notes ?? []) {
+          const spots =
+            note.note === "arrow"
+              ? [note.from, note.to]
+              : note.note === "box"
+                ? [note, { x: note.x + note.w, y: note.y + note.h }]
+                : [note];
+          if (spots.some(({ x, y }) => x < 0 || y < 0 || x > 1 || y > 1)) {
+            problems.push(
+              `${picture}: a ${note.note} leaves the picture. Its places are shares from 0 to 1.`,
+            );
+          }
+          const text = note.note === "sticker" || note.note === "arrow" ? note.text : undefined;
+          if (note.note === "sticker" && !note.text.trim()) {
+            problems.push(`${picture}: a sticker needs its words in "text".`);
+          }
+          if (text !== undefined && words(text) > LIMITS.labelWords) {
+            problems.push(
+              `${picture}: the words of a ${note.note} have at most ${LIMITS.labelWords} words.`,
+            );
+          }
+        }
+        if ((cut.marks?.length ?? 0) > LIMITS.marks) {
+          problems.push(`${picture}: ${cut.marks!.length} marks. Mark at most ${LIMITS.marks}.`);
+        }
+        if (cut.video !== undefined && cut.zoom !== undefined) {
+          problems.push(`${picture}: "zoom" works on an image, and this is a recording.`);
+        }
+        if (cut.video !== undefined && cut.tilt !== undefined) {
+          problems.push(`${picture}: "tilt" works on an image, and this is a recording.`);
+        }
+        for (const { x, y, w, h } of [...(cut.zoom ? [cut.zoom] : []), ...(cut.marks ?? [])]) {
+          if (x < 0 || y < 0 || w <= 0 || h <= 0 || x + w > 1 || y + h > 1) {
+            problems.push(
+              `${picture}: a region leaves the picture. x, y, w and h are shares from 0 to 1.`,
+            );
+          }
+        }
+        if (cut.on !== undefined) {
+          const found = scene.say.toLowerCase().indexOf(cut.on.toLowerCase());
+          if (n === 0) {
+            problems.push(`${picture}: the first picture is there from the start. Remove "on".`);
+          } else if (!cut.on.trim() || found < 0) {
+            problems.push(`${picture}: "on" is "${cut.on}", which the sentence does not say.`);
+          } else if (found <= reached) {
+            problems.push(
+              `${picture}: "${cut.on}" is spoken before the picture ahead of it comes in. Keep the pictures in the order of the sentence.`,
+            );
+          } else {
+            reached = found;
+          }
+        }
+      });
     }
     if (scene.type === "blocks") {
       const ids = new Set(scene.blocks.map((block) => block.id));

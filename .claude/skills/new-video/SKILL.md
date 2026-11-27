@@ -23,17 +23,19 @@ If the owner only wants an existing script to sound better, skip to [Rewrite the
 
 ## 0. Know the style
 
-Every video is made in one of two styles. They differ in length, in what the screen is made of and in the order of the parts, so the style comes before anything else.
+Every video is made in one of three styles. They differ in length, in what the screen is made of and in the order of the parts, so the style comes before anything else.
 
 | Style | In one line | Read |
 | --- | --- | --- |
 | **Explainer** (LearnVue) | Fast, on real pages and demos, one to three minutes. The viewer knows about the thing afterwards | `learnvue.md`, `top-videos.md`, `voice.md` |
 | **Tutorial** (Matt Pocock) | One small example built step by step, three to five minutes. The viewer can write it afterwards | `tutorial.md`, then `voice.md` |
+| **Report** (Fireship) | A news story told fast, a new picture every few seconds, three to six minutes. The viewer knows what happened and what it means | `report.md` |
 
 - The owner names the style in his request ("as a tutorial", "step by step", "Matt Pocock style", "LearnVue style", "explainer"). In the editor, the New video dialog asks for it and the request says "in the tutorial style" or "in the explainer style".
-- If he did not name one, ask him which of the two he wants, in one line with what each gives him, and stop. Do not guess: the two styles are different videos.
+- If he did not name one, ask him which of the three he wants, in one line with what each gives him, and stop. Do not guess: the styles are different videos.
 - A link to an article is an article recap, whatever the style: go to [From an article](#from-an-article).
-- A tutorial sets `"style": "tutorial"` at the top of the script. An explainer sets nothing.
+- A tutorial sets `"style": "tutorial"` at the top of the script, a report sets `"style": "report"`. An explainer sets nothing.
+- For a report, follow "The order of a report" and "Rules of the style" in `report.md` in place of the kind table in `CLAUDE.md`, and write most scenes as `cuts`.
 
 The steps below are written for the explainer. For a tutorial, do the same steps with these differences:
 

@@ -24,6 +24,19 @@
     background: #2a2412;
     color: #f0dca0;
   }
+  .cut {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    padding: 10px;
+    border: 1px solid var(--ui-border, #2c3034);
+    border-radius: 8px;
+  }
+  .cut legend {
+    padding: 0 6px;
+    font-size: 13px;
+  }
   label,
   .field {
     display: flex;

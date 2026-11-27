@@ -389,7 +389,8 @@ export const phaseOfStored = (stored: string | null | undefined): DraftPhase => 
     const value: unknown = JSON.parse(stored || "null");
     if (typeof value !== "object" || value === null) return NONE;
     const { _tag, style, answered } = value as Record<string, unknown>;
-    return _tag === "Brainstorm" && (style === "explainer" || style === "tutorial")
+    return _tag === "Brainstorm" &&
+      (style === "explainer" || style === "tutorial" || style === "report")
       ? { _tag, style, answered: answered === true }
       : NONE;
   } catch {

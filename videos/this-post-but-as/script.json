@@ -1,0 +1,274 @@
+{
+  "title": "What Is MCP? How AI Got Hands",
+  "style": "explainer",
+  "thumbnail": { "text": "AI that uses your tools" },
+  "pronounce": {
+    "MCP": "M C P",
+    "LLMs": "L L Ms",
+    "LLM": "L L M",
+    "AI": "A.I.",
+    "SEO": "S E O",
+    "USB-C": "U S B C",
+    "mcp.json": "M C P dot json"
+  },
+  "parts": [
+    {
+      "name": "An AI that uses a browser",
+      "scenes": [
+        {
+          "type": "statement",
+          "kicker": "SOURCE NEEDED",
+          "text": "Claude Code running Playwright MCP.",
+          "say": "Claude just opened my site in a real browser, clicked around, and sent me screenshots of every SEO problem."
+        },
+        {
+          "type": "keyword",
+          "text": "Model Context Protocol",
+          "say": "It did that through MCP, the Model Context Protocol. But first, how did we get here?"
+        }
+      ]
+    },
+    {
+      "name": "How we got here",
+      "scenes": [
+        {
+          "type": "sketch",
+          "rows": [
+            [
+              { "id": "user", "text": "You" },
+              { "id": "llm", "text": "ChatGPT", "box": true }
+            ]
+          ],
+          "lines": [{ "from": "user", "to": "llm", "label": "text in\ntext out" }],
+          "steps": [
+            {
+              "show": ["user", "llm", "user-llm"],
+              "say": "In 2022, ChatGPT was a text box. You typed a question, and it predicted text back."
+            }
+          ]
+        },
+        {
+          "type": "blocks",
+          "blocks": [
+            { "id": "t", "block": "text", "text": "A plain LLM can't", "style": "hand" },
+            {
+              "id": "l",
+              "block": "list",
+              "items": ["read your files", "see live data", "do exact math", "know yesterday's score"]
+            }
+          ],
+          "steps": [
+            {
+              "say": "But a plain model can't read your files, has no live data, and struggles with math.",
+              "moves": [
+                { "on": "l", "do": "reveal" },
+                { "on": "l", "do": "reveal" },
+                { "on": "l", "do": "reveal" }
+              ]
+            },
+            {
+              "say": "It can't even tell you who won yesterday's football game.",
+              "moves": [{ "on": "l", "do": "reveal" }]
+            }
+          ]
+        },
+        {
+          "type": "sketch",
+          "rows": [
+            [{ "id": "model", "text": "LLM", "box": true, "accent": true }],
+            [
+              { "id": "py", "text": "Python" },
+              { "id": "web", "text": "Web search" },
+              { "id": "cal", "text": "Calendar" }
+            ]
+          ],
+          "lines": [
+            { "from": "model", "to": "py", "arrow": true },
+            { "from": "model", "to": "web", "arrow": true },
+            { "from": "model", "to": "cal", "arrow": true }
+          ],
+          "steps": [
+            {
+              "show": ["model", "py", "model-py"],
+              "say": "So OpenAI gave it a Python sandbox, and suddenly the math was exact."
+            },
+            {
+              "show": ["web", "model-web"],
+              "say": "Then web search, so it could answer fresh questions."
+            },
+            {
+              "show": ["cal", "model-cal"],
+              "say": "And Anthropic added Google Calendar and email, so Claude knows your meetings next week."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Everyone builds the same plug",
+      "scenes": [
+        {
+          "type": "statement",
+          "kicker": "SOURCE NEEDED",
+          "text": "Scaling-problem comic from my post.",
+          "say": "But every team built its own calendar connector and its own email connector. Everyone reinvented the same wheel."
+        },
+        {
+          "type": "sketch",
+          "rows": [
+            [{ "id": "tool", "text": "Calendar tool", "sub": "built once", "box": true, "accent": true }],
+            [
+              { "id": "a1", "text": "Claude" },
+              { "id": "a2", "text": "ChatGPT" },
+              { "id": "a3", "text": "Your agent" }
+            ]
+          ],
+          "lines": [
+            { "from": "tool", "to": "a1" },
+            { "from": "tool", "to": "a2" },
+            { "from": "tool", "to": "a3" }
+          ],
+          "steps": [
+            {
+              "show": ["tool"],
+              "say": "What we needed was a standard. Build the calendar tool once"
+            },
+            {
+              "show": ["a1", "a2", "a3", "tool-a1", "tool-a2", "tool-a3"],
+              "say": "and any agent can plug into it."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "What MCP is",
+      "scenes": [
+        {
+          "type": "statement",
+          "kicker": "SOURCE NEEDED",
+          "text": "modelcontextprotocol.io intro page.",
+          "say": "That's MCP: an open protocol from November 2024 that gives LLMs context in one standard way."
+        },
+        {
+          "type": "statement",
+          "kicker": "SOURCE NEEDED",
+          "text": "Robot comic from my post.",
+          "say": "Think USB-C: plug in a screen or a drive, and it works. Same idea, for AI tools."
+        }
+      ]
+    },
+    {
+      "name": "How MCP works",
+      "scenes": [
+        {
+          "type": "sketch",
+          "rows": [
+            [
+              { "id": "host", "text": "Host", "sub": "Claude Code", "box": true, "accent": true },
+              { "id": "client", "text": "Client", "sub": "one per server" },
+              { "id": "server", "text": "Server", "sub": "Playwright" }
+            ]
+          ],
+          "lines": [
+            { "from": "host", "to": "client" },
+            { "from": "client", "to": "server", "arrow": true }
+          ],
+          "steps": [
+            {
+              "show": ["host"],
+              "say": "Now the mental model. MCP has three roles. The host is the app you use."
+            },
+            {
+              "show": ["client", "host-client"],
+              "say": "Inside it, the host runs one client for every connection."
+            },
+            {
+              "show": ["server", "client-server"],
+              "say": "And each client talks to a server, like Playwright for the browser."
+            }
+          ]
+        },
+        {
+          "type": "blocks",
+          "blocks": [
+            {
+              "id": "c",
+              "block": "code",
+              "lang": "ts",
+              "code": "server.registerTool(\"calculate\", {\n  description: \"Do exact math\",\n  inputSchema: { a: z.number() },\n}, async ({ a }) => result(a))"
+            }
+          ],
+          "steps": [
+            {
+              "say": "A server can offer three things. First, tools: functions the AI calls, like this calculator."
+            },
+            {
+              "say": "Then resources: data the AI reads first, like your app's config.",
+              "moves": [
+                {
+                  "on": "c",
+                  "do": "morph",
+                  "to": "server.registerResource(\"app-config\",\n  \"config://application\",\n  { mimeType: \"application/json\" },\n  async (uri) => readConfig(uri))"
+                }
+              ]
+            },
+            {
+              "say": "And prompts: ready-made templates, like a code review you start with a slash command.",
+              "moves": [
+                {
+                  "on": "c",
+                  "do": "morph",
+                  "to": "server.registerPrompt(\"code-review\", {\n  description: \"Review code for quality\",\n  argsSchema: { code: z.string() },\n}, ({ code }) => reviewMessages(code))"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "code",
+          "lang": "json",
+          "code": "\"servers\": {\n  \"playwright\": {\n    \"command\": \"npx\",\n    \"args\": [\"@playwright/mcp@latest\"]\n  }",
+          "focus": [2, 3, 4],
+          "say": "So in VS Code, Playwright is a few lines of mcp.json. That's my browser from the start."
+        }
+      ]
+    },
+    {
+      "name": "The catch and my take",
+      "scenes": [
+        {
+          "type": "statement",
+          "text": "A protocol. Not magic.",
+          "say": "The catch: MCP isn't a hosted service, and it won't fix hallucinations. You still need good prompts."
+        },
+        {
+          "type": "blocks",
+          "blocks": [
+            { "id": "roles", "block": "list", "items": ["host", "client", "server"] }
+          ],
+          "steps": [
+            {
+              "say": "So while MCP is just a protocol, the idea is simple: a host, its clients, and their servers.",
+              "moves": [
+                { "on": "roles", "do": "reveal" },
+                { "on": "roles", "do": "reveal" },
+                { "on": "roles", "do": "reveal" }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "statement",
+          "text": "Chat box. Then coworker.",
+          "say": "For me, MCP is the moment AI stopped being a chat box and started being a coworker that can use my tools."
+        },
+        {
+          "type": "keyword",
+          "text": "your first MCP server",
+          "say": "Let me know if you've built your own MCP server yet."
+        }
+      ]
+    }
+  ]
+}

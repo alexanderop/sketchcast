@@ -22,6 +22,7 @@ const SceneFormHostMessage = UiSchema.TaggedEnum({
 
 export const SceneFormHost = Html.component({
   name: "SceneFormHost",
+  restore: false,
   props: SceneFormProps,
   model: SceneFormHostModel,
   message: SceneFormHostMessage,

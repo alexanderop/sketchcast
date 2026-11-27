@@ -7,7 +7,7 @@ import { BlocksForm, BlocksFormEvents } from "./BlocksForm.ts";
 import { Camera, CameraEvents } from "./Camera.ts";
 import type { SceneData } from "./domain/Draft.ts";
 import { FileDrop, FileDropEvents } from "./FileDrop.ts";
-import { propsFor, showcase } from "./SceneForm.cases.ts";
+import { demoCut, propsFor, showcase, sourceCut } from "./SceneForm.cases.ts";
 import {
   PickField,
   SceneForm,
@@ -31,7 +31,7 @@ const scene = (props: SceneFormProps) =>
     slots: (h) => ({ actions: [h.button.attr("type", "button").children("Rewrite")] }),
   });
 
-const { code, shot, clip, blocks, statement, keyword, sketch } = showcase;
+const { code, shot, clip, cuts, blocks, statement, keyword, sketch } = showcase;
 
 describe("SceneForm", () => {
   it.effect("names the scene, places the actions and shows the notes", () =>
@@ -47,6 +47,48 @@ describe("SceneForm", () => {
         .toHaveAttribute("class", "note problem");
     }),
   );
+
+  describe("given a scene of several pictures", () => {
+    const first = sourceCut;
+    const second = demoCut;
+    const textbox = (name: string) => HtmlLocator.role("textbox", { name });
+
+    it.effect("asks for a picture's file, its word and the words over it", () =>
+      Effect.gen(function* () {
+        const s = yield* scene(propsFor(cuts));
+        s.expect(Locator.text("Scene 5 · Fast cuts"))
+          .toExist()
+          // The first picture is there from the start, so it has no word to come in on.
+          .expect(textbox("Comes in on the word of picture 1"))
+          .toBeAbsent()
+          .type(textbox("Comes in on the word of picture 2"), "how")
+          .emitted(changed({ ...cuts, cuts: [first, { ...second, on: "how" }] }))
+          .type(textbox("Loud words of picture 1"), "at last")
+          .emitted(changed({ ...cuts, cuts: [{ ...first, caption: "at last" }, second] }))
+          .type(textbox("Name tag of picture 1"), "")
+          .emitted(changed({ ...cuts, cuts: [{ image: first.image, marks: first.marks }, second] }))
+          .change(HtmlLocator.role("combobox", { name: "File of picture 2" }), "shots/release.png")
+          .emitted(
+            changed({
+              ...cuts,
+              cuts: [first, { image: "shots/release.png", on: "runs", caption: "it works" }],
+            }),
+          );
+      }),
+    );
+
+    it.effect("adds a picture and removes one", () =>
+      Effect.gen(function* () {
+        const s = yield* scene(propsFor(cuts));
+        s.expect(Locator.text("Has marks. Ask the agent to move them."))
+          .toExist()
+          .click(button("Add a picture"))
+          .emitted(changed({ ...cuts, cuts: [first, second, { image: "shots/release.png" }] }))
+          .click(button("Remove picture 1"))
+          .emitted(changed({ ...cuts, cuts: [{ video: second.video, caption: second.caption }] }));
+      }),
+    );
+  });
 
   describe("given a code scene", () => {
     it.effect("asks for the new sentence, code and language", () =>

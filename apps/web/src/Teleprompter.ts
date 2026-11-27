@@ -351,6 +351,7 @@ export const HoldFocus = Mount.makeStream("HoldFocus", {}, (node: HTMLElement) =
 
 const TeleprompterDef = Html.component({
   name: "Teleprompter",
+  restore: false,
   props: TeleprompterProps,
   model: TeleprompterModel,
   message: TeleprompterMessage,

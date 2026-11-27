@@ -3,6 +3,7 @@ import { basename, join } from "node:path";
 import { blocksScene } from "./scenes/blocks.ts";
 import { clipScene } from "./scenes/clip.ts";
 import { codeScene } from "./scenes/code.ts";
+import { cutsScene } from "./scenes/cuts.ts";
 import { keywordScene } from "./scenes/keyword.ts";
 import { shotScene } from "./scenes/shot.ts";
 import { sketchScene } from "./scenes/sketch.ts";
@@ -33,6 +34,8 @@ export async function renderScene(
   sceneId: string,
   assets: Assets,
   cue: Cue,
+  /** The style of the video: a report moves some of its pictures in. */
+  style?: string,
 ): Promise<string> {
   switch (scene.type) {
     case "keyword":
@@ -55,6 +58,8 @@ export async function renderScene(
         assets.aspect(scene.video),
         cue,
       );
+    case "cuts":
+      return cutsScene(scene, plan, sceneId, assets.url, cue, style === "report");
     case "blocks":
       return blocksScene(scene, plan, sceneId, assets.url, cue);
   }
@@ -99,12 +104,19 @@ export async function buildProject(
     const sceneId = id(index);
     writeFileSync(
       join(out, `compositions/${sceneId}.html`),
-      await renderScene(scene, plan, sceneId, assets, (at, sound) => {
-        // Never let a sound run into the next scene's first frames or past the end of this one.
-        if (video.sound !== false && at < plan.duration - 0.2) {
-          sounds.push(placeSound(plan.start + at, sound, sound === "whoosh" ? whooshes++ : 0));
-        }
-      }),
+      await renderScene(
+        scene,
+        plan,
+        sceneId,
+        assets,
+        (at, sound) => {
+          // Never let a sound run into the next scene's first frames or past the end of this one.
+          if (video.sound !== false && at < plan.duration - 0.2) {
+            sounds.push(placeSound(plan.start + at, sound, sound === "whoosh" ? whooshes++ : 0));
+          }
+        },
+        video.style,
+      ),
     );
     hosts.push(
       `      <div id="${sceneId}" data-composition-id="${sceneId}" data-composition-src="compositions/${sceneId}.html" data-start="${plan.start}" data-duration="${plan.duration}" data-track-index="1" data-track-kind="graphics" data-width="${theme.width}" data-height="${theme.height}"></div>`,

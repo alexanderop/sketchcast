@@ -1,0 +1,682 @@
+{
+  "title": "How T3 Code Actually Works (and How to Build Your Own)",
+  "style": "explainer",
+  "pronounce": {
+    "T3": "T three",
+    "node-pty": "node P T Y",
+    "RPC": "R P C"
+  },
+  "thumbnail": {
+    "text": "Build your own T3 Code",
+    "kicker": "T3 Code"
+  },
+  "parts": [
+    {
+      "name": "It's a server, not a chat",
+      "scenes": [
+        {
+          "type": "shot",
+          "image": "shots/t3-pairing.png",
+          "focus": {
+            "x": 0.31,
+            "y": 0.27,
+            "w": 0.38,
+            "h": 0.19
+          },
+          "label": "T3 Code, running locally",
+          "say": "Most people think T3 Code is a chat app for Claude Code. It's actually a server."
+        },
+        {
+          "type": "shot",
+          "image": "shots/t3-pairing.png",
+          "focus": {
+            "x": 0.33,
+            "y": 0.405,
+            "w": 0.36,
+            "h": 0.14
+          },
+          "label": "pair first",
+          "say": "Even my browser has to pair with it first, like any client logging into a machine."
+        }
+      ]
+    },
+    {
+      "name": "The stack",
+      "scenes": [
+        {
+          "type": "blocks",
+          "blocks": [
+            {
+              "id": "term",
+              "block": "terminal",
+              "lines": [
+                "$ ls apps",
+                "desktop marketing mobile server web",
+                "$ ls packages | wc -l",
+                "23"
+              ]
+            }
+          ],
+          "steps": [
+            {
+              "say": "So how's it built? Here's the repo: a few apps and lots of small packages.",
+              "moves": [
+                {
+                  "on": "term",
+                  "do": "reveal"
+                },
+                {
+                  "on": "term",
+                  "do": "reveal"
+                },
+                {
+                  "on": "term",
+                  "do": "reveal"
+                },
+                {
+                  "on": "term",
+                  "do": "reveal"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "blocks",
+          "blocks": [
+            {
+              "id": "files",
+              "block": "tree",
+              "lines": [
+                "apps/",
+                "  server/",
+                "  web/",
+                "  desktop/",
+                "  mobile/",
+                "packages/",
+                "  contracts/"
+              ]
+            }
+          ],
+          "steps": [
+            {
+              "say": "The server is the heart. It runs on Effect and Node, with node-pty for real terminals.",
+              "moves": [
+                {
+                  "on": "files",
+                  "do": "highlight",
+                  "lines": [
+                    2
+                  ]
+                }
+              ]
+            },
+            {
+              "say": "The web app is React 19 with TanStack Router and Base UI.",
+              "moves": [
+                {
+                  "on": "files",
+                  "do": "highlight",
+                  "lines": [
+                    3
+                  ]
+                }
+              ]
+            },
+            {
+              "say": "Desktop is Electron with the same server bundled inside, and mobile is Expo.",
+              "moves": [
+                {
+                  "on": "files",
+                  "do": "highlight",
+                  "lines": [
+                    4,
+                    5
+                  ]
+                }
+              ]
+            },
+            {
+              "say": "And contracts is the one package they all share: the schema of every message between them.",
+              "moves": [
+                {
+                  "on": "files",
+                  "do": "highlight",
+                  "lines": [
+                    7
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "The server owns the work",
+      "scenes": [
+        {
+          "type": "cuts",
+          "cuts": [
+            {
+              "graphic": {
+                "kind": "quote",
+                "text": "T3 Code keeps execution in the environment that owns the workspace.",
+                "mark": "owns the workspace",
+                "by": "docs/internals/overview.md"
+              }
+            }
+          ],
+          "say": "One line in the docs says it all: execution stays with the workspace."
+        },
+        {
+          "type": "sketch",
+          "rows": [
+            [
+              {
+                "id": "web",
+                "text": "Web"
+              },
+              {
+                "id": "desktop",
+                "text": "Desktop"
+              },
+              {
+                "id": "mobile",
+                "text": "Phone"
+              }
+            ],
+            [
+              {
+                "id": "server",
+                "text": "Server",
+                "box": true,
+                "accent": true
+              },
+              {
+                "id": "work",
+                "text": "Files, Git, terminals",
+                "sub": "and the agents"
+              }
+            ]
+          ],
+          "lines": [
+            {
+              "from": "web",
+              "to": "server",
+              "arrow": true,
+              "label": "RPC"
+            },
+            {
+              "from": "desktop",
+              "to": "server",
+              "arrow": true
+            },
+            {
+              "from": "mobile",
+              "to": "server",
+              "arrow": true
+            },
+            {
+              "from": "server",
+              "to": "work",
+              "arrow": true
+            }
+          ],
+          "steps": [
+            {
+              "show": [
+                "web",
+                "desktop",
+                "mobile"
+              ],
+              "say": "Let's say you've got the web app, the desktop app and your phone open."
+            },
+            {
+              "show": [
+                "server",
+                "web-server",
+                "desktop-server",
+                "mobile-server"
+              ],
+              "say": "None of them runs the agent. They all talk to one server over RPC, typed remote calls."
+            },
+            {
+              "show": [
+                "work",
+                "server-work"
+              ],
+              "say": "The server owns the files, Git, the terminals and every agent process."
+            }
+          ]
+        },
+        {
+          "type": "statement",
+          "text": "A client is just a window.",
+          "say": "So closing a tab just closes a window. The work never lived there."
+        }
+      ]
+    },
+    {
+      "name": "One prompt, start to finish",
+      "scenes": [
+        {
+          "type": "sketch",
+          "rows": [
+            [
+              {
+                "id": "prompt",
+                "text": "Your prompt"
+              },
+              {
+                "id": "orch",
+                "text": "Orchestrator",
+                "sub": "decides what to do"
+              },
+              {
+                "id": "log",
+                "text": "Event log",
+                "sub": "written down first",
+                "box": true,
+                "accent": true
+              }
+            ],
+            [
+              {
+                "id": "agent",
+                "text": "Claude, Codex, Cursor"
+              },
+              {
+                "id": "adapter",
+                "text": "Adapter",
+                "sub": "one shape for every CLI"
+              },
+              {
+                "id": "worker",
+                "text": "Effect worker",
+                "sub": "does the work"
+              }
+            ]
+          ],
+          "lines": [
+            {
+              "from": "prompt",
+              "to": "orch",
+              "arrow": true,
+              "label": "command"
+            },
+            {
+              "from": "orch",
+              "to": "log",
+              "arrow": true,
+              "label": "events"
+            },
+            {
+              "from": "log",
+              "to": "worker",
+              "arrow": true
+            },
+            {
+              "from": "worker",
+              "to": "adapter",
+              "arrow": true
+            },
+            {
+              "from": "adapter",
+              "to": "agent",
+              "arrow": true
+            },
+            {
+              "from": "adapter",
+              "to": "orch",
+              "arrow": true,
+              "label": "results"
+            }
+          ],
+          "steps": [
+            {
+              "show": [
+                "prompt",
+                "orch",
+                "prompt-orch"
+              ],
+              "say": "Let's say you type: fix the login bug. That's a command, and the orchestrator takes it."
+            },
+            {
+              "show": [
+                "log",
+                "orch-log"
+              ],
+              "say": "It decides what happens and writes it to the event log: a diary kept before acting."
+            },
+            {
+              "show": [
+                "worker",
+                "log-worker"
+              ],
+              "say": "Only once that's saved does the effect worker do the real work."
+            },
+            {
+              "show": [
+                "adapter",
+                "agent",
+                "worker-adapter",
+                "adapter-agent"
+              ],
+              "say": "It hands the job to an adapter, which talks to Claude, Codex or Cursor in one shared shape."
+            },
+            {
+              "show": [
+                "adapter-orch"
+              ],
+              "say": "Then the results come back as new commands, and the loop starts again."
+            }
+          ]
+        },
+        {
+          "type": "blocks",
+          "blocks": [
+            {
+              "id": "code",
+              "block": "code",
+              "lang": "ts",
+              "code": "yield* worker.run(events) // start Claude\n// the server crashes here\nyield* log.commit(events) // never saved"
+            },
+            {
+              "id": "bad",
+              "block": "verdict",
+              "ok": false,
+              "text": "Claude runs twice"
+            }
+          ],
+          "steps": [
+            {
+              "say": "Why this order? Let's flip it and see what breaks. Say the worker acts first and saves after.",
+              "moves": [
+                {
+                  "on": "code",
+                  "do": "highlight",
+                  "lines": [
+                    1
+                  ]
+                }
+              ]
+            },
+            {
+              "say": "It starts Claude on your login bug. Then, before anything is saved, the server crashes.",
+              "moves": [
+                {
+                  "on": "code",
+                  "do": "highlight",
+                  "lines": [
+                    2
+                  ]
+                }
+              ]
+            },
+            {
+              "say": "On restart the log is empty, so it starts Claude again. Now two agents edit the same files.",
+              "moves": [
+                {
+                  "on": "code",
+                  "do": "highlight",
+                  "lines": [
+                    3
+                  ]
+                },
+                {
+                  "on": "bad",
+                  "do": "pop"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "blocks",
+          "blocks": [
+            {
+              "id": "code",
+              "block": "code",
+              "lang": "ts",
+              "code": "const events = decide(cmd, state) // no I/O\nyield* log.commit(events) // saved first\nyield* worker.run(events) // then act"
+            },
+            {
+              "id": "good",
+              "block": "verdict",
+              "ok": true,
+              "text": "nothing runs twice"
+            }
+          ],
+          "steps": [
+            {
+              "say": "T3 Code does it the other way round. First the orchestrator only decides: start Claude on this bug.",
+              "moves": [
+                {
+                  "on": "code",
+                  "do": "highlight",
+                  "lines": [
+                    1
+                  ]
+                }
+              ]
+            },
+            {
+              "say": "Deciding touches no files and starts no process. It just returns events.",
+              "moves": [
+                {
+                  "on": "code",
+                  "do": "highlight",
+                  "lines": [
+                    1
+                  ]
+                }
+              ]
+            },
+            {
+              "say": "Then those events are saved to the log, in one database transaction.",
+              "moves": [
+                {
+                  "on": "code",
+                  "do": "highlight",
+                  "lines": [
+                    2
+                  ]
+                }
+              ]
+            },
+            {
+              "say": "Only after that does the worker actually start Claude.",
+              "moves": [
+                {
+                  "on": "code",
+                  "do": "highlight",
+                  "lines": [
+                    3
+                  ]
+                }
+              ]
+            },
+            {
+              "say": "Now a crash can't fool it. The log knows the job was handed out, so nothing runs twice.",
+              "moves": [
+                {
+                  "on": "good",
+                  "do": "pop"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "blocks",
+          "blocks": [
+            {
+              "id": "term",
+              "block": "terminal",
+              "lines": [
+                "$ git for-each-ref refs/t3/checkpoints",
+                "refs/t3/checkpoints/…",
+                "$ git log --oneline",
+                "your commits, untouched"
+              ]
+            }
+          ],
+          "steps": [
+            {
+              "say": "Even undo works this way. A checkpoint is a hidden Git ref, so your branch stays clean.",
+              "moves": [
+                {
+                  "on": "term",
+                  "do": "reveal"
+                },
+                {
+                  "on": "term",
+                  "do": "reveal"
+                },
+                {
+                  "on": "term",
+                  "do": "reveal"
+                },
+                {
+                  "on": "term",
+                  "do": "reveal"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "The catch, and how to build yours",
+      "scenes": [
+        {
+          "type": "cuts",
+          "cuts": [
+            {
+              "graphic": {
+                "kind": "quote",
+                "text": "Persisted events must remain decodable on replay.",
+                "mark": "decodable on replay",
+                "by": "docs/internals/overview.md"
+              }
+            }
+          ],
+          "say": "But here's the catch. Every saved event has to stay readable forever, even after you change its schema."
+        },
+        {
+          "type": "blocks",
+          "blocks": [
+            {
+              "id": "event",
+              "block": "code",
+              "lang": "ts",
+              "code": "{ type: \"run.started\", id }"
+            },
+            {
+              "id": "bad",
+              "block": "verdict",
+              "ok": false,
+              "text": "last year's events have no model"
+            }
+          ],
+          "steps": [
+            {
+              "say": "Let's say an event is saved with just a type and an id."
+            },
+            {
+              "say": "Now add a model field. Old events on disk don't have one, and still have to load.",
+              "moves": [
+                {
+                  "on": "event",
+                  "do": "morph",
+                  "to": "{ type: \"run.started\", id, model }"
+                },
+                {
+                  "on": "bad",
+                  "do": "pop"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "blocks",
+          "blocks": [
+            {
+              "id": "title",
+              "block": "text",
+              "text": "Build yours in this order",
+              "style": "hand"
+            },
+            {
+              "id": "order",
+              "block": "list",
+              "items": [
+                "Contracts: every message",
+                "Server: owns the work",
+                "Event log before effects",
+                "One adapter for your CLI",
+                "The UI, last"
+              ]
+            }
+          ],
+          "steps": [
+            {
+              "say": "So if you build your own T3 Code, start with the contracts.",
+              "moves": [
+                {
+                  "on": "order",
+                  "do": "reveal"
+                }
+              ]
+            },
+            {
+              "say": "Then the server that owns the work, and an event log it writes before it acts.",
+              "moves": [
+                {
+                  "on": "order",
+                  "do": "reveal"
+                },
+                {
+                  "on": "order",
+                  "do": "reveal"
+                }
+              ]
+            },
+            {
+              "say": "Then one adapter for the agent CLI you already use.",
+              "moves": [
+                {
+                  "on": "order",
+                  "do": "reveal"
+                }
+              ]
+            },
+            {
+              "say": "And the UI comes last, because it's only a window.",
+              "moves": [
+                {
+                  "on": "order",
+                  "do": "reveal"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "statement",
+          "text": "Server first. UI last.",
+          "say": "So while the event log needs care, I'd build agent tools this way: server first, UI last."
+        },
+        {
+          "type": "statement",
+          "kicker": "Your turn",
+          "text": "Build it or use it?",
+          "say": "Would you build your own, or just use T3 Code? Let me know."
+        }
+      ]
+    }
+  ]
+}

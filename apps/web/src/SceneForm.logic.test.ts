@@ -1,21 +1,27 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { showcase } from "./SceneForm.cases.ts";
+import { setField } from "./domain/Draft.ts";
 import {
+  addCut,
   addLine,
   addNode,
   addRow,
   addSketchStep,
   changeLineEnd,
   chooseVerdict,
+  cutsOf,
   drawIn,
   filmedClip,
   lineRange,
   regionBetween,
+  removeCut,
   removeLine,
   removeNode,
   removeSketchStep,
   renameNode,
+  setCutFile,
+  setCutText,
   setLineField,
   setNodeField,
   setText,
@@ -24,6 +30,36 @@ import {
 } from "./SceneForm.logic.ts";
 
 const sketch = showcase.sketch;
+const cuts = showcase.cuts;
+
+describe("pictures of a cuts scene", () => {
+  it("sets a text of a picture and drops it when emptied", () => {
+    expect(cutsOf(setCutText(cuts, 1, "caption", "at last"))[1]).toMatchObject({
+      caption: "at last",
+    });
+    expect(cutsOf(setCutText(cuts, 0, "tag", ""))[0]).not.toHaveProperty("tag");
+  });
+
+  it("swaps a picture's file, and a recording loses the zoom", () => {
+    const zoomed = setField(cuts, "cuts", [
+      { image: "shots/release.png", zoom: { x: 0, y: 0, w: 0.5, h: 0.5 }, caption: "old" },
+    ]);
+    expect(cutsOf(setCutFile(zoomed, 0, "clips/demo.webm"))[0]).toEqual({
+      video: "clips/demo.webm",
+      caption: "old",
+    });
+    expect(cutsOf(setCutFile(cuts, 1, "shots/release.png"))[1]).toMatchObject({
+      image: "shots/release.png",
+      on: "runs",
+    });
+    expect(cutsOf(setCutFile(cuts, 1, "shots/release.png"))[1]).not.toHaveProperty("video");
+  });
+
+  it("adds a picture with the first screenshot, and the one that moves up loses its word", () => {
+    expect(cutsOf(addCut(cuts, ["a.png"])).at(-1)).toEqual({ image: "shots/a.png" });
+    expect(cutsOf(removeCut(cuts, 0))).toEqual([{ video: "clips/demo.webm", caption: "it works" }]);
+  });
+});
 
 describe("scene edits", () => {
   it("drops an optional text field when it is emptied, and keeps a required one", () => {

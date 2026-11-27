@@ -50,3 +50,15 @@ export const margin = (px: number) => (tall() ? 60 : px);
 export const LEAD = 0.3;
 export const GAP = 0.35;
 export const TAIL = 0.7;
+
+export interface Pace {
+  lead: number;
+  gap: number;
+  tail: number;
+}
+
+/** The pauses of a video. A report leaves almost none: the next picture is already there. */
+export const paceOf = (video: { readonly style?: string | undefined }): Pace =>
+  video.style === "report"
+    ? { lead: 0.12, gap: 0.15, tail: 0.2 }
+    : { lead: LEAD, gap: GAP, tail: TAIL };

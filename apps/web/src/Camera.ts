@@ -280,6 +280,7 @@ const ticks = Stream.fromEffectRepeat(
 
 export const CameraNoDeps = Html.component({
   name: "Camera",
+  restore: false,
   model: CameraModel,
   message: CameraMessage,
   events: CameraEvents,

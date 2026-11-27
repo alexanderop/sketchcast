@@ -141,6 +141,7 @@ const menuOf = (props: OutlineProps, target: string) => {
 
 export const Outline = Html.component({
   name: "Outline",
+  restore: false,
   props: OutlineProps,
   model: OutlineModel,
   message: OutlineMessage,

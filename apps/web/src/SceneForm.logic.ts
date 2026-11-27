@@ -338,3 +338,66 @@ export const lineRange = (text: string, line: number): readonly [number, number]
   const start = lines.slice(0, line - 1).reduce((sum, each) => sum + each.length + 1, 0);
   return [start, start + (lines[line - 1]?.length ?? 0)];
 };
+
+// A scene of several pictures under one sentence. Each picture is an image or a recording.
+export interface CutData {
+  readonly image?: string;
+  readonly video?: string;
+  readonly on?: string;
+  readonly caption?: string;
+  readonly tag?: string;
+  readonly [key: string]: unknown;
+}
+
+export const cutsOf = (scene: SceneData): ReadonlyArray<CutData> => {
+  const cuts = fieldOf(scene, "cuts");
+  return Array.isArray(cuts) ? (cuts as ReadonlyArray<CutData>) : [];
+};
+
+const withCuts = (scene: SceneData, cuts: ReadonlyArray<CutData>): SceneData =>
+  setField(scene, "cuts", cuts);
+
+/** One text of a picture. Emptied, it goes away. */
+export const setCutText = (
+  scene: SceneData,
+  index: number,
+  key: "on" | "caption" | "tag",
+  value: string,
+): SceneData =>
+  withCuts(
+    scene,
+    cutsOf(scene).map((cut, at) => {
+      if (at !== index) return cut;
+      const { [key]: _dropped, ...rest } = cut;
+      return value === "" ? rest : { ...rest, [key]: value };
+    }),
+  );
+
+/** The file a picture shows. A recording cannot zoom, so a picture that becomes one loses it. */
+export const setCutFile = (scene: SceneData, index: number, path: string): SceneData =>
+  withCuts(
+    scene,
+    cutsOf(scene).map((cut, at) => {
+      if (at !== index) return cut;
+      const { image: _image, video: _video, zoom, ...rest } = cut;
+      return path.startsWith("clips/")
+        ? { video: path, ...rest }
+        : { image: path, ...rest, ...(zoom === undefined ? {} : { zoom }) };
+    }),
+  );
+
+export const addCut = (scene: SceneData, shots: ReadonlyArray<string>): SceneData =>
+  withCuts(scene, [...cutsOf(scene), { image: shots[0] ? `shots/${shots[0]}` : "" }]);
+
+/** The first picture is there from the start, so the one that moves up loses its word. */
+export const removeCut = (scene: SceneData, index: number): SceneData =>
+  withCuts(
+    scene,
+    cutsOf(scene)
+      .filter((_, at) => at !== index)
+      .map((cut, at) => {
+        if (at !== 0) return cut;
+        const { on: _dropped, ...rest } = cut;
+        return rest;
+      }),
+  );

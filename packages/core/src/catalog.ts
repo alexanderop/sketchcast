@@ -48,6 +48,31 @@ export const SCENES: Entry<Scene>[] = [
     },
   },
   {
+    name: "cuts",
+    use: 'Several pictures under one sentence, cut hard from one to the next, each filling the frame. The scene of a "report". A picture is an "image" or a "video", comes in on the word named in "on", and may carry "zoom" (a region it pushes in on), "marks" (regions a marker pen runs over), a "caption" (a few loud words), a "tag" (a name tag) and a "cutout" (a picture with a transparent background that pops up in the corner). "tilt": true floats a page at an angle on the dark ground. In place of a file a picture can be a "graphic" that is drawn: { "kind": "grid", "count", "lit": [...], "label"? } for some out of many, { "kind": "line", "from", "to", "points": [{ "at", "label" }], "band"?: { "from", "to", "label" } } for points on a line of numbers or years, { "kind": "compare", "bars": [{ "label", "value", "text" }] } for two to four sizes, { "kind": "count", "to", "unit", "prefix"? } for one number that counts up, { "kind": "logos", "logos": [files], "joiner"?: "+" | "vs" | "to", "label"? } for one logo, two against each other or a wall of them, and { "kind": "quote", "text", "mark"?, "by" } for what someone said, set as a card with the marker over "mark". Any picture also takes "notes", drawn on by hand one after the other: { "note": "arrow", "from": { "x", "y" }, "to": { "x", "y" }, "text"? }, { "note": "box", "x", "y", "w", "h" }, { "note": "sticker", "text", "x", "y", "color"?: "red" | "yellow" | "green", "turn"? } and { "note": "point", "x", "y" }; "header" (a label across the top), "dim": true (darkens it under the words), "in": "push" | "rise" | "zoom" | "wipe" | "glitch" | "cut" (how the picture comes in; a report picks one for about every third picture when you name none), "punch": true (snaps in, for a punchline) and "cutoutSide": "left" | "center" | "right".',
+    example: {
+      type: "cuts",
+      cuts: [
+        {
+          image: "shots/release.png",
+          marks: [{ x: 0.1, y: 0.2, w: 0.5, h: 0.06 }],
+          tag: "the release notes",
+        },
+        {
+          graphic: {
+            kind: "compare",
+            bars: [
+              { label: "promised", value: 1, text: "1 year" },
+              { label: "took", value: 3, text: "3 years" },
+            ],
+          },
+          on: "three",
+        },
+      ],
+      say: "The release notes promised this, and it took three years to arrive.",
+    },
+  },
+  {
     name: "blocks",
     use: "Anything the other types do not cover: before and after, code that changes, a terminal, a file tree, a chart, a list that fills up.",
     example: {
@@ -201,7 +226,7 @@ export function describeCatalog(): string {
     entries
       .map((entry) => `- ${entry.name}: ${entry.use}\n  ${JSON.stringify(entry.example)}`)
       .join("\n");
-  return `A script is { "title", "parts": [{ "name", "scenes": [...] }] }. Optional: "style": "tutorial" (a step by step tutorial; left out, a fast explainer), "pronounce", "sound": false, "music": { "file", "volume" }.
+  return `A script is { "title", "parts": [{ "name", "scenes": [...] }] }. Optional: "style": "tutorial" (a step by step tutorial) or "report" (a news story with a new picture every few seconds; left out, a fast explainer), "pronounce", "speed" (how fast the AI voice speaks, 0.8 to 1.5; a report uses 1.2), "sound": false, "music": { "file", "volume" }.
 Every scene has "say": one sentence the voice speaks. "sketch" and "blocks" scenes have "steps" instead, each with its own "say".
 
 SCENE TYPES

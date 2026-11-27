@@ -475,6 +475,7 @@ describe("the tour", () => {
 describe("the panels", () => {
   it("start at the remembered sizes, within their limits", () => {
     const model = initialModel({
+      ...props,
       initialPreferences: {
         ...props.initialPreferences,
         sceneListWidth: 9999,

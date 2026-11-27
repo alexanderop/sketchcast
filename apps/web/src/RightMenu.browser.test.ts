@@ -38,7 +38,7 @@ describe("RightMenu in Chromium", () => {
     await userEvent.hover(page.getByRole("menuitem", { name: "Add a scene after" }));
     await page.getByRole("menuitem", { name: "Keyword" }).click();
 
-    expect(screen.model()?.chose).toEqual([{ _tag: "AddScene", part: 0, at: 1, kind: 9 }]);
+    expect(screen.model()?.chose).toEqual([{ _tag: "AddScene", part: 0, at: 1, kind: 10 }]);
     await expect.element(page.getByRole("menu")).not.toBeInTheDocument();
   });
 

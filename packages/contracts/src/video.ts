@@ -110,6 +110,136 @@ export const ClipScene = Schema.Struct({
 });
 export interface ClipScene extends Schema.Schema.Type<typeof ClipScene> {}
 
+// A picture that is drawn, not captured: for a fact that has no page to show.
+export const Graphic = Schema.Union([
+  // Cells numbered from `from`, some of them lit: "these, out of all of those".
+  Schema.Struct({
+    kind: Schema.tag("grid"),
+    count: Schema.Number,
+    from: Schema.optionalKey(Schema.Number),
+    lit: Schema.Array(Schema.Number),
+    label: Schema.optionalKey(Schema.String),
+  }),
+  // A line of numbers or dates with points on it, and an optional stretch that is shaded.
+  Schema.Struct({
+    kind: Schema.tag("line"),
+    from: Schema.Number,
+    to: Schema.Number,
+    points: Schema.Array(Schema.Struct({ at: Schema.Number, label: Schema.String })),
+    band: Schema.optionalKey(
+      Schema.Struct({ from: Schema.Number, to: Schema.Number, label: Schema.String }),
+    ),
+    label: Schema.optionalKey(Schema.String),
+  }),
+  // Bars that grow one after the other. `text` is what stands on the bar, such as "24 years".
+  Schema.Struct({
+    kind: Schema.tag("compare"),
+    bars: Schema.Array(
+      Schema.Struct({ label: Schema.String, value: Schema.Number, text: Schema.String }),
+    ),
+  }),
+  // One number that counts up.
+  Schema.Struct({
+    kind: Schema.tag("count"),
+    to: Schema.Number,
+    prefix: Schema.optionalKey(Schema.String),
+    unit: Schema.String,
+  }),
+  // Logos on the dark ground: one, two with a joiner between them, or a wall that fills up.
+  Schema.Struct({
+    kind: Schema.tag("logos"),
+    logos: Schema.Array(Schema.String),
+    joiner: Schema.optionalKey(Schema.Literals(["+", "vs", "to"])),
+    label: Schema.optionalKey(Schema.String),
+  }),
+  // What someone wrote or said, set again as a card that can be read. `mark` is the part of
+  // `text` the marker runs over, and `by` is who said it.
+  Schema.Struct({
+    kind: Schema.tag("quote"),
+    text: Schema.String,
+    mark: Schema.optionalKey(Schema.String),
+    by: Schema.String,
+  }),
+]);
+export type Graphic = typeof Graphic.Type;
+
+const Point = { x: Schema.Number, y: Schema.Number };
+
+// Something drawn onto a picture by hand, as shares of the picture like a region.
+export const Note = Schema.Union([
+  // An arrow that draws itself from `from` to `to`, with a few handwritten words at its tail.
+  Schema.Struct({
+    note: Schema.tag("arrow"),
+    from: Schema.Struct(Point),
+    to: Schema.Struct(Point),
+    text: Schema.optionalKey(Schema.String),
+  }),
+  // A red outline around a region.
+  Schema.Struct({ note: Schema.tag("box"), ...Point, w: Schema.Number, h: Schema.Number }),
+  // A coloured label stuck on at an angle. `turn` is in degrees.
+  Schema.Struct({
+    note: Schema.tag("sticker"),
+    text: Schema.String,
+    ...Point,
+    color: Schema.optionalKey(Schema.Literals(["red", "yellow", "green"])),
+    turn: Schema.optionalKey(Schema.Number),
+  }),
+  // A pointer that lands next to a spot and nudges at it.
+  Schema.Struct({
+    note: Schema.tag("point"),
+    ...Point,
+    from: Schema.optionalKey(Schema.Literals(["left", "right"])),
+  }),
+]);
+export type Note = typeof Note.Type;
+
+// One picture of a `cuts` scene: a still or a recording that fills the frame, or a graphic.
+export const Cut = Schema.Struct({
+  // Exactly one of the three.
+  image: Schema.optionalKey(Schema.String),
+  video: Schema.optionalKey(Schema.String),
+  graphic: Schema.optionalKey(Graphic),
+  // The page floats at an angle on the dark ground, in place of filling the frame.
+  tilt: Schema.optionalKey(Schema.Boolean),
+  from: Schema.optionalKey(Schema.Number),
+  // The word of `say` on which this picture comes in. Left out, the pictures share the sentence
+  // evenly. The first picture is there from the start.
+  on: Schema.optionalKey(Schema.String),
+  // The picture pushes in on this region while it shows.
+  zoom: Schema.optionalKey(Focus),
+  // Regions a marker pen runs over, like a highlighted quote.
+  marks: Schema.optionalKey(Schema.Array(Focus)),
+  // A few loud words over the picture.
+  caption: Schema.optionalKey(Schema.String),
+  // A name tag in the lower corner: who or what this is.
+  tag: Schema.optionalKey(Schema.String),
+  // A picture with a transparent background that pops up from the bottom edge.
+  cutout: Schema.optionalKey(Schema.String),
+  cutoutSide: Schema.optionalKey(Schema.Literals(["left", "center", "right"])),
+  // A label across the top that says which of two things this picture is.
+  header: Schema.optionalKey(Schema.String),
+  // Darkens the picture, so the words on top carry it.
+  dim: Schema.optionalKey(Schema.Boolean),
+  // How the picture comes in. Left out, a report picks for you: most pictures cut hard, about
+  // one in three moves in. "push" slides the old picture out to the left as this one comes from
+  // the right, "rise" does it upwards, "zoom" pops it in from small, "wipe" uncovers it from the
+  // left, "glitch" jolts it into place, and "cut" is a hard cut.
+  in: Schema.optionalKey(Schema.Literals(["cut", "push", "rise", "zoom", "wipe", "glitch"])),
+  // The picture snaps in from a little too large. For the cut that lands a punchline.
+  punch: Schema.optionalKey(Schema.Boolean),
+  // Arrows, boxes, stickers and a pointer drawn onto the picture, one after the other.
+  notes: Schema.optionalKey(Schema.Array(Note)),
+});
+export interface Cut extends Schema.Schema.Type<typeof Cut> {}
+
+// Several pictures under one sentence, cut hard from one to the next.
+export const CutsScene = Schema.Struct({
+  type: Schema.tag("cuts"),
+  cuts: Schema.Array(Cut),
+  ...Spoken,
+});
+export interface CutsScene extends Schema.Schema.Type<typeof CutsScene> {}
+
 const Id = Schema.String;
 const Side = Schema.optionalKey(Schema.Literals(["left", "right"]));
 
@@ -219,6 +349,7 @@ export const Scene = Schema.Union([
   SketchScene,
   ShotScene,
   ClipScene,
+  CutsScene,
   BlocksScene,
 ]);
 export type Scene = typeof Scene.Type;
@@ -234,8 +365,8 @@ export const Thumbnail = Schema.Struct({
 export interface Thumbnail extends Schema.Schema.Type<typeof Thumbnail> {}
 
 // How a video teaches. An explainer moves fast over real pages and demos; a tutorial builds one
-// small example step by step.
-export const VideoStyle = Schema.Literals(["explainer", "tutorial"]);
+// small example step by step; a report tells a news story with a new picture every few seconds.
+export const VideoStyle = Schema.Literals(["explainer", "tutorial", "report"]);
 export type VideoStyle = typeof VideoStyle.Type;
 
 export const Video = Schema.Struct({
@@ -248,6 +379,9 @@ export const Video = Schema.Struct({
   thumbnail: Schema.optionalKey(Thumbnail),
   // Words the AI voice gets wrong, and how to spell them so it gets them right.
   pronounce: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
+  // How fast the AI voice speaks: 1 is as generated, 1.2 is a fifth faster. Your own recording
+  // is never changed.
+  speed: Schema.optionalKey(Schema.Number),
   sound: Schema.optionalKey(Schema.Boolean),
   music: Schema.optionalKey(
     Schema.Struct({ file: Schema.String, volume: Schema.optionalKey(Schema.Number) }),

@@ -93,7 +93,11 @@ export function generateVoice(dir: string, lines: Line[]) {
   writeFileSync(
     jobs,
     JSON.stringify(
-      wanted.map((line) => ({ out: join(dir, "voice", `${line.hash}.mp3`), text: line.spoken })),
+      wanted.map((line) => ({
+        out: join(dir, "voice", `${line.hash}.mp3`),
+        text: line.spoken,
+        tempo: line.tempo,
+      })),
     ),
   );
   execFileSync("uv", ["run", join(ROOT, "voice/narrate.py"), jobs], {

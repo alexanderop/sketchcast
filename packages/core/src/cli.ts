@@ -4,6 +4,7 @@ import { describeCatalog } from "./catalog.ts";
 import { publish } from "./publish.ts";
 import { makeShort, shortStills } from "./short.ts";
 import { makeThumbnail } from "./thumbnail.ts";
+import { paceOf } from "./theme.ts";
 import { plan } from "./timeline.ts";
 import {
   buildVideo,
@@ -102,7 +103,7 @@ if (command === "publish") {
   const files = publish(
     name,
     video,
-    plan(lines, voiceClips(video, dirOf(name), lines, true)),
+    plan(lines, voiceClips(video, dirOf(name), lines, true), paceOf(video)),
     dirOf(name),
   );
   console.log(`For YouTube:\n${files.map((f) => `  ${f}`).join("\n")}`);

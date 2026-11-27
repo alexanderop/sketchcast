@@ -9,7 +9,7 @@ import { dirOf } from "./pipeline.ts";
 import { esc } from "./scenes/shared.ts";
 import { placeSound } from "./sound.ts";
 import { linesOf } from "./speech.ts";
-import { theme, withFormat } from "./theme.ts";
+import { paceOf, theme, withFormat } from "./theme.ts";
 import { plan } from "./timeline.ts";
 import { scenesOf, type Video } from "./types.ts";
 import { aspectOf, seconds, voiceClips, voiceOf } from "./voice.ts";
@@ -56,6 +56,7 @@ async function program(name: string, video: Video, short: boolean): Promise<Prog
   const plans = plan(
     lines,
     voices.map((voice) => ({ file: voice.src, length: voice.length })),
+    paceOf(video),
   );
 
   const clips: Program["clips"] = [];
@@ -86,6 +87,7 @@ async function program(name: string, video: Video, short: boolean): Promise<Prog
           rate: placed.rate,
         });
       },
+      video.style,
     );
     for (const beat of scenePlan.beats) {
       // A sentence without a voice is listed too, with no file, so the timeline can show the gap.

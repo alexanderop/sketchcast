@@ -387,6 +387,192 @@
           "video": "clips/demo.webm",
           "label": "sold out = refused",
           "say": "Here the agent adds oolong, and the sold out matcha is refused."
+        },
+        {
+          "type": "cuts",
+          "cuts": [
+            {
+              "image": "shots/release.png",
+              "marks": [
+                {
+                  "x": 0.1,
+                  "y": 0.2,
+                  "w": 0.5,
+                  "h": 0.06
+                }
+              ],
+              "tag": "the release notes",
+              "tilt": true
+            },
+            {
+              "video": "clips/demo.webm",
+              "on": "runs",
+              "caption": "it works"
+            },
+            {
+              "image": "shots/release.png",
+              "on": "three",
+              "zoom": {
+                "x": 0.1,
+                "y": 0.2,
+                "w": 0.5,
+                "h": 0.3
+              },
+              "caption": "3 pictures"
+            }
+          ],
+          "say": "A report shows the source, then how it runs, and changes the picture three times a sentence."
+        },
+        {
+          "type": "cuts",
+          "cuts": [
+            {
+              "graphic": {
+                "kind": "grid",
+                "count": 50,
+                "lit": [
+                  2,
+                  3,
+                  5,
+                  7,
+                  11,
+                  13,
+                  17,
+                  19,
+                  23,
+                  29,
+                  31,
+                  37,
+                  41,
+                  43,
+                  47
+                ],
+                "label": "15 primes below 50"
+              }
+            },
+            {
+              "graphic": {
+                "kind": "line",
+                "from": 2020,
+                "to": 2030,
+                "points": [
+                  {
+                    "at": 2022,
+                    "label": "promised"
+                  },
+                  {
+                    "at": 2025,
+                    "label": "shipped"
+                  }
+                ],
+                "band": {
+                  "from": 2022,
+                  "to": 2025,
+                  "label": "the wait"
+                }
+              },
+              "on": "points"
+            },
+            {
+              "graphic": {
+                "kind": "compare",
+                "bars": [
+                  {
+                    "label": "before",
+                    "value": 48,
+                    "text": "48 ms"
+                  },
+                  {
+                    "label": "after",
+                    "value": 12,
+                    "text": "12 ms"
+                  }
+                ]
+              },
+              "on": "bars"
+            },
+            {
+              "graphic": {
+                "kind": "count",
+                "to": 17000000,
+                "unit": "lines of code"
+              },
+              "on": "a number"
+            }
+          ],
+          "say": "A report also draws: some out of many, points on a line, bars that compare, and a number that counts up."
+        },
+        {
+          "type": "cuts",
+          "cuts": [
+            {
+              "image": "shots/release.png",
+              "header": "the release",
+              "notes": [
+                {
+                  "note": "box",
+                  "x": 0.1,
+                  "y": 0.2,
+                  "w": 0.5,
+                  "h": 0.06
+                },
+                {
+                  "note": "arrow",
+                  "from": {
+                    "x": 0.8,
+                    "y": 0.45
+                  },
+                  "to": {
+                    "x": 0.62,
+                    "y": 0.24
+                  },
+                  "text": "this line"
+                },
+                {
+                  "note": "sticker",
+                  "text": "shipped",
+                  "x": 0.62,
+                  "y": 0.6,
+                  "color": "green",
+                  "turn": -6
+                },
+                {
+                  "note": "point",
+                  "x": 0.1,
+                  "y": 0.75
+                }
+              ]
+            },
+            {
+              "graphic": {
+                "kind": "logos",
+                "logos": [
+                  "images/logo-a.png",
+                  "images/logo-b.png"
+                ],
+                "joiner": "vs",
+                "label": "old against new"
+              },
+              "on": "logos",
+              "punch": true
+            },
+            {
+              "graphic": {
+                "kind": "quote",
+                "text": "The proof compiles, and nobody has read it. That is a new kind of result.",
+                "mark": "nobody has read it",
+                "by": "a reviewer"
+              },
+              "on": "a quote"
+            },
+            {
+              "video": "clips/demo.webm",
+              "on": "dimmed",
+              "dim": true,
+              "caption": "words carry it"
+            }
+          ],
+          "say": "A report marks up a page by hand, sets logos against each other, sets a quote as a card, and puts words on dimmed footage."
         }
       ]
     }

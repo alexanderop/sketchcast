@@ -47,6 +47,7 @@ const ONE_AT_A_TIME = "Drop one file at a time";
 
 export const FileDrop = Html.component({
   name: "FileDrop",
+  restore: false,
   props: FileDropProps,
   model: FileDropModel,
   message: FileDropMessage,

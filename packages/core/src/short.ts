@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { buildProject } from "./build.ts";
 import { dirOf, hyperframes, newest } from "./pipeline.ts";
 import { linesOf } from "./speech.ts";
-import { withFormat } from "./theme.ts";
+import { paceOf, withFormat } from "./theme.ts";
 import { plan, type ScenePlan } from "./timeline.ts";
 import type { Video } from "./types.ts";
 import { voiceClips } from "./voice.ts";
@@ -32,7 +32,7 @@ export async function buildShort(
   const dir = dirOf(name);
   const cut = cutOf(video, part);
   const lines = linesOf(cut);
-  const plans = plan(lines, voiceClips(cut, dir, lines, draft));
+  const plans = plan(lines, voiceClips(cut, dir, lines, draft), paceOf(cut));
   const last = plans.at(-1)!;
   if (last.start + last.duration > SHORT_LIMIT) {
     throw new Error(

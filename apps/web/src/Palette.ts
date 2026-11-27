@@ -43,6 +43,7 @@ const Marked = <M>(h: Html.H<M>, pieces: ReadonlyArray<Piece>) =>
 
 export const PaletteSearch = Html.component({
   name: "PaletteSearch",
+  restore: false,
   props: PaletteSearchProps,
   model: PaletteSearchModel,
   message: PaletteSearchMessage,
@@ -178,6 +179,7 @@ export type PaletteEvents = typeof PaletteEvents.Type;
 
 export const Palette = Html.component({
   name: "Palette",
+  restore: false,
   props: PaletteProps,
   model: Schema.Struct({}),
   message: PaletteMessage,

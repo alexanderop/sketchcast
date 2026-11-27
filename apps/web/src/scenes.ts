@@ -42,6 +42,16 @@ export const KINDS: {
     }),
   },
   {
+    type: "cuts",
+    label: "Fast cuts",
+    hint: "Several pictures under one sentence",
+    blank: (shot) => ({
+      type: "cuts",
+      cuts: [{ image: shot ? `shots/${shot}` : "" }, { image: shot ? `shots/${shot}` : "" }],
+      say: "Say one sentence that the pictures follow.",
+    }),
+  },
+  {
     type: "blocks",
     label: "Before and after",
     hint: "Two pieces of code, side by side",

@@ -93,6 +93,7 @@ const dropTarget: Html.DropTargetOptions = {
 
 export const DropOverlay = Html.component({
   name: "DropOverlay",
+  restore: false,
   props: DropOverlayProps,
   model: DropOverlayModel,
   message: DropOverlayMessage,

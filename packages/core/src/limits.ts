@@ -19,4 +19,12 @@ export const LIMITS = {
   bars: 5,
   kickerChars: 18,
   thumbnailWords: 5,
+  cuts: 6,
+  marks: 3,
+  gridCells: 100,
+  linePoints: 6,
+  compareBars: 4,
+  notes: 4,
+  logos: 12,
+  quoteWords: 40,
 };

@@ -2,7 +2,7 @@
 // timeline, on the right the form for the selected scene or the chat. Every edit, by hand or by
 // the agent, ends up in script.json. This file finishes the component: its first Model, its
 // timers and streams, the keys, and the Layers it provides.
-import { Component, Subscription } from "@effect/ui";
+import { Component, Subscription, Router } from "@effect/ui";
 import { HtmlSubscription } from "@effect/ui/html";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -46,13 +46,18 @@ import { playbackUpdate } from "./Editor.playback.ts";
 import { selectionUpdate } from "./Editor.selection.ts";
 import { syncUpdate } from "./Editor.sync.ts";
 import { workUpdate } from "./Editor.work.ts";
+import { AppRoute } from "./routes.ts";
 import { shouldStartTour } from "./Tour.logic.ts";
 import { ListVideos, RefreshVideos } from "./queries/ListVideos.ts";
 import { EditorClient } from "./services/EditorClient.ts";
 import { Preferences, WritePreference } from "./services/Preferences.ts";
 
 /** The Model the editor starts from, with what this browser remembers. */
-export const initialModel = ({ initialPreferences: remembered }: EditorProps): EditorModel => ({
+export const initialModel = ({
+  initialPreferences: remembered,
+  route,
+}: EditorProps): EditorModel => ({
+  route,
   state: null,
   draft: null,
   saving: SavePhase.Saved(),
@@ -65,7 +70,8 @@ export const initialModel = ({ initialPreferences: remembered }: EditorProps): E
   short: "",
   checking: false,
   peaks: [],
-  lastVideo: remembered.lastVideo,
+  // The video an address names opens in place of the one this browser remembers.
+  lastVideo: route._tag === "Video" ? route.params.name : remembered.lastVideo,
   audition: Audition.Silent(),
   drafting: {
     creating: false,
@@ -162,6 +168,12 @@ export const EditorNoDeps = EditorDef.make({
         Stream.fromEffectRepeat(after("1 seconds", EditorMessage.TickedJob())),
       ),
     model.state !== null && Subscription.make("watchView", model.state.name, watchView),
+    // The address follows the open video and the selected scene, and is followed in turn.
+    Router.subscription(AppRoute, model.route, (route) => EditorMessage.ChangedRoute({ route })),
+    model.state !== null &&
+      Subscription.make("place", `${model.state.name}:${model.selectedScene}`, () =>
+        Stream.make(EditorMessage.MovedPlace()),
+      ),
     // The waveforms are read again whenever a voice file may have changed.
     model.state !== null &&
       Subscription.make("voice", voiceSignature(model.state), () =>

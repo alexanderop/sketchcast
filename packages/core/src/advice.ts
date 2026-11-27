@@ -17,7 +17,9 @@ export function advise(video: Video): string[] {
   );
 
   // About two thirds of a LearnVue video is real material. Below a third, a video looks generated.
-  const real = scenes.filter((scene) => scene.type === "shot" || scene.type === "clip").length;
+  const real = scenes.filter(
+    (scene) => scene.type === "shot" || scene.type === "clip" || scene.type === "cuts",
+  ).length;
   // An article has nothing to run: its proof is the passage on screen. But a recap explains the
   // article with pictures of its own; a row of quoted paragraphs is a slideshow of small text.
   const recap = video.source !== undefined;
@@ -41,7 +43,9 @@ export function advise(video: Video): string[] {
       "The video opens on a card. Open on a real line of code or a real page, and name the topic in the second part.",
     );
   }
-  if (!recap && scenes.length >= 8 && !scenes.some((scene) => scene.type === "clip")) {
+  // A report tells a story about the world. Its proof is the source on screen, not a demo.
+  const report = video.style === "report";
+  if (!recap && !report && scenes.length >= 8 && !scenes.some((scene) => scene.type === "clip")) {
     advice.push(
       "Nothing is shown running. Record the demo with `agent-browser record` and add it as a clip scene: it is the strongest proof.",
     );
@@ -51,8 +55,10 @@ export function advise(video: Video): string[] {
       scene.type === "sketch" || scene.type === "blocks"
         ? scene.steps.map((step) => step.say)
         : [scene.say];
+    // Several pictures share the sentence, so each one holds for its share of the words.
+    const pictures = scene.type === "cuts" ? Math.max(1, scene.cuts.length) : 1;
     for (const say of said) {
-      if (words(say) > 18)
+      if (words(say) / pictures > 18)
         advice.push(
           `Scene ${i + 1}: a sentence of ${words(say)} words holds the picture still for too long. Split it, or cut it to about 12.`,
         );
@@ -91,7 +97,46 @@ export function advise(video: Video): string[] {
       "The code never grows on screen. In a tutorial each step adds to the code of the step before: use a blocks scene with morph moves.",
     );
   }
-  const seconds = sentences.reduce((sum, say) => sum + words(say) / 2.7 + 1, 0);
+  if (report) {
+    // The picture of a report changes every few seconds. A sentence over one still is a slide.
+    const pictures = scenes.reduce(
+      (sum, scene) => sum + (scene.type === "cuts" ? scene.cuts.length : 1),
+      0,
+    );
+    const spoken = sentences.reduce((sum, say) => sum + words(say), 0);
+    const hold = spoken / 3.3 / pictures;
+    if (scenes.length >= 6 && hold > 4) {
+      advice.push(
+        `A picture stays for about ${hold.toFixed(1)} seconds. A report changes it every 2 to 4: turn the long sentences into "cuts" scenes with two or three pictures each.`,
+      );
+    }
+    const drawn = scenes.some(
+      (scene) => scene.type === "cuts" && scene.cuts.some((cut) => cut.graphic !== undefined),
+    );
+    if (scenes.length >= 6 && !drawn) {
+      advice.push(
+        'Every picture is a screenshot, which looks like a slideshow. Draw the facts that have a shape: a "graphic" of kind grid, line, compare or count.',
+      );
+    }
+    if (scenes.length >= 6 && (video.speed ?? 1) < 1.1) {
+      advice.push(
+        'The voice speaks at its normal speed, about 170 words a minute. A report runs near 200: set "speed": 1.2 at the top of the script.',
+      );
+    }
+    const loud = scenes.filter(
+      (scene) =>
+        scene.type === "cuts" && scene.cuts.some((cut) => cut.caption || cut.marks || cut.notes),
+    ).length;
+    if (scenes.length >= 6 && loud / scenes.length < 1 / 4) {
+      advice.push(
+        "Few pictures are marked up. Put a caption of two to four words on the number or the name the sentence is about, run the marker over the quoted line, or draw a note (an arrow, a box, a sticker) at the spot that matters.",
+      );
+    }
+  }
+  const seconds = sentences.reduce(
+    (sum, say) => sum + (report ? words(say) / 3.3 + 0.3 : words(say) / 2.7 + 1),
+    0,
+  );
   if (recap && seconds > 130) {
     advice.push(
       `This runs about ${Math.round(seconds)} seconds. A recap of an article is at most two minutes: keep every step of the explanation and cut the side points.`,
@@ -100,7 +145,11 @@ export function advise(video: Video): string[] {
     advice.push(
       `This runs about ${Math.round((seconds / 60) * 10) / 10} minutes. A tutorial is three to five: cut a step that the example does not need, or make it two videos.`,
     );
-  } else if (!tutorial && seconds > 190) {
+  } else if (report && seconds > 360) {
+    advice.push(
+      `This runs about ${Math.round((seconds / 60) * 10) / 10} minutes. A report is three to six: cut the side story.`,
+    );
+  } else if (!tutorial && !report && seconds > 190) {
     advice.push(
       `This runs about ${Math.round((seconds / 60) * 10) / 10} minutes. One idea fits in one to three; a second idea is a second video.`,
     );

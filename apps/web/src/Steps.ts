@@ -33,6 +33,7 @@ const nameOf = (step: Step) =>
 
 export const Steps = Html.component({
   name: "Steps",
+  restore: false,
   props: StepsProps,
   model: StepsModel,
   message: StepsMessage,

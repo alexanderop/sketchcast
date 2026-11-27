@@ -11,6 +11,8 @@ export interface Line {
   spoken: string;
   /** Names the AI clip. Changing the spoken text makes a new clip. */
   hash: string;
+  /** How fast the AI voice speaks this sentence. 1 is as generated. */
+  tempo: number;
   /** Names your recording of the sentence. Changing the sentence makes the recording stale. */
   sayHash: string;
 }
@@ -34,6 +36,7 @@ export function toSpeech(text: string, pronounce: Record<string, string> = {}): 
 /** Every sentence of a video, in the order it is spoken. */
 export function linesOf(video: Video): Line[] {
   const lines: Line[] = [];
+  const tempo = Math.min(1.5, Math.max(0.8, video.speed ?? 1));
   let scene = 0;
   video.parts.forEach((part, partIndex) => {
     for (const item of part.scenes) {
@@ -47,7 +50,9 @@ export function linesOf(video: Video): Line[] {
           step,
           say: sentence.say,
           spoken: text,
-          hash: sha(text),
+          // A clip made at another speed is another file.
+          hash: sha(tempo === 1 ? text : `${text}@${tempo}`),
+          tempo,
           sayHash: sha(sentence.say),
         });
       });

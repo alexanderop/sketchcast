@@ -3,6 +3,7 @@ import type { VideoState } from "@sketchcast/contracts/state";
 import { advise } from "@sketchcast/core/advice";
 import { checkVideo } from "@sketchcast/core/rules";
 import { linesOf } from "@sketchcast/core/speech";
+import { paceOf } from "@sketchcast/core/theme";
 import { plan } from "@sketchcast/core/timeline";
 import { scenesOf } from "@sketchcast/core/types";
 import { voiceOf } from "@sketchcast/core/voice";
@@ -57,6 +58,7 @@ const make = Effect.gen(function* () {
       ? plan(
           script,
           voices.map((voice, index) => ({ file: voice.file, length: lengths[index] ?? 0 })),
+          paceOf(video),
         )
       : [];
     const beats = plans.flatMap((scene) =>
@@ -125,7 +127,8 @@ const make = Effect.gen(function* () {
       scenes,
       total: last ? last.start + last.duration : 0,
       stale: isStale(renderedAt, sourceTimes),
-      stills: stills.length,
+      // The folder also holds `cuts/`, the extra frames of scenes with several pictures.
+      stills: stills.filter((file) => file.endsWith(".png")).length,
       ...(file ? { file } : {}),
       takes: takesPerPart(video.parts.length, takes),
       undo: video.parts.map((_, part) => takes.includes(`.undo-${part + 1}`)),

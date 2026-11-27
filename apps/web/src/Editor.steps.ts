@@ -1,7 +1,7 @@
 // What a fact means for the editor, as functions from one step of `update` to the next. The
 // slices in `Editor.<area>.ts` call these, so one fact does everything it means in one update:
 // a finished job adopts its state, which may open a video, which reads that video's draft phase.
-import { Command, UiStruct } from "@effect/ui";
+import { Command, Router, UiStruct } from "@effect/ui";
 
 import { namesOfIdea, nextToFix, videoToOpen } from "./App.logic.ts";
 import {
@@ -90,6 +90,7 @@ import type {
 import type { StepId } from "./domain/Steps.ts";
 import type { PaletteRun } from "./Palette.logic.ts";
 import { RefreshVideos } from "./queries/ListVideos.ts";
+import { AppRoute } from "./routes.ts";
 import { KINDS } from "./scenes.ts";
 import { Preference, WritePreference, writePreference } from "./services/Preferences.ts";
 
@@ -183,11 +184,52 @@ const openedVideo = (s: S, name: string): S =>
       writePreference(Preference.lastVideo, name),
     );
 
+// The scene an address names in this video, from 0, when it is an address of this video.
+const sceneOfRoute = (route: AppRoute, name: string): number | undefined =>
+  route._tag === "Video" && route.params.name === name ? route.search.scene - 1 : undefined;
+
+/**
+ * The address changed. One that names another video opens it; one that names another scene of
+ * the open video selects it. The editor's own writes come back here too and change nothing.
+ */
+export const changedRoute = (s: S, route: AppRoute): S => {
+  const held = s.evolve({ route });
+  if (route._tag !== "Video") return held;
+  const open = held.model.state?.name;
+  if (route.params.name !== open) return request(held, Job.Load({ name: route.params.name }));
+  const count = scenesOf(held.model.draft).length;
+  const index = Math.max(0, Math.min(route.search.scene - 1, count - 1));
+  return index === held.model.selectedScene ? held : selectScene(held, index);
+};
+
+/**
+ * Writes where the editor is into the address. Another video is a new entry, so Back returns to
+ * the one before; another scene replaces the entry, so Back does not walk through every click.
+ */
+export const movedPlace = (s: S): S => {
+  const { state, selectedScene, route } = s.model;
+  if (state === null) return s;
+  const same = route._tag === "Video" && route.params.name === state.name;
+  if (same && route.search.scene === selectedScene + 1) return s;
+  const here = AppRoute.Video({
+    params: { name: state.name },
+    search: { scene: selectedScene + 1 },
+  });
+  // From the plain address the first video replaces it, so Back does not land on an empty page.
+  const write = route._tag === "Video" && !same ? Router.push : Router.replace;
+  return s.run(write(AppRoute, here).pipe(Command.asNoop));
+};
+
 /** Shows a state. With `replaceDraft`, the draft becomes the script in it. */
 const showState = (s: S, state: VideoState, replaceDraft: boolean): S => {
   const before = s.model.state?.name;
   const count = state.video.parts.reduce((sum, part) => sum + part.scenes.length, 0);
-  const selectedScene = Math.max(0, Math.min(s.model.selectedScene, count - 1));
+  // A video that opens starts on the scene its address names.
+  const wanted =
+    before === state.name
+      ? s.model.selectedScene
+      : (sceneOfRoute(s.model.route, state.name) ?? s.model.selectedScene);
+  const selectedScene = Math.max(0, Math.min(wanted, count - 1));
   const shown = replaceDraft
     ? s.evolve({ state, draft: draftOf(state.video), selectedScene })
     : s.evolve({ state, selectedScene });

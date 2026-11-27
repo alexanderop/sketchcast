@@ -10,21 +10,22 @@ When the owner brings a topic and not a script, use the `new-video` skill in `.c
 
 ## Two styles
 
-A video is an **explainer** or a **tutorial**, and the owner says which when he asks for one. If he did not, ask before you write anything.
+A video is an **explainer**, a **tutorial** or a **report**, and the owner says which when he asks for one. If he did not, ask before you write anything.
 
 | Style | What it is | Set in the script |
 | --- | --- | --- |
 | **Explainer** (LearnVue) | Fast, on real pages and demos, one to three minutes. The kinds in the table below are explainers | nothing: it is the default |
 | **Tutorial** (Matt Pocock) | One small example built step by step, three to five minutes: the problem, the plan, numbered steps where the code grows, the whole picture, the proof, a recap | `"style": "tutorial"` |
+| **Report** (Fireship) | A news story told fast, three to six minutes: two or three pictures under every sentence, cut hard, with a marker, loud words and name tags on top, almost no pause between sentences, and the AI voice a fifth faster | `"style": "report"` and `"speed": 1.2` |
 
-`.claude/skills/new-video/references/tutorial.md` is the guide to the tutorial style, and `videos/elm-architecture-in-vue/script.json` is the example. The critic judges each style by its own measure: a tutorial is not held to a third of real material and may run to about five minutes, but its code has to grow on screen.
+`.claude/skills/new-video/references/tutorial.md` is the guide to the tutorial style, and `videos/elm-architecture-in-vue/script.json` is the example. `references/report.md` is the guide to the report style, and `videos/riemann-lean/script.json` is the example. The critic judges each style by its own measure: a tutorial is not held to a third of real material and may run to about five minutes, but its code has to grow on screen.
 
 ## Make a video
 
 1. `pnpm video schema` prints every scene type, block and move with a working example, and the limits. Read it first; it is generated from the code, so it is never out of date.
 2. Create `videos/<name>/script.json`. `videos/showcase/script.json` uses every building block; `videos/webmcp/script.json` is a real video.
 3. `pnpm video <name> check` until it prints `Script ok`. It is instant and needs no voice. Read the critic's advice it prints after that, and act on it.
-4. `pnpm video <name> stills` saves one frame per scene to `videos/<name>/out/stills/` without making any voice. **Look at every still.** Text that is tiny, cut off or overlapping is a script problem: shorten the text or split the scene.
+4. `pnpm video <name> stills` saves one frame per scene to `videos/<name>/out/stills/` without making any voice (and one per extra picture of a `cuts` scene to `out/stills/cuts/`). **Look at every still.** Text that is tiny, cut off or overlapping is a script problem: shorten the text or split the scene.
 5. `pnpm video <name> snapshot` does the same with the AI voice (about as long as the audio), so the timing is real.
 6. `pnpm video <name> render` writes `videos/<name>/out/<name>.mp4`. `pnpm video <name> publish` writes the subtitles (`.srt`) and the chapter list for YouTube next to it.
 7. `pnpm video <name> thumbnail` writes `out/thumbnail.png` from `"thumbnail": { "text", "kicker"?, "image"? }` at the top of the script: at most 5 words, the promise of the video and not its title. Look at it.
@@ -66,6 +67,7 @@ For every kind: the first scene shows something real, the topic is named within 
 | `code` | Floating highlighted code, lines kept bright, an optional verdict |
 | `shot` | A screenshot of a real page, with a region that zooms out of it |
 | `clip` | A screen recording of the thing working |
+| `cuts` | Several pictures under one sentence, each filling the frame and cut hard to the next: the scene of a report. A picture may carry a marker over a quote, a zoom, a few loud words, a name tag and a cut-out figure, float tilted on the dark ground, or be a drawn `graphic` (a number grid, a line with points, comparison bars, a number that counts up, a logo card, a quote card). `notes` draw an arrow, a red box, a sticker or a pointer onto it |
 | `blocks` | A scene assembled from blocks, with moves on each sentence (see below) |
 | `sketch` | A hand-drawn diagram built up step by step |
 | `statement` | A claim in capitals. A full stop starts a new line. `kicker` adds a small line above, like "Tip 3" |
@@ -109,6 +111,7 @@ About two thirds of a LearnVue video is real material: the release page, the doc
 - a diagram has at most 7 nodes and 5 steps
 - a part has at most 5 scenes
 - a `shot` names a file that exists, its `focus` stays inside the image, and its label has at most 4 words
+- a `cuts` scene has 1 to 6 pictures; each names one file that exists or holds one `graphic` (a grid of at most 100 cells, a line of at most 6 points, 2 to 4 bars, or a count), its caption and tag have at most 4 words, it has at most 3 marks, and the word in `on` is in the sentence, in order
 - a `blocks` scene has at most 4 blocks and 5 steps; a list has 5 items, a terminal 5 lines, a tree 7 lines, a chart 2 to 5 bars
 - a move names a block of its scene and fits its kind
 
@@ -179,9 +182,11 @@ Every run has a level the owner picks in the chat panel, and each request ends w
 
 | Level | You may |
 | --- | --- |
-| Look only | Read and suggest. The **Review** button uses it: list what you would fix and let him pick |
-| Edit | Also change the script and capture screenshots |
-| Edit and spend | Also start slow work: the AI voice, a render, a thumbnail, a Short |
+| Look only | Read and suggest, including the web, GitHub and the browser. You cannot change a file. The **Review** button uses it: list what you would fix and let him pick |
+| Edit | Everything, with no permission prompts, except starting slow work |
+| Edit and spend | Everything, including the slow work: the AI voice, a render, a thumbnail, a Short |
+
+The chat runs you headless, so nobody can answer a permission prompt. That is why the two editing levels run with every permission: a command is never held back for approval.
 
 You reach the editor through the `sketchcast` tools (`apps/server/src/mcp/EditorTools.ts`): `get_video` for what the check and the critic say, `show_scene` and `play_from` to point the owner's editor at something, `undo_edit` and `redo_edit`, `report_stage` while making a new video, `make_image` for an illustration in the video's own look (drawn by Codex, about a minute, saved in the video's `images/` folder), and the slow ones (`generate_voice`, `render_video`, `make_thumbnail`, `make_short`). When a tool is switched off for the run, do the rest and say which level the request needs.
 
@@ -199,6 +204,7 @@ The owner may be talking to you from the chat panel in the editor (`apps/server/
   - `update` never runs a side effect. It runs a Command (`Command.Service`), whose body calls a service (`EditorClient`, `Preferences`) and answers with a message. A failure is a message too. `mode: "switch"` makes a new run stop the old one: do not write a counter or a flag to guard against a late answer.
   - A child reports with events and asks with request events; the owner keeps the state. The `Editor` root owns the draft and is split into `Editor.<area>.ts` slices.
   - Logic a component calls lives in `X.logic.ts` with a unit test beside it.
+  - The open video and the selected scene are in the address (`/v/<name>?scene=<n>`, `src/routes.ts`). State that should survive a reload or travel in a link goes there; preferences of this machine stay in `Preferences`.
   - Test with `Story` (messages in, Model and Commands out), `HtmlScene` (clicks on the view) and `HtmlPlay` (the real runtime with fake Layers), all without a browser. A `*.browser.test.ts` is only for what needs a real browser (layout, pointer, focus) and renders with `await using screen = await render(...)` from `apps/web/test/render.ts`.
   - Tests never sleep, poll or read the clock; lint rejects those.
 - A wire change (a new field of the script, a new editor action) starts in `packages/contracts`.

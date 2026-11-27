@@ -1,5 +1,5 @@
 // The New video dialog as the editor shows it, in Chromium: focus, Tab and keys need a real browser.
-import { Component } from "@effect/ui";
+import { Component, Router } from "@effect/ui";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
@@ -10,6 +10,7 @@ import { render } from "../test/render.ts";
 import { props, stateOf } from "./Editor.fixtures.ts";
 import { Media } from "./Editor.media.ts";
 import { EditorNoDeps, editorCommands } from "./Editor.ts";
+import { AppRoute } from "./routes.ts";
 import { EditorClient } from "./services/EditorClient.ts";
 import { Preferences } from "./services/Preferences.ts";
 
@@ -24,6 +25,7 @@ const layer = Layer.mergeAll(
   }),
   Preferences.layerMemory(),
   Media.layerTest({ played: [], downloaded: [] }),
+  Router.memory({ routes: AppRoute, url: "/" }),
 );
 
 const dialog = page.getByRole("dialog", { name: "What is the video about?" });

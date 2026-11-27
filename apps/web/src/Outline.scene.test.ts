@@ -71,7 +71,7 @@ describe("Outline", () => {
         .expect(button("Cancel"))
         .toExist()
         .click(button(/^Keyword/))
-        .emitted(OutlineEvents.RequestedAddScene({ part: 0, at: 3, kind: 9 }))
+        .emitted(OutlineEvents.RequestedAddScene({ part: 0, at: 3, kind: 10 }))
         .expect(button("Cancel"))
         .toBeAbsent();
     }),

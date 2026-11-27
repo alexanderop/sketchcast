@@ -337,6 +337,7 @@ const menuOf = (props: TimelineTracksProps, key: string | null) => {
 // shows changes, not on every frame of playback.
 export const TimelineTracks = Html.component({
   name: "TimelineTracks",
+  restore: false,
   props: TimelineTracksProps,
   model: TimelineTracksModel,
   message: TimelineTracksMessage,
@@ -657,6 +658,7 @@ const secondsAt = (scale: number, props: TimelineProps, x: number) =>
 
 export const TimelineNoDeps = Html.component({
   name: "Timeline",
+  restore: false,
   props: TimelineProps,
   model: TimelineModel,
   message: TimelineMessage,

@@ -1,5 +1,5 @@
 import type { Line } from "./speech.ts";
-import { GAP, LEAD, TAIL } from "./theme.ts";
+import { GAP, LEAD, TAIL, type Pace } from "./theme.ts";
 
 /** The voice clip of one sentence: a file and how long it is. */
 export interface Clip {
@@ -21,7 +21,11 @@ export interface ScenePlan {
 const round = (value: number) => Math.round(value * 100) / 100;
 
 /** When each scene starts and how long it lasts. The picture follows the voice, never the reverse. */
-export function plan(lines: Line[], clips: Clip[]): ScenePlan[] {
+export function plan(
+  lines: Line[],
+  clips: Clip[],
+  pace: Pace = { lead: LEAD, gap: GAP, tail: TAIL },
+): ScenePlan[] {
   const scenes: ScenePlan[] = [];
   let start = 0;
   lines.forEach((line, index) => {
@@ -34,10 +38,13 @@ export function plan(lines: Line[], clips: Clip[]): ScenePlan[] {
       scene = scenes[line.scene] = { start, duration: 0, beats: [] };
     }
     const previous = scene.beats.at(-1);
-    const at = round(previous ? previous.at + previous.length + GAP : LEAD);
+    const at = round(previous ? previous.at + previous.length + pace.gap : pace.lead);
     scene.beats.push({ ...clip, at });
-    scene.duration = round(at + clip.length + TAIL);
+    scene.duration = round(at + clip.length + pace.tail);
     start = round(scene.start + scene.duration);
   });
+  // The last picture of a video holds a second longer, so its words can be read before the end.
+  const last = scenes.at(-1);
+  if (last && pace.tail < TAIL) last.duration = round(last.duration + 1);
   return scenes;
 }

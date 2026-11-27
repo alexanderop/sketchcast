@@ -40,6 +40,7 @@ const SceneCardsProps = Schema.Struct({ scenes: Schema.Array(SceneData) });
 
 export const SceneCards = Html.component({
   name: "SceneCards",
+  restore: false,
   props: SceneCardsProps,
   model: Schema.Null,
   message: Schema.Never,

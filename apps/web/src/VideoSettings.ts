@@ -82,6 +82,7 @@ const fileOf = (path: string) => path.split("?")[0]!.replace("out/", "");
 
 export const VideoSettings = Html.component({
   name: "VideoSettings",
+  restore: false,
   props: VideoSettingsProps,
   model: VideoSettingsModel,
   message: VideoSettingsMessage,

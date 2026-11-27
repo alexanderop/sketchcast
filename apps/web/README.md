@@ -26,6 +26,16 @@ is at `~/Projects/opensource/effect-ui`, same commit). This file is what this re
 - **Services** (`src/services/`): `EditorClient` is the one connection to the server, `Preferences`
   is localStorage. Only these files may import the raw RPC client.
 
+## The address
+
+The open video and the selected scene are in the address: `/v/<name>?scene=<n>`, with scenes counted from 1 and scene 1 left out. `src/routes.ts` defines it as `AppRoute`.
+
+- The `Editor` root keeps `selectedScene` and the open video in its Model, as before. A Subscription named `place`, keyed by both, sends `MovedPlace`, and that step writes the address: `Router.push` for another video (Back returns to the one before), `Router.replace` for another scene (Back does not walk through every click).
+- An address from outside (a reload, a link, Back) arrives as `ChangedRoute`: another video is loaded, another scene is selected. The editor's own writes come back the same way and change nothing.
+- A new piece of state goes into the address only if you would want it back after a reload or in a link. Add it to the search of `AppRoute` with a default, read it in `changedRoute`, and add it to the key of the `place` Subscription. Preferences of this machine (panel widths, zoom) stay in `Preferences`.
+- Every component sets `restore: false`, or its own `restore`: the Router would otherwise save each Model into the browser's history and start from it on a reload, with a draft that is out of date.
+- A test that mounts `Editor` provides `Router.memory({ routes: AppRoute, url: "/" })`. Pass your own `Router.memoryHistory(...)` to read the entries or go Back.
+
 ## Files
 
 | File | What |

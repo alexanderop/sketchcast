@@ -61,7 +61,7 @@ export const SCENE_ACTIONS: ReadonlyArray<SceneAction> = [
 export const reviewRequest =
   "Review how this video looks. Use the review-video skill. Do not change anything yet: list what you would fix, most important first, and wait for me to say which ones.";
 
-// The two ways a video can teach. The owner picks one in the New video dialog.
+// The ways a video can teach. The owner picks one in the New video dialog.
 export const STYLES: ReadonlyArray<{
   readonly value: VideoStyle;
   readonly label: string;
@@ -76,6 +76,11 @@ export const STYLES: ReadonlyArray<{
     value: "tutorial",
     label: "Tutorial",
     hint: "Matt Pocock style: one small example built step by step, three to five minutes",
+  },
+  {
+    value: "report",
+    label: "Report",
+    hint: "Fireship style: a news story told fast, a new picture every few seconds, three to six minutes",
   },
 ];
 

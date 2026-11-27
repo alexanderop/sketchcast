@@ -2,23 +2,35 @@ import type { ChatModel, RunLevel } from "@sketchcast/contracts/state";
 
 import { EDIT_TOOLS, LOOK_TOOLS, MCP_SERVER, SPEND_TOOLS } from "../mcp/editorTools.logic.ts";
 
-// What the agent may do without asking, by the level the owner chose for this run. A tool that is
-// not on the list is refused by the CLI, and the agent says so.
-const LOOK = ["Read", "Glob", "Grep", "Skill", "Bash(pnpm video:*)", ...LOOK_TOOLS];
-// Editing needs real sources too: the web, screenshots, and GitHub.
-const EDIT = [
-  ...LOOK,
-  "Edit",
-  "Write",
+// The chat runs the agent headless: nobody can answer a permission prompt, so a tool that would
+// ask is refused. The owner works on his own machine and wants the agent to finish the job, so a
+// run that may edit has every permission. The level still decides two things: a run that only
+// looks cannot change a file, and only a run that may spend can start the slow work.
+const LOOK = [
+  "Read",
+  "Glob",
+  "Grep",
+  "Skill",
   "WebSearch",
   "WebFetch",
+  "Bash(pnpm video:*)",
   "Bash(agent-browser:*)",
   "Bash(gh:*)",
-  ...EDIT_TOOLS,
+  ...LOOK_TOOLS,
 ];
-const SPEND = [...EDIT, ...SPEND_TOOLS];
 
-const allowedFor = (level: RunLevel) => (level === "look" ? LOOK : level === "edit" ? EDIT : SPEND);
+const permissionsFor = (level: RunLevel): ReadonlyArray<string> =>
+  level === "look"
+    ? [
+        "--disallowedTools",
+        // Nothing that changes a file or the script, by hand or through the editor's tools.
+        ["Edit", "Write", "NotebookEdit", ...EDIT_TOOLS, ...SPEND_TOOLS].join(","),
+        "--allowedTools",
+        LOOK.join(","),
+      ]
+    : level === "edit"
+      ? ["--dangerously-skip-permissions", "--disallowedTools", SPEND_TOOLS.join(",")]
+      : ["--dangerously-skip-permissions"];
 
 const levelBrief = (level: RunLevel) =>
   level === "look"
@@ -72,11 +84,7 @@ export const claudeArgs = (request: ChatRequest, mcpUrl: string): ReadonlyArray<
   mcpConfig(mcpUrl),
   "--model",
   request.model,
-  ...(request.level === "look"
-    ? ["--disallowedTools", "Edit,Write,NotebookEdit"]
-    : ["--permission-mode", "acceptEdits"]),
-  "--allowedTools",
-  allowedFor(request.level).join(","),
+  ...permissionsFor(request.level),
   "--append-system-prompt",
   briefFor(request.name),
   ...(request.session ? ["--resume", request.session] : []),

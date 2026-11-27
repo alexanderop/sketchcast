@@ -98,6 +98,7 @@ export type BlocksFormEvents = typeof BlocksFormEvents.Type;
 
 const BlocksFormDef = Html.component({
   name: "BlocksForm",
+  restore: false,
   props: BlocksFormProps,
   model: Schema.Struct({}),
   message: BlocksFormMessage,

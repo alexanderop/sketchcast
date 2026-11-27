@@ -5,11 +5,13 @@ import type { Steps } from "@effect/ui/testing";
 
 import type { EditorModel, EditorProps } from "./Editor.def.ts";
 import { initialModel } from "./Editor.ts";
+import { AppRoute } from "./routes.ts";
 import { draftOf } from "./domain/Draft.ts";
 import type { Program, VideoState, VoiceSource } from "./domain/State.ts";
 import { WritePreference } from "./services/Preferences.ts";
 
 export const props: EditorProps = {
+  route: AppRoute.Home(),
   initialPreferences: {
     tab: "edit",
     sceneListWidth: null,

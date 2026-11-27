@@ -1,6 +1,6 @@
 // The editor as it runs: the real Commands, query and Subscriptions against a fake server, an
 // in-memory store and a fake speaker, on the test clock.
-import { Component } from "@effect/ui";
+import { Component, Router } from "@effect/ui";
 import { HtmlLocator, HtmlPlay, TestGlobalEvents } from "@effect/ui/html/testing";
 import { Locator, TestHost } from "@effect/ui/testing";
 import { assert, describe, it } from "@effect/vitest";
@@ -17,6 +17,7 @@ import { programOf, props, stateOf } from "./Editor.fixtures.ts";
 import { Media } from "./Editor.media.ts";
 import { EditorNoDeps, editorCommands } from "./Editor.ts";
 import type { DraftVideo } from "./domain/Draft.ts";
+import { AppRoute } from "./routes.ts";
 import type { ViewCommand } from "./domain/State.ts";
 import { EditorClient } from "./services/EditorClient.ts";
 import { Preference, Preferences } from "./services/Preferences.ts";
@@ -45,12 +46,15 @@ const server = EditorClient.layerTest({
 const EditorTest = EditorNoDeps.pipe(Component.provide(editorCommands));
 
 const remembered = {
+  ...props,
   initialPreferences: { ...props.initialPreferences, lastVideo: "vapor" },
 };
+// The address bar of a test: a history in memory that starts on the plain address.
+const router = Router.memory({ routes: AppRoute, url: "/" });
 
 describe("the editor", () => {
   it.layer(
-    Layer.mergeAll(server, Preferences.layerMemory(), Media.layerTest(played)).pipe(
+    Layer.mergeAll(server, Preferences.layerMemory(), Media.layerTest(played), router).pipe(
       Layer.provideMerge(TestHost.layer()),
     ),
     { buildPerTest: true },
@@ -160,6 +164,7 @@ describe("an open video", () => {
       Preferences.layerMemory(),
       Media.layerTest({ played: [], downloaded: [] }),
       TestGlobalEvents.layer,
+      router,
     ).pipe(Layer.provideMerge(TestHost.layer())),
     { buildPerTest: true },
   )("against a fake server", (it) => {
@@ -235,6 +240,51 @@ describe("an open video", () => {
   });
 });
 
+// The address bar: the video and the scene are in it, and it is followed when it changes.
+describe("the address", () => {
+  const history = Router.memoryHistory("/v/intro?scene=2");
+  it.layer(
+    Layer.mergeAll(
+      server,
+      Preferences.layerMemory(),
+      Media.layerTest({ played: [], downloaded: [] }),
+      Router.memory({ routes: AppRoute, history }),
+    ).pipe(Layer.provideMerge(TestHost.layer())),
+    { buildPerTest: true },
+  )("of a video", (it) => {
+    it.effect("opens its video on its scene, follows the selection, and Back returns", () =>
+      Effect.gen(function* () {
+        const route = yield* Router.currentRoute(AppRoute);
+        // The address wins over the video this browser remembers.
+        const play = yield* HtmlPlay.make(EditorTest, { ...remembered, route });
+        yield* play.expect(Locator.tag("h1")).toHaveText("Video intro");
+        assert.strictEqual(play.root.model()?.selectedScene, 1);
+        assert.deepStrictEqual(history.entries(), ["/v/intro?scene=2"]);
+
+        // Another scene rewrites the entry. Scene 1 is the default and stays out of the address.
+        play.root.send(EditorMessage.SelectedOutlineScene({ index: 3 }));
+        yield* TestHost.settle;
+        assert.deepStrictEqual(history.entries(), ["/v/intro?scene=4"]);
+        play.root.send(EditorMessage.SelectedOutlineScene({ index: 0 }));
+        yield* TestHost.settle;
+        assert.deepStrictEqual(history.entries(), ["/v/intro"]);
+
+        // Another video is a new entry.
+        play.root.send(EditorMessage.ChangedVideoSelect({ name: "vapor" }));
+        yield* TestHost.settle;
+        yield* play.expect(Locator.tag("h1")).toHaveText("Video vapor");
+        assert.deepStrictEqual(history.entries(), ["/v/intro", "/v/vapor"]);
+
+        // Back opens the one before.
+        history.go(-1);
+        yield* TestHost.settle;
+        yield* play.expect(Locator.tag("h1")).toHaveText("Video intro");
+        assert.strictEqual(history.index(), 0);
+      }),
+    );
+  });
+});
+
 // A new video: the dialog creates it, the panels appear with the chat, and the chat sends the
 // first request to the agent exactly once, for a first video as for one opened after another.
 const asked: Array<{ readonly name: string; readonly prompt: string }> = [];
@@ -273,6 +323,7 @@ describe("a new video", () => {
         library(names),
         Preferences.layerMemory(),
         Media.layerTest({ played: [], downloaded: [] }),
+        router,
       ).pipe(Layer.provideMerge(TestHost.layer())),
       { buildPerTest: true },
     )(title, (it) => {
