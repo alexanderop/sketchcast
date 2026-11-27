@@ -109,6 +109,21 @@ The longer picks ("My New Favorite UI Library", 7:09) repeat the middle: example
 
 The demo is built to make the invisible visible: an endpoint that waits 3 seconds. Build the demo that exaggerates the effect.
 
+This is the quiz form. He uses a second form more often, where the old way and its cost come before the name of the mechanism ("Vapor Mode is the Future of Vue", 4:09):
+
+| Time | Beat |
+| --- | --- |
+| 0:00 | A question the viewer cannot answer yet, then a roadmap of three questions |
+| 0:20 | "To understand Vapor mode we should first understand how Vue currently works" |
+| 1:23 | The cost of the old way: memory, a full re-run, a diff of the whole tree |
+| 1:35 | "But what if…" |
+| 1:58 | "And bam, this is Vue Vapor mode" |
+| 2:15 | The playground: the same component compiled with the mode off, then on |
+| 3:06 | "So even though it's still in development… I think this is the future of Vue" |
+| 3:48 | What he is still unsure about, then the question back |
+
+`how-it-works.md` has this form in full. Pick it when the thing replaces an older way of doing the same job.
+
 ### A list (4 to 6 minutes)
 
 "8 libraries I use on EVERY project" (6:03)

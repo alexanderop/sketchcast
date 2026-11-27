@@ -14,6 +14,7 @@ You turn an idea into a short video on a flat dark screen: real pages and real c
 | [references/learnvue.md](references/learnvue.md) | The picture: a shot-by-shot analysis, what the screen is made of, the look |
 | [references/top-videos.md](references/top-videos.md) | The structure: their 15 most viewed videos, the title formulas, a timed skeleton per kind |
 | [references/voice.md](references/voice.md) | The voice: the seven hooks, how sentences connect, how opinion and downsides are said, the ending |
+| [references/how-it-works.md](references/how-it-works.md) | The explanation: the old way before the name, the roadmap of three, one check per claim, the rule of thumb at the end, and a worked example |
 | [references/creators.md](references/creators.md) | Before the first sentence: how Fireship, Matt Pocock and Aaron Francis make a video, in their own words and measured, and the eleven steps that follow from it |
 | [references/tutorial.md](references/tutorial.md) | The tutorial style: when to pick it, the order of its parts, the rules of a step, its voice |
 
@@ -27,7 +28,7 @@ Every video is made in one of three styles. They differ in length, in what the s
 
 | Style | In one line | Read |
 | --- | --- | --- |
-| **Explainer** (LearnVue) | Fast, on real pages and demos, one to three minutes. The viewer knows about the thing afterwards | `learnvue.md`, `top-videos.md`, `voice.md` |
+| **Explainer** (LearnVue) | Fast, on real pages and demos, one to three minutes. The viewer knows about the thing afterwards | `learnvue.md`, `top-videos.md`, `voice.md`, and `how-it-works.md` when the idea is how or why something works |
 | **Tutorial** (Matt Pocock) | One small example built step by step, three to five minutes. The viewer can write it afterwards | `tutorial.md`, then `voice.md` |
 | **Report** (Fireship) | A news story told fast, a new picture every few seconds, three to six minutes. The viewer knows what happened and what it means | `report.md` |
 
@@ -47,6 +48,8 @@ The steps below are written for the explainer. For a tutorial, do the same steps
 ## 1. Pin the idea down
 
 Write one sentence: what is new, and why a developer who works with it should care. If you cannot write it, the idea is not clear yet. Ask the owner one question, the one whose answer changes the video most, and stop.
+
+Then write the one question the video answers. If it needs "and" ("how it works and how to build your own"), it is two videos: say so, name both, and make the first.
 
 Do not ask about length, tone or structure. Those come from the format.
 
@@ -72,11 +75,12 @@ For each one, give:
 
 - **Title**, the way it would appear on YouTube, built on one of the formulas in `top-videos.md`. Plain, specific, no clickbait the video cannot back.
 - **The hook**: the first sentence, written out, and which of the seven hooks in `voice.md` it is. Give each storyline a different one.
-- **The promise** in one sentence: what the viewer can do or decide afterwards.
+- **The promise** in one sentence: what the viewer can do or decide afterwards. One thing, with no "and".
+- **The roadmap**: the two or three questions the video answers, as the sentence after the hook will say them.
 - **Length** in seconds and number of scenes.
 - **The kind** of video, from the table in `CLAUDE.md`: new feature, tips list, comparison, build it, or how it works. The kind sets the order of the parts.
 - **The parts**, one line each, in that kind's order. Check them against the timed skeleton for that shape in `top-videos.md`. Leave a part out only if the video truly has nothing for it, and say why.
-- **What is shown**: which real sources appear, and what the proof is.
+- **What is shown**: which real sources appear, and for each part the check the viewer could repeat (a devtools panel, a terminal command, a demo built to exaggerate the effect).
 - **What is missing**: a source you could not find, a demo that does not exist yet.
 
 Put your recommendation first and say in one sentence why. Then stop and wait for the owner to pick. Do not create or edit files in this step.
@@ -111,24 +115,29 @@ A first draft that is written sentence by sentence comes out as a list of facts.
 
 1. **Make the example.** The code runs, or the page and the demo exist. If you cannot make it, say so and stop.
 2. **Give it a reason**: one sentence on why someone would have this code.
-3. **Write one line per part and join them with "but" or "therefore".** Where only "and then" fits, a part is missing or in the wrong place. Put this list in your answer to the owner, above the script.
+3. **Write one line per part and join them with "but" or "therefore".** Where only "and then" fits, a part is missing or in the wrong place. A part that lists what something is made of (the stack, the folders, the options) is "and then": cut it. Put this list in your answer to the owner, above the script.
+4. **Give each part its check**: what on the screen proves the claim, in a form the viewer could repeat. "Filter the network tab by WS." "Run `git log`." A part with no check is a claim, and a thought experiment is not a check.
+5. **Say the whole video once, as one text.** Write `videos/<name>/narration.md`: one paragraph per part, 450 to 600 words in all, the way you would say it to someone next to you. Start with the hook and the roadmap. Read it top to bottom. This is where it has to sound like one person; it cannot be fixed later, card by card.
 
-Then write, and for every scene decide the picture first and the sentence second: the sentence points at something on the screen. After the last scene, do the cut in step 11 of `creators.md`: read only the `say` lines as a viewer and delete what does not answer the question before it.
+Then cut the narration into scenes at "so", "and" and "but", one sentence per scene, and give every sentence its picture. Rewrite the sentence so it points at something on the screen. A sentence that gets no picture is cut. After the last scene, do the cut in step 11 of `creators.md`: read only the `say` lines as a viewer and delete what does not answer the question before it.
 
 
 Run `pnpm video schema` first. It lists every scene type, block and move with an example you can paste. Then write `videos/<name>/script.json` in the format from `CLAUDE.md`. On top of its rules:
 
 - **Open on something real.** The first scene is a line of real code or a real page. No title card, no "in this video".
-- **Name the thing by second 15.** The first part is only the problem.
+- **Name the thing by second 15.** The first part is only the problem. In a "How it works" video that is the topic; the mechanism behind it is named later, after the old way and its cost (`how-it-works.md`).
+- **Say where the video goes, right after the hook**: one sentence of two or three questions. The parts follow them in order.
+- **One check per part.** A `clip`, a `shot` of devtools or a `terminal` block that shows the claim being true.
 - **At least one scene in three is a `shot` or a `clip`.** If the script is mostly `code`, `statement` and `keyword`, it looks generated. Go back to step 2.
 - **Old way next to new way.** The same job, done both ways, in one `blocks` scene with the `split` layout and a verdict under each.
 - **Code that grows is one scene.** Use a `blocks` scene with `morph` moves, so the viewer sees what changed. Two `code` scenes in a row make them compare from memory.
 - **Commands go in a `terminal` block, files in a `tree` block, numbers in a `chart` block.** Do not put them in a `code` scene.
 - **Every `shot` has a `focus`** on the one line the sentence is about. Pick the region by looking at the image, then check it in the still or the monitor and adjust.
-- **Say the downside plainly**, in its own scene. Then one sentence of opinion, in the first person.
+- **Say the downside plainly**, in its own scene, and make it the viewer's downside: what it costs him to use this, not what it costs the people who maintain it. Then one sentence of opinion, in the first person, as a rule with a condition in it ("if you only ever…, … is fine").
 - **One sentence per scene**, 8 to 18 words, short words, contractions, no hype. The owner reads it from a teleprompter.
 - **Write every `say` with `voice.md` open.** The checks that matter most:
   - the first `say` is one of the seven hooks, and the thing is named in the bridge after it
+  - the first sentence does not give the answer away: it asks what the video then shows
   - every example opens with "let's say"
   - at least one sentence in three starts with "So", "And", "But", "Now" or "Then", so the cards sound like one person talking
   - each part asks one question the viewer would ask, and the next scene answers it
@@ -170,11 +179,11 @@ The editor's **Draft right away** button asks for this. The owner pasted an idea
 3. Read the references of that style. Think of three storylines as in step 3, but do not present them: take the one you would recommend.
 4. Skip steps 2 and 4. No web search, no screenshots, no recordings. That is the next stage, and the owner starts it.
 5. Write the full script as in step 5, including its three steps before the first sentence and the cut after the last, in the kind and order from `CLAUDE.md`, with the voice from `voice.md`. Code you know to be right goes in as `code` and `blocks` scenes.
-6. Where the finished video would show a real page or a running demo, put a `statement` scene in its place whose `kicker` is `SOURCE NEEDED` and whose text names the source in a few words, like "Vue 3.5 release notes." Its `say` is the sentence the real scene will carry. Never invent a quote, a number or an API to fill the gap: if you are not sure a fact is true, it becomes a `SOURCE NEEDED` card.
+6. Where the finished video would show a real page, put a `statement` scene in its place whose `kicker` is `SOURCE NEEDED` and whose text names the source in a few words, like "Vue 3.5 release notes." Where it would show a check running, the `kicker` is `PROOF NEEDED` and the text is what to record, like "Network tab, filtered by WS." Every part gets one of the two. Its `say` is the sentence the real scene will carry. Never invent a quote, a number or an API to fill the gap: if you are not sure a fact is true, it becomes a `SOURCE NEEDED` card.
 7. Run the check until it passes. The critic will say that too few scenes are real; in a draft that is expected.
-8. Answer in three lines: the title, the storyline you took and why, and how many `SOURCE NEEDED` cards the first version has to replace.
+8. Answer in three lines: the title, the storyline you took and why, and how many `SOURCE NEEDED` and `PROOF NEEDED` cards the first version has to replace.
 
-When the owner then asks for **the first version**, continue from step 4: call `report_stage` with `sources`, replace every `SOURCE NEEDED` card with the real thing (or cut it, and say so, when no source exists), run the check, call `report_stage` with `voice` and then `generate_voice`, and finish with `report_stage` `done`.
+When the owner then asks for **the first version**, continue from step 4: call `report_stage` with `sources`, replace every `SOURCE NEEDED` and `PROOF NEEDED` card with the real thing (or cut it, and say so, when no source exists), run the check, call `report_stage` with `voice` and then `generate_voice`, and finish with `report_stage` `done`.
 
 ## Brainstorm mode
 
@@ -206,12 +215,14 @@ Keep turn 1 under 150 words before the question. It is a sketch to react to, not
 | Decision | The question behind it |
 | --- | --- |
 | **The viewer** | Who is this for, and what do they already know? It sets which words need explaining |
-| **The promise** | What can the viewer do or decide afterwards? One sentence |
+| **The promise** | What can the viewer do or decide afterwards? One sentence, one thing. If his idea holds two ("how it works and how to build your own"), ask which one this video is, and recommend the narrower |
+| **The roadmap** | Which two or three questions does the video answer, in which order? They become the parts |
 | **The hook** | Which first sentence? Offer two or three written out, each a different one of the seven hooks |
 | **The example** | Which one concrete case carries the video? Offer real candidates you found |
 | **What is shown** | For each part: which real page, which recording, which diagram. Name the URL or the demo. Say what does not exist yet and would have to be built or recorded |
+| **The check** | For each part: what could the viewer do himself to see that it is true? A devtools panel, a command, a demo that exaggerates the effect |
 | **Illustrations** | Is there a moment no page or diagram can show, where a drawn picture would explain it? At most one or two (`make_image`) |
-| **The catch** | What is the downside, said plainly? And what softens it? |
+| **The catch** | What is the downside for the viewer, said plainly? And what softens it? A cost only the maintainers pay is not the catch |
 | **The take** | What is his opinion, in the first person? You cannot invent this one: ask |
 | **The ending** | Which question goes back to the viewer? |
 | **Length and cuts** | If it runs long: which part goes? |
@@ -236,7 +247,7 @@ The editor's **Draft the video** button sends this after a brainstorm, and so do
 
 1. Call `report_stage` with stage `draft`.
 2. Save the brief as `videos/<name>/brief.md`, as you gave it in the last turn, with every decision he made. It is the record of why the video is the way it is.
-3. Write the script from the brief, as in [Draft mode](#draft-mode) from its step 5 on. The brief has already decided the storyline, the hook and what is shown: do not decide them again, and do not quietly change them. Where the brief names a real page or a demo, the scene is a `SOURCE NEEDED` card that names it.
+3. Write the script from the brief, as in [Draft mode](#draft-mode) from its step 5 on. The brief has already decided the storyline, the hook and what is shown: do not decide them again, and do not quietly change them. Where the brief names a real page, the scene is a `SOURCE NEEDED` card that names it; where it names a recording or a check, it is a `PROOF NEEDED` card. A recording the brief opens on stays the opening: do not swap it for a screenshot.
 4. Answer in three lines: the title, what you could not do the way the brief says and why, and how many `SOURCE NEEDED` cards the first version has to replace.
 
 ## From an article

@@ -1,7 +1,7 @@
 // A built-in critic. The rules in rules.ts decide whether a script can be
 // built. This looks at whether it will make a good video, measured against how
 // LearnVue builds theirs. Advice never blocks a build.
-import { scenesOf, type Video } from "./types.ts";
+import { scenesOf, type Scene, type Video } from "./types.ts";
 
 const words = (text: string) => text.trim().split(/\s+/).filter(Boolean).length;
 
@@ -48,6 +48,32 @@ export function advise(video: Video): string[] {
   if (!recap && !report && scenes.length >= 8 && !scenes.some((scene) => scene.type === "clip")) {
     advice.push(
       "Nothing is shown running. Record the demo with `agent-browser record` and add it as a clip scene: it is the strongest proof.",
+    );
+  }
+  // An explainer answers one question. A title that needs "and" promises two videos.
+  const explainer = !recap && !tutorial && !report;
+  if (explainer && /\band (how|why|what|when)\b/i.test(video.title)) {
+    advice.push(
+      `The title "${video.title}" promises two things. One video answers one question: make the first, and keep the second for its own video.`,
+    );
+  }
+  // LearnVue says where the video is going in the first 20 seconds, as questions or "let's look at".
+  const opening = sentences.slice(0, 5).join(" ");
+  if (explainer && video.parts.length >= 3 && !/\?|\blet's\b/i.test(opening)) {
+    advice.push(
+      "The opening never says where the video is going. After the hook, add one sentence with the two or three questions it answers.",
+    );
+  }
+  // Every claim gets a check the viewer could repeat. A part of only cards and diagrams is a claim.
+  const proves = (scene: Scene) =>
+    scene.type === "shot" ||
+    scene.type === "clip" ||
+    scene.type === "cuts" ||
+    (scene.type === "blocks" && scene.blocks.some((block) => block.block === "terminal"));
+  const unproven = video.parts.filter((part) => !part.scenes.some(proves)).map((part) => part.name);
+  if (explainer && video.parts.length >= 3 && scenes.length >= 8 && unproven.length) {
+    advice.push(
+      `Nothing in ${unproven.map((name) => `"${name}"`).join(", ")} shows the claim being true. Give each part one check the viewer could repeat: a recording, a screenshot of devtools, or a terminal block.`,
     );
   }
   scenes.forEach((scene, i) => {

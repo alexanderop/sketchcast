@@ -195,6 +195,35 @@ it("the critic is quiet about a script that follows the format", () => {
   ).toEqual([]);
 });
 
+it("the critic asks an explainer for one question, a roadmap and a check in every part", () => {
+  const shot = { type: "shot" as const, image: "shots/a.png", say: "A real page." };
+  const code = { type: "code" as const, lang: "ts", code: "a()", say: "Real code." };
+  const part = (name: string, proof: boolean) => ({
+    name,
+    scenes: proof ? [code, shot, code] : [code, code, code],
+  });
+  const flat = advise({
+    title: "How it works (and how to build your own)",
+    parts: [part("Hook", true), part("The stack", false), part("My take", true)],
+  }).join(" ");
+  expect(flat).toMatch(/promises two things/);
+  expect(flat).toMatch(/never says where the video is going/);
+  expect(flat).toMatch(/Nothing in "The stack" shows the claim being true/);
+
+  const asked = { ...shot, say: "So what is actually running when you hit send?" };
+  const sharp = advise({
+    title: "How it works",
+    parts: [
+      { name: "Hook", scenes: [asked, code, shot] },
+      part("The walk", true),
+      part("My take", true),
+    ],
+  }).join(" ");
+  expect(sharp).not.toMatch(/promises two things/);
+  expect(sharp).not.toMatch(/never says where the video is going/);
+  expect(sharp).not.toMatch(/shows the claim being true/);
+});
+
 it("a thumbnail is a few words", () => {
   const base = {
     title: "T",

@@ -41,7 +41,13 @@ One sentence takes the viewer from the hook to the topic, and it names the thing
 - "I did the deep dive on the code so you don't have to."
 - "Honestly, I can't believe I didn't learn about this sooner, so let's take a look."
 
-In a longer video the bridge is a roadmap of three: "So I split them into three categories: things I view as essential, modules that help me build with best practices, and then just things I like."
+The bridge also says where the video is going, in one sentence of two or three parts. He does this in most videos, at any length, as questions or as "let's look at", never as "in this video I will":
+
+- "But how exactly does it work, what benefits will this give us, and what's the current state of development?"
+- "So in this video, let's look at how it works, how we can make it better, and then see some realistic use cases."
+- "So I split them into three categories: things I view as essential, modules that help me build with best practices, and then just things I like."
+
+The parts of the video are those questions, in that order.
 
 ## 3. Inside the video
 
@@ -96,7 +102,7 @@ Leave it out if nothing comes naturally. A forced joke is worse than none.
 The same three beats every time:
 
 1. **"So while…"**: the whole video in one sentence, with the catch in the first half. "So while useFetch and useAsyncData are super powerful, they have some details that can make them a little bit confusing." "So while Vue keeps giving us better performance out of the box, with this technique you can make your app even more efficient."
-2. **His take**, in the first person. "But for me, Motion is flexible enough to build highly custom animations, but still has a very Vue-like developer experience."
+2. **His take**, in the first person, as a rule with a condition in it when the video explains how something works: "A solid rule of thumb is that if you have an expensive calculation that relies on a simple computed property, then we can use an eagerly computed value." "But for me, Motion is flexible enough to build highly custom animations, but still has a very Vue-like developer experience."
 3. **A question back.** "Let me know if you've been using this in your projects." "Let me know what about this release you're most excited about."
 
 Then a sign-off of one line. That one is the owner's to choose; do not write "like and subscribe" for him.
@@ -105,6 +111,7 @@ Then a sign-off of one line. That one is the owner's to choose; do not write "li
 
 - One sentence is one scene. Where he would run on, cut at "and", "so" or "but", and **start the next `say` with that word**.
 - Write the hook first and pick it from the table. If none of the seven fits, the idea is not sharp yet.
+- The sentence after the hook names two or three questions. They become the parts.
 - Every example opens with "let's say", and every part holds one question the viewer would ask.
 - At least one sentence in three starts with "So", "And", "But", "Now" or "Then". Not every one.
 - The last part ends with the three beats above. `CLAUDE.md` asks for an opinion at the end: that is beat 2.

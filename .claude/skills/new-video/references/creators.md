@@ -122,7 +122,7 @@ Do these in order. The first three happen before any sentence is written.
 2. **Give the example a reason.** One sentence on why someone would have this code: a production need, a test, a deadline. An example with no reason is `foo` and `bar`.
 3. **Write the beats and join them.** One line per part. Between every two lines write "but" or "therefore". Where only "and then" fits, a beat is missing or two are in the wrong order. Fix that before writing sentences.
 4. **Show it going wrong before the fix.** The broken result, and what it costs, comes before the solution in every tip and every step.
-5. **Write each sentence about what is on the screen.** Decide the picture, then write the sentence that points at it: "this question mark", "the second line". A sentence that would read the same over a black screen is narration, and the scene is decoration.
+5. **Write each sentence about what is on the screen.** Talk the example through once as one text, top to bottom, so it sounds like one person. Then, for each sentence, decide the picture and rewrite the sentence so it points at it: "this question mark", "the second line". A sentence that would read the same over a black screen is narration, and the scene is decoration.
 6. **Change the picture every sentence.** Fireship holds a graphic for 1 to 5 seconds. In this format that means: a `blocks` scene with a move on every step (a morph, a highlight, a reveal), or a new scene. A code scene that sits still for two sentences is two scenes or two steps.
 7. **Name the line.** A `focus`, a `highlight` or a verdict tells the viewer which line the sentence is about.
 8. **One picture for the core idea.** A metaphor that is said and drawn ("the docker file is like dna"), at most one per video.
@@ -138,4 +138,5 @@ Do these in order. The first three happen before any sentence is written.
 | A fast explainer of one thing | 450 to 520 words | Fireship "100 Seconds", measured |
 | Picture change | every 1 to 5 seconds | Fireship, own words |
 | Topic named | in the first sentence, or the second | Fireship and Matt Pocock, measured |
-| Greeting, "in this video", roadmap | none in a video under five minutes | all three |
+| Greeting, "in this video I will" | none | all three |
+| Where the video is going | one sentence of two or three questions, in the first 20 seconds | LearnVue, 8 of 10 videos in `how-it-works.md` |
