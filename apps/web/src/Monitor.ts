@@ -19,7 +19,10 @@ import {
   colorItems,
   COLORS,
   hexOf,
+  itemsOf,
+  nextFill,
   setItemsStyle,
+  styleApplies,
   styleStripAt,
   type Keying,
   type StyleKey,
@@ -1171,7 +1174,7 @@ const ownColor = MonitorDef.fragment((h, at: { value: unknown; open: boolean }) 
 const styleStrip = MonitorDef.fragment(
   (h, at: { strip: StyleStrip; aligning: boolean; coloring: boolean; count: number }) => {
     const strip = at.strip;
-    const toggle = (key: "fill" | "dash", label: string) => {
+    const toggle = (key: "dash", label: string) => {
       const on = strip[key].value === true;
       return h.button
         .attr("type", "button")
@@ -1180,8 +1183,18 @@ const styleStrip = MonitorDef.fragment(
         .attr("aria-pressed", String(on))
         .attr("title", label)
         .on("click", MonitorMessage.ClickedStyle({ key, value: on ? "" : "on" }))
-        .children(key === "fill" ? "▨" : h.span.class("weight", "dashed"));
+        .children(h.span.class("weight", "dashed"));
     };
+    const fillNow = strip.fill.value;
+    const fillLabel = fillNow === "solid" ? "Solid" : fillNow === true ? "Hatched" : "Filled";
+    const fillButton = h.button
+      .attr("type", "button")
+      .class("tool", "small", (fillNow === true || fillNow === "solid") && "on")
+      .attr("aria-label", fillLabel)
+      .attr("aria-pressed", String(fillNow === true || fillNow === "solid"))
+      .attr("title", fillLabel)
+      .on("click", MonitorMessage.ClickedStyle({ key: "fill", value: "cycle" }))
+      .children(fillNow === "solid" ? "■" : "▨");
     return h.div
       .class("look")
       .attr("role", "group")
@@ -1218,7 +1231,7 @@ const styleStrip = MonitorDef.fragment(
           .attr("id", "look-more")
           .attr("popover", "auto")
           .children(
-            strip.fill.takes && toggle("fill", "Filled"),
+            strip.fill.takes && fillButton,
             strip.stroke.takes &&
               h.span.class("weights").children(
                 WEIGHTS.map(([weight, label]) => {
@@ -1506,15 +1519,18 @@ export const MonitorNoDeps = MonitorDef.make({
         : $.evolve({ tool, field: null }),
     ClickedStyle: ($, { key, value }) => {
       if (key === "color") return colored($, value, selected($));
-      return changing(
-        $,
-        styled(
-          $.props,
-          selected($),
-          key,
-          key === "fill" || key === "dash" ? value === "on" : value,
-        ),
-      );
+      const places = selected($);
+      if (key === "fill" && value === "cycle") {
+        const scene = sceneAt($.props.video, $.props.selectedScene);
+        const ids = new Set(idsAt($.props, places));
+        const lead =
+          scene && itemsOf(scene).find((item) => ids.has(item.id) && styleApplies(item, "fill"));
+        return changing(
+          $,
+          styled($.props, places, "fill", nextFill(lead?.["fill"], String(lead?.["is"]) === "pen")),
+        );
+      }
+      return changing($, styled($.props, places, key, key === "dash" ? value === "on" : value));
     },
     ChangedOpacity: ($, { value }) => changing($, styled($.props, selected($), "opacity", value)),
     RequestedOpenOwnColor: ($) => $.evolve({ coloring: true }),

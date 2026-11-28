@@ -129,8 +129,36 @@ const shapeOf = (item: CanvasItem, w: number, h: number, passes: number): string
 };
 
 /** Whether a shape is filled with pen lines: a rect or an ellipse that asks for it. */
-const filled = (item: CanvasItem) =>
+const hatched = (item: CanvasItem) =>
   item.fill === true && (item.is === "rect" || item.is === "ellipse");
+
+/** Whether a shape is filled flat: a rect, an ellipse or a pen that asks for it. */
+const solid = (item: CanvasItem) =>
+  item.fill === "solid" && (item.is === "rect" || item.is === "ellipse" || item.is === "pen");
+
+/** One closed path that fills a shape, in the pen's units. A pen closes its own stroke. */
+const solidOf = (item: CanvasItem, w: number, h: number): string => {
+  const n = (value: number) => Math.round(value * 10) / 10;
+  const close = (points: ReadonlyArray<Point>) => {
+    if (points.length < 3) return "";
+    const [first, ...rest] = points;
+    return `M${n(first![0])} ${n(first![1])}${rest.map(([x, y]) => `L${n(x)} ${n(y)}`).join("")}Z`;
+  };
+  if (item.is === "pen") {
+    const d = through(strokeOf(item, w, h), true);
+    return d === "" ? "" : `${d}Z`;
+  }
+  return close(polylines(shapeOf(item, w, h, 1)).flat());
+};
+
+/** Dark words on a light flat fill, so they stay readable. */
+const labelInk = (item: CanvasItem): string => {
+  if (!solid(item)) return theme.ink;
+  const hex = colorOf(item).slice(1);
+  const channel = (at: number) => Number.parseInt(hex.slice(at, at + 2), 16);
+  const light = (0.299 * channel(0) + 0.587 * channel(2) + 0.114 * channel(4)) / 255 > 0.62;
+  return light ? theme.ground : theme.ink;
+};
 
 /** The pen lines that fill a shape `w` by `h`, kept inside its outline. */
 const fillOf = (item: CanvasItem, w: number, h: number): string => {
@@ -325,7 +353,8 @@ export async function canvasScene(
       pen.push(...(dash ? dashes(d, ...dashOf(weight)) : d.split(/(?=M)/)));
     // A dashed line is drawn once around: two passes of dashes would not lie on each other.
     const passes = dashed ? 1 : roughOf(item).passes;
-    const fill = filled(item) ? [fillOf(item, w, h)] : [];
+    const fill = hatched(item) ? [fillOf(item, w, h)] : [];
+    const flat = solid(item) ? solidOf(item, w, h) : "";
     if (item.is === "arrow") {
       // The head of a dashed arrow stays solid, so it still reads as a head.
       const [from, to] = endsOf(item, w, h);
@@ -341,7 +370,7 @@ export async function canvasScene(
       if (dashed) draw(parts.shaft);
       draw(dashed ? parts.head : parts.shaft + parts.head, false);
     } else draw(shapeOf(item, w, h, passes));
-    return { fill, pen, w, h };
+    return { fill, pen, solid: flat, w, h };
   };
 
   // A morph between two shapes draws the outline that changes on a layer of its own over the board.
@@ -379,7 +408,10 @@ export async function canvasScene(
     const most = t(length * 0.6);
     const parts = (each: CanvasItem) => ({
       pen: `#${el(each)} .${id}-pen`,
-      fill: filled(each) ? `#${el(each)} .${id}-fill` : undefined,
+      fill:
+        each.fill === true || each.fill === "solid"
+          ? `#${el(each)} .${id}-fill, #${el(each)} .${id}-solid`
+          : undefined,
       label:
         each.text && (each.is === "rect" || each.is === "ellipse")
           ? `#${el(each)} .${id}-label`
@@ -517,6 +549,7 @@ export async function canvasScene(
       return {
         svg: { width: t(width), height: t(height), box: `0 0 ${t(fresh.w)} ${t(fresh.h)}` },
         paths: [
+          ...(own0!.solid ? [fresh.solid || stretched(own0!.solid)] : []),
           ...own0!.fill.map(stretched),
           ...own0!.pen.map((d, i) => (redrawn ? fresh.pen[i]! : stretched(d))),
         ],
@@ -607,6 +640,7 @@ export async function canvasScene(
       const drawing = penPaths(item, width, height);
       paths.push(
         ...[
+          ...(drawing.solid ? [["solid", drawing.solid] as const] : []),
           ...drawing.fill.map((d) => ["fill", d] as const),
           ...drawing.pen.map((d) => ["pen", d] as const),
         ].map(
@@ -621,7 +655,7 @@ export async function canvasScene(
         const lines = item.text.split("\n");
         chars = Math.max(...lines.map((each) => each.length));
         const font = item.font ? `; font-family: ${familyOf(item.font)}` : "";
-        inner += `<div class="${id}-label" data-edit="item:${item.id}:text" style="font-size: ${labelOf(item)}px${font}">${esc(item.text)}</div>`;
+        inner += `<div class="${id}-label" data-edit="item:${item.id}:text" style="font-size: ${labelOf(item)}px; color: ${labelInk(item)}${font}">${esc(item.text)}</div>`;
       }
     } else if (item.is === "text") {
       const lines = (item.text ?? "").split("\n");
@@ -748,8 +782,12 @@ export async function canvasScene(
           timeline.push(
             `    tl.to("${target} .${id}-label", { opacity: 0, duration: 0.2, ease: "power2.in" }, ${t(when)});`,
           );
+        if (item.fill === "solid")
+          timeline.push(
+            `    tl.to("${target} .${id}-solid", { opacity: 0, duration: 0.2, ease: "power2.in" }, ${t(when)});`,
+          );
         timeline.push(
-          `    tl.to("${target} path", { strokeDashoffset: ${HIDDEN}, ${penPace(length, paths.length, item.dash === true, true)}, autoRound: false }, ${t(when)});`,
+          `    tl.to("${target} path:not(.${id}-solid)", { strokeDashoffset: ${HIDDEN}, ${penPace(length, paths.length, item.dash === true, true)}, autoRound: false }, ${t(when)});`,
           `    tl.set("${target}", { opacity: 0 }, ${t(when + length)});`,
         );
       }
@@ -760,8 +798,12 @@ export async function canvasScene(
         // GSAP rounds pixels to whole numbers while it tweens, and a path one long knows only 0
         // and 1: without `autoRound: false` a shape pops in halfway instead of being drawn.
         // The strokes, or the dashes, come one after another along the line.
+        if (item.fill === "solid")
+          timeline.push(
+            `    tl.fromTo("${target} .${id}-solid", { opacity: 0 }, { opacity: 1, duration: ${t(move.for ?? 0.6)}, ease: "power1.in" }, ${t(when)});`,
+          );
         timeline.push(
-          `    tl.fromTo("${target} path", { strokeDashoffset: ${HIDDEN} }, { strokeDashoffset: 0, ${penPace(move.for ?? 0.6, paths.length, item.dash === true)}, autoRound: false }, ${t(when)});`,
+          `    tl.fromTo("${target} path:not(.${id}-solid)", { strokeDashoffset: ${HIDDEN} }, { strokeDashoffset: 0, ${penPace(move.for ?? 0.6, paths.length, item.dash === true)}, autoRound: false }, ${t(when)});`,
         );
         if (item.text)
           timeline.push(
@@ -794,6 +836,7 @@ export async function canvasScene(
     .${id}-item img.${id}-mask { object-fit: cover; }
     .${id}-pen { fill: none; stroke: currentColor; stroke-width: var(--pen, ${STROKE.usual}); stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1 2; }
     .${id}-fill { fill: none; stroke: currentColor; stroke-opacity: 0.28; stroke-width: 3.2; stroke-linecap: round; stroke-dasharray: 1 2; }
+    .${id}-solid { fill: currentColor; stroke: none; }
     .${id}-label { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; white-space: pre; font-family: ${theme.handFont}; line-height: ${HAND_LINE}; color: ${theme.ink}; }
     .${id}-words { white-space: pre; font-family: ${theme.handFont}; line-height: ${HAND_LINE}; }
     .${id}-u { display: inline-block; transform-origin: 0 0; }

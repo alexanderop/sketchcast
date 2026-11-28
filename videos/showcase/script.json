@@ -151,7 +151,7 @@
           ],
           "steps": [
             {
-              "say": "Let's walk through sketchcast in about a minute, from the first scene to a video of your own.",
+              "say": "Let's walk through sketchcast in a minute.",
               "moves": [
                 {
                   "on": "name",
@@ -186,7 +186,7 @@
         },
         {
           "type": "canvas",
-          "into": "dissolve",
+          "into": "zoom",
           "items": [
             {
               "id": "video",
@@ -344,94 +344,94 @@
           ],
           "steps": [
             {
-              "say": "A sketchcast video is made up of scenes, played one after the other.",
+              "say": "A video is made of scenes.",
               "moves": [
                 {
                   "on": "underline",
                   "do": "enter",
                   "how": "draw",
-                  "after": 1.4,
-                  "for": 0.57,
+                  "after": 0.7,
+                  "for": 0.4,
                   "ease": "even"
                 }
               ]
             },
             {
-              "say": "Each scene holds its own items, and every item belongs to exactly one scene.",
+              "say": "Each item belongs to one scene.",
               "moves": [
                 {
                   "on": "video",
                   "do": "swap",
                   "with": "two",
                   "how": "morph",
-                  "for": 1.0,
+                  "for": 0.55,
                   "ease": "inOut"
                 },
                 {
                   "on": "underline",
                   "do": "leave",
                   "how": "fade",
-                  "for": 0.5
+                  "for": 0.35
                 },
                 {
                   "on": "one",
                   "do": "enter",
                   "how": "fade",
-                  "for": 1.0,
+                  "for": 0.55,
                   "ease": "inOut"
                 },
                 {
                   "on": "rectangle",
                   "do": "enter",
                   "how": "fade",
-                  "for": 1.0,
+                  "for": 0.55,
                   "ease": "inOut"
                 },
                 {
                   "on": "words",
                   "do": "enter",
                   "how": "fade",
-                  "for": 1.0,
+                  "for": 0.55,
                   "ease": "inOut"
                 },
                 {
                   "on": "picture",
                   "do": "enter",
                   "how": "fade",
-                  "for": 1.0,
+                  "for": 0.55,
                   "ease": "inOut"
                 },
                 {
                   "on": "code",
                   "do": "enter",
                   "how": "fade",
-                  "for": 1.0,
+                  "for": 0.55,
                   "ease": "inOut"
                 },
                 {
                   "on": "divider",
                   "do": "enter",
                   "how": "fade",
-                  "for": 1.0,
+                  "for": 0.55,
                   "ease": "inOut"
                 },
                 {
                   "on": "each",
                   "do": "enter",
                   "how": "type",
-                  "after": 1.2
+                  "after": 0.65
                 },
                 {
                   "on": "only",
                   "do": "enter",
                   "how": "type",
-                  "after": 1.9
+                  "after": 1.05
                 },
                 {
                   "on": "scene",
                   "do": "enter",
                   "how": "type",
-                  "after": 2.02
+                  "after": 1.2
                 }
               ]
             }
@@ -444,7 +444,7 @@
       "scenes": [
         {
           "type": "canvas",
-          "into": "dissolve",
+          "into": "zoom",
           "items": [
             {
               "id": "heading",
@@ -472,8 +472,7 @@
               "w": 0.3701,
               "h": 0.4611,
               "text": "drag any picture\nonto the board",
-              "color": "#3a4150",
-              "fill": true,
+              "fill": "solid",
               "stroke": "bold",
               "dash": true,
               "corner": "round"
@@ -532,12 +531,13 @@
                 0.75,
                 0.22
               ],
+              "fill": "solid",
               "stroke": "bold"
             }
           ],
           "steps": [
             {
-              "say": "Pictures go in quickly: drag one from the Media tab straight onto the board.",
+              "say": "Drag a picture onto the board.",
               "moves": [
                 {
                   "on": "heading",
@@ -564,7 +564,7 @@
               ]
             },
             {
-              "say": "Or upload new files with Add files, and they wait for you in that same tab.",
+              "say": "Or upload it from the same tab.",
               "moves": [
                 {
                   "on": "split",
@@ -593,8 +593,8 @@
                   "on": "pointer",
                   "do": "enter",
                   "how": "draw",
-                  "after": 1.47,
-                  "for": 0.7,
+                  "after": 0.95,
+                  "for": 0.45,
                   "ease": "even"
                 }
               ]
@@ -603,7 +603,7 @@
         },
         {
           "type": "canvas",
-          "into": "fade",
+          "into": "zoom",
           "items": [
             {
               "id": "heading",
@@ -696,13 +696,14 @@
                 0,
                 0
               ],
+              "fill": "solid",
               "stroke": "bold",
               "rough": "clean"
             }
           ],
           "steps": [
             {
-              "say": "Transitions have a tab of their own: drag a card onto a scene in the timeline.",
+              "say": "Drag a transition onto the timeline.",
               "moves": [
                 {
                   "on": "cursor",
@@ -711,8 +712,8 @@
                     "x": 0.787,
                     "y": 0.5293
                   },
-                  "after": 0.6,
-                  "for": 0.63,
+                  "after": 0.25,
+                  "for": 0.35,
                   "ease": "out"
                 },
                 {
@@ -721,14 +722,14 @@
                   "place": {
                     "scale": 0.8
                   },
-                  "after": 1.37,
+                  "after": 0.62,
                   "for": 0.1
                 },
                 {
                   "on": "cardA",
                   "do": "enter",
                   "how": "fade",
-                  "after": 1.4,
+                  "after": 0.68,
                   "for": 0.1
                 },
                 {
@@ -739,8 +740,8 @@
                     "y": 0.7571,
                     "scale": 0.8
                   },
-                  "after": 1.5,
-                  "for": 0.8,
+                  "after": 0.75,
+                  "for": 0.5,
                   "ease": "even"
                 },
                 {
@@ -750,8 +751,8 @@
                     "x": 0.4609,
                     "y": 0.7286
                   },
-                  "after": 1.5,
-                  "for": 0.8,
+                  "after": 0.75,
+                  "for": 0.5,
                   "ease": "even"
                 },
                 {
@@ -759,8 +760,8 @@
                   "do": "swap",
                   "with": "barA",
                   "how": "morph",
-                  "after": 2.6,
-                  "for": 0.2
+                  "after": 1.3,
+                  "for": 0.15
                 },
                 {
                   "on": "cursor",
@@ -770,14 +771,14 @@
                     "y": 0.9,
                     "scale": 1
                   },
-                  "after": 2.65,
-                  "for": 0.45,
+                  "after": 1.35,
+                  "for": 0.28,
                   "ease": "out"
                 }
               ]
             },
             {
-              "say": "Or drop one on a thing on the picture, and it becomes the way that thing comes in.",
+              "say": "Or drop it on something on the picture.",
               "moves": [
                 {
                   "on": "cursor",
@@ -786,8 +787,8 @@
                     "x": 0.7445,
                     "y": 0.6848
                   },
-                  "after": 0.2,
-                  "for": 0.43,
+                  "after": 0.12,
+                  "for": 0.28,
                   "ease": "out"
                 },
                 {
@@ -796,14 +797,14 @@
                   "place": {
                     "scale": 0.8
                   },
-                  "after": 0.65,
-                  "for": 0.13
+                  "after": 0.42,
+                  "for": 0.1
                 },
                 {
                   "on": "cardB",
                   "do": "enter",
                   "how": "fade",
-                  "after": 0.7,
+                  "after": 0.48,
                   "for": 0.1
                 },
                 {
@@ -814,8 +815,8 @@
                     "y": 0.5642,
                     "scale": 0.8
                   },
-                  "after": 0.75,
-                  "for": 0.6,
+                  "after": 0.52,
+                  "for": 0.42,
                   "ease": "even"
                 },
                 {
@@ -825,8 +826,8 @@
                     "x": 0.4062,
                     "y": 0.5357
                   },
-                  "after": 0.75,
-                  "for": 0.6,
+                  "after": 0.52,
+                  "for": 0.42,
                   "ease": "even"
                 },
                 {
@@ -834,8 +835,8 @@
                   "do": "swap",
                   "with": "barB",
                   "how": "morph",
-                  "after": 1.6,
-                  "for": 0.2
+                  "after": 0.98,
+                  "for": 0.15
                 },
                 {
                   "on": "cursor",
@@ -845,8 +846,8 @@
                     "y": 0.73,
                     "scale": 1
                   },
-                  "after": 1.6,
-                  "for": 0.5,
+                  "after": 1.0,
+                  "for": 0.3,
                   "ease": "out"
                 }
               ]
@@ -860,7 +861,7 @@
       "scenes": [
         {
           "type": "canvas",
-          "into": "fade",
+          "into": "zoom",
           "items": [
             {
               "id": "quick",
@@ -921,6 +922,7 @@
                 0,
                 0
               ],
+              "fill": "solid",
               "stroke": "bold",
               "rough": "clean"
             },
@@ -955,16 +957,16 @@
             {
               "id": "feel",
               "is": "text",
-              "x": 0.313,
+              "x": 0.39,
               "y": 0.7491,
-              "w": 0.3609,
+              "w": 0.22,
               "h": 0.0472,
-              "text": "play with this video to get a feel"
+              "text": "play this video"
             }
           ],
           "steps": [
             {
-              "say": "Edits are quick: right-click anything on the picture for a menu of what you can do.",
+              "say": "Right-click anything for a menu.",
               "moves": [
                 {
                   "on": "quick",
@@ -975,15 +977,15 @@
                   "on": "box",
                   "do": "enter",
                   "how": "zoom",
-                  "after": 0.7,
-                  "for": 0.53,
+                  "after": 0.35,
+                  "for": 0.35,
                   "ease": "inOut"
                 },
                 {
                   "on": "cursor",
                   "do": "enter",
                   "how": "fade",
-                  "after": 1.1,
+                  "after": 0.6,
                   "for": 0.1
                 },
                 {
@@ -993,8 +995,8 @@
                     "x": 0.3933,
                     "y": 0.6259
                   },
-                  "after": 1.17,
-                  "for": 0.4,
+                  "after": 0.68,
+                  "for": 0.28,
                   "ease": "out"
                 },
                 {
@@ -1003,14 +1005,14 @@
                   "place": {
                     "scale": 0.8
                   },
-                  "after": 1.57,
-                  "for": 0.13
+                  "after": 1.0,
+                  "for": 0.1
                 },
                 {
                   "on": "menu",
                   "do": "enter",
                   "how": "fade",
-                  "after": 1.83,
+                  "after": 1.15,
                   "for": 0.1
                 },
                 {
@@ -1019,13 +1021,13 @@
                   "place": {
                     "scale": 1
                   },
-                  "after": 1.8,
-                  "for": 0.2
+                  "after": 1.12,
+                  "for": 0.15
                 }
               ]
             },
             {
-              "say": "Or edit with precision in the inspector, one field at a time.",
+              "say": "Or edit one field at a time.",
               "moves": [
                 {
                   "on": "quick",
@@ -1059,7 +1061,7 @@
               ]
             },
             {
-              "say": "Then play around with this very video in the editor to get a feel for it.",
+              "say": "Play this video to get a feel.",
               "moves": [
                 {
                   "on": "precise",
@@ -1113,6 +1115,16 @@
             {
               "id": "w3",
               "is": "text",
+              "x": 0.212,
+              "y": 0.4262,
+              "w": 0.576,
+              "h": 0.1476,
+              "text": "and when you're",
+              "align": "center"
+            },
+            {
+              "id": "w4",
+              "is": "text",
               "x": 0.2352,
               "y": 0.4262,
               "w": 0.5296,
@@ -1123,23 +1135,31 @@
           ],
           "steps": [
             {
-              "say": "And when you're ready to make a video of your own...",
+              "say": "And when you're ready, you sit down and make a video of your own, starting right from here.",
               "moves": [
                 {
                   "on": "w1",
                   "do": "swap",
                   "with": "w2",
                   "how": "shift",
-                  "after": 0.45,
-                  "for": 0.15
+                  "after": 0.85,
+                  "for": 0.2
                 },
                 {
                   "on": "w2",
                   "do": "swap",
                   "with": "w3",
                   "how": "shift",
-                  "after": 0.9,
-                  "for": 0.15
+                  "after": 2.05,
+                  "for": 0.2
+                },
+                {
+                  "on": "w3",
+                  "do": "swap",
+                  "with": "w4",
+                  "how": "shift",
+                  "after": 3.55,
+                  "for": 0.2
                 }
               ]
             }
@@ -1245,61 +1265,61 @@
           ],
           "steps": [
             {
-              "say": "Press New video in the library, say what your video is about, and start creating.",
+              "say": "Press New video and start creating.",
               "moves": [
                 {
                   "on": "start",
                   "do": "enter",
                   "how": "rise",
-                  "for": 0.93,
+                  "for": 0.6,
                   "ease": "elastic"
                 },
                 {
                   "on": "spark1",
                   "do": "enter",
                   "how": "draw",
-                  "after": 0.63,
-                  "for": 0.4,
+                  "after": 0.4,
+                  "for": 0.3,
                   "ease": "even"
                 },
                 {
                   "on": "spark2",
                   "do": "enter",
                   "how": "draw",
-                  "after": 0.7,
-                  "for": 0.4,
+                  "after": 0.48,
+                  "for": 0.3,
                   "ease": "even"
                 },
                 {
                   "on": "spark3",
                   "do": "enter",
                   "how": "draw",
-                  "after": 0.77,
-                  "for": 0.4,
+                  "after": 0.55,
+                  "for": 0.3,
                   "ease": "even"
                 },
                 {
                   "on": "spark1",
                   "do": "leave",
                   "how": "draw",
-                  "after": 1.1,
-                  "for": 0.4,
+                  "after": 0.85,
+                  "for": 0.3,
                   "ease": "even"
                 },
                 {
                   "on": "spark2",
                   "do": "leave",
                   "how": "draw",
-                  "after": 1.17,
-                  "for": 0.4,
+                  "after": 0.92,
+                  "for": 0.3,
                   "ease": "even"
                 },
                 {
                   "on": "spark3",
                   "do": "leave",
                   "how": "draw",
-                  "after": 1.24,
-                  "for": 0.4,
+                  "after": 0.99,
+                  "for": 0.3,
                   "ease": "even"
                 }
               ]

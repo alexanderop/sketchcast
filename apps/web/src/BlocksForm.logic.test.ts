@@ -16,6 +16,7 @@ import {
   EASES,
   easePath,
   hexOf,
+  nextFill,
   opacitiesFor,
   renameItem,
   resizeWords,
@@ -329,6 +330,14 @@ describe("the look of canvas items", () => {
     expect(items(dashed)[0]).toMatchObject({ dash: true });
     expect(items(setItemsStyle(dashed, ["page"], "dash", false))[0]).not.toHaveProperty("dash");
     expect(items(setItemsStyle(canvas, ["page"], "fill", false))[0]).not.toHaveProperty("fill");
+    const hatched = setItemsStyle(canvas, ["page"], "fill", "hatch");
+    expect(items(hatched)[0]).toMatchObject({ fill: true });
+    const solid = setItemsStyle(hatched, ["page"], "fill", "solid");
+    expect(items(solid)[0]).toMatchObject({ fill: "solid" });
+    expect(items(setItemsStyle(solid, ["page"], "fill", ""))[0]).not.toHaveProperty("fill");
+    expect(nextFill(undefined, false)).toBe(true);
+    expect(nextFill(true, false)).toBe("solid");
+    expect(nextFill("solid", true)).toBe(false);
   });
 
   it("keeps an opacity between a tenth and all, and drops it at all", () => {

@@ -742,6 +742,17 @@ export function checkVideo(video: Video, dir?: string): string[] {
             `${at}: only a rect has corners to round, so "corner" does nothing to ${name}. Take it out.`,
           );
         }
+        const fills = item.is === "rect" || item.is === "ellipse" || item.is === "pen";
+        if (item.fill !== undefined && item.fill !== false && !fills) {
+          problems.push(
+            `${at}: only a rect, an ellipse or a pen can be filled, so "fill" does nothing to ${name}. Take it out.`,
+          );
+        }
+        if (item.fill === true && item.is === "pen") {
+          problems.push(
+            `${at}: a pen fills flat, so "fill" on ${name} is "solid". Pen lines fill a rect or an ellipse.`,
+          );
+        }
         if (item.rough !== undefined && !drawn.has(item.is)) {
           problems.push(
             `${at}: only a shape is drawn with a pen, so "rough" does nothing to ${name}. Take it out.`,

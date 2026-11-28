@@ -27,6 +27,9 @@ export function sceneFile(
   if (tall() && new RegExp(`#${id}-stage \\{[^}]*display: flex`).test(style)) {
     style += `\n    #${id}-stage { top: 260px !important; bottom: 540px !important; }`;
   }
+  // The slow push-in rides on the board when there is one, so a zoom between scenes can
+  // scale the stage without the two fighting over the same element.
+  const drift = body.includes(`id="${id}-board"`) ? `${id}-board` : `${id}-stage`;
   return `<template>
   <style>
     @font-face { font-family: "Excalifont"; src: url("assets/fonts/Excalifont-Regular.woff2") format("woff2"); }
@@ -39,7 +42,7 @@ ${body}
   <script>
     const tl = gsap.timeline({ paused: true });
     // A slow push-in for the whole scene, so the picture never stands completely still.
-    tl.fromTo("#${id}-stage", { scale: 1 }, { scale: 1.04, duration: ${duration}, ease: "none" }, 0);
+    tl.fromTo("#${drift}", { scale: 1 }, { scale: 1.04, duration: ${duration}, ease: "none" }, 0);
 ${timeline}
     window.__timelines["${id}"] = tl;
   </script>

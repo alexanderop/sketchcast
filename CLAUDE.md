@@ -38,7 +38,7 @@ Never claim a video is good from a passing check alone. The check cannot see lay
 
 A script is a list of **parts**. A part is a list of **scenes**. A scene has one sentence in `say` (a `sketch` or `blocks` scene has one per step).
 
-Any scene takes `"into"`: `fade`, `push`, `rise`, `wipe` or `dissolve`. It is the transition from the scene before it, which goes out the same way in its last quarter second. Left out, it is a hard cut, and that is the usual: use a transition where the topic changes, not on every scene. A report keeps its hard cuts.
+Any scene takes `"into"`: `fade`, `push`, `rise`, `wipe`, `dissolve` or `zoom`. It is the transition from the scene before it, which goes out the same way in its last quarter second. Left out, it is a hard cut, and that is the usual: use a transition where the topic changes, not on every scene. A report keeps its hard cuts.
 
 The owner records one part in one take, so a part is 2 to 5 scenes and one thought. Each part becomes a YouTube chapter, so name it for a viewer.
 
@@ -111,7 +111,7 @@ An item's look is a few chosen fields, not free values, so a video stays on its 
 Beside the chosen fields there are free ones, for the picture the palette cannot make. Reach for them last and on one or two items, not all:
 
 - `color` may also be six hex digits, `"#7dd3fc"`, on an item and in a move's `place`. The row above the picture has a rainbow swatch after the seven, which opens a colour picker and a field for the digits.
-- `fill: true` fills an ellipse as it fills a rect.
+- `fill: true` fills a rect or an ellipse with pen lines. `fill: "solid"` fills one of those, or a pen, flat with its colour. Words on a light solid fill are dark.
 - A rect takes `corner: "round" | "pill"`. It still draws itself in, dashes, fills inside its outline, morphs and resizes.
 - A shape takes `rough: "clean" | "wild"`: straight, precise lines, or a shakier pen. Left out, the usual hand. The table is `ROUGH` in `packages/core/src/scenes/canvas.ts`.
 - A text, and the words inside a rect or an ellipse, take `font: "hand" | "sans" | "mono" | "serif"` (Excalifont, Inter, JetBrains Mono, EB Garamond: HyperFrames bundles the last three, so a render downloads nothing). A text also takes `weight: "bold"` and `align: "left" | "center" | "right"` for how its lines line up.
@@ -150,7 +150,7 @@ About two thirds of a LearnVue video is real material: the release page, the doc
 - a `shot` names a file that exists, its `focus` stays inside the image, and its label has at most 4 words
 - a `cuts` scene has 1 to 6 pictures; each names one file that exists or holds one `graphic` (a grid of at most 100 cells, a line of at most 6 points, 2 to 4 bars, or a count), its caption and tag have at most 4 words, it has at most 3 marks, and the word in `on` is in the sentence, in order
 - a `diagram` has at most 8 items and 5 steps, and every item is shown by exactly one step
-- a `canvas` has at most 12 items and 5 steps; an item stays inside the picture, a text or a shape holds at most 8 words, code at most 5 lines, and a pen stroke at most 80 points; `opacity` is 0.1 to 1, `stroke`, `dash` and `rough` are only on a shape, `corner` only on a rect, `textSize` only on a rect or an ellipse with words, `font` only on a text or such words, `weight` and `align` only on a text, `mask` only on an image, and a hex `color` has six digits (`#rrggbb`)
+- a `canvas` has at most 12 items and 5 steps; an item stays inside the picture, a text or a shape holds at most 8 words, code at most 5 lines, and a pen stroke at most 80 points; `opacity` is 0.1 to 1, `fill` is pen lines on a rect or an ellipse or `"solid"` on those and on a pen, `stroke`, `dash` and `rough` are only on a shape, `corner` only on a rect, `textSize` only on a rect or an ellipse with words, `font` only on a text or such words, `weight` and `align` only on a text, `mask` only on an image, and a hex `color` has six digits (`#rrggbb`)
 - a move's `after` is 0 to 10 seconds and its `for` 0.1 to 3, a `move` names a `place`, `w`, `h` and `color` in it belong to an item of a canvas that stays inside the picture with a size (and code or a picture takes no colour), only a shape of a canvas is drawn in or out, and only words are typed
 - a `swap` belongs to a canvas and names another item in `with`; `push`, `morph` and `shift` belong to a swap, and a `shift` is between two texts or two pieces of code
 - a `blocks` scene has at most 4 blocks and 5 steps; a list has 5 items, a terminal 5 lines, a tree 7 lines, a chart 2 to 5 bars

@@ -34,7 +34,7 @@ export interface Card {
   readonly needs?: "words" | "shape";
 }
 
-const SCENE: ReadonlyArray<Card> = ["cut", "fade", "push", "rise", "wipe", "dissolve"].map(
+const SCENE: ReadonlyArray<Card> = ["cut", "fade", "push", "rise", "wipe", "dissolve", "zoom"].map(
   (how) => ({ how }),
 );
 const THING: ReadonlyArray<Card> = [

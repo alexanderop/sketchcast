@@ -180,6 +180,7 @@ const TRANSITIONS: ReadonlyArray<readonly [value: string, label: string]> = [
   ["rise", "rise"],
   ["wipe", "wipe"],
   ["dissolve", "dissolve"],
+  ["zoom", "zoom"],
 ];
 
 // How the scene takes over from the one before it. Every kind of scene has it.

@@ -106,6 +106,7 @@ const ItemField = Schema.Literals(["text", "lang", "image", "color"]);
 const ItemNumber = Schema.Literals(["x", "y", "w", "h", "turn"]);
 const ItemStyle = Schema.Literals([
   "color",
+  "fill",
   "stroke",
   "textSize",
   "opacity",
@@ -166,7 +167,6 @@ const BlocksFormMessage = UiSchema.TaggedEnum({
   ChangedItemName: { id: Schema.String, value: Schema.String },
   UpdatedItemField: { id: Schema.String, field: ItemField, value: Schema.String },
   UpdatedItemNumber: { id: Schema.String, field: ItemNumber, value: Schema.String },
-  ToggledItemFill: { id: Schema.String, checked: Schema.Boolean },
   ChangedItemStyle: { id: Schema.String, key: ItemStyle, value: Schema.String },
   ToggledItemDash: { id: Schema.String, checked: Schema.Boolean },
   ToggledItemEffect: { id: Schema.String, key: ItemEffect, checked: Schema.Boolean },
@@ -959,15 +959,17 @@ const itemBody = BlocksFormDef.fragment((h, item: Thing) => {
             .on("change", ({ value }) => field("color")(value))
             .children(colorOptions(h, item["color"])),
         styleApplies(item, "fill") &&
-          h.label.class("check").children(
-            h.input
-              .attr("type", "checkbox")
-              .checked(item["fill"] === true)
-              .on("change", ({ checked }) =>
-                BlocksFormMessage.ToggledItemFill({ id: item.id, checked }),
-              ),
-            " filled",
-          ),
+          h.select
+            .attr("aria-label", "Fill")
+            .value(item["fill"] === "solid" ? "solid" : item["fill"] === true ? "hatch" : "")
+            .on("change", ({ value }) =>
+              BlocksFormMessage.ChangedItemStyle({ id: item.id, key: "fill", value }),
+            )
+            .children(
+              h.option.attr("value", "").children("no fill"),
+              kind !== "pen" && h.option.attr("value", "hatch").children("hatched"),
+              h.option.attr("value", "solid").children("solid"),
+            ),
         h.select
           .class("opacity")
           .attr("aria-label", "Opacity")
@@ -1263,8 +1265,6 @@ export const BlocksForm = BlocksFormDef.make({
         const next = setItemNumber(scene, id, field, value);
         return next === scene ? $.model : emit(next);
       },
-      ToggledItemFill: ({ id, checked }) =>
-        emit(setItemField(scene, id, "fill", checked || undefined)),
       ChangedItemStyle: ({ id, key, value }) => {
         const next = setItemsStyle(scene, [id], key, value);
         return next === scene ? $.model : emit(next);

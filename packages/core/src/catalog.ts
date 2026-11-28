@@ -344,7 +344,7 @@ export function describeCatalog(): string {
       .map((entry) => `- ${entry.name}: ${entry.use}\n  ${JSON.stringify(entry.example)}`)
       .join("\n");
   return `A script is { "title", "parts": [{ "name", "scenes": [...] }] }. Optional: "style": "tutorial" (a step by step tutorial) or "report" (a news story with a new picture every few seconds; left out, a fast explainer), "pronounce", "speed" (how fast the AI voice speaks, 0.8 to 1.5; a report uses 1.2), "sound": false, "music": { "file", "volume" }.
-Any scene takes "into": "fade", "push", "rise", "wipe" or "dissolve": the transition from the scene before it. Left out, it is a hard cut, which is the usual.
+Any scene takes "into": "fade", "push", "rise", "wipe", "dissolve" or "zoom": the transition from the scene before it. Left out, it is a hard cut, which is the usual.
 Every scene has "say": one sentence the voice speaks. "sketch", "diagram", "blocks" and "canvas" scenes have "steps" instead, each with its own "say".
 
 SCENE TYPES

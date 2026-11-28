@@ -2,7 +2,7 @@ import { expect, it } from "vite-plus/test";
 import { colorValue } from "../canvasLook.ts";
 import { checkVideo } from "../rules.ts";
 import { linesOf } from "../speech.ts";
-import { withFormat } from "../theme.ts";
+import { theme, withFormat } from "../theme.ts";
 import { plan } from "../timeline.ts";
 import type { BlocksScene, CanvasItem, CanvasScene, Move, Scene, Video } from "../types.ts";
 import { blocksScene } from "./blocks.ts";
@@ -173,7 +173,7 @@ it("a leave goes out the way its `how` says, as long and as soft as the move ask
   const erased = await draw(canvas([box], [{ on: "box", do: "leave", how: "draw" }]));
   // The pen takes the strokes back one after another, the last one first, in 0.45 s in all.
   const [, each, amount] = erased.match(
-    /tl\.to\("#s-box path", \{ strokeDashoffset: 1.01, duration: ([\d.]+), ease: "[^"]+", stagger: \{ amount: ([\d.]+), from: "end" \}/,
+    /tl\.to\("#s-box path:not\(\.s-solid\)", \{ strokeDashoffset: 1.01, duration: ([\d.]+), ease: "[^"]+", stagger: \{ amount: ([\d.]+), from: "end" \}/,
   )!;
   expect(Number(each) + Number(amount)).toBeCloseTo(0.45, 2);
 });
@@ -437,6 +437,19 @@ it("a scene with `into` comes in on its stage, and the one before it gives way",
   expect(await renderScene(wiped, planOf(wiped), "s", assets, () => {})).toMatch(
     /clipPath: "inset\(0 0% 0 0\)", duration: 0.5, ease: "power2.out"/,
   );
+  // A zoom arrives large and settles, and the scene before grows away the same way.
+  const zoomed: Scene = { type: "keyword", into: "zoom", text: "ref", say: "This is a ref." };
+  const zoomedHtml = await renderScene(
+    zoomed,
+    planOf(zoomed),
+    "s",
+    assets,
+    () => {},
+    undefined,
+    "zoom",
+  );
+  expect(zoomedHtml).toContain("scale: 1.55, transformOrigin");
+  expect(zoomedHtml).toMatch(/tl\.to\("#s-stage", \{ opacity: 0, scale: 1\.55/);
 });
 
 it("every line drawn in by the pen keeps the fractions of its offset, so it draws instead of popping", async () => {
@@ -493,7 +506,7 @@ it("a dashed shape is cut into dashes, and the pen draws them in one after anoth
   expect(html.match(/<path class="s-pen"/g)!.length).toBeGreaterThan(40);
   // One after another, each about as long as two of them take apart, all within the usual time.
   const [, each, amount] = html.match(
-    /tl\.fromTo\("#s-box path", \{ strokeDashoffset: 1.01 \}, \{ strokeDashoffset: 0, duration: ([\d.]+), ease: "none", stagger: \{ amount: ([\d.]+) \}, autoRound: false \}/,
+    /tl\.fromTo\("#s-box path:not\(\.s-solid\)", \{ strokeDashoffset: 1.01 \}, \{ strokeDashoffset: 0, duration: ([\d.]+), ease: "none", stagger: \{ amount: ([\d.]+) \}, autoRound: false \}/,
   )!;
   expect(Number(each) + Number(amount)).toBeCloseTo(0.6, 1);
   expect(Number(each)).toBeLessThan(0.05);
@@ -514,7 +527,7 @@ it("the strokes of a solid shape are drawn one after another, not all at once", 
   // Two passes around a rectangle are eight strokes.
   expect(html.match(/<path class="s-pen"/g)).toHaveLength(8);
   const [, each, amount] = html.match(
-    /tl\.fromTo\("#s-box path", \{ strokeDashoffset: 1.01 \}, \{ strokeDashoffset: 0, duration: ([\d.]+), ease: "power1.inOut", stagger: \{ amount: ([\d.]+) \}, autoRound: false \}/,
+    /tl\.fromTo\("#s-box path:not\(\.s-solid\)", \{ strokeDashoffset: 1.01 \}, \{ strokeDashoffset: 0, duration: ([\d.]+), ease: "power1.inOut", stagger: \{ amount: ([\d.]+) \}, autoRound: false \}/,
   )!;
   expect(Number(each) + Number(amount)).toBeCloseTo(0.6, 1);
   expect(Number(amount)).toBeGreaterThan(0.3);
@@ -670,7 +683,9 @@ it("a rect takes round or pill corners, still drawn in stroke by stroke, dashed 
   expect(pathsOf(round)).toHaveLength(2);
   expect(pathsOf(pill)).toHaveLength(2);
   expect(round).not.toBe(square);
-  expect(round).toMatch(/tl\.fromTo\("#s-box path", \{ strokeDashoffset: 1\.01 \}/);
+  expect(round).toMatch(
+    /tl\.fromTo\("#s-box path:not\(\.s-solid\)", \{ strokeDashoffset: 1\.01 \}/,
+  );
   // A pill is round to its middle: no point of its outline sits in the corner of its box.
   const [[, d]] = pathsOf(pill) as unknown as [[string, string]];
   const corner = d
@@ -690,6 +705,27 @@ it("a rect takes round or pill corners, still drawn in stroke by stroke, dashed 
   expect(spread(await fillOf({ ...box, fill: true, corner: "pill" }))).toBeGreaterThan(
     spread(await fillOf({ ...box, fill: true })),
   );
+});
+
+it("a solid fill is a flat shape, and a pen can be filled that way", async () => {
+  const html = await draw(canvas([{ ...box, fill: "solid" }]));
+  expect(html).toContain('class="s-solid"');
+  expect(html).not.toContain('class="s-fill"');
+  // The fill is the light ink, so the words inside go dark.
+  expect(html).toContain(`color: ${theme.ground}`);
+  const pointer: CanvasItem = {
+    id: "cursor",
+    is: "pen",
+    x: 0.4,
+    y: 0.4,
+    w: 0.08,
+    h: 0.12,
+    points: [0.1, 0.05, 0.1, 0.75, 0.35, 0.55, 0.55, 0.95, 0.7, 0.8, 0.45, 0.48, 0.85, 0.4],
+    fill: "solid",
+  };
+  const pen = await draw(canvas([pointer]));
+  const d = pen.match(/<path class="s-solid"[^>]* d="([^"]+)"/)![1]!;
+  expect(d.endsWith("Z")).toBe(true);
 });
 
 it("an ellipse asked to be filled is filled with pen lines inside its outline", async () => {
@@ -822,6 +858,19 @@ it("the rules keep the new looks to the items they work on, and a hex to six dig
   ).toEqual([]);
   const first = (item: CanvasItem) => problems(canvas([item]))[0] ?? "";
   expect(first({ ...arrow, corner: "round" })).toContain('"corner" does nothing');
+  expect(first({ ...note, fill: "solid" })).toContain('"fill" does nothing');
+  expect(first({ ...arrow, fill: true })).toContain('"fill" does nothing');
+  const pen: CanvasItem = {
+    id: "pen",
+    is: "pen",
+    x: 0.1,
+    y: 0.1,
+    w: 0.2,
+    h: 0.2,
+    points: [0, 0, 1, 1],
+  };
+  expect(first({ ...pen, fill: true })).toContain('is "solid"');
+  expect(problems(canvas([{ ...pen, fill: "solid" }]))).toEqual([]);
   expect(first({ ...note, rough: "wild" })).toContain('"rough" does nothing');
   const { text: _words, ...empty } = box;
   expect(first({ ...empty, font: "mono" })).toContain('"font" is the font');

@@ -13,7 +13,14 @@ const Kicker = Schema.optionalKey(Schema.String);
 
 // How a scene takes over from the one before it. Left out, it is a hard cut. The scene before
 // goes out the same way in its last moments, so the two read as one transition.
-export const SceneTransition = Schema.Literals(["fade", "push", "rise", "wipe", "dissolve"]);
+export const SceneTransition = Schema.Literals([
+  "fade",
+  "push",
+  "rise",
+  "wipe",
+  "dissolve",
+  "zoom",
+]);
 export type SceneTransition = typeof SceneTransition.Type;
 const Into = Schema.optionalKey(SceneTransition);
 
@@ -622,8 +629,8 @@ export const CanvasItem = Schema.Struct({
   // A pen stroke: x and y in turn, as shares of the item's own box.
   points: Schema.optionalKey(Schema.Array(Schema.Number)),
   color: Schema.optionalKey(CanvasColor),
-  // A rect or an ellipse filled with pen lines.
-  fill: Schema.optionalKey(Schema.Boolean),
+  // A rect or an ellipse filled with pen lines (`true`), or one of those, or a pen, filled flat.
+  fill: Schema.optionalKey(Schema.Union([Schema.Boolean, Schema.Literals(["solid"])])),
   // How heavy the pen line of a shape is, and whether it is dashed. Left out, the usual line.
   stroke: Schema.optionalKey(CanvasStroke),
   dash: Schema.optionalKey(Schema.Boolean),

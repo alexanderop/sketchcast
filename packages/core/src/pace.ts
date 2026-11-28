@@ -23,6 +23,6 @@ export function lengthOf(move: Paced, chars = 12): number {
 
 /** How long a scene takes to come in from the one before it: nothing for a hard cut. */
 export function intoLength(into: string | undefined): number {
-  if (into === "wipe" || into === "dissolve") return 0.5;
+  if (into === "wipe" || into === "dissolve" || into === "zoom") return 0.5;
   return into === "fade" || into === "push" || into === "rise" ? 0.4 : 0;
 }

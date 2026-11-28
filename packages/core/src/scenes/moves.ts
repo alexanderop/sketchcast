@@ -341,6 +341,12 @@ export function withTransition(
     lines.push(
       `tl.fromTo("${stage}", { opacity: 0, filter: "blur(24px)" }, { opacity: 1, filter: "blur(0px)", duration: ${intoLength(into)}, ease: "power2.out" }, 0);`,
     );
+  // The scene before has already grown and gone: this one arrives large and settles, so the two
+  // read as one zoom through the cut.
+  if (into === "zoom")
+    lines.push(
+      `tl.fromTo("${stage}", { opacity: 0, scale: 1.55, transformOrigin: "50% 50%" }, { opacity: 1, scale: 1, transformOrigin: "50% 50%", duration: ${intoLength(into)}, ease: "power2.out" }, 0);`,
+    );
   const end = t(Math.max(0, duration - SCENE_OUT));
   if (out === "fade" || out === "wipe")
     lines.push(
@@ -357,6 +363,10 @@ export function withTransition(
   if (out === "dissolve")
     lines.push(
       `tl.to("${stage}", { opacity: 0, filter: "blur(24px)", duration: ${SCENE_OUT}, ease: "power2.in" }, ${end});`,
+    );
+  if (out === "zoom")
+    lines.push(
+      `tl.to("${stage}", { opacity: 0, scale: 1.55, transformOrigin: "50% 50%", duration: ${SCENE_OUT}, ease: "power2.in" }, ${end});`,
     );
   if (!lines.length) return file;
   const register = `    window.__timelines["${id}"] = tl;`;

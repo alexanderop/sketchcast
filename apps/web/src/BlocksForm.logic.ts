@@ -504,7 +504,7 @@ export type StyleKey =
   | "float"
   | "mask";
 
-const TOGGLES: ReadonlySet<StyleKey> = new Set(["fill", "dash", "shadow", "float"]);
+const TOGGLES: ReadonlySet<StyleKey> = new Set(["dash", "shadow", "float"]);
 
 export const styleApplies = (item: Thing, key: StyleKey): boolean => {
   const kind = String(item["is"]);
@@ -514,7 +514,7 @@ export const styleApplies = (item: Thing, key: StyleKey): boolean => {
     case "color":
       return kind !== "image" && kind !== "code";
     case "fill":
-      return shape;
+      return shape || kind === "pen";
     case "stroke":
     case "dash":
     case "rough":
@@ -539,9 +539,23 @@ export const styleApplies = (item: Thing, key: StyleKey): boolean => {
 
 const [FAINTEST] = LIMITS.canvasOpacity;
 
+/** The fill a click of the style strip gives next: hatched, then solid, then none. A pen is solid or none. */
+export const nextFill = (current: unknown, pen: boolean): true | "solid" | false => {
+  if (pen) return current === "solid" ? false : "solid";
+  if (current === true) return "solid";
+  if (current === "solid") return false;
+  return true;
+};
+
 // A style as the script keeps it: the usual look is left out, and an opacity stays in its range.
 // A colour of its own is kept as six lower-case hex digits.
 const scriptValue = (key: StyleKey, value: unknown): unknown => {
+  if (key === "fill")
+    return value === true || value === "hatch" || value === "on"
+      ? true
+      : value === "solid"
+        ? "solid"
+        : undefined;
   if (TOGGLES.has(key)) return value === true ? true : undefined;
   if (key === "color" && isHexColor(value)) return value.toLowerCase();
   if (key === "opacity") {
@@ -585,10 +599,15 @@ export const setItemsStyle = (
   // A colour that is neither a name of the palette nor six hex digits changes nothing.
   if (key === "color" && typeof value === "string" && value.startsWith("#") && !isHexColor(value))
     return scene;
-  const next = scriptValue(key, value);
   let changed = false;
   const items = itemsOf(scene).map((item) => {
-    if (!wanted.has(item.id) || !styleApplies(item, key) || item[key] === next) return item;
+    if (!wanted.has(item.id) || !styleApplies(item, key)) return item;
+    // A pen has no pen-line fill: asking for one fills it flat.
+    const next =
+      key === "fill" && String(item["is"]) === "pen" && scriptValue(key, value) === true
+        ? "solid"
+        : scriptValue(key, value);
+    if (item[key] === next) return item;
     changed = true;
     const { [key]: _old, ...rest } = item;
     return (next === undefined ? rest : { ...rest, [key]: next }) as Thing;
