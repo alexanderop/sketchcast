@@ -41,7 +41,10 @@ export function linesOf(video: Video): Line[] {
   video.parts.forEach((part, partIndex) => {
     for (const item of part.scenes) {
       const spoken: ReadonlyArray<Spoken> =
-        item.type === "sketch" || item.type === "diagram" || item.type === "blocks"
+        item.type === "sketch" ||
+        item.type === "diagram" ||
+        item.type === "blocks" ||
+        item.type === "canvas"
           ? item.steps
           : [item];
       spoken.forEach((sentence, step) => {

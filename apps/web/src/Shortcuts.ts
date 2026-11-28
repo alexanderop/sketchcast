@@ -2,14 +2,15 @@
 // decides whether the sheet is open: the "?" key toggles it from anywhere, so the sheet only asks.
 // Escape, a press outside and the window losing focus ask to close it; the focus then goes back to
 // the button.
-import { UiSchema } from "@effect/ui";
+import { Subscription, UiSchema } from "@effect/ui";
 import { Html, HtmlSubscription } from "@effect/ui/html";
 import { Popover } from "@effect/ui-kit";
 import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
 
 import { keysOf } from "./actions.logic.ts";
 import { Action } from "./domain/Editor.ts";
-import { keyRowsOf, ON_THE_PICTURE } from "./Shortcuts.logic.ts";
+import { keyRowsOf, ON_THE_PICTURE, PICTURE_KEYS } from "./Shortcuts.logic.ts";
 import { Kbd } from "./ui/Kbd.ts";
 import { closeTip, Tip } from "./ui/Tip.ts";
 import "./Shortcuts.css";
@@ -21,14 +22,23 @@ const ShortcutsProps = Schema.Struct({
 });
 export type ShortcutsProps = typeof ShortcutsProps.Type;
 
-const ShortcutsModel = Schema.Struct({ tip: Schema.NullOr(Schema.String) });
+const ShortcutsModel = Schema.Struct({
+  tip: Schema.NullOr(Schema.String),
+  // The sheet just closed and gave the focus back to its button: that focus is not a request for
+  // the button's tooltip, which would then stay over the editor.
+  hushed: Schema.Boolean,
+  // Whether the sheet was open, so its closing can be told from the first look at it.
+  wasOpen: Schema.Boolean,
+});
 
-const ShortcutsMessage = UiSchema.TaggedEnum({
+export const ShortcutsMessage = UiSchema.TaggedEnum({
   RequestedOpenSheet: {},
   RequestedCloseSheet: {},
   // A click into the monitor lands in its frame, which the page cannot see. The window loses
   // focus then, so that closes the sheet too.
   BlurredWindow: {},
+  // The owner opened or closed the sheet, by the button or by the "?" key.
+  ChangedOpen: { open: Schema.Boolean },
   ClickedTour: {},
   RequestedOpenTip: { key: Schema.String },
   RequestedCloseTip: { key: Schema.String },
@@ -51,16 +61,25 @@ export const Shortcuts = Html.component({
   message: ShortcutsMessage,
   events: ShortcutsEvents,
 }).make({
-  init: () => ({ tip: null }),
+  init: () => ({ tip: null, hushed: false, wasOpen: false }),
   update: {
     RequestedOpenSheet: ($) => $.emit(ShortcutsEvents.RequestedOpen()),
     RequestedCloseSheet: ($) => $.emit(ShortcutsEvents.RequestedClose()),
     BlurredWindow: ($) => ($.props.open ? $.emit(ShortcutsEvents.RequestedClose()) : $.model),
+    ChangedOpen: ($, { open }) =>
+      open
+        ? $.evolve({ tip: null, wasOpen: true })
+        : $.model.wasOpen
+          ? $.evolve({ tip: null, hushed: true, wasOpen: false })
+          : $.model,
     // The sheet closes first, so the tour's first popover is not covered by it.
     ClickedTour: ($) =>
       $.emit(ShortcutsEvents.RequestedClose()).emit(ShortcutsEvents.RequestedTour()),
-    RequestedOpenTip: ($, { key }) => $.evolve({ tip: key }),
-    RequestedCloseTip: ($, { key }) => $.evolve({ tip: (tip) => closeTip(tip, key) }),
+    // No tooltip over the open sheet, nor for the focus the closed sheet gives back.
+    RequestedOpenTip: ($, { key }) =>
+      $.props.open || $.model.hushed ? $.evolve({ hushed: false }) : $.evolve({ tip: key }),
+    RequestedCloseTip: ($, { key }) =>
+      $.evolve({ tip: (tip) => closeTip(tip, key), hushed: false }),
   },
   view: (h, model) =>
     h.span.attr("data-c", "Shortcuts").children(
@@ -71,6 +90,8 @@ export const Shortcuts = Html.component({
           align: "end",
           sideOffset: 6,
           collisionPadding: 8,
+          // The sheet is long: it stays below its button and scrolls, rather than jumping above it.
+          collisionAvoidance: { side: "none" },
         },
         onEmit: {
           RequestedOpen: () => ShortcutsMessage.RequestedOpenSheet(),
@@ -88,7 +109,7 @@ export const Shortcuts = Html.component({
                 key: "help",
                 text: LABEL,
                 kbds: keysOf("shortcuts"),
-                open: model.tip === "help",
+                open: model.tip === "help" && !h.props.open,
                 onRequestedOpen: ShortcutsMessage.RequestedOpenTip({ key: "help" }),
                 onRequestedClose: ShortcutsMessage.RequestedCloseTip({ key: "help" }),
               },
@@ -108,6 +129,17 @@ export const Shortcuts = Html.component({
                             ON_THE_PICTURE.flatMap((row) => [
                               h.dt.key(`how-${row.how}`).class("pointer").children(row.how),
                               h.dd.key(`does-${row.how}`).children(row.does),
+                            ]),
+                          ),
+                        ),
+                        h.section.children(
+                          h.h2.children("Keys, with something selected on the picture"),
+                          h.dl.children(
+                            PICTURE_KEYS.flatMap((row) => [
+                              h.dt
+                                .key(`picture-${row.does}`)
+                                .children(row.kbds.map((key) => Kbd(h, key))),
+                              h.dd.key(`picture-does-${row.does}`).children(row.does),
                             ]),
                           ),
                         ),
@@ -133,6 +165,9 @@ export const Shortcuts = Html.component({
       }),
     ),
   subscriptions: ({ props }) => [
+    Subscription.make("open", props.open, (open) =>
+      Stream.make(ShortcutsMessage.ChangedOpen({ open })),
+    ),
     props.open && HtmlSubscription.onWindow("blur", ShortcutsMessage.BlurredWindow()),
   ],
 });

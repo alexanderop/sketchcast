@@ -19,7 +19,10 @@ export function advise(
   if (!scenes.length) return [];
   const advice: string[] = [];
   const sentences = scenes.flatMap((scene) =>
-    scene.type === "sketch" || scene.type === "diagram" || scene.type === "blocks"
+    scene.type === "sketch" ||
+    scene.type === "diagram" ||
+    scene.type === "blocks" ||
+    scene.type === "canvas"
       ? scene.steps.map((step) => step.say)
       : [scene.say],
   );
@@ -86,7 +89,10 @@ export function advise(
   }
   scenes.forEach((scene, i) => {
     const said =
-      scene.type === "sketch" || scene.type === "diagram" || scene.type === "blocks"
+      scene.type === "sketch" ||
+      scene.type === "diagram" ||
+      scene.type === "blocks" ||
+      scene.type === "canvas"
         ? scene.steps.map((step) => step.say)
         : [scene.say];
     // Several pictures share the sentence, so each one holds for its share of the words.

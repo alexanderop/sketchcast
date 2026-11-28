@@ -194,6 +194,29 @@ export const KINDS: {
     }),
   },
   {
+    type: "canvas",
+    label: "Whiteboard",
+    hint: "Shapes, words and code you place by hand",
+    blank: () => ({
+      type: "canvas",
+      items: [
+        { id: "left", is: "rect", x: 0.14, y: 0.36, w: 0.24, h: 0.26, text: "This", fill: true },
+        { id: "right", is: "ellipse", x: 0.62, y: 0.36, w: 0.24, h: 0.26, text: "That" },
+        { id: "arrow", is: "arrow", x: 0.4, y: 0.49, w: 0.2, h: 0 },
+      ],
+      steps: [
+        { say: "Say what the first thing is." },
+        {
+          say: "Say how it gets to the second.",
+          moves: [
+            { on: "arrow", do: "enter", how: "draw" },
+            { on: "right", do: "enter", after: 0.4 },
+          ],
+        },
+      ],
+    }),
+  },
+  {
     type: "diagram",
     label: "Sequence",
     hint: "Who sends what to whom",
@@ -252,9 +275,11 @@ export const KINDS: {
 export const labelOf = (type: string) =>
   type === "blocks"
     ? "Blocks"
-    : type === "diagram"
-      ? "Diagram"
-      : (KINDS.find((kind) => kind.type === type)?.label ?? type);
+    : type === "canvas"
+      ? "Canvas"
+      : type === "diagram"
+        ? "Diagram"
+        : (KINDS.find((kind) => kind.type === type)?.label ?? type);
 export const wordsIn = (text: string) => text.trim().split(/\s+/).filter(Boolean).length;
 /** The sentences a scene speaks: one, or one per step of a diagram. */
 export const sentencesOf = (scene: SceneData): string[] =>

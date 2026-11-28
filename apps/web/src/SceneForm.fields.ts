@@ -172,3 +172,29 @@ export const codeFields = SceneFormDef.fragment((h) => {
     ),
   ];
 });
+
+const TRANSITIONS: ReadonlyArray<readonly [value: string, label: string]> = [
+  ["", "a hard cut"],
+  ["fade", "fade"],
+  ["push", "push"],
+  ["rise", "rise"],
+  ["wipe", "wipe"],
+  ["dissolve", "dissolve"],
+];
+
+// How the scene takes over from the one before it. Every kind of scene has it.
+export const intoField = SceneFormDef.fragment((h) =>
+  h.label.class("narrow").children(
+    h.span("Comes in with"),
+    h.select
+      .attr("data-field", "into")
+      .value(textOf(h.props.scene, "into"))
+      .on("change", ({ value }) => SceneFormMessage.ChangedInto({ value }))
+      .children(
+        TRANSITIONS.map(([value, label]) =>
+          h.option.key(label).attr("value", value).children(label),
+        ),
+      ),
+    h.small("The scene before it goes out the same way, so the two read as one transition."),
+  ),
+);

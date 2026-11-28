@@ -70,6 +70,22 @@ export const zoomedOut = (scale: number) => Math.max(MIN_SCALE, Math.round(scale
 export const fittedScale = (room: number, total: number) =>
   Math.min(MAX_SCALE, Math.max(MIN_SCALE, Math.floor((room - 40) / Math.max(1, total))));
 
+// The smallest heights of the other rows in `Timeline.css` (ruler, parts, scenes, moves, voice and
+// sound), added up: what the timeline has left over them is what the item bars may claim.
+const OTHER_ROWS = 24 + 20 + 44 + 40 + 34 + 24;
+// The item bars an open row keeps in sight before the moves, the scenes and the voice grow.
+const ITEMS_IN_SIGHT = 4;
+
+// The height of the items row, as a grid track: none without things, one row folded, and open a
+// bar per thing (`row` pixels each) that gives up height down to one bar when the timeline is
+// small. `cqh` is the timeline's own height, as it is a size container.
+export const itemsRow = (count: number | undefined, open: boolean, row: number) => {
+  if (count === undefined) return "0px";
+  if (!open) return "20px";
+  const kept = Math.min(count, ITEMS_IN_SIGHT) * row + 6;
+  return `minmax(clamp(20px, 100cqh - ${OTHER_ROWS}px, ${kept}px), ${count * row + 6}px)`;
+};
+
 // The seconds under the ruler: closer together when zoomed in, so the labels never overlap.
 export const ticksOf = (scale: number, total: number): number[] => {
   const step = scale >= 60 ? 1 : scale >= 26 ? 2 : scale >= 12 ? 5 : 10;

@@ -8,6 +8,7 @@ import {
   dropSecond,
   fittedScale,
   followScroll,
+  itemsRow,
   movesScene,
   partBlocks,
   partOfScene,
@@ -202,5 +203,17 @@ describe("followScroll", () => {
     expect(followScroll({ x: 790, scrollLeft: 0, width: 800, playing: true })).toBe(750);
     expect(followScroll({ x: 1500, scrollLeft: 0, width: 900, playing: false })).toBe(1200);
     expect(followScroll({ x: 10, scrollLeft: 500, width: 900, playing: false })).toBe(0);
+  });
+});
+
+describe("itemsRow", () => {
+  it("has no height without things, and one row folded", () => {
+    expect(itemsRow(undefined, true, 16)).toBe("0px");
+    expect(itemsRow(6, false, 16)).toBe("20px");
+  });
+
+  it("keeps every bar in sight up to four, and grows to all of them", () => {
+    expect(itemsRow(3, true, 16)).toBe("minmax(clamp(20px, 100cqh - 186px, 54px), 54px)");
+    expect(itemsRow(6, true, 16)).toBe("minmax(clamp(20px, 100cqh - 186px, 70px), 102px)");
   });
 });

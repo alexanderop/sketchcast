@@ -17,10 +17,17 @@ import {
   notesOf,
   partsOf,
   sceneMarkOf,
+  scenesOf,
   selectedSceneOf,
 } from "./Editor.logic.ts";
+import { Layers } from "./Layers.ts";
+import { Media } from "./Media.ts";
+import { timingOf } from "./Layers.logic.ts";
+import { takesMoves } from "./Place.logic.ts";
 import { INSPECTOR } from "./Resizer.logic.ts";
+import { stepAt } from "./Monitor.logic.ts";
 import { SceneForm } from "./SceneForm.ts";
+import { Transitions } from "./Transitions.ts";
 import type { SceneData } from "./domain/Draft.ts";
 import type { LineState, VideoState } from "./domain/State.ts";
 
@@ -223,6 +230,25 @@ const askChips = EditorDef.fragment((h, model: EditorModel, scene: SceneData) =>
     );
 });
 
+// The layers list of a blocks scene or a canvas, at the top of its form and of the transitions.
+const layersList = EditorDef.fragment((h, model: EditorModel, scene: SceneData, key: string) => {
+  if (!takesMoves(scene)) return null;
+  const timing = timingOf(model.program, scenesOf(model.draft), model.selectedScene);
+  return Layers(h, {
+    key,
+    props: {
+      scene,
+      time: model.time,
+      ...(timing === undefined ? {} : { timing }),
+      ...(model.picked?.edit === undefined ? {} : { picked: model.picked.edit }),
+    },
+    onEmit: {
+      Picked: ({ place }) => EditorMessage.PickedLayer({ place }),
+      RequestedShow: ({ place, time }) => EditorMessage.RequestedShowLayer({ place, time }),
+    },
+  });
+});
+
 const chatContext = (model: EditorModel, scene: SceneData | undefined) =>
   scene === undefined
     ? {}
@@ -250,6 +276,14 @@ export const inspector = EditorDef.fragment((h, model: EditorModel, state: Video
             .class("tab", model.tab === "edit" && "on")
             .on("click", EditorMessage.ClickedEditTab())
             .children("Inspector"),
+          h.button
+            .class("tab", model.tab === "transitions" && "on")
+            .on("click", EditorMessage.ClickedTransitionsTab())
+            .children("Transitions"),
+          h.button
+            .class("tab", model.tab === "media" && "on")
+            .on("click", EditorMessage.ClickedMediaTab())
+            .children("Media"),
           h.button
             .class("tab", model.tab === "chat" && "on")
             .on("click", EditorMessage.ClickedChatTab())
@@ -286,7 +320,59 @@ export const inspector = EditorDef.fragment((h, model: EditorModel, state: Video
                   RequestedUpload: ({ file }) => EditorMessage.ChoseSceneFormFile({ file }),
                   RejectedFile: ({ reason }) => EditorMessage.RejectedSceneFormFile({ reason }),
                 },
-                slots: { actions: [askChips(h, model, scene)] },
+                slots: {
+                  actions: [askChips(h, model, scene)],
+                  layers: [layersList(h, model, scene, `form-${model.selectedScene}`)],
+                },
+              }),
+            ),
+        ),
+      h.div
+        .class("scroll", "pad")
+        .attr("hidden", model.tab === "transitions" ? undefined : "")
+        .children(
+          scene !== undefined &&
+            model.draft !== null &&
+            h.fieldset.disabled(agentWorking).children(
+              layersList(h, model, scene, `transitions-${model.selectedScene}`),
+              Transitions(h, {
+                key: String(model.selectedScene),
+                props: {
+                  scene,
+                  index: model.selectedScene,
+                  step: stepAt(model.program, model.draft, model.selectedScene, model.time).step,
+                  ...(model.picked?.edit === undefined ? {} : { picked: model.picked.edit }),
+                },
+                onEmit: {
+                  RequestedChange: ({ scene: next }) =>
+                    EditorMessage.RequestedChangeTransitions({ scene: next }),
+                },
+              }),
+            ),
+        ),
+      h.div
+        .class("scroll", "pad", "media")
+        .attr("hidden", model.tab === "media" ? undefined : "")
+        .children(
+          // Mounted only while open, so the thumbnails load when they are looked at.
+          model.tab === "media" &&
+            h.fieldset.disabled(agentWorking).children(
+              Media(h, {
+                props: {
+                  name: state.name,
+                  ...(scene === undefined ? {} : { scene }),
+                  shots: state.shots,
+                  images: state.images,
+                  clips: state.clips,
+                  uploading: model.uploads > 0,
+                },
+                onEmit: {
+                  RequestedChange: ({ scene: next }) =>
+                    EditorMessage.RequestedChangeMedia({ scene: next }),
+                  RequestedPick: ({ place }) => EditorMessage.RequestedPickMedia({ place }),
+                  RequestedUpload: ({ file }) => EditorMessage.RequestedUploadMedia({ file }),
+                  Rejected: ({ reason }) => EditorMessage.RejectedMedia({ reason }),
+                },
               }),
             ),
         ),

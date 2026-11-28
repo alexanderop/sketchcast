@@ -4,7 +4,7 @@ One script file in, a narrated explainer video out. Code cards, hand-drawn diagr
 
 ```bash
 pnpm install
-pnpm video webmcp render   # videos/webmcp/out/webmcp.mp4
+pnpm video showcase render # videos/showcase/out/showcase.mp4, the walkthrough
 pnpm editor                # http://localhost:4173
 ```
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { dropOf, MAX_BYTES, overlayOf, reasonOf } from "./drop.logic";
+import { dropOf, libraryRefusalOf, MAX_BYTES, overlayOf, reasonOf } from "./drop.logic";
 
 const png = { type: "image/png", size: 2000 };
 const webm = { type: "video/webm", size: 2000 };
@@ -52,5 +52,19 @@ describe("what the editor says", () => {
       "A recording scene takes a WebM, MP4 or MOV video",
     );
     expect(reasonOf({ _tag: "TooLarge" })).toBe("The file is over 1 GB");
+  });
+});
+
+describe("libraryRefusalOf", () => {
+  it("keeps pictures and recordings whatever scene is selected", () => {
+    expect(libraryRefusalOf(png)).toBeUndefined();
+    expect(libraryRefusalOf(webm)).toBeUndefined();
+  });
+
+  it("refuses other files and files over the ceiling", () => {
+    expect(libraryRefusalOf({ type: "audio/mpeg", size: 10 })).toMatch(/takes PNG/);
+    expect(libraryRefusalOf({ type: "image/png", size: MAX_BYTES + 1 })).toBe(
+      "The file is over 1 GB",
+    );
   });
 });

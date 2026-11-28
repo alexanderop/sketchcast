@@ -6,6 +6,8 @@ import * as Effect from "effect/Effect";
 
 import { videoOf } from "../test/fixtures";
 import { draftOf } from "./domain/Draft.ts";
+import { stage } from "./ItemBars.cases.ts";
+import { ItemBars, ItemBarsEvents } from "./ItemBars.ts";
 import type { PartView } from "./domain/Editor.ts";
 import { RightMenu, RightMenuEvents } from "./RightMenu.ts";
 import { Preference, writePreference } from "./services/Preferences.ts";
@@ -17,6 +19,8 @@ import {
   TimelineTracks,
   TimelineTracksEvents,
   TimelineTracksMessage,
+  TakeTransition,
+  TrackMoveDrag,
   TrackSceneDrag,
   TrackScrub,
   type TimelineProps,
@@ -61,7 +65,12 @@ const started = (props: TimelineProps) =>
   );
 
 const tracks = (props: TimelineTracksProps) =>
-  Effect.map(HtmlScene.make(TimelineTracks, props), (s) => s.expectMount(TrackSceneDrag()));
+  Effect.map(HtmlScene.make(TimelineTracks, props), (s) =>
+    s
+      .expectMount(TakeTransition())
+      .expectMount(TrackSceneDrag())
+      .expectMount(TrackMoveDrag({ scale: props.scale })),
+  );
 
 const scene = (n: number) => HtmlLocator.role("button", { name: new RegExp(`^Scene ${n},`) });
 
@@ -162,7 +171,71 @@ describe("Timeline", () => {
           TimelineTracks,
           TimelineTracksEvents.ChoseMenuItem({ does: { _tag: "PlayFrom", scene: 1 } }),
         )
-        .emitted(TimelineEvents.ChoseMenuItem({ does: { _tag: "PlayFrom", scene: 1 } }));
+        .emitted(TimelineEvents.ChoseMenuItem({ does: { _tag: "PlayFrom", scene: 1 } }))
+        .childEmit(TimelineTracks, TimelineTracksEvents.RequestedRemoveScene({ scene: 2 }))
+        .emitted(TimelineEvents.RequestedRemoveScene({ scene: 2 }));
+    }),
+  );
+});
+
+describe("Timeline's item bars", () => {
+  // Scene 2 of three is a canvas with three things.
+  const withCanvas = (fields: Partial<TimelineProps> = {}) => {
+    const props = propsOf(3, fields);
+    const scenes = [...props.scenes];
+    scenes[1] = stage;
+    return { ...props, scenes, ...fields };
+  };
+  const fold = HtmlLocator.role("button", { name: "Fold the item bars" });
+  const show = HtmlLocator.role("button", { name: "Show the item bars" });
+
+  it.effect(
+    "shows a row per thing of a selected canvas, and nothing for a scene without things",
+    () =>
+      Effect.gen(function* () {
+        const s = yield* started(withCanvas({ selectedScene: 1 }));
+        s.expect(Locator.text("Items"))
+          .toExist()
+          .expect(Locator.attr("data-c", "Timeline"))
+          .toHaveStyle({ "--items": "minmax(clamp(20px, 100cqh - 186px, 54px), 54px)" })
+          .expect(fold)
+          .toHaveAttribute("aria-expanded", "true");
+
+        const plain = yield* started(withCanvas({ selectedScene: 0 }));
+        plain
+          .expect(Locator.attr("data-c", "Timeline"))
+          .toHaveStyle({ "--items": "0px" })
+          .expect(Locator.text("Items"))
+          .toBeAbsent();
+      }),
+  );
+
+  it.effect("folds to one row and opens again, and stores the choice", () =>
+    Effect.gen(function* () {
+      const s = yield* started(withCanvas({ selectedScene: 1 }));
+      s.click(fold)
+        .expectExact(writePreference(Preference.itemsOpen, false))
+        .resolve(writePreference(Preference.itemsOpen, false), Component.noop)
+        .expect(Locator.attr("data-c", "Timeline"))
+        .toHaveStyle({ "--items": "20px" })
+        .expect(Locator.text("3 item bars folded"))
+        .toExist()
+        .click(show)
+        .expectExact(writePreference(Preference.itemsOpen, true))
+        .resolve(writePreference(Preference.itemsOpen, true), Component.noop);
+
+      const folded = yield* started(withCanvas({ selectedScene: 1, initialItemsOpen: false }));
+      folded.expect(show).toHaveAttribute("aria-expanded", "false");
+    }),
+  );
+
+  it.effect("passes on what the bars ask for", () =>
+    Effect.gen(function* () {
+      const s = yield* started(withCanvas({ selectedScene: 1 }));
+      s.childEmit(ItemBars, "items-1", ItemBarsEvents.Picked({ place: "item:word" }))
+        .emitted(TimelineEvents.RequestedPick({ place: "item:word" }))
+        .childEmit(ItemBars, "items-1", ItemBarsEvents.RequestedChange({ scene: 1, data: stage }))
+        .emitted(TimelineEvents.RequestedChangeScene({ scene: 1, data: stage }));
     }),
   );
 });
@@ -177,6 +250,88 @@ describe("TimelineTracks", () => {
         .toHaveAttribute("aria-pressed", "true")
         .expect(HtmlLocator.role("button", { name: "Scene 1, statement" }))
         .toHaveAttribute("aria-pressed", "false");
+    }),
+  );
+
+  it.effect("a move is a chip in its own row: dropped later it asks for that moment", () =>
+    Effect.gen(function* () {
+      const scenes = [...tracksOf(3).scenes];
+      scenes[1] = {
+        type: "canvas",
+        items: [{ id: "box", is: "rect", x: 0.1, y: 0.1, w: 0.2, h: 0.2 }],
+        steps: [{ say: "One.", moves: [{ on: "box", do: "enter", how: "fade", after: 0.5 }] }],
+      };
+      const s = yield* tracks(tracksOf(3, { scenes }));
+      // Scene 2 starts at 4 s, and the move happens half a second into its sentence.
+      s.expect(HtmlLocator.role("button", { name: "Move of box: fade" }))
+        .toHaveStyle({ left: `${4.5 * PX}px` })
+        .mounted(
+          TrackMoveDrag,
+          TimelineTracksMessage.DroppedMove({ scene: 1, step: 0, index: 0, seconds: 1.25 }),
+        )
+        .emitted(
+          TimelineTracksEvents.RequestedMoveTiming({ scene: 1, step: 0, index: 0, after: 1.25 }),
+        )
+        // Its right edge was dragged: the transition takes that long now.
+        .mounted(
+          TrackMoveDrag,
+          TimelineTracksMessage.DroppedMove({
+            scene: 1,
+            step: 0,
+            index: 0,
+            seconds: 0.5,
+            length: 0.9,
+          }),
+        )
+        .emitted(
+          TimelineTracksEvents.RequestedMoveTiming({
+            scene: 1,
+            step: 0,
+            index: 0,
+            after: 0.5,
+            length: 0.9,
+          }),
+        )
+        .mounted(TrackMoveDrag, TimelineTracksMessage.ClickedMove({ scene: 1 }))
+        .emitted(TimelineTracksEvents.RequestedSelectScene({ scene: 1 }));
+    }),
+  );
+
+  it.effect("Delete or Backspace on a move chip asks to remove that move", () =>
+    Effect.gen(function* () {
+      const scenes = [...tracksOf(3).scenes];
+      const go = (after: number) => ({ on: "box", do: "move", after, place: { x: 0.3 } });
+      scenes[1] = {
+        type: "canvas",
+        items: [{ id: "box", is: "rect", x: 0.1, y: 0.1, w: 0.2, h: 0.2 }],
+        steps: [{ say: "One.", moves: [go(0.5), go(2)] }],
+      };
+      const chips = HtmlLocator.role("button", { name: "Move of box: move" });
+      const chip = (index: number) => Locator.attr("data-index", String(index));
+      const s = yield* tracks(tracksOf(3, { scenes }));
+      // Two moves of one thing in one sentence are two chips.
+      s.expect(chips)
+        .toHaveCount(2)
+        .keydown(chip(1), "Delete")
+        .emitted(TimelineTracksEvents.RequestedRemoveMove({ scene: 1, step: 0, index: 1 }))
+        .keydown(chip(0), "Backspace")
+        .emitted(TimelineTracksEvents.RequestedRemoveMove({ scene: 1, step: 0, index: 0 }))
+        .keydown(chip(0), "d")
+        .expectIgnored()
+        // The key waits while Claude changes the script.
+        .props(tracksOf(3, { scenes, agentWorking: true }))
+        .keydown(chip(0), "Delete")
+        .check(nothingEmitted);
+    }),
+  );
+
+  it.effect("a transition card dropped on a scene asks for that transition", () =>
+    Effect.gen(function* () {
+      const s = yield* tracks(tracksOf(3));
+      s.mounted(
+        TakeTransition,
+        TimelineTracksMessage.DroppedTransition({ scene: 2, into: "push" }),
+      ).emitted(TimelineTracksEvents.RequestedTransition({ scene: 2, into: "push" }));
     }),
   );
 
@@ -231,6 +386,29 @@ describe("TimelineTracks", () => {
           .fire(scene(3), "click", { button: 0, x: 9, y: 9, pointerId: 1, pointerType: "mouse" })
           .expectIgnored();
       }),
+  );
+
+  it.effect("Delete or Backspace on a scene that is not the selected one keeps it", () =>
+    Effect.gen(function* () {
+      const s = yield* tracks(tracksOf(3, { selectedScene: 1 }));
+      s.keydown(scene(3), "Delete")
+        .keydown(scene(1), "Backspace")
+        .keydown(scene(2), "d")
+        .expectIgnored()
+        .props(tracksOf(3, { selectedScene: 1, agentWorking: true }))
+        .keydown(scene(2), "Delete")
+        .check(nothingEmitted);
+    }),
+  );
+
+  it.effect("Delete or Backspace on the selected scene's own button asks to delete it", () =>
+    Effect.gen(function* () {
+      const s = yield* tracks(tracksOf(3, { selectedScene: 1 }));
+      s.keydown(scene(2), "Delete")
+        .emitted(TimelineTracksEvents.RequestedRemoveScene({ scene: 1 }))
+        .keydown(scene(2), "Backspace")
+        .emitted(TimelineTracksEvents.RequestedRemoveScene({ scene: 1 }));
+    }),
   );
 
   it.effect("a click on a part selects its first scene, a click on a voice clip its sentence", () =>

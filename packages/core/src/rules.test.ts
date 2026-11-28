@@ -157,6 +157,58 @@ it("a blocks scene needs moves on real blocks, and morph only on code", () => {
   expect(problems.join(" ")).toMatch(/"morph" only works on a code block/);
 });
 
+it("a thing never leaves before it comes in", () => {
+  const scene = (steps: ReadonlyArray<{ say: string; moves?: ReadonlyArray<unknown> }>) =>
+    checkVideo({
+      title: "t",
+      parts: [
+        {
+          name: "p",
+          scenes: [
+            {
+              type: "canvas",
+              items: [
+                { id: "a", is: "rect", x: 0.1, y: 0.1, w: 0.2, h: 0.2 },
+                { id: "b", is: "rect", x: 0.5, y: 0.1, w: 0.2, h: 0.2 },
+              ],
+              steps,
+            },
+          ],
+        },
+      ],
+    } as Video);
+  const early = scene([
+    { say: "One.", moves: [{ on: "a", do: "leave" }] },
+    { say: "Two.", moves: [{ on: "a", do: "enter" }] },
+  ]);
+  expect(early.join(" ")).toMatch(/"a" leaves in step 1 before it comes in, in step 2/);
+  // Earlier in the same sentence, and given away by a swap before a swap brings it in.
+  expect(
+    scene([
+      {
+        say: "One.",
+        moves: [
+          { on: "a", do: "enter", after: 2 },
+          { on: "a", do: "leave" },
+        ],
+      },
+    ]),
+  ).toHaveLength(1);
+  expect(
+    scene([
+      { say: "One.", moves: [{ on: "b", do: "swap", with: "c" }] },
+      { say: "Two.", moves: [{ on: "a", do: "swap", with: "b" }] },
+    ]).join(" "),
+  ).toMatch(/"b" leaves in step 1 before it comes in, in step 2/);
+  // In order, it is fine.
+  expect(
+    scene([
+      { say: "One.", moves: [{ on: "a", do: "enter" }] },
+      { say: "Two.", moves: [{ on: "a", do: "leave" }] },
+    ]),
+  ).toEqual([]);
+});
+
 it("code that a block morphs into has to fit too", () => {
   const problems = checkVideo({
     title: "t",

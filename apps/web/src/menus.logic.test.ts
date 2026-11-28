@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { SCENE_KEYS } from "./actions.logic";
-import { partMenu, sceneMenu, voiceMenu, type Menu, type MenuItem } from "./menus.logic";
+import {
+  partMenu,
+  pictureMenu,
+  sceneMenu,
+  voiceMenu,
+  type Menu,
+  type MenuItem,
+} from "./menus.logic";
 import { KINDS } from "./scenes";
 
 const parts = [
@@ -165,5 +172,112 @@ describe("voiceMenu", () => {
     expect(find(busy, "Use your recording")?.disabled).toBe(true);
     expect(find(busy, "Delete your recording")?.disabled).toBe(true);
     expect(labels(busy)).toContain("Stop playing");
+  });
+});
+
+describe("pictureMenu", () => {
+  const board = {
+    type: "canvas",
+    items: [
+      { id: "box", is: "rect", x: 0.1, y: 0.2, w: 0.3, h: 0.3, color: "good" },
+      { id: "line", is: "line", x: 0.5, y: 0.5, w: 0.2, h: 0 },
+      { id: "word", is: "text", x: 0.5, y: 0.7, w: 0.2, h: 0.07, text: "Hi" },
+    ],
+    steps: [{ say: "One.", moves: [{ on: "word", do: "enter", how: "type" }] }],
+  };
+  const input = { scene: board, places: ["item:word"], editable: true, canPaste: false };
+  const ways = (menu: Menu, label: string) =>
+    (find(menu, label)?.children ?? []).map((child) => [child.label, child.checked]);
+
+  it("offers what the editor does to one item, with the keys it has", () => {
+    const menu = pictureMenu(input);
+    expect(menu[0]).toEqual([{ label: "word · text", type: "label" }]);
+    expect(labels(menu)).toEqual([
+      "word · text",
+      "Edit text",
+      "Comes in with",
+      "Goes out with",
+      "Ink",
+      "Accent",
+      "Quiet",
+      "Good",
+      "Bad",
+      "Blue",
+      "Yellow",
+      "Bring forward",
+      "Send backward",
+      "Bring to front",
+      "Send to back",
+      "Duplicate",
+      "Copy",
+      "Delete",
+    ]);
+    // The last item is in front already.
+    expect(find(menu, "Bring forward")).toMatchObject({ disabled: true, kbds: ["meta", "]"] });
+    expect(find(menu, "Send to back")).toMatchObject({
+      disabled: false,
+      does: { _tag: "Picture", act: "back" },
+    });
+    expect(find(menu, "Ink")).toMatchObject({ checked: true, swatch: expect.any(String) });
+  });
+
+  it("offers the ways in and out a thing can take, and ticks the one it has", () => {
+    const menu = pictureMenu(input);
+    expect(ways(menu, "Comes in with")).toContainEqual(["Type", true]);
+    expect(ways(menu, "Comes in with")).not.toContainEqual(["Draw", false]);
+    expect(ways(menu, "Comes in with").at(-1)).toEqual(["Pop", false]);
+    expect(ways(menu, "Goes out with").map(([label]) => label)).not.toContain("Pop");
+  });
+
+  it("offers for several things what any of them takes, and edits no words", () => {
+    const menu = pictureMenu({ ...input, places: ["item:box", "item:line"] });
+    expect(menu[0]).toEqual([{ label: "2 selected", type: "label" }]);
+    expect(labels(menu)).not.toContain("Edit text");
+    // The line is drawn, the box too: neither types.
+    expect(ways(menu, "Comes in with").map(([label]) => label)).toContain("Draw");
+    expect(ways(menu, "Comes in with").map(([label]) => label)).not.toContain("Type");
+    expect(find(menu, "Good")?.checked).toBe(true);
+  });
+
+  it("ticks the colour the item has at the playhead while moves are recorded", () => {
+    const keyed = {
+      ...board,
+      steps: [
+        ...board.steps,
+        { say: "Two.", moves: [{ on: "box", do: "move", place: { color: "bad" } }] },
+      ],
+    };
+    const ticked = (menu: Menu) =>
+      menu.flat().find((item) => item.swatch !== undefined && item.checked)?.label;
+    expect(ticked(pictureMenu({ ...input, scene: keyed, places: ["item:box"] }))).toBe("Good");
+    expect(
+      ticked(
+        pictureMenu({ ...input, scene: keyed, places: ["item:box"], keying: { step: 1, into: 2 } }),
+      ),
+    ).toBe("Bad");
+  });
+
+  it("offers paste and select all on an empty board, and nothing elsewhere", () => {
+    expect(labels(pictureMenu({ ...input, places: [] }))).toEqual(["Paste", "Select all"]);
+    expect(find(pictureMenu({ ...input, places: [] }), "Paste")?.disabled).toBe(true);
+    expect(pictureMenu({ ...input, scene: statement, places: [] })).toEqual([]);
+  });
+
+  it("offers a block its ways in and out and Delete, but no order or colour", () => {
+    const blocks = {
+      type: "blocks",
+      blocks: [
+        { id: "a", block: "text", text: "A" },
+        { id: "b", block: "text", text: "B" },
+      ],
+      steps: [{ say: "One." }],
+    };
+    expect(labels(pictureMenu({ ...input, scene: blocks, places: ["block:a"] }))).toEqual([
+      "a · text",
+      "Edit text",
+      "Comes in with",
+      "Goes out with",
+      "Delete",
+    ]);
   });
 });

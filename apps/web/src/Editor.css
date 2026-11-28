@@ -360,22 +360,27 @@
     line-height: 1.4;
   }
 
+  /* Four tabs fit the narrowest inspector on one line; a still narrower one scrolls them. */
   .tabs {
     display: flex;
     gap: 2px;
     padding: 5px 8px 0;
     border-bottom: 1px solid var(--line);
+    overflow-x: auto;
+    scrollbar-width: none;
   }
   .tab {
     position: relative;
-    padding: 6px 13px;
+    flex: none;
+    padding: 6px 9px;
     border: 1px solid transparent;
     border-bottom: 0;
     border-radius: 8px 8px 0 0;
     background: transparent;
     font-family: var(--mono);
     font-size: 11px;
-    letter-spacing: 0.1em;
+    letter-spacing: 0.05em;
+    white-space: nowrap;
     text-transform: uppercase;
     color: var(--dim);
     cursor: pointer;
@@ -405,6 +410,21 @@
   }
   .pad > fieldset:disabled {
     opacity: 0.45;
+  }
+  /* The media panel fills the tab, so a file dropped anywhere below its cards lands on it. The
+     fieldset gives no box of its own, as a fieldset's content box does not stretch. */
+  .pad.media > fieldset {
+    display: contents;
+  }
+  .pad.media > fieldset > [data-c="Media"] {
+    min-height: 100%;
+  }
+  .pad.media > fieldset:disabled > [data-c="Media"] {
+    opacity: 0.45;
+  }
+  /* The layers list above the transitions. */
+  .pad > fieldset > [data-c="Layers"] {
+    margin-bottom: 18px;
   }
   .stages {
     display: flex;

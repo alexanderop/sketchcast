@@ -29,4 +29,13 @@ export const LIMITS = {
   diagramFields: 5,
   logos: 12,
   quoteWords: 40,
+  canvasItems: 12,
+  penPoints: 80,
+  // How faint a canvas item may be made: less than this is not seen, so it is not there.
+  canvasOpacity: [0.1, 1],
+  moveAfter: 10,
+  // How many places one thing may go to while one sentence is spoken.
+  movesPerSentence: 4,
+  // The shortest and the longest a transition may take, in seconds.
+  moveFor: [0.1, 3],
 };

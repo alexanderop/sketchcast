@@ -1,3 +1,4 @@
+import { Select, SelectEvents } from "@effect/ui-kit";
 import { HtmlLocator, HtmlScene } from "@effect/ui/html/testing";
 import { Locator } from "@effect/ui/testing";
 import { describe, it } from "@effect/vitest";
@@ -27,10 +28,33 @@ const withBlock = <S extends { readonly blocks: ReadonlyArray<object> }>(
   blocks: [block, ...scene.blocks.slice(1)],
 });
 
-const { code, text, verdict, list, terminal, tree, chart, image, morph } = blockScenes;
+const { code, text, verdict, list, terminal, tree, chart, image, morph, canvas } = blockScenes;
+
+// A canvas with some fields of its items replaced, by id.
+const withItems = (changes: Readonly<Record<string, object>>): SceneData => {
+  const items = (canvas as { readonly items: ReadonlyArray<{ readonly id: string }> }).items;
+  return {
+    ...canvas,
+    items: items.map((item) => ({ ...item, ...changes[item.id] })),
+  } as SceneData;
+};
 
 describe("BlocksForm", () => {
   describe("the layout and the blocks", () => {
+    it.effect("marks the card of the block selected on the picture or in the layers", () =>
+      Effect.gen(function* () {
+        const s = yield* HtmlScene.make(BlocksForm, {
+          scene: code,
+          shots: [],
+          picked: "block:new:code",
+        });
+        s.expect(Locator.attr("data-block", "new"))
+          .toHaveAttribute("class", "card on")
+          .expect(Locator.attr("data-block", "old"))
+          .toHaveAttribute("class", "card");
+      }),
+    );
+
     it.effect("switches between one column and side by side", () =>
       Effect.gen(function* () {
         const s = yield* form(code);
@@ -234,6 +258,59 @@ describe("BlocksForm", () => {
     );
   });
 
+  describe("the look of a canvas item", () => {
+    it.effect("sets the line, the dashes, the opacity and the size of the words inside", () =>
+      Effect.gen(function* () {
+        const s = yield* form(canvas);
+        s.expect(nth(combobox("Line"), 2))
+          .toBeAbsent()
+          .change(nth(combobox("Line"), 0), "bold")
+          .emitted(changed(withItems({ page: { stroke: "bold" } })))
+          .click(nth(HtmlLocator.role("checkbox", { name: "dashed" }), 1))
+          .emitted(changed(withItems({ call: { dash: true } })))
+          .change(combobox("Size of the words inside"), "large")
+          .emitted(changed(withItems({ page: { textSize: "large" } })))
+          .change(nth(combobox("Opacity"), 2), "0.5")
+          .emitted(changed(withItems({ note: { opacity: 0.5 } })));
+      }),
+    );
+
+    it.effect(
+      "keeps the free looks under More: a colour of its own, the pen, the font, effects",
+      () =>
+        Effect.gen(function* () {
+          const s = yield* form(canvas);
+          s.change(nth(HtmlLocator.role("textbox", { name: "Hex colour" }), 0), "FF8800")
+            .emitted(changed(withItems({ page: { color: "#ff8800" } })))
+            .change(nth(HtmlLocator.role("textbox", { name: "Hex colour" }), 0), "#ff88")
+            .change(combobox("Corners"), "pill")
+            .emitted(changed(withItems({ page: { corner: "pill" } })))
+            .change(nth(combobox("Pen"), 1), "wild")
+            .emitted(changed(withItems({ call: { rough: "wild" } })))
+            .change(nth(combobox("Font"), 1), "serif")
+            .emitted(changed(withItems({ note: { font: "serif" } })))
+            .change(combobox("Line up the lines"), "right")
+            .emitted(changed(withItems({ note: { align: "right" } })))
+            .click(HtmlLocator.role("checkbox", { name: "Bold" }))
+            .emitted(changed(withItems({ note: { weight: "bold" } })))
+            .click(nth(HtmlLocator.role("checkbox", { name: "shadow" }), 0))
+            .emitted(changed(withItems({ page: { shadow: true } })))
+            .click(nth(HtmlLocator.role("checkbox", { name: "float" }), 2))
+            .emitted(changed(withItems({ note: { float: true } })));
+        }),
+    );
+
+    it.effect("shows the size of a text's words and steps it by its height", () =>
+      Effect.gen(function* () {
+        const s = yield* form(canvas);
+        s.expect(Locator.text("font 63 px, from h"))
+          .toExist()
+          .click(button("Larger words"))
+          .emitted(changed(withItems({ note: { h: 0.0745 } })));
+      }),
+    );
+  });
+
   describe("steps and moves", () => {
     it.effect("edits what a step says, and adds and removes steps", () =>
       Effect.gen(function* () {
@@ -379,6 +456,38 @@ describe("BlocksForm", () => {
             ],
           }),
         );
+      }),
+    );
+  });
+
+  describe("the feel of a move", () => {
+    it.effect("opens a list of eases and asks for the one picked", () =>
+      Effect.gen(function* () {
+        const s = yield* form(canvas);
+        const steps = (
+          canvas as {
+            readonly steps: ReadonlyArray<{
+              readonly say: string;
+              readonly moves?: ReadonlyArray<object>;
+            }>;
+          }
+        ).steps;
+        const moves = steps[1]!.moves!;
+        s.childEmit(Select, "ease-1-2", SelectEvents.RequestedOpen({ reason: "trigger-press" }))
+          .childEmit(
+            Select,
+            "ease-1-2",
+            SelectEvents.Picked({ value: "elastic", reason: "item-press" }),
+          )
+          .emitted(
+            changed({
+              ...canvas,
+              steps: [
+                steps[0]!,
+                { ...steps[1]!, moves: [moves[0]!, moves[1]!, { ...moves[2]!, ease: "elastic" }] },
+              ],
+            } as SceneData),
+          );
       }),
     );
   });

@@ -35,6 +35,7 @@ export const fakeProgram = (title: string, total = 10): Program => ({
     if (data.type === "play") { playing = true; last = performance.now(); requestAnimationFrame(frame); tell({ type: "playing", playing: true }); }
     if (data.type === "pause") pause();
     if (data.type === "seek") { time = Math.min(total, Math.max(0, data.time)); show(); }
+    if (data.type === "sync") tell({ type: "synced" });
   });
   function report(type, event) {
     if (playing) return;
@@ -127,7 +128,7 @@ export const MonitorCases = Case.make(MonitorNoDeps, {
         edit: "text",
         box: { left: 300, top: 180, width: 220, height: 50 },
         size: 24,
-        screenWidth: 800,
+        screen: { width: 800, height: 450 },
       }),
     ],
   },

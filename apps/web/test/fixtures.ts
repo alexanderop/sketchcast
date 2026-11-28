@@ -16,6 +16,7 @@ export const videoOf = (count: number): { state: VideoState; program: Program } 
     advice: [],
     clips: [],
     shots: [],
+    images: [],
     lines: scenes.map((scene, index) => ({
       index,
       part: 0,

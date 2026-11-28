@@ -95,7 +95,8 @@ export function paletteGroupsOf({ parts, videos, current, busy, actions }: Palet
         .map((action) => ({
           id: `action-${action.id}`,
           label: action.label,
-          ...(action.kbds && { kbds: [...action.kbds] }),
+          // A key that works only on a scene's own card is not one the palette's row can promise.
+          ...(action.kbds && !action.onScene && { kbds: [...action.kbds] }),
           disabled: action.disabled,
           run: { _tag: "Action" as const, id: action.id },
         })),

@@ -66,6 +66,25 @@ export const MenuDo = Schema.Union([
   Schema.TaggedStruct("Audition", { line: Schema.Number, source: VoiceVersion }),
   Schema.TaggedStruct("UseVoice", { line: Schema.Number, source: VoiceVersion }),
   Schema.TaggedStruct("RemoveTake", { line: Schema.Number }),
+  // On the picture: what to do to the things selected there, and how, such as which way in.
+  Schema.TaggedStruct("Picture", {
+    act: Schema.Literals([
+      "edit",
+      "enter",
+      "exit",
+      "color",
+      "forward",
+      "backward",
+      "front",
+      "back",
+      "duplicate",
+      "copy",
+      "delete",
+      "paste",
+      "selectAll",
+    ]),
+    how: Schema.optional(Schema.String),
+  }),
 ]);
 export type MenuDo = typeof MenuDo.Type;
 
@@ -107,11 +126,12 @@ export const Action = Schema.Struct({
   group: Schema.Literals(["Playback", "Go to", "Edit", "Video", "Help"]),
   // "meta" is the command key on a Mac and Ctrl elsewhere.
   kbds: Schema.optional(Schema.Array(Schema.String)),
-  // A second key that does the same, bound but not listed.
-  alsoKbds: Schema.optional(Schema.Array(Schema.String)),
   disabled: Schema.Boolean,
   // The key also works while a field has the focus.
   inFields: Schema.optional(Schema.Boolean),
+  // The key works only on the selected scene's own card in the outline or button in the timeline,
+  // which bind it themselves. The page does not, so a key pressed on the picture never reaches it.
+  onScene: Schema.optional(Schema.Boolean),
 });
 export type Action = typeof Action.Type;
 

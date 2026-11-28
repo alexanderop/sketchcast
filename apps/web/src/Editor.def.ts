@@ -79,8 +79,9 @@ export const Audition = UiSchema.TaggedEnum({
 });
 export type Audition = typeof Audition.Type;
 
-// Where a file you add goes: the selected scene (a screenshot or a clip), or the music.
-export const UploadUse = Schema.Literals(["scene", "music"]);
+// Where a file you add goes: the selected scene (a screenshot or a clip), the music, or only the
+// video's folder, from the media panel.
+export const UploadUse = Schema.Literals(["scene", "music", "library"]);
 export type UploadUse = typeof UploadUse.Type;
 
 // None, a brainstorm where the agent asks before anything is written (`answered` once it has),
@@ -124,7 +125,7 @@ export const DraftingModel = Schema.Struct({
 });
 export type DraftingModel = typeof DraftingModel.Type;
 
-export const Tab = Schema.Literals(["edit", "chat"]);
+export const Tab = Schema.Literals(["edit", "transitions", "media", "chat"]);
 export type Tab = typeof Tab.Type;
 
 export const EditorProps = Schema.Struct({
@@ -234,6 +235,16 @@ export const EditorMessage = UiSchema.TaggedEnum({
   ClickedTall: {},
   ClickedEditTab: {},
   ClickedChatTab: {},
+  ClickedTransitionsTab: {},
+  RequestedChangeTransitions: { scene: SceneData },
+  // The media panel: a file put into the selected scene, the thing it added, and files to keep.
+  ClickedMediaTab: {},
+  RequestedChangeMedia: { scene: SceneData },
+  RequestedPickMedia: { place: Schema.String },
+  RequestedUploadMedia: { file: Schema.instanceOf(File) },
+  RejectedMedia: { reason: Schema.String },
+  // A transition card was dropped on a scene of the timeline.
+  RequestedTransitionTimeline: { scene: Schema.Number, into: Schema.String },
   ChoseStep: { id: StepId },
   ClickedNextToFix: {},
   // The New video dialog and the requests to the agent. `NewVideo` sends these as they are.
@@ -278,6 +289,7 @@ export const EditorMessage = UiSchema.TaggedEnum({
   SelectedTimelineLine: Line,
   SelectedTimelineScene: { index: Schema.Number },
   RequestedPlaceTimelineScene: { from: Schema.Number, before: Schema.Number },
+  RequestedRemoveTimelineScene: { index: Schema.Number },
   ChoseTimelineMenu: { does: MenuDo },
   // The monitor. It shows `time` and `playing` and asks for every change.
   BuiltMonitorProgram: { program: Program },
@@ -295,8 +307,24 @@ export const EditorMessage = UiSchema.TaggedEnum({
     alt: Schema.optionalKey(Schema.Boolean),
   },
   RequestedChangeMonitor: { video: DraftVideo },
+  // The image tool of a whiteboard: its pictures are in the media panel.
+  RequestedMediaTabMonitor: {},
+  RequestedMoveTimingTimeline: {
+    scene: Schema.Number,
+    step: Schema.Number,
+    index: Schema.Number,
+    after: Schema.Number,
+    length: Schema.optionalKey(Schema.Number),
+  },
+  RequestedRemoveMoveTimeline: { scene: Schema.Number, step: Schema.Number, index: Schema.Number },
+  // The item bars: a thing selected from its bar, and a scene whose moves an end's drag retimed.
+  RequestedPickTimeline: { place: Schema.String },
+  RequestedChangeSceneTimeline: { scene: Schema.Number, data: SceneData },
   // The inspector: the scene form, the drop overlay, the voice of the selected sentence.
   RequestedChangeSceneForm: { scene: SceneData },
+  // The layers list: a thing selected from its row, and one shown at the second where it is seen.
+  PickedLayer: { place: Schema.String },
+  RequestedShowLayer: { place: Schema.String, time: Schema.Number },
   ChoseSceneFormFile: { file: Schema.instanceOf(File) },
   RejectedSceneFormFile: { reason: Schema.String },
   ChoseDropFile: { file: Schema.instanceOf(File) },

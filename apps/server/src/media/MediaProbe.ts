@@ -1,4 +1,5 @@
-import { peaksOf, seconds as secondsOf } from "@sketchcast/core/voice";
+import { seconds as secondsOf } from "@sketchcast/core/facts";
+import { peaksOf } from "@sketchcast/core/voice";
 import * as Cache from "effect/Cache";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

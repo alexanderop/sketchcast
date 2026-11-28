@@ -40,6 +40,8 @@ export const VideoState = Schema.Struct({
   advice: Schema.Array(Schema.String),
   clips: Schema.Array(Schema.String),
   shots: Schema.Array(Schema.String),
+  // The pictures in `images/`, such as the illustrations `make_image` draws.
+  images: Schema.Array(Schema.String),
   lines: Schema.Array(LineState),
   scenes: Schema.Array(SceneState),
   total: Schema.Number,

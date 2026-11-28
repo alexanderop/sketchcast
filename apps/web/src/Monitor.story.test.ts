@@ -4,7 +4,8 @@ import * as Effect from "effect/Effect";
 
 import type { DraftVideo } from "./domain/Draft.ts";
 import type { Program } from "./domain/State.ts";
-import { postsFor, type FrameState } from "./Monitor.logic.ts";
+import { carriedOf } from "./Media.logic.ts";
+import { FIT, postsFor, type FrameState } from "./Monitor.logic.ts";
 import {
   BuildProgram,
   draftKey,
@@ -75,6 +76,18 @@ const showingOld: MonitorModel = {
   field: null,
   zooming: null,
   tip: null,
+  tool: "select",
+  keying: false,
+  refused: { count: 0, places: [] },
+  also: { scene: -1, primary: "", places: [] },
+  clipboard: [],
+  copiedFrom: -1,
+  nudged: { count: 0, scene: -1, places: [], dx: 0, dy: 0 },
+  menu: null,
+  menuOpen: false,
+  view: FIT,
+  aligning: false,
+  coloring: false,
 };
 
 // The frames' state for a model and props, as the view passes it to `DriveFrames`.
@@ -85,6 +98,11 @@ const frames = (model: MonitorModel, at: Partial<FrameState> = {}): FrameState =
   time: props.time,
   playing: props.playing,
   picked: null,
+  also: [],
+  tool: "select",
+  refused: model.refused,
+  nudged: model.nudged,
+  view: model.view,
   ...at,
 });
 
@@ -125,9 +143,10 @@ describe("building after an edit", () => {
     Effect.gen(function* () {
       const s = yield* Story.make(MonitorNoDeps, props);
       s.resolve(BuildProgram, built(NEW));
-      assert.deepStrictEqual(s.subscriptions, [`draft:${JSON.stringify(draftKey(props))}`]);
+      const drafts = () => s.subscriptions.filter((key) => key.startsWith("draft:"));
+      assert.deepStrictEqual(drafts(), [`draft:${JSON.stringify(draftKey(props))}`]);
       s.props({ ...props, video: edit(1) });
-      assert.deepStrictEqual(s.subscriptions, [
+      assert.deepStrictEqual(drafts(), [
         `draft:${JSON.stringify(draftKey({ ...props, video: edit(1) }))}`,
       ]);
     }),
@@ -141,7 +160,10 @@ describe("building after an edit", () => {
       const recorded = { ...props, voice: "vapor:recorded4truetrue" };
       s.props(recorded);
       assert.notStrictEqual(draftKey(recorded), draftKey(props));
-      assert.deepStrictEqual(s.subscriptions, [`draft:${JSON.stringify(draftKey(recorded))}`]);
+      assert.deepStrictEqual(
+        s.subscriptions.filter((key) => key.startsWith("draft:")),
+        [`draft:${JSON.stringify(draftKey(recorded))}`],
+      );
     }),
   );
 
@@ -314,7 +336,7 @@ describe("a frame that reports it is ready", () => {
       const picked = { scene: 2, edit: "text" };
       assert.deepInclude(
         postsFor(frames(showingOld, { picked }), frames(s.model, { picked }), []),
-        { frame: 1, message: { type: "pick", scene: 2, edit: "text" } },
+        { frame: 1, message: { type: "pick", scene: 2, edit: "text", also: [] } },
       );
     }),
   );
@@ -431,11 +453,11 @@ describe("the picture", () => {
             line: 2,
             box: { left: 100, top: 50, width: 120, height: 30 },
             size: 20,
-            screenWidth: 800,
+            screen: { width: 800, height: 450 },
           }),
         )
         .emitted(MonitorEvents.Picked({ scene: 1, edit: "code", line: 2, quiet: true }));
-      assert.deepInclude(s.model.field, { value: "const b = 2", mono: true, top: 65, width: 260 });
+      assert.deepInclude(s.model.field, { value: "const b = 2", mono: true, top: 45, width: 260 });
 
       s.send(MonitorMessage.UpdatedField({ value: "const b = 3" }));
       const [changed] = s.current.emitted;
@@ -458,7 +480,7 @@ describe("the picture", () => {
           edit: "nothing",
           box: { left: 0, top: 0, width: 10, height: 10 },
           size: 20,
-          screenWidth: 800,
+          screen: { width: 800, height: 450 },
         }),
       );
       assert.isNull(s.model.field);
@@ -494,6 +516,203 @@ describe("the picture", () => {
   );
 });
 
+describe("a drag on the picture", () => {
+  const board: DraftVideo = {
+    ...video,
+    parts: [
+      ...video.parts,
+      {
+        name: "Board",
+        scenes: [
+          {
+            type: "canvas",
+            items: [{ id: "box", is: "rect", x: 0.1, y: 0.2, w: 0.3, h: 0.3 }],
+            steps: [{ say: "Three." }],
+          },
+        ],
+      },
+    ],
+  };
+  const onBoard = { ...props, video: board, selectedScene: 2 };
+  const dragged = (dx: number) =>
+    MonitorMessage.PlacedOnPicture({
+      scene: 2,
+      place: "item:box",
+      dx,
+      dy: 0,
+      dw: 0,
+      dh: 0,
+      turn: 0,
+    });
+
+  it.effect("asks for the moved item, and the picture keeps showing it until it is built", () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(MonitorNoDeps, onBoard);
+      s.given(showingOld).send(dragged(0.2));
+      const [changed] = s.current.emitted;
+      if (changed?._tag === "RequestedChange")
+        assert.deepInclude(changed.video.parts[1]?.scenes[0]?.items, {
+          id: "box",
+          is: "rect",
+          x: 0.3,
+          y: 0.2,
+          w: 0.3,
+          h: 0.3,
+        });
+      else assert.fail("expected a RequestedChange");
+      s.emitted(changed);
+      assert.deepStrictEqual(s.model.refused, showingOld.refused);
+    }),
+  );
+
+  it.effect("puts a picture dropped from the media panel where it was let go, selected", () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(MonitorNoDeps, onBoard);
+      s.given(showingOld).send(
+        MonitorMessage.DroppedPicture({
+          scene: 2,
+          x: 0.6,
+          y: 0.5,
+          picture: carriedOf("shots/release.png", 16 / 9),
+        }),
+      );
+      const [changed, picked] = s.current.emitted;
+      if (changed?._tag === "RequestedChange")
+        assert.deepInclude(changed.video.parts[1]?.scenes[0]?.items, {
+          id: "image",
+          is: "image",
+          x: 0.45,
+          y: 0.35,
+          w: 0.3,
+          h: 0.3,
+          image: "shots/release.png",
+        });
+      else assert.fail("expected a RequestedChange");
+      s.emitted(changed, picked!);
+      assert.deepStrictEqual(
+        picked,
+        MonitorEvents.Picked({ scene: 2, edit: "item:image", quiet: true }),
+      );
+    }),
+  );
+
+  it.effect(
+    "gives an item dropped on a way in that entrance, and one dropped on a way out a leave",
+    () =>
+      Effect.gen(function* () {
+        const dropped = Effect.fn(function* (how: string) {
+          const s = yield* Story.make(MonitorNoDeps, onBoard);
+          s.given(showingOld).send(
+            MonitorMessage.DroppedEntrance({ scene: 2, place: "item:box", how }),
+          );
+          const [changed, picked] = s.current.emitted;
+          assert.deepStrictEqual(
+            picked,
+            MonitorEvents.Picked({ scene: 2, edit: "item:box", quiet: true }),
+          );
+          if (changed?._tag !== "RequestedChange") return assert.fail("expected a RequestedChange");
+          s.emitted(changed, picked!);
+          return changed.video.parts[1]?.scenes[0]?.steps?.[0]?.moves;
+        });
+        assert.deepStrictEqual(yield* dropped("fade"), [{ on: "box", do: "enter", how: "fade" }]);
+        // The card of a way out carries "out:" in front of its name.
+        assert.deepStrictEqual(yield* dropped("out:slide"), [
+          { on: "box", do: "leave", how: "slide" },
+        ]);
+      }),
+  );
+
+  it.effect("opens a text placed on the board for typing at once, its words selected", () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(MonitorNoDeps, onBoard);
+      s.given({ ...showingOld, tool: "text" }).send(
+        MonitorMessage.DrewOnPicture({
+          scene: 2,
+          is: "text",
+          x: 0.5,
+          y: 0.5,
+          w: 0,
+          h: 0,
+          board: { left: 0, top: 0, width: 800, height: 450 },
+          screen: { width: 800, height: 450 },
+        }),
+      );
+      const [changed, picked] = s.current.emitted;
+      assert.strictEqual(changed?._tag, "RequestedChange");
+      s.emitted(changed!, picked!);
+      assert.deepStrictEqual(
+        picked,
+        MonitorEvents.Picked({ scene: 2, edit: "item:text:text", quiet: true }),
+      );
+      assert.deepInclude(s.model.field, { edit: "item:text:text", value: "Text", mono: false });
+      assert.strictEqual(s.model.tool, "select");
+    }),
+  );
+
+  it.effect("types the words of a rect that has none on a double-click", () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(MonitorNoDeps, onBoard);
+      s.given(showingOld).send(
+        MonitorMessage.DoubleClickedPicture({
+          scene: 2,
+          edit: "item:box",
+          box: { left: 80, top: 90, width: 240, height: 135 },
+          size: 16,
+          screen: { width: 800, height: 450 },
+        }),
+      );
+      assert.deepInclude(s.model.field, { edit: "item:box:text", value: "" });
+      s.emitted(MonitorEvents.Picked({ scene: 2, edit: "item:box:text", quiet: true }));
+      s.send(MonitorMessage.UpdatedField({ value: "Cache" }));
+      const [changed] = s.current.emitted;
+      if (changed?._tag !== "RequestedChange") return assert.fail("expected a RequestedChange");
+      s.emitted(changed);
+      assert.deepInclude(changed.video.parts[1]?.scenes[0]?.items, {
+        id: "box",
+        is: "rect",
+        x: 0.1,
+        y: 0.2,
+        w: 0.3,
+        h: 0.3,
+        text: "Cache",
+      });
+    }),
+  );
+
+  it.effect("opens the media panel for the image tool, and draws nothing with it", () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(MonitorNoDeps, onBoard);
+      s.given(showingOld)
+        .send(MonitorMessage.PressedToolKey({ tool: "image" }))
+        .emitted(MonitorEvents.RequestedMediaTab());
+      assert.strictEqual(s.model.tool, "select");
+    }),
+  );
+
+  it.effect("undoes on the picture a drag too small to change the script", () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(MonitorNoDeps, onBoard);
+      s.given(showingOld).send(dragged(0.00001));
+      assert.deepStrictEqual(s.current.emitted, []);
+      assert.deepStrictEqual(s.model.refused, { count: 1, places: ["item:box"] });
+      assert.deepStrictEqual(postsFor(frames(showingOld), frames(s.model), []), [
+        { frame: 0, message: { type: "undo", places: ["item:box"] } },
+      ]);
+    }),
+  );
+
+  it.effect("shows the version it built though the back frame already held that page", () =>
+    Effect.gen(function* () {
+      // A thing dragged away and back: the build is the page the back frame still holds.
+      const s = yield* Story.make(MonitorNoDeps, props);
+      s.given({ ...showingOld, pages: ["old", "new"] }).send(built(NEW));
+      assert.notStrictEqual(s.model.pages[1], "new");
+      assert.include(s.model.pages[1], "new");
+      s.send(loaded(1)).emitted(MonitorEvents.Built({ program: NEW }));
+    }),
+  );
+});
+
 describe("the transport bar", () => {
   it.effect("asks the owner and drops what was open on the picture when it plays", () =>
     Effect.gen(function* () {
@@ -506,6 +725,475 @@ describe("the transport bar", () => {
         .send(MonitorMessage.ClickedJump({ by: 1 }))
         .emitted(MonitorEvents.RequestedJump({ by: 1 }));
       assert.isNull(s.model.zooming);
+    }),
+  );
+});
+
+describe("several things on a canvas", () => {
+  const items = [
+    { id: "box", is: "rect", x: 0.1, y: 0.2, w: 0.3, h: 0.3 },
+    { id: "dot", is: "ellipse", x: 0.6, y: 0.2, w: 0.1, h: 0.1 },
+    { id: "word", is: "text", x: 0.5, y: 0.7, w: 0.2, h: 0.07, text: "Hi" },
+  ];
+  const board: DraftVideo = {
+    ...video,
+    parts: [
+      ...video.parts,
+      { name: "Board", scenes: [{ type: "canvas", items, steps: [{ say: "Three." }] }] },
+    ],
+  };
+  const picking = (edit?: string): MonitorProps => ({
+    ...props,
+    video: board,
+    selectedScene: 2,
+    ...(edit === undefined ? {} : { picked: { scene: 2, edit, quiet: true } }),
+  });
+  const shiftClick = (edit: string) =>
+    MonitorMessage.ClickedPicture({ scene: 2, edit, alt: false, shift: true });
+  // The items of the canvas in the change the step asked for.
+  const changed = (emitted: ReadonlyArray<MonitorEvents>) => {
+    const change = emitted.find((event) => event._tag === "RequestedChange");
+    if (change?._tag !== "RequestedChange") return assert.fail("expected a RequestedChange");
+    return change.video.parts[1]!.scenes[0]!.items as ReadonlyArray<Record<string, unknown>>;
+  };
+  const withBox = { ...showingOld, also: { scene: 2, primary: "item:box", places: ["item:dot"] } };
+
+  it.effect("adds a thing with Shift, keeps the pick, and takes it out again", () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(MonitorNoDeps, picking("item:box"));
+      s.given(showingOld).send(shiftClick("item:dot"));
+      assert.deepStrictEqual(s.current.emitted, []);
+      assert.deepStrictEqual(s.model.also, { scene: 2, primary: "item:box", places: ["item:dot"] });
+      // The picked one taken out: the next one becomes the editor's pick.
+      s.send(shiftClick("item:box")).emitted(
+        MonitorEvents.Picked({ scene: 2, edit: "item:dot", quiet: true }),
+      );
+      assert.deepStrictEqual(s.model.also, { scene: 2, primary: "item:dot", places: [] });
+    }),
+  );
+
+  it.effect("starts again with a click without Shift", () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(MonitorNoDeps, picking("item:box"));
+      s.given(withBox).send(
+        MonitorMessage.ClickedPicture({ scene: 2, edit: "item:word:text", alt: false }),
+      );
+      assert.deepStrictEqual(s.model.also.places, []);
+      s.emitted(
+        MonitorEvents.Picked({ scene: 2, edit: "item:word:text", alt: false, quiet: true }),
+      );
+    }),
+  );
+
+  it.effect("selects what a box drawn on the board touches", () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(MonitorNoDeps, picking());
+      s.given(showingOld)
+        .send(
+          MonitorMessage.MarqueedPicture({
+            scene: 2,
+            places: ["item:dot", "item:word", "item:gone"],
+            shift: false,
+          }),
+        )
+        .emitted(MonitorEvents.Picked({ scene: 2, edit: "item:dot", quiet: true }));
+      assert.deepStrictEqual(s.model.also, {
+        scene: 2,
+        primary: "item:dot",
+        places: ["item:word"],
+      });
+    }),
+  );
+
+  it.effect("adds what the box touches to the selection with Shift", () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(MonitorNoDeps, picking("item:box"));
+      s.given(showingOld).send(
+        MonitorMessage.MarqueedPicture({ scene: 2, places: ["item:word"], shift: true }),
+      );
+      assert.deepStrictEqual(s.current.emitted, []);
+      assert.deepStrictEqual(s.model.also.places, ["item:word"]);
+    }),
+  );
+
+  it.effect("moves everything dragged together as one change", () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(MonitorNoDeps, picking("item:box"));
+      s.given(withBox).send(
+        MonitorMessage.PlacedOnPicture({
+          scene: 2,
+          place: "item:dot",
+          places: ["item:box", "item:dot"],
+          dx: 0.1,
+          dy: 0,
+          dw: 0,
+          dh: 0,
+          turn: 0,
+        }),
+      );
+      assert.strictEqual(s.current.emitted.length, 1);
+      assert.deepStrictEqual(
+        changed(s.current.emitted).map((item) => item["x"]),
+        [0.2, 0.7, 0.5],
+      );
+      s.emitted(s.current.emitted[0]!, ...s.current.emitted.slice(1));
+    }),
+  );
+
+  it.effect("gives every selected item that takes it a look, as one change", () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(MonitorNoDeps, picking("item:box"));
+      s.given(withBox).send(MonitorMessage.ClickedStyle({ key: "dash", value: "on" }));
+      assert.strictEqual(s.current.emitted.length, 1);
+      assert.deepStrictEqual(
+        changed(s.current.emitted).map((item) => item["dash"]),
+        [true, true, undefined],
+      );
+      s.emitted(s.current.emitted[0]!);
+    }),
+  );
+
+  it.effect("sets the opacity of the selection, and changes nothing a look already has", () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(MonitorNoDeps, picking("item:word"));
+      s.given(showingOld).send(MonitorMessage.ChangedOpacity({ value: "0.4" }));
+      assert.deepStrictEqual(
+        changed(s.current.emitted).map((item) => item["opacity"]),
+        [undefined, undefined, 0.4],
+      );
+      s.emitted(s.current.emitted[0]!);
+      // The text has no fill, and a colour it already has is no change.
+      s.send(MonitorMessage.ClickedStyle({ key: "fill", value: "on" }));
+      assert.deepStrictEqual(s.current.emitted, []);
+      s.send(MonitorMessage.ClickedStyle({ key: "color", value: "ink" }));
+      assert.deepStrictEqual(s.current.emitted, []);
+    }),
+  );
+
+  it.effect("removes everything selected with the delete key", () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(MonitorNoDeps, picking("item:box"));
+      s.given(withBox).send(MonitorMessage.PressedDelete());
+      assert.deepStrictEqual(
+        changed(s.current.emitted).map((item) => item["id"]),
+        ["word"],
+      );
+      s.emitted(s.current.emitted[0]!, MonitorEvents.Picked({ scene: 2 }));
+    }),
+  );
+
+  it.effect("pushes the selection by a pixel and shows each push on the picture", () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(MonitorNoDeps, picking("item:box"));
+      s.given(withBox).send(MonitorMessage.PressedNudge({ dx: 1, dy: 0 }));
+      assert.deepStrictEqual(
+        changed(s.current.emitted).map((item) => item["x"]),
+        [0.1005, 0.6005, 0.5],
+      );
+      s.emitted(s.current.emitted[0]!, ...s.current.emitted.slice(1));
+      assert.deepStrictEqual(s.model.nudged, {
+        count: 1,
+        scene: 2,
+        places: ["item:box", "item:dot"],
+        dx: 1 / 1920,
+        dy: 0,
+      });
+    }),
+  );
+
+  it.effect("copies the selection and pastes it, a little further each time", () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(MonitorNoDeps, picking("item:box"));
+      s.given(withBox).send(MonitorMessage.PressedCopy());
+      assert.deepStrictEqual(
+        s.model.clipboard.map((item) => item["id"]),
+        ["box", "dot"],
+      );
+      s.send(MonitorMessage.PressedPaste());
+      const pasted = changed(s.current.emitted);
+      assert.deepStrictEqual(
+        pasted.map((item) => [item["id"], item["x"]]),
+        [
+          ["box", 0.1],
+          ["dot", 0.6],
+          ["word", 0.5],
+          ["box2", 0.14],
+          ["dot2", 0.64],
+        ],
+      );
+      assert.deepInclude(
+        s.current.emitted,
+        MonitorEvents.Picked({ scene: 2, edit: "item:box2", quiet: true }),
+      );
+      assert.deepStrictEqual(s.model.also, {
+        scene: 2,
+        primary: "item:box2",
+        places: ["item:dot2"],
+      });
+      assert.deepStrictEqual(
+        s.model.clipboard.map((item) => item["x"]),
+        [0.14, 0.64],
+      );
+      s.emitted(s.current.emitted[0]!, ...s.current.emitted.slice(1));
+    }),
+  );
+
+  it.effect("duplicates the selection in place, and leaves the clipboard alone", () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(MonitorNoDeps, picking("item:word:text"));
+      s.given(showingOld).send(MonitorMessage.PressedDuplicate());
+      assert.deepStrictEqual(
+        changed(s.current.emitted).map((item) => item["id"]),
+        ["box", "dot", "word", "word2"],
+      );
+      assert.deepStrictEqual(s.model.clipboard, []);
+      s.emitted(s.current.emitted[0]!, ...s.current.emitted.slice(1));
+    }),
+  );
+
+  it.effect("picks a tool by key, and Escape goes back to selecting nothing", () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(MonitorNoDeps, picking("item:box"));
+      s.given(withBox).send(MonitorMessage.PressedToolKey({ tool: "arrow" }));
+      assert.strictEqual(s.model.tool, "arrow");
+      s.send(MonitorMessage.PressedEscape()).emitted(MonitorEvents.Picked({ scene: 2 }));
+      assert.strictEqual(s.model.tool, "select");
+      assert.deepStrictEqual(s.model.also.places, []);
+    }),
+  );
+
+  it.effect("lets go of the others when another scene is selected", () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(MonitorNoDeps, picking("item:box"));
+      s.given(withBox).send(MonitorMessage.ChangedScene({ scene: 2 }));
+      assert.deepStrictEqual(s.model.also.places, ["item:dot"]);
+      s.send(MonitorMessage.ChangedScene({ scene: 0 }));
+      assert.deepStrictEqual(s.model.also.places, []);
+    }),
+  );
+
+  const rightClick = (place?: string, text?: { edit: string; line?: number }) =>
+    MonitorMessage.RightClickedPicture({
+      scene: 2,
+      ...(place === undefined ? {} : { place }),
+      ...(text === undefined
+        ? {}
+        : { text: { ...text, box: { left: 100, top: 80, width: 60, height: 30 }, size: 20 } }),
+      screen: { width: 800, height: 450 },
+    });
+  const menu = (act: string, how?: string) =>
+    MonitorMessage.ChoseMenuItem({
+      does: { _tag: "Picture", act, ...(how === undefined ? {} : { how }) } as never,
+    });
+
+  it.effect("selects what is right-clicked, unless it is part of the selection", () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(MonitorNoDeps, picking("item:box"));
+      s.given(withBox).send(rightClick("item:dot"));
+      // Part of the selection: it all stays selected, and the menu is for all of it.
+      assert.deepStrictEqual(s.current.emitted, []);
+      assert.deepStrictEqual(s.model.also.places, ["item:dot"]);
+      s.send(rightClick("item:word")).emitted(
+        MonitorEvents.Picked({ scene: 2, edit: "item:word", quiet: true }),
+      );
+      assert.deepStrictEqual(s.model.also.places, []);
+      assert.strictEqual(s.model.menu?.place, "item:word");
+      s.send(MonitorMessage.RequestedOpenMenu());
+      assert.isTrue(s.model.menuOpen);
+      s.send(MonitorMessage.RequestedCloseMenu());
+      assert.isFalse(s.model.menuOpen);
+      // The menu keeps what it was opened on while it closes.
+      assert.strictEqual(s.model.menu?.place, "item:word");
+    }),
+  );
+
+  it.effect("acts on everything the menu was opened for, as one change", () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(MonitorNoDeps, picking("item:box"));
+      s.given(withBox).send(rightClick("item:box")).send(menu("front"));
+      assert.deepStrictEqual(
+        changed(s.current.emitted).map((item) => item["id"]),
+        ["word", "box", "dot"],
+      );
+      s.emitted(s.current.emitted[0]!);
+      s.send(menu("color", "good"));
+      assert.deepStrictEqual(
+        changed(s.current.emitted).map((item) => item["color"]),
+        ["good", "good", undefined],
+      );
+      s.emitted(s.current.emitted[0]!);
+    }),
+  );
+
+  it.effect(
+    "records a colour from the menu as a move while moves are recorded, as the strip does",
+    () =>
+      Effect.gen(function* () {
+        // The board's second sentence starts at 11 seconds, and the playhead is a second into it.
+        const twoSteps: DraftVideo = {
+          ...board,
+          parts: [
+            board.parts[0]!,
+            {
+              name: "Board",
+              scenes: [{ type: "canvas", items, steps: [{ say: "Three." }, { say: "Four." }] }],
+            },
+          ],
+        };
+        const voice = { src: "", length: 1, volume: 1, rate: 1 };
+        const program: Program = {
+          html: "board",
+          total: 14,
+          scenes: [
+            { start: 0, duration: 4, type: "shot" },
+            { start: 4, duration: 4, type: "code" },
+            { start: 8, duration: 6, type: "canvas" },
+          ],
+          clips: [
+            { ...voice, kind: "voice", start: 8.2, line: 2 },
+            { ...voice, kind: "voice", start: 11, line: 3 },
+          ],
+        };
+        const keyed = {
+          ...withBox,
+          shown: program,
+          keying: true,
+          also: { scene: 2, primary: "item:box", places: [] },
+        };
+        const at = { ...picking("item:box"), video: twoSteps, time: 12 };
+        const recorded = (emitted: ReadonlyArray<MonitorEvents>) => {
+          const change = emitted.find((event) => event._tag === "RequestedChange");
+          if (change?._tag !== "RequestedChange") return assert.fail("expected a RequestedChange");
+          return change.video.parts[1]!.scenes[0]!;
+        };
+        const strip = yield* Story.make(MonitorNoDeps, at);
+        strip.given(keyed).send(MonitorMessage.ClickedStyle({ key: "color", value: "good" }));
+        const byStrip = recorded(strip.current.emitted);
+        strip.emitted(strip.current.emitted[0]!);
+        const s = yield* Story.make(MonitorNoDeps, at);
+        s.given(keyed).send(rightClick("item:box")).send(menu("color", "good"));
+        const byMenu = recorded(s.current.emitted);
+        s.emitted(s.current.emitted[0]!);
+        // One way: the same move, and the item keeps its own colour.
+        assert.deepStrictEqual(byMenu, byStrip);
+        assert.isUndefined((byMenu.items as ReadonlyArray<Record<string, unknown>>)[0]!["color"]);
+        assert.deepStrictEqual(byMenu.steps![1]!["moves"], [
+          { on: "box", do: "move", after: 0.4, place: { color: "good" } },
+        ]);
+      }),
+  );
+
+  it.effect("gives a way in to all of them, and takes a way out away when all have it", () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(MonitorNoDeps, picking("item:box"));
+      const moves = (emitted: ReadonlyArray<MonitorEvents>) => {
+        const change = emitted.find((event) => event._tag === "RequestedChange");
+        if (change?._tag !== "RequestedChange") return assert.fail("expected a RequestedChange");
+        return change.video.parts[1]!.scenes[0]!.steps!.flatMap(
+          (step) => (step["moves"] as ReadonlyArray<unknown> | undefined) ?? [],
+        );
+      };
+      s.given(withBox).send(rightClick("item:box")).send(menu("enter", "fade"));
+      assert.deepStrictEqual(moves(s.current.emitted), [
+        { on: "box", do: "enter", how: "fade" },
+        { on: "dot", do: "enter", how: "fade" },
+      ]);
+      s.emitted(s.current.emitted[0]!);
+      const leaving: DraftVideo = {
+        ...board,
+        parts: [
+          board.parts[0]!,
+          {
+            name: "Board",
+            scenes: [
+              {
+                type: "canvas",
+                items,
+                steps: [{ say: "Three.", moves: [{ on: "box", do: "leave", how: "fade" }] }],
+              },
+            ],
+          },
+        ],
+      };
+      // One of them goes out with a fade already: it keeps it, and the other gets it.
+      s.props({ ...picking("item:box"), video: leaving }).send(menu("exit", "fade"));
+      assert.deepStrictEqual(moves(s.current.emitted), [
+        { on: "box", do: "leave", how: "fade" },
+        { on: "dot", do: "leave", how: "fade" },
+      ]);
+      s.emitted(s.current.emitted[0]!);
+    }),
+  );
+
+  it.effect("opens the field over the words of what was right-clicked", () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(MonitorNoDeps, picking());
+      s.given(showingOld)
+        .send(rightClick("item:word", { edit: "item:word:text" }))
+        .emitted(MonitorEvents.Picked({ scene: 2, edit: "item:word", quiet: true }))
+        .send(menu("edit"))
+        .emitted(MonitorEvents.Picked({ scene: 2, edit: "item:word:text", quiet: true }));
+      assert.strictEqual(s.model.field?.value, "Hi");
+      assert.strictEqual(s.model.field?.edit, "item:word:text");
+    }),
+  );
+
+  it.effect("selects every item from an empty spot of the board", () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(MonitorNoDeps, picking());
+      s.given(showingOld).send(rightClick()).send(menu("selectAll"));
+      s.emitted(MonitorEvents.Picked({ scene: 2, edit: "item:box", quiet: true }));
+      assert.deepStrictEqual(s.model.also.places, ["item:dot", "item:word"]);
+    }),
+  );
+
+  it.effect("brings the selection forward by key and lines it up, each as one change", () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(MonitorNoDeps, picking("item:box"));
+      // Already at the back: nothing changes.
+      s.given(withBox).send(MonitorMessage.PressedOrder({ order: "back" }));
+      assert.deepStrictEqual(s.current.emitted, []);
+      s.send(MonitorMessage.PressedOrder({ order: "forward" }));
+      assert.deepStrictEqual(
+        changed(s.current.emitted).map((item) => item["id"]),
+        ["word", "box", "dot"],
+      );
+      s.emitted(s.current.emitted[0]!);
+      // The dot lines up with the bottom of the box: the box around the two.
+      s.send(MonitorMessage.ClickedAlign({ align: "bottom" }));
+      assert.deepStrictEqual(
+        changed(s.current.emitted).map((item) => item["y"]),
+        [0.2, 0.4, 0.7],
+      );
+      s.emitted(s.current.emitted[0]!);
+      // Two items cannot be spread out.
+      s.send(MonitorMessage.ClickedDistribute({ axis: "x" }));
+      assert.deepStrictEqual(s.current.emitted, []);
+    }),
+  );
+
+  it.effect("zooms around the pointer, closes the menu, and fits again in another scene", () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(MonitorNoDeps, picking());
+      s.given({ ...showingOld, menuOpen: true }).send(
+        MonitorMessage.WheeledPicture({
+          zoom: true,
+          x: 0.25,
+          y: 0.25,
+          dx: 0,
+          dy: -200 * Math.log(2),
+          width: 800,
+          height: 450,
+        }),
+      );
+      assert.deepStrictEqual(s.model.view, { zoom: 2, x: 0.375, y: 0.375 });
+      assert.isFalse(s.model.menuOpen);
+      s.send(MonitorMessage.PannedPicture({ dx: 0.1, dy: 0 }));
+      assert.strictEqual(s.model.view.x, 0.325);
+      s.send(MonitorMessage.PressedZoom({ by: 1 }));
+      assert.strictEqual(s.model.view.zoom, 3);
+      s.send(MonitorMessage.ChangedScene({ scene: 0 }));
+      assert.deepStrictEqual(s.model.view, FIT);
     }),
   );
 });

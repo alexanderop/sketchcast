@@ -3,11 +3,199 @@ import { join } from "node:path";
 import { layoutSketch } from "./sketch/diagramLayout.ts";
 import { idsOf } from "./sketch/diagrams.ts";
 import { LIMITS } from "./limits.ts";
-import { scenesOf, type Graphic, type Video } from "./types.ts";
+import {
+  scenesOf,
+  type CanvasItem,
+  type CanvasScene,
+  type Graphic,
+  type Move,
+  type Video,
+} from "./types.ts";
 
 export { LIMITS };
 
 const words = (text: string) => text.trim().split(/\s+/).filter(Boolean).length;
+
+// A colour of a canvas item is a name of the palette or one of its own as "#rrggbb".
+const badColor = (color: string | undefined) =>
+  color !== undefined && color.startsWith("#") && !/^#[0-9a-fA-F]{6}$/.test(color);
+const colorAdvice = (color: string) =>
+  `"${color}" is not a colour. Use a name of the palette ("ink", "accent", "quiet", "good", "bad", "blue", "yellow") or six hex digits, like "#7dd3fc".`;
+
+/** What is wrong with a move whatever it is on: its entrance, its place and its delay. */
+const SWAPS = new Set(["dissolve", "push", "morph", "shift"]);
+
+function moveProblems(move: Move): string[] {
+  const problems: string[] = [];
+  const transition = move.do === "enter" || move.do === "leave" || move.do === "swap";
+  if (move.how !== undefined && !transition) {
+    problems.push(
+      `"how" names the transition of an enter, a leave or a swap, and the move on "${move.on}" is a ${move.do}.`,
+    );
+  } else if (move.do === "swap" && move.how !== undefined && !SWAPS.has(move.how)) {
+    problems.push(
+      `a swap is a "dissolve", a "push", a "morph" or a "shift", and the one on "${move.on}" is a "${move.how}".`,
+    );
+  } else if (
+    move.do !== "swap" &&
+    (move.how === "push" || move.how === "morph" || move.how === "shift")
+  ) {
+    problems.push(
+      `"${move.how}" takes two things, so it belongs to a "swap". Give the ${move.do} on "${move.on}" another "how".`,
+    );
+  }
+  if (move.do === "swap" && (!move.with || move.with === move.on)) {
+    problems.push(`a swap on "${move.on}" needs "with": the other item, which takes its place.`);
+  }
+  if (move.with !== undefined && move.do !== "swap") {
+    problems.push(`"with" belongs to a "swap", and the move on "${move.on}" is a ${move.do}.`);
+  }
+  if ((move.for !== undefined || move.ease !== undefined) && !transition && move.do !== "move") {
+    problems.push(
+      `"for" and "ease" shape an enter, a leave, a swap or a move, and the move on "${move.on}" is a ${move.do}.`,
+    );
+  }
+  const [shortest, longest] = LIMITS.moveFor;
+  if (move.for !== undefined && !(move.for >= shortest! && move.for <= longest!)) {
+    problems.push(
+      `"for" on "${move.on}" is ${move.for}. A transition takes ${shortest} to ${longest} seconds.`,
+    );
+  }
+  if (move.do === "move" && !Object.keys(move.place ?? {}).length) {
+    problems.push(
+      `a move on "${move.on}" needs a "place" with at least one of "x", "y", "w", "h", "scale", "turn", "opacity" and "color".`,
+    );
+  }
+  if (move.place !== undefined && move.do !== "move") {
+    problems.push(`"place" belongs to a "move", and the move on "${move.on}" is a ${move.do}.`);
+  }
+  const place = move.place ?? {};
+  if (
+    (place.scale !== undefined && !(place.scale > 0 && place.scale <= 4)) ||
+    (place.opacity !== undefined && (place.opacity < 0 || place.opacity > 1)) ||
+    [place.x, place.y, place.w, place.h].some(
+      (share) => share !== undefined && Math.abs(share) > 1.2,
+    )
+  ) {
+    problems.push(
+      `the place of "${move.on}" is out of range: "x", "y", "w" and "h" are shares of the picture, "scale" goes up to 4 and "opacity" from 0 to 1.`,
+    );
+  }
+  if (move.after !== undefined && !(move.after >= 0 && move.after <= LIMITS.moveAfter)) {
+    problems.push(
+      `"after" on "${move.on}" is ${move.after}. It is seconds into the sentence, from 0 to ${LIMITS.moveAfter}.`,
+    );
+  }
+  return problems;
+}
+
+/** Whether an item reaches past the edge of the picture. A text is as wide as its words. */
+function leavesPicture(item: CanvasItem): boolean {
+  const [x0, x1] = [Math.min(item.x, item.x + item.w), Math.max(item.x, item.x + item.w)];
+  const [y0, y1] = [Math.min(item.y, item.y + item.h), Math.max(item.y, item.y + item.h)];
+  const right = item.is === "text" || item.is === "code" ? x0 : x1;
+  return x0 < -0.02 || y0 < -0.02 || right > 1.02 || y1 > 1.02;
+}
+
+function sizeless(item: CanvasItem): boolean {
+  return item.is === "line" || item.is === "arrow"
+    ? Math.hypot(item.w, item.h) < 0.01
+    : !(item.w > 0) || !(item.h > 0);
+}
+
+/**
+ * What is wrong with an item of a canvas once its moves have taken it somewhere: it still stays
+ * inside the picture and keeps a size, and only what has a colour takes another one.
+ */
+function movedItemProblems(scene: CanvasScene): string[] {
+  const now = new Map(scene.items.map((item) => [item.id, item]));
+  const problems: string[] = [];
+  scene.steps.forEach((step, n) => {
+    const moves = (step.moves ?? [])
+      .filter((move) => move.do === "move" && move.place)
+      .toSorted((a, b) => (a.after ?? 0) - (b.after ?? 0));
+    for (const move of moves) {
+      const item = now.get(move.on);
+      if (item === undefined) continue;
+      const { x, y, w, h, color } = move.place!;
+      const name = `the ${item.is} "${item.id}"`;
+      if (color !== undefined && (item.is === "code" || item.is === "image")) {
+        problems.push(
+          `step ${n + 1} gives ${name} the colour "${color}", and a ${item.is} has none. Take "color" out of its place.`,
+        );
+      } else if (badColor(color)) {
+        problems.push(`step ${n + 1} moves ${name} to ${colorAdvice(color!)}`);
+      }
+      if (x === undefined && y === undefined && w === undefined && h === undefined) continue;
+      const moved = { ...item, x: x ?? item.x, y: y ?? item.y, w: w ?? item.w, h: h ?? item.h };
+      now.set(move.on, moved);
+      if (leavesPicture(moved)) {
+        problems.push(
+          `step ${n + 1} moves ${name} out of the picture. Its "x", "y", "w" and "h" stay shares from 0 to 1.`,
+        );
+      } else if (sizeless(moved)) {
+        problems.push(
+          `step ${n + 1} leaves ${name} with no size. Give it a "w" and an "h" above 0.`,
+        );
+      }
+    }
+  });
+  return problems;
+}
+
+/**
+ * What is wrong with the moves of one sentence taken together: a thing may go to a few places
+ * while it is spoken, each at a moment of its own.
+ */
+function sentenceProblems(moves: ReadonlyArray<Move>, sentence: number): string[] {
+  const afters = new Map<string, number[]>();
+  for (const move of moves)
+    if (move.do === "move") afters.set(move.on, [...(afters.get(move.on) ?? []), move.after ?? 0]);
+  return [...afters].flatMap(([on, times]) => [
+    ...(times.length > LIMITS.movesPerSentence
+      ? [
+          `step ${sentence + 1} moves "${on}" ${times.length} times. One sentence takes at most ${LIMITS.movesPerSentence} moves of one thing; give the rest to the next sentence.`,
+        ]
+      : []),
+    ...(new Set(times).size < times.length
+      ? [
+          `step ${sentence + 1} moves "${on}" twice at the same moment. Give each move of it in one sentence its own "after", or join their places into one.`,
+        ]
+      : []),
+  ]);
+}
+
+/**
+ * What leaves before it has come in: a leave, or a swap that gives it away, in an earlier
+ * sentence than its enter, its pop or the swap that brings it in, or earlier in the same one.
+ */
+function orderProblems(steps: ReadonlyArray<{ readonly moves?: ReadonlyArray<Move> }>): string[] {
+  const moment = (step: number, move: Move) => step * 1000 + (move.after ?? 0);
+  const ins = new Map<string, number>();
+  const outs = new Map<string, { at: number; step: number }>();
+  steps.forEach((step, n) => {
+    for (const move of step.moves ?? []) {
+      const at = moment(n, move);
+      const comes =
+        move.do === "enter" || move.do === "pop"
+          ? move.on
+          : move.do === "swap"
+            ? move.with
+            : undefined;
+      if (comes !== undefined && !ins.has(comes)) ins.set(comes, at);
+      if ((move.do === "leave" || move.do === "swap") && !outs.has(move.on))
+        outs.set(move.on, { at, step: n });
+    }
+  });
+  return [...outs].flatMap(([on, out]) => {
+    const enters = ins.get(on);
+    return enters !== undefined && out.at < enters
+      ? [
+          `"${on}" leaves in step ${out.step + 1} before it comes in, in step ${Math.floor(enters / 1000) + 1}. Let it leave after its entrance.`,
+        ]
+      : [];
+  });
+}
 
 /** What is wrong with a drawn picture, in the limits that keep it readable. */
 function graphicProblems(graphic: Graphic, dir?: string): string[] {
@@ -130,7 +318,10 @@ export function checkVideo(video: Video, dir?: string): string[] {
   scenesOf(video).forEach((scene, i) => {
     const at = `Scene ${i + 1} (${scene.type})`;
     const spoken =
-      scene.type === "sketch" || scene.type === "diagram" || scene.type === "blocks"
+      scene.type === "sketch" ||
+      scene.type === "diagram" ||
+      scene.type === "blocks" ||
+      scene.type === "canvas"
         ? scene.steps
         : [scene];
     for (const item of spoken) {
@@ -339,7 +530,30 @@ export function checkVideo(video: Video, dir?: string): string[] {
           block.block === "code" ? [[block.id, [block.code]] as [string, string[]]] : [],
         ),
       );
+      scene.steps.forEach((step, n) =>
+        problems.push(
+          ...sentenceProblems(step.moves ?? [], n).map((problem) => `${at}: ${problem}`),
+        ),
+      );
+      problems.push(...orderProblems(scene.steps).map((problem) => `${at}: ${problem}`));
       for (const move of scene.steps.flatMap((step) => step.moves ?? [])) {
+        problems.push(...moveProblems(move).map((problem) => `${at}: ${problem}`));
+        if (move.how === "draw") {
+          problems.push(
+            `${at}: only a shape of a canvas is drawn in. Give "${move.on}" another "how".`,
+          );
+        }
+        if (move.do === "swap") {
+          problems.push(
+            `${at}: a swap needs two things in one place, so it belongs to a canvas. Here, let "${move.on}" leave and the other enter.`,
+          );
+        }
+        const { w, h, color } = move.place ?? {};
+        if (w !== undefined || h !== undefined || color !== undefined) {
+          problems.push(
+            `${at}: a block keeps the size and the colour its layout gives it, so "w", "h" and "color" in the place of "${move.on}" belong to an item of a canvas. Use "scale".`,
+          );
+        }
         if (!ids.has(move.on)) {
           problems.push(`${at}: a move is on "${move.on}", which is not a block in this scene.`);
         } else if (move.do === "morph" && !codeOf.has(move.on)) {
@@ -427,6 +641,176 @@ export function checkVideo(video: Video, dir?: string): string[] {
         ) {
           problems.push(
             `${at}: the list "${block.id}" holds at most ${LIMITS.listItems} items of ${LIMITS.itemWords} words.`,
+          );
+        }
+      }
+    }
+    if (scene.type === "blocks") {
+      for (const block of scene.blocks) {
+        if (block.nudge && (Math.abs(block.nudge.x) > 1 || Math.abs(block.nudge.y) > 1)) {
+          problems.push(
+            `${at}: the nudge of "${block.id}" pushes it out of the picture. "x" and "y" are shares from -1 to 1.`,
+          );
+        }
+      }
+    }
+    if (scene.type === "canvas") {
+      const ids = new Set(scene.items.map((item) => item.id));
+      if (!scene.items.length || scene.items.length > LIMITS.canvasItems) {
+        problems.push(
+          `${at}: ${scene.items.length} items. A canvas holds 1 to ${LIMITS.canvasItems}; more than that is two scenes.`,
+        );
+      }
+      if (ids.size !== scene.items.length) problems.push(`${at}: two items share an id.`);
+      if (!scene.steps.length || scene.steps.length > LIMITS.blockSteps) {
+        problems.push(`${at}: ${scene.steps.length} steps. Use 1 to ${LIMITS.blockSteps}.`);
+      }
+      const drawn = new Set(["rect", "ellipse", "line", "arrow", "pen"]);
+      for (const item of scene.items) {
+        const name = `the ${item.is} "${item.id}"`;
+        if (!/^[A-Za-z0-9_-]+$/.test(item.id)) {
+          problems.push(`${at}: the id "${item.id}" may hold letters, digits, "-" and "_" only.`);
+        }
+        if (leavesPicture(item)) {
+          problems.push(
+            `${at}: ${name} leaves the picture. "x", "y", "w" and "h" are shares from 0 to 1.`,
+          );
+        }
+        if (sizeless(item)) {
+          problems.push(`${at}: ${name} has no size. Give it a "w" and an "h" above 0.`);
+        }
+        if (item.is === "text" && !item.text?.trim()) {
+          problems.push(`${at}: ${name} has no "text".`);
+        }
+        if (
+          (item.is === "text" || item.is === "rect" || item.is === "ellipse") &&
+          words(item.text ?? "") > LIMITS.statementWords
+        ) {
+          problems.push(
+            `${at}: ${name} has ${words(item.text ?? "")} words. Use at most ${LIMITS.statementWords}.`,
+          );
+        }
+        if (item.is === "code") {
+          const lines = (item.text ?? "").split("\n");
+          if (
+            !item.text?.trim() ||
+            lines.length > LIMITS.codeLines ||
+            lines.some((each) => each.length > LIMITS.codeColumns)
+          ) {
+            problems.push(
+              `${at}: ${name} holds 1 to ${LIMITS.codeLines} lines of code in "text", each at most ${LIMITS.codeColumns} characters.`,
+            );
+          }
+        }
+        if (item.is === "image" && (!item.image || (dir && !existsSync(join(dir, item.image))))) {
+          problems.push(`${at}: there is no file ${item.image ?? ""} for ${name}.`);
+        }
+        if (item.is === "pen") {
+          const points = item.points ?? [];
+          if (
+            points.length < 4 ||
+            points.length % 2 !== 0 ||
+            points.length > LIMITS.penPoints * 2 ||
+            points.some((share) => share < 0 || share > 1)
+          ) {
+            problems.push(
+              `${at}: ${name} needs "points": 2 to ${LIMITS.penPoints} pairs of x and y, as shares of its box from 0 to 1.`,
+            );
+          }
+        }
+        if (item.stroke !== undefined && !drawn.has(item.is)) {
+          problems.push(
+            `${at}: only a shape is drawn with a pen line, so "stroke" does nothing to ${name}. Take it out.`,
+          );
+        }
+        if (item.dash !== undefined && !drawn.has(item.is)) {
+          problems.push(
+            `${at}: only a shape is drawn with a pen line, so "dash" does nothing to ${name}. Take it out.`,
+          );
+        }
+        if (
+          item.textSize !== undefined &&
+          !((item.is === "rect" || item.is === "ellipse") && item.text?.trim())
+        ) {
+          problems.push(
+            `${at}: "textSize" sizes the words inside a rect or an ellipse, and ${name} has none. A text is as large as its "h".`,
+          );
+        }
+        if (badColor(item.color)) problems.push(`${at}: ${name} has ${colorAdvice(item.color!)}`);
+        if (item.corner !== undefined && item.is !== "rect") {
+          problems.push(
+            `${at}: only a rect has corners to round, so "corner" does nothing to ${name}. Take it out.`,
+          );
+        }
+        if (item.rough !== undefined && !drawn.has(item.is)) {
+          problems.push(
+            `${at}: only a shape is drawn with a pen, so "rough" does nothing to ${name}. Take it out.`,
+          );
+        }
+        if (
+          item.font !== undefined &&
+          !(
+            item.is === "text" ||
+            ((item.is === "rect" || item.is === "ellipse") && item.text?.trim())
+          )
+        ) {
+          problems.push(
+            `${at}: "font" is the font of a text or of the words inside a rect or an ellipse, and ${name} has none.`,
+          );
+        }
+        for (const key of ["weight", "align"] as const) {
+          if (item[key] !== undefined && item.is !== "text") {
+            problems.push(
+              `${at}: "${key}" belongs to a text, so it does nothing to ${name}. Take it out.`,
+            );
+          }
+        }
+        if (item.mask !== undefined && item.is !== "image") {
+          problems.push(
+            `${at}: "mask" cuts a picture to a shape, and ${name} is not an image. Take it out.`,
+          );
+        }
+        const [faint, full] = LIMITS.canvasOpacity;
+        if (item.opacity !== undefined && !(item.opacity >= faint! && item.opacity <= full!)) {
+          problems.push(
+            `${at}: ${name} has an opacity of ${item.opacity}. Use ${faint} to ${full}; to hide it, let it leave.`,
+          );
+        }
+      }
+      const kindOf = new Map(scene.items.map((item) => [item.id, item.is]));
+      problems.push(...movedItemProblems(scene).map((problem) => `${at}: ${problem}`));
+      scene.steps.forEach((step, n) =>
+        problems.push(
+          ...sentenceProblems(step.moves ?? [], n).map((problem) => `${at}: ${problem}`),
+        ),
+      );
+      problems.push(...orderProblems(scene.steps).map((problem) => `${at}: ${problem}`));
+      for (const move of scene.steps.flatMap((step) => step.moves ?? [])) {
+        problems.push(...moveProblems(move).map((problem) => `${at}: ${problem}`));
+        const kind = kindOf.get(move.on);
+        if (kind === undefined) {
+          problems.push(`${at}: a move is on "${move.on}", which is not an item of this canvas.`);
+        } else if (["highlight", "morph", "reveal"].includes(move.do)) {
+          problems.push(
+            `${at}: "${move.do}" is a move of a blocks scene. An item of a canvas takes enter, pop, dim, bright, leave, move and swap.`,
+          );
+        } else if (move.do === "swap" && move.with !== undefined && !ids.has(move.with)) {
+          problems.push(
+            `${at}: "${move.on}" is swapped with "${move.with}", which is not an item of this canvas.`,
+          );
+        } else if (
+          move.how === "shift" &&
+          move.with !== undefined &&
+          !((kind === "text" || kind === "code") && kindOf.get(move.with) === kind)
+        ) {
+          problems.push(
+            `${at}: a "shift" turns words into words, so "${move.on}" and "${move.with}" are two texts or two pieces of code, and they are a ${kind} and a ${kindOf.get(move.with)}. Use "morph" or "dissolve" for them.`,
+          );
+        } else if (move.how === "draw" && !drawn.has(kind)) {
+          problems.push(`${at}: only a shape is drawn in or out, and "${move.on}" is a ${kind}.`);
+        } else if (move.how === "type" && kind !== "text" && kind !== "code") {
+          problems.push(
+            `${at}: only a text or code is typed in or out, and "${move.on}" is a ${kind}.`,
           );
         }
       }

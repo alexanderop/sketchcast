@@ -3,11 +3,16 @@
     min-height: 0;
     min-width: 0;
     display: grid;
-    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    /* No row may widen the monitor: the tools row scrolls instead. */
+    grid-template-columns: minmax(0, 1fr);
     background: #0a0c10;
+    /* The tools row asks how wide the monitor is, and grows smaller in steps (see below). */
+    container: monitor / inline-size;
   }
   /* The picture is as large as fits, in both directions, and keeps its shape. */
   .fit {
+    grid-row: 2;
     min-width: 0;
     min-height: 0;
     margin: 12px 14px 0;
@@ -70,10 +75,17 @@
     padding: 3px 10px;
     font-size: 12px;
   }
+  /* Placed by its top left corner, inside the picture; words of several lines wrap in it. */
   .inline {
     position: absolute;
-    translate: 0 -50%;
+    z-index: 3;
+    box-sizing: border-box;
+    margin: 0;
     padding: 6px 12px;
+    line-height: 1.25;
+    resize: none;
+    overflow: auto;
+    font-family: inherit;
     border: 2px solid var(--accent);
     border-radius: 10px;
     background: #0c0f13;
@@ -83,6 +95,8 @@
     box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
   }
   .inline.mono {
+    white-space: pre;
+    overflow: hidden;
     font-family: var(--mono);
     font-weight: 400;
     text-align: left;
@@ -101,7 +115,256 @@
     font-family: var(--mono);
     font-size: 12px;
   }
+  /* The tools of working on the picture by hand. The row keeps its height when it is empty, so
+     the picture does not jump from one scene to the next. */
+  .tools {
+    grid-row: 1;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 8px 14px 0;
+    min-height: 38px;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+  .tool {
+    width: 32px;
+    height: 30px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: #c6ccd6;
+    font-size: 15px;
+    cursor: pointer;
+  }
+  /* Nothing in the row shrinks: a row wider than the monitor scrolls instead. */
+  .tool,
+  .look,
+  .chip {
+    position: relative;
+    flex: none;
+  }
+  .tool:hover {
+    background: var(--panel);
+    color: var(--ink);
+  }
+  .tool.on {
+    background: var(--accent);
+    color: #1b0f1a;
+  }
+  /* The number key of a tool, small in its corner like a keycap. */
+  .num {
+    position: absolute;
+    right: 2px;
+    bottom: 1px;
+    font-family: var(--mono);
+    font-size: 9px;
+    line-height: 1;
+    color: var(--dim);
+    pointer-events: none;
+  }
+  .tool.on .num {
+    color: #1b0f1a;
+    opacity: 0.7;
+  }
+  .gap {
+    width: 10px;
+  }
+  .chip {
+    padding: 3px 10px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--ink);
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .chip[draggable="true"] {
+    cursor: grab;
+  }
+  .chip:hover {
+    border-color: var(--dim);
+  }
+  .chip.on {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  /* The hint gives up its room first: it ends in an ellipsis, and the whole of it is its title. */
+  .hint {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 12px;
+    color: var(--dim);
+  }
+  /* The look of the selected items, in place of the hint. Small enough to share the row with
+     the tools at the usual width of the monitor. */
+  .look,
+  .swatches,
+  .weights {
+    display: flex;
+    align-items: center;
+  }
+  .look {
+    gap: 6px;
+  }
+  .swatches,
+  .weights {
+    gap: 2px;
+  }
+  .swatch {
+    width: 16px;
+    height: 16px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.4);
+    cursor: pointer;
+  }
+  .swatch.on {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+  /* A colour past the palette: a rainbow until the item has one. */
+  .swatch.own {
+    background: conic-gradient(#f0556a, #f2c14e, #57c26a, #6cb6ff, #c79bff, #f0556a);
+  }
+  .own-panel .align-row {
+    gap: 6px;
+  }
+  .own-pick {
+    width: 34px;
+    height: 28px;
+    padding: 1px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: transparent;
+  }
+  .own-hex {
+    width: 92px;
+    padding: 4px 7px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--ground);
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+  .tool.small {
+    width: 26px;
+    height: 26px;
+    font-size: 14px;
+  }
+  /* A stroke of the weight the button stands for. */
+  .weight {
+    display: block;
+    width: 14px;
+    margin: auto;
+    border-radius: 2px;
+    background: currentColor;
+  }
+  .weight.thin {
+    height: 1px;
+  }
+  .weight.usual {
+    height: 2px;
+  }
+  .weight.bold {
+    height: 4px;
+  }
+  .weight.dashed {
+    height: 0;
+    border-top: 2px dashed currentColor;
+    border-radius: 0;
+    background: none;
+  }
+  .fade {
+    width: 44px;
+    accent-color: var(--accent);
+  }
+  /* A small drawn picture on a button: the line and the boxes it lines up. */
+  .icon {
+    display: block;
+    width: 16px;
+    height: 16px;
+    margin: auto;
+    fill: currentColor;
+    stroke: currentColor;
+    stroke-width: 1.2;
+    stroke-linejoin: round;
+  }
+  .align-at {
+    display: contents;
+  }
+  .align-positioner {
+    z-index: 50;
+  }
+  /* The buttons that line up the selection, in a panel like the right-click menu's. */
+  .align-panel {
+    display: grid;
+    gap: 4px;
+    padding: 6px;
+    border-radius: 10px;
+    background: var(--panel);
+    box-shadow:
+      0 0 0 1px var(--line),
+      0 18px 50px rgba(0, 0, 0, 0.55);
+    outline: none;
+  }
+  .align-row {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+  }
+  .align-row + .align-row {
+    padding-top: 4px;
+    border-top: 1px solid var(--line);
+  }
+  .align-note {
+    margin-left: 8px;
+    font-size: 12px;
+    color: var(--dim);
+  }
+  .tool:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+  .tool:disabled:hover {
+    background: transparent;
+    color: #c6ccd6;
+  }
+  /* The zoom of the picture, under it on the right, as small as the transport's keys. */
+  .zoom-keys {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    margin-right: 8px;
+  }
+  .zoom-keys .key {
+    width: 24px;
+  }
+  .zoom-keys .ui-tip-anchor:last-child .key {
+    width: auto;
+    padding: 0 6px;
+  }
+  .zoomed {
+    min-width: 40px;
+    font-family: var(--mono);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+    color: var(--dim);
+  }
+  /* Where the picture's right-click menu opens from: the point itself comes with the click. */
+  .menu-at {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 0;
+    height: 0;
+    pointer-events: none;
+  }
   .transport {
+    grid-row: 3;
     display: flex;
     align-items: center;
     gap: 4px;
@@ -116,6 +379,7 @@
     min-width: 92px;
   }
   .timecode.dim {
+    min-width: 0;
     color: var(--dim);
     text-align: right;
   }
@@ -145,5 +409,80 @@
   .key.play:hover {
     background: var(--accent);
     color: #1a0518;
+  }
+  .gap {
+    flex: none;
+  }
+  .chip .short,
+  .more-open {
+    display: none;
+  }
+  /* The fill, the line and the opacity stand in the row on a wide monitor. */
+  .more {
+    display: contents;
+  }
+  /* On a narrow one they open from a button, in a panel like the one that lines things up. */
+  .more:popover-open {
+    position-anchor: --look-more;
+    position-area: bottom span-left;
+    inset: auto;
+    margin: 6px 0 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 8px;
+    border: 0;
+    border-radius: 10px;
+    background: var(--panel);
+    color: var(--ink);
+    box-shadow:
+      0 0 0 1px var(--line),
+      0 18px 50px rgba(0, 0, 0, 0.55);
+  }
+  .more-open {
+    anchor-name: --look-more;
+  }
+  .more-open:has(+ .more:popover-open) {
+    background: var(--panel);
+    color: var(--ink);
+  }
+  @container monitor (width < 960px) {
+    .chip.on .long {
+      display: none;
+    }
+    .chip.on .short {
+      display: inline;
+    }
+  }
+  @container monitor (width < 860px) {
+    .chip .long {
+      display: none;
+    }
+    .chip .short {
+      display: inline;
+    }
+  }
+  /* The usual monitor of a 1280 px window is 560 px wide: everything still fits in one row. */
+  @container monitor (width < 800px) {
+    .tools {
+      gap: 2px;
+      padding-inline: 10px;
+    }
+    .tool {
+      width: 26px;
+    }
+    .gap {
+      width: 4px;
+    }
+    .swatch {
+      width: 14px;
+      height: 14px;
+    }
+    .more-open {
+      display: block;
+    }
+    .more:not(:popover-open) {
+      display: none;
+    }
   }
 }

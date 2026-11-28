@@ -87,6 +87,14 @@ describe("paletteGroupsOf", () => {
     expect(undo).toMatchObject({ disabled: true, kbds: ["meta", "z"] });
   });
 
+  it("shows no key beside an action whose key works only on a scene's own card", () => {
+    const remove = group("actions-Edit").items.find((item) => item.label === "Delete the scene");
+    expect(remove).toBeDefined();
+    expect(remove?.kbds).toBeUndefined();
+    const copy = group("actions-Edit").items.find((item) => item.label === "Duplicate the scene");
+    expect(copy?.kbds).toEqual(["meta", "d"]);
+  });
+
   it("does not list itself", () => {
     const labels = paletteGroupsOf(input).flatMap((each) => each.items.map((item) => item.run));
     expect(labels).not.toContainEqual({ _tag: "Action", id: "palette" });

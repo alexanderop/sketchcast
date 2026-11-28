@@ -13,7 +13,8 @@ import {
 import { join } from "node:path";
 import { normalize } from "./align.ts";
 import { buildProject } from "./build.ts";
-import { transcribe } from "./record.ts";
+import { factsOf } from "./facts.ts";
+import { ensureWords } from "./record.ts";
 import { checkVideo } from "./rules.ts";
 import { cutTimes } from "./scenes/cuts.ts";
 import { linesOf, type Line } from "./speech.ts";
@@ -171,15 +172,25 @@ export function renderVideo(name: string, plans: ScenePlan[]): string {
 }
 
 /**
- * Transcribes every clip and reports the ones that lost words.
+ * Reads what Whisper heard in every clip and reports the ones that lost words.
  * An agent cannot hear, so this is the check that a clip says its sentence.
+ * A clip is heard once, when it is made; this only hears the ones made before that.
  */
 export function verifyVoice(name: string, lines: Line[]): string[] {
   const problems: string[] = [];
-  for (const line of lines) {
-    const { source, file } = voiceOf(dirOf(name), line);
+  const voices = lines.map((line) => voiceOf(dirOf(name), line));
+  ensureWords(voices.filter((voice) => voice.source !== "none").map((voice) => voice.file));
+  for (const [index, line] of lines.entries()) {
+    const { source, file } = voices[index]!;
     if (source === "none") continue;
-    const words = transcribe(file).flatMap((word) => normalize(word.word));
+    const heardWords = factsOf(file).words;
+    if (!heardWords) {
+      problems.push(
+        `Scene ${line.scene + 1} (${source}): "${line.say}" could not be heard, because Whisper did not run.`,
+      );
+      continue;
+    }
+    const words = heardWords.flatMap((word) => normalize(word.word));
     const heard = new Set(words);
     const squashed = words.join("");
     // A respelled word ("com-POSE-able") is heard as one word, and a name as two ("use counter").

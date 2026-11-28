@@ -1,0 +1,200 @@
+@scope ([data-c="ItemBars"]) to (:scope [data-c] > *) {
+  /* A row of the timeline that scrolls up and down on its own: a canvas holds twelve things. It
+     scrolls sideways with the other rows, as it is as wide as they are. */
+  :scope {
+    position: relative;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    border-bottom: 1px solid var(--line);
+  }
+  .rows {
+    position: relative;
+  }
+  /* More bars below the lower edge: a tag says how many, at the scene's start, and stays at the
+     edge while the row scrolls. */
+  :scope[data-more]::after {
+    content: attr(data-more);
+    position: sticky;
+    bottom: 0;
+    display: block;
+    width: max-content;
+    margin: -14px 0 0 var(--hint, 0px);
+    padding: 0 6px;
+    border-radius: 3px 3px 0 0;
+    background: var(--accent);
+    font-family: var(--mono);
+    font-size: 9px;
+    line-height: 14px;
+    color: #10131a;
+    pointer-events: none;
+    z-index: 4;
+  }
+  /* The selected scene, and a faint line where each of its sentences starts. */
+  .span {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    background: rgba(255, 255, 255, 0.025);
+    pointer-events: none;
+  }
+  .sentence {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    border-left: 1px dashed #2c3440;
+    pointer-events: none;
+  }
+  /* A bar runs while the thing is on the picture. Its slanted ends are its ways in and out, as
+     long as their transitions take. */
+  .bar {
+    --fill: #2a3240;
+    --plate: #2a3240;
+    --cap: #465163;
+    position: absolute;
+    height: 14px;
+    width: max(4px, calc(var(--w) + var(--dw, 0px)));
+    background:
+      linear-gradient(to bottom right, transparent 50%, var(--cap) 50%) left / var(--in) 100%
+        no-repeat,
+      linear-gradient(to bottom left, transparent 50%, var(--cap) 50%) right / var(--out) 100%
+        no-repeat,
+      linear-gradient(var(--fill), var(--fill)) left var(--in) top 0 /
+        max(0px, calc(100% - var(--in) - var(--out))) 100% no-repeat;
+  }
+  .bar.on {
+    --fill: rgba(255, 107, 237, 0.3);
+    --plate: #5a305a;
+    --cap: rgba(255, 107, 237, 0.55);
+  }
+  .bar.held {
+    z-index: 1;
+  }
+  .body {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    padding: 0 6px 0 calc(var(--in) + 4px);
+    border: 0;
+    border-radius: 2px;
+    background: transparent;
+    font-family: var(--mono);
+    font-size: 9px;
+    line-height: 1;
+    color: var(--dim);
+    white-space: nowrap;
+    overflow: hidden;
+    cursor: pointer;
+  }
+  .body:hover,
+  .bar.on .body {
+    color: var(--ink);
+  }
+  .body:focus-visible {
+    outline: 1px solid var(--ink);
+    outline-offset: 1px;
+  }
+  /* The name sits on a plate of the bar's own colour, above the diamonds of its moves, so a move
+     at the start of the bar never hides it. */
+  .sign,
+  .id {
+    padding: 0 2px;
+    border-radius: 2px;
+    background: var(--plate);
+    line-height: 11px;
+  }
+  .sign {
+    color: var(--ink);
+  }
+  .id {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  /* A move inside the bar: a small diamond at its second. */
+  .mark {
+    position: absolute;
+    top: 50%;
+    width: 6px;
+    height: 6px;
+    margin: -3px 0 0 -3px;
+    rotate: 45deg;
+    background: var(--good);
+    pointer-events: none;
+  }
+  .mark.dim,
+  .mark.bright {
+    background: var(--dim);
+  }
+  .mark.highlight,
+  .mark.morph,
+  .mark.reveal {
+    background: var(--warn);
+  }
+  /* The ends that are dragged. They reach a little past the bar so a short one can be caught. */
+  .grip {
+    position: absolute;
+    top: -1px;
+    bottom: -1px;
+    width: 7px;
+    z-index: 1;
+    cursor: ew-resize;
+    touch-action: none;
+  }
+  .grip.in {
+    left: -3px;
+  }
+  .grip.out {
+    right: -3px;
+  }
+  .grip::after {
+    content: "";
+    position: absolute;
+    top: 1px;
+    bottom: 1px;
+    left: 3px;
+    width: 1.5px;
+    border-radius: 1px;
+    background: transparent;
+  }
+  .bar:hover .grip::after {
+    background: #6c7686;
+  }
+  .grip:hover::after,
+  .bar.held .grip::after {
+    background: var(--ink);
+  }
+  .grip.fixed {
+    cursor: not-allowed;
+  }
+  .bar:hover .grip.fixed::after {
+    background: transparent;
+  }
+  /* Where the move of the dragged end would be, next to it. */
+  .readout {
+    position: absolute;
+    z-index: 3;
+    height: 14px;
+    margin-left: 6px;
+    padding: 0 5px;
+    border-radius: 3px;
+    background: var(--ink);
+    font-family: var(--mono);
+    font-size: 9px;
+    line-height: 14px;
+    color: #10131a;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .readout.left {
+    margin-left: -6px;
+    translate: -100% 0;
+  }
+  .readout[hidden] {
+    display: none;
+  }
+}

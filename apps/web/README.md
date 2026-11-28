@@ -145,7 +145,7 @@ export class SaveScript extends Command.Service<SaveScript>()("editor/SaveScript
 
 `services/Preferences.ts`: `Preferences` (a key/value service over localStorage that never throws;
 `layerBrowser`, `layerMemory(seed)`), `Preference` (every stored key with its codec and fallback:
-`tab`, `sceneListWidth`, `inspectorWidth`, `timelineHeight`, `zoom`, `teleprompterSize`, `mic`,
+`tab`, `sceneListWidth`, `inspectorWidth`, `timelineHeight`, `zoom`, `itemsOpen`, `teleprompterSize`, `mic`,
 `chatModel`, `lastVideo`, `tourSeen`, `chatLevel(video)`, `draftPhase(video)`), and the silent
 `WritePreference` Command.
 

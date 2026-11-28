@@ -20,6 +20,7 @@ import {
   placeSceneIn,
   placedUpload,
   removeSceneIn,
+  sceneEditTime,
   sceneEndTime,
   sceneIndexAt,
   stepTime,
@@ -50,6 +51,20 @@ describe("the playhead", () => {
     expect(sceneIndexAt(program, 8.5)).toBe(2);
     expect(sceneEndTime(program, 1)).toBeCloseTo(7.95);
     expect(sceneEndTime(program, 9)).toBeUndefined();
+  });
+
+  it("works on a whiteboard just after it came in, and on any other scene where it is complete", () => {
+    const board = { type: "canvas", items: [], steps: [] };
+    // Scene 1 starts at 4 s; a hard cut is in at once, a push takes 0.4 s.
+    expect(sceneEditTime(program, 1, board)).toBeCloseTo(4 + 1 / 30);
+    expect(sceneEditTime(program, 1, { ...board, into: "push" })).toBeCloseTo(4.4 + 1 / 30);
+    expect(sceneEditTime(program, 1, { ...board, type: "blocks", into: "wipe" })).toBeCloseTo(
+      4.5 + 1 / 30,
+    );
+    expect(sceneEditTime(program, 1, { type: "statement", text: "A.", say: "A." })).toBe(
+      sceneEndTime(program, 1),
+    );
+    expect(sceneEditTime(program, 9, board)).toBeUndefined();
   });
 
   it("jumps within the scenes there are", () => {
@@ -310,10 +325,8 @@ describe("the keys", () => {
     expect(rows.find((row) => row.id === "play")?.whileTyping).toBe(false);
     // Nothing to undo yet, so the key is not bound.
     expect(rows.some((row) => row.id === "undo")).toBe(false);
-    // Delete is a second key for deleting the scene.
-    expect(rows.filter((row) => row.id === "deleteScene").map((row) => row.key)).toEqual([
-      "Backspace",
-      "Delete",
-    ]);
+    // Deleting the scene is no key of the page: a key on the picture must never delete one.
+    expect(rows.some((row) => row.id === "deleteScene")).toBe(false);
+    expect(rows.some((row) => row.key === "Backspace" || row.key === "Delete")).toBe(false);
   });
 });

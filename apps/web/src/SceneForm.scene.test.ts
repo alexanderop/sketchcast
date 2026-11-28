@@ -112,8 +112,11 @@ describe("SceneForm", () => {
           .emitted(changed({ ...code, say: "New words." }))
           .type(field("code"), "const a = 1")
           .emitted(changed({ ...code, code: "const a = 1" }))
-          .change(HtmlLocator.role("combobox"), "vue")
-          .emitted(changed({ ...code, lang: "vue" }));
+          .change(HtmlLocator.role("combobox", { name: "Language" }), "vue")
+          .emitted(changed({ ...code, lang: "vue" }))
+          // The transition from the scene before it, which a hard cut leaves out again.
+          .change(HtmlLocator.role("combobox", { name: /Comes in with/ }), "push")
+          .emitted(changed({ ...code, into: "push" }));
       }),
     );
 
@@ -150,7 +153,7 @@ describe("SceneForm", () => {
         const s = yield* scene(propsFor(shot, { shots: ["release.png", "docs.png"] }));
         const { label: _label, ...unlabelled } = shot;
         s.expectMount(TrackPicker())
-          .change(HtmlLocator.role("combobox"), "shots/docs.png")
+          .change(HtmlLocator.role("combobox", { name: "Screenshot" }), "shots/docs.png")
           .emitted(changed({ ...shot, image: "shots/docs.png" }))
           .type(field("label"), "new")
           .emitted(changed({ ...shot, label: "new" }))

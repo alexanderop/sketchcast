@@ -1,11 +1,11 @@
 // The playhead and the picture's shape. The monitor shows `time` and `playing` and asks for every
 // change; the keyboard asks through the same steps.
 import { EditorDef } from "./Editor.def.ts";
-import { jump, reachedEnd, seek, stepFrames, toggle } from "./Editor.steps.ts";
+import { builtProgram, jump, reachedEnd, seek, stepFrames, toggle } from "./Editor.steps.ts";
 
 export const playbackUpdate = {
   BuiltMonitorProgram: EditorDef.update("BuiltMonitorProgram", ($, { program }) =>
-    $.evolve({ program }),
+    builtProgram($, program),
   ),
   AdvancedMonitor: EditorDef.update("AdvancedMonitor", ($, { time }) => $.evolve({ time })),
   ReachedMonitorEnd: EditorDef.update("ReachedMonitorEnd", ($) => reachedEnd($)),

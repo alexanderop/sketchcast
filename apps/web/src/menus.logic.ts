@@ -1,10 +1,24 @@
 // What a right-click offers on a scene, a part or a voice clip, in the outline and on the timeline.
 // Each item is plain data: what it says, whether it can run now, and what it does as a message.
 // The component attaches the handlers.
-import { SCENE_KEYS } from "./actions.logic.ts";
+import { CANVAS_COLORS } from "@sketchcast/core/canvasLook";
+
+import { HAND_KEYS, SCENE_KEYS } from "./actions.logic.ts";
 import { SCENE_ACTIONS, type SceneAction } from "./aiRequests.ts";
+import { COLORS, styleStripAt, type Keying } from "./BlocksForm.logic.ts";
 import type { SceneData } from "./domain/Draft.ts";
 import type { LineState } from "./domain/State.ts";
+import {
+  entranceOf,
+  entrancesFor,
+  exitOf,
+  kindOf,
+  type Order,
+  removeThings,
+  reorderItems,
+  thingAt,
+  thingsOf,
+} from "./Place.logic.ts";
 import { KINDS, labelOf } from "./scenes.ts";
 
 export type MenuDo =
@@ -21,7 +35,21 @@ export type MenuDo =
   | { readonly _tag: "RemovePart"; readonly part: number }
   | { readonly _tag: "Audition"; readonly line: number; readonly source: "ai" | "recorded" }
   | { readonly _tag: "UseVoice"; readonly line: number; readonly source: "ai" | "recorded" }
-  | { readonly _tag: "RemoveTake"; readonly line: number };
+  | { readonly _tag: "RemoveTake"; readonly line: number }
+  | { readonly _tag: "Picture"; readonly act: PictureAct; readonly how?: string | undefined };
+
+// What the picture's menu does to the things selected on it.
+export type PictureAct =
+  | "edit"
+  | "enter"
+  | "exit"
+  | "color"
+  | Order
+  | "duplicate"
+  | "copy"
+  | "delete"
+  | "paste"
+  | "selectAll";
 
 export interface MenuItem {
   readonly label: string;
@@ -30,6 +58,10 @@ export interface MenuItem {
   readonly disabled?: boolean;
   // Deletes something: drawn in red.
   readonly destructive?: boolean;
+  // The way the selection has now: drawn with a tick.
+  readonly checked?: boolean;
+  // A colour to pick, drawn as a swatch: a group of swatches is one row.
+  readonly swatch?: string;
   readonly children?: ReadonlyArray<MenuItem>;
   readonly does?: MenuDo;
 }
@@ -200,6 +232,117 @@ export function voiceMenu({ line, auditioning, busy }: VoiceMenuInput): Menu {
           },
         ]
       : [],
+  ];
+  return groups.filter((group) => group.length > 0);
+}
+
+export interface PictureMenuInput {
+  readonly scene: SceneData;
+  // What is selected on the picture, as places; none for a right-click on an empty board.
+  readonly places: ReadonlyArray<string>;
+  // Whether the thing right-clicked holds words that can be typed on the picture.
+  readonly editable: boolean;
+  readonly canPaste: boolean;
+  // While moves are recorded: the sentence under the playhead, where a colour picked is a move.
+  readonly keying?: Keying;
+}
+
+const WAYS = ["rise", "fade", "slide", "zoom", "wipe", "dissolve", "type", "draw"] as const;
+const titled = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
+const picture = (act: PictureAct, how?: string): MenuDo =>
+  how === undefined ? { _tag: "Picture", act } : { _tag: "Picture", act, how };
+
+const ORDERS: ReadonlyArray<readonly [Order, string]> = [
+  ["forward", "Bring forward"],
+  ["backward", "Send backward"],
+  ["front", "Bring to front"],
+  ["back", "Send to back"],
+];
+
+/**
+ * What a right-click on the picture offers. On a thing: what the editor already does to the
+ * selection by hand, by key or in the transitions panel, each acting on every selected thing that
+ * can take it. On an empty whiteboard: paste and select all. Elsewhere nothing.
+ */
+export function pictureMenu(input: PictureMenuInput): Menu {
+  const { scene, places } = input;
+  const ids = places.flatMap((place) => thingAt(scene, place) ?? []);
+  const canvas = scene.type === "canvas";
+  if (ids.length === 0)
+    return canvas
+      ? [
+          [
+            {
+              label: "Paste",
+              kbds: HAND_KEYS.paste,
+              disabled: !input.canPaste,
+              does: picture("paste"),
+            },
+            {
+              label: "Select all",
+              kbds: HAND_KEYS.selectAll,
+              disabled: thingsOf(scene).length === 0,
+              does: picture("selectAll"),
+            },
+          ],
+        ]
+      : [];
+  const ways = (group: "in" | "out") => {
+    const known = group === "in" ? entranceOf : exitOf;
+    const offered = [...WAYS, ...(group === "in" ? (["pop"] as const) : [])].filter(
+      (how) => how === "pop" || ids.some((id) => entrancesFor(scene, id).includes(how)),
+    );
+    return offered.map((how): MenuItem => ({
+      label: titled(how),
+      checked: ids.every((id) => known(scene, id) === how),
+      does: picture(group === "in" ? "enter" : "exit", how),
+    }));
+  };
+  const color = canvas ? styleStripAt(scene, ids, input.keying)?.color : undefined;
+  const groups: MenuItem[][] = [
+    [
+      {
+        label:
+          ids.length === 1 ? `${ids[0]} · ${kindOf(scene, ids[0]!)}` : `${ids.length} selected`,
+        type: "label",
+      },
+    ],
+    input.editable && ids.length === 1 ? [{ label: "Edit text", does: picture("edit") }] : [],
+    [
+      { label: "Comes in with", children: ways("in") },
+      { label: "Goes out with", children: ways("out") },
+    ],
+    color?.takes
+      ? COLORS.map((name): MenuItem => ({
+          label: titled(name),
+          swatch: CANVAS_COLORS[name],
+          checked: (color.value ?? "ink") === name,
+          does: picture("color", name),
+        }))
+      : [],
+    canvas
+      ? ORDERS.map(([order, label]): MenuItem => ({
+          label,
+          kbds: HAND_KEYS[order],
+          disabled: reorderItems(scene, ids, order) === scene,
+          does: picture(order),
+        }))
+      : [],
+    canvas
+      ? [
+          { label: "Duplicate", kbds: HAND_KEYS.duplicate, does: picture("duplicate") },
+          { label: "Copy", kbds: HAND_KEYS.copy, does: picture("copy") },
+        ]
+      : [],
+    [
+      {
+        label: "Delete",
+        kbds: HAND_KEYS.delete,
+        disabled: removeThings(scene, ids) === scene,
+        destructive: true,
+        does: picture("delete"),
+      },
+    ],
   ];
   return groups.filter((group) => group.length > 0);
 }

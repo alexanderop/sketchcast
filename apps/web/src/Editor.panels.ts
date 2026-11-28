@@ -7,6 +7,7 @@ import {
   actionsOfModel,
   auditioningOf,
   isBusy,
+  keysActive,
   notesOf,
   partsOf,
   playingPartOf,
@@ -206,6 +207,7 @@ export const picturePanel = EditorDef.fragment(
             tall: model.tallView,
             voice: voiceSignature(state),
             ...(model.picked === null ? {} : { picked: model.picked }),
+            keys: keysActive(model),
           },
           onEmit: {
             Built: ({ program }) => EditorMessage.BuiltMonitorProgram({ program }),
@@ -217,6 +219,7 @@ export const picturePanel = EditorDef.fragment(
             RequestedSeek: ({ time }) => EditorMessage.RequestedSeekMonitor({ time }),
             Picked: ({ _tag: _, ...hit }) => EditorMessage.PickedMonitorTarget(hit),
             RequestedChange: ({ video }) => EditorMessage.RequestedChangeMonitor({ video }),
+            RequestedMediaTab: () => EditorMessage.RequestedMediaTabMonitor(),
           },
         }),
         DropOverlay(h, {
@@ -298,6 +301,8 @@ export const dock = EditorDef.fragment(
             time: model.time,
             playing: model.playing,
             initialZoom: h.props.initialPreferences.zoom,
+            ...(model.picked?.edit === undefined ? {} : { picked: model.picked.edit }),
+            initialItemsOpen: h.props.initialPreferences.itemsOpen,
           },
           onEmit: {
             RequestedSeek: ({ seconds }) => EditorMessage.RequestedSeekTimeline({ time: seconds }),
@@ -306,7 +311,18 @@ export const dock = EditorDef.fragment(
             RequestedSelectLine: ({ line }) => EditorMessage.SelectedTimelineLine({ line }),
             RequestedReorder: ({ from, before }) =>
               EditorMessage.RequestedPlaceTimelineScene({ from, before }),
+            RequestedRemoveScene: ({ scene }) =>
+              EditorMessage.RequestedRemoveTimelineScene({ index: scene }),
             ChoseMenuItem: ({ does }) => EditorMessage.ChoseTimelineMenu({ does }),
+            RequestedMoveTiming: ({ _tag: _, ...timing }) =>
+              EditorMessage.RequestedMoveTimingTimeline(timing),
+            RequestedRemoveMove: ({ _tag: _, ...move }) =>
+              EditorMessage.RequestedRemoveMoveTimeline(move),
+            RequestedTransition: ({ scene, into }) =>
+              EditorMessage.RequestedTransitionTimeline({ scene, into }),
+            RequestedPick: ({ place }) => EditorMessage.RequestedPickTimeline({ place }),
+            RequestedChangeScene: ({ scene, data }) =>
+              EditorMessage.RequestedChangeSceneTimeline({ scene, data }),
           },
         }),
       );

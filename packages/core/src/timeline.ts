@@ -1,3 +1,4 @@
+import type { HeardWord } from "./align.ts";
 import type { Line } from "./speech.ts";
 import { GAP, LEAD, TAIL, type Pace } from "./theme.ts";
 
@@ -5,6 +6,8 @@ import { GAP, LEAD, TAIL, type Pace } from "./theme.ts";
 export interface Clip {
   file: string;
   length: number;
+  /** When each word is spoken, in seconds from the start of the clip, once Whisper has heard it. */
+  words?: ReadonlyArray<HeardWord>;
 }
 
 export interface Beat extends Clip {

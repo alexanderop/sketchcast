@@ -1,6 +1,7 @@
 import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { blocksScene } from "./scenes/blocks.ts";
+import { canvasScene } from "./scenes/canvas.ts";
 import { clipScene } from "./scenes/clip.ts";
 import { codeScene } from "./scenes/code.ts";
 import { cutsScene } from "./scenes/cuts.ts";
@@ -8,13 +9,15 @@ import { keywordScene } from "./scenes/keyword.ts";
 import { shotScene } from "./scenes/shot.ts";
 import { diagramScene, sketchScene } from "./scenes/sketch.ts";
 import { statementScene } from "./scenes/statement.ts";
+import { withTransition } from "./scenes/moves.ts";
 import { esc } from "./scenes/shared.ts";
 import { linesOf } from "./speech.ts";
 import { placeSound, type Cue, type PlacedSound } from "./sound.ts";
 import { theme } from "./theme.ts";
 import type { ScenePlan } from "./timeline.ts";
 import { scenesOf, type Scene, type Video } from "./types.ts";
-import { aspectOf, seconds } from "./voice.ts";
+import { aspectOf } from "./voice.ts";
+import { seconds } from "./facts.ts";
 
 const ROOT = join(import.meta.dirname, "../../..");
 const id = (index: number) => `scene-${String(index + 1).padStart(2, "0")}`;
@@ -27,7 +30,7 @@ export interface Assets {
   aspect: (path: string) => number;
 }
 
-/** The HyperFrames composition of one scene. */
+/** The HyperFrames composition of one scene, with its transitions from and to its neighbours. */
 export async function renderScene(
   scene: Scene,
   plan: ScenePlan,
@@ -36,7 +39,21 @@ export async function renderScene(
   cue: Cue,
   /** The style of the video: a report moves some of its pictures in. */
   style?: string,
+  /** How the scene after this one takes over, so this one can give way to it. */
+  out?: string,
 ): Promise<string> {
+  const file = await compose(scene, plan, sceneId, assets, cue, style);
+  return withTransition(file, sceneId, plan.duration, scene.into, out);
+}
+
+function compose(
+  scene: Scene,
+  plan: ScenePlan,
+  sceneId: string,
+  assets: Assets,
+  cue: Cue,
+  style?: string,
+): Promise<string> | string {
   switch (scene.type) {
     case "keyword":
       return keywordScene(scene, plan, sceneId);
@@ -64,6 +81,8 @@ export async function renderScene(
       return cutsScene(scene, plan, sceneId, assets.url, cue, style === "report");
     case "blocks":
       return blocksScene(scene, plan, sceneId, assets.url, cue);
+    case "canvas":
+      return canvasScene(scene, plan, sceneId, assets.url, cue);
   }
 }
 
@@ -101,7 +120,8 @@ export async function buildProject(
   const audio: string[] = [];
   const sounds: PlacedSound[] = [];
   let whooshes = 0;
-  for (const [index, scene] of scenesOf(video).entries()) {
+  const scenes = scenesOf(video);
+  for (const [index, scene] of scenes.entries()) {
     const plan = plans[index]!;
     const sceneId = id(index);
     writeFileSync(
@@ -118,6 +138,7 @@ export async function buildProject(
           }
         },
         video.style,
+        scenes[index + 1]?.into,
       ),
     );
     hosts.push(

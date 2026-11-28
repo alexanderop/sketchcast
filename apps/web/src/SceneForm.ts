@@ -1,7 +1,7 @@
 // Edit one scene by hand, every field with its limit. It never changes its `scene` prop: each edit
 // emits `RequestedChange({ scene })` and the owner passes the new scene back. Key it by the scene's
-// index. Pass `slots: { actions: [chips] }` as an array: TypeScript 6 finds a bare element there
-// "excessively deep". Needs no Layers: Camera provides its own.
+// index. Pass `slots: { actions: [chips], layers: [list] }` as arrays: TypeScript 6 finds a bare
+// element there "excessively deep". Needs no Layers: Camera provides its own.
 import { BlocksForm } from "./BlocksForm.ts";
 import { cutsFields } from "./SceneForm.cuts.ts";
 import type { SceneData } from "./domain/Draft.ts";
@@ -15,10 +15,12 @@ import {
 import {
   codeFields,
   keywordField,
+  intoField,
   kickerField,
   sayField,
   statementField,
 } from "./SceneForm.fields.ts";
+import { setInto } from "./Place.logic.ts";
 import {
   addCut,
   addLine,
@@ -100,6 +102,7 @@ export const SceneForm = SceneFormDef.make({
       LoadedClip: ({ duration }) => $.evolve({ clipLength: duration }),
       MovedTrimmer: ({ value }) => change(trimClip(scene, Number(value))),
       ToggledSound: ({ checked }) => change(setFlag(scene, "sound", checked)),
+      ChangedInto: ({ value }) => change(setInto(scene, value)),
       RequestedChangeBlocks: ({ scene: next }) => change(next),
       UpdatedNodeText: ({ id, value }) => change(setNodeField(scene, id, "text", value)),
       UpdatedNodeSub: ({ id, value }) => change(setNodeField(scene, id, "sub", value)),
@@ -146,7 +149,11 @@ export const SceneForm = SceneFormDef.make({
           .class("note", note.kind)
           .children(note.text),
       ),
-      type !== "sketch" && type !== "diagram" && type !== "blocks" && sayField(h),
+      type !== "sketch" &&
+        type !== "diagram" &&
+        type !== "blocks" &&
+        type !== "canvas" &&
+        sayField(h),
       type === "keyword" && keywordField(h),
       type === "statement" && statementField(h),
       (type === "keyword" || type === "statement") && kickerField(h),
@@ -154,9 +161,14 @@ export const SceneForm = SceneFormDef.make({
       type === "shot" && shotFields(h, model),
       type === "clip" && clipFields(h, model),
       type === "cuts" && cutsFields(h),
-      type === "blocks" &&
+      (type === "blocks" || type === "canvas") && h.slots.layers,
+      (type === "blocks" || type === "canvas") &&
         BlocksForm(h, {
-          props: { scene, shots: h.props.shots },
+          props: {
+            scene,
+            shots: h.props.shots,
+            ...(picked?.edit === undefined ? {} : { picked: picked.edit }),
+          },
           onEmit: {
             RequestedChange: ({ scene: next }) =>
               SceneFormMessage.RequestedChangeBlocks({ scene: next }),
@@ -164,6 +176,8 @@ export const SceneForm = SceneFormDef.make({
         }),
       type === "sketch" && sketchFields(h),
       type === "diagram" && diagramFields(h),
+      // Nothing comes before the first scene, so it has nothing to come in from.
+      h.props.index > 0 && intoField(h),
     );
   },
 });

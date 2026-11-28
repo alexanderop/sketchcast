@@ -38,11 +38,14 @@ const fileDrop = SceneFormDef.fragment((h, scene: "shot" | "clip") =>
 const fileSelect = SceneFormDef.fragment(
   (h, field: "image" | "video", folder: string, files: ReadonlyArray<string>) => {
     const value = textOf(h.props.scene, field);
+    // A file of another folder, such as an illustration of images/ picked in the media panel.
+    const other = value !== "" && !files.some((file) => `${folder}/${file}` === value);
     return h.select
       .value(value)
       .on("change", ({ value }) => SceneFormMessage.UpdatedField({ field, value }))
       .children(
         !value && h.option.key("").attr("value", "").children("choose…"),
+        other && h.option.key(value).attr("value", value).children(value),
         files.map((file) => h.option.key(file).attr("value", `${folder}/${file}`).children(file)),
       );
   },
@@ -83,7 +86,7 @@ export const shotFields = SceneFormDef.fragment((h, model: SceneFormModel) => {
           )
           .children(
             h.img.attrs({
-              src: `/media/${h.props.name}/shot/${image.replace(/^shots\//, "")}`,
+              src: `/media/${h.props.name}/file/${image}`,
               alt: "",
               draggable: "false",
             }),

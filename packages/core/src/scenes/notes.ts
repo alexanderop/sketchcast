@@ -62,8 +62,9 @@ export function drawNotes(
       html.push(
         `<svg class="${cls}-note" id="${id}" viewBox="0 0 ${frame.width} ${frame.height}" data-layout-allow-overlap><path id="${id}-line" d="M ${x1} ${y1} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${x2} ${y2}" pathLength="1" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round" stroke-dasharray="1" /><polyline id="${id}-head" points="${wing(0.5)} ${x2},${y2} ${wing(-0.5)}" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" /></svg>`,
       );
+      // Without `autoRound: false` GSAP rounds the offset of a line of length 1 and it pops in halfway.
       moves.push(
-        `    tl.fromTo("#${id}-line", { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.3, ease: "power2.out" }, ${t(when)});`,
+        `    tl.fromTo("#${id}-line", { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.3, ease: "power2.out", autoRound: false }, ${t(when)});`,
         `    tl.fromTo("#${id}-head", { opacity: 0 }, { opacity: 1, duration: 0.08 }, ${t(when + 0.26)});`,
       );
       if (note.text) {

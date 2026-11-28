@@ -39,6 +39,16 @@ const WANTS = {
   clip: "A recording scene takes a WebM, MP4 or MOV video",
 } as const;
 
+/**
+ * Why the media panel cannot keep a file, or nothing when it can. It takes what a screenshot or a
+ * recording scene takes, whatever scene is selected: the server puts each in its folder.
+ */
+export const libraryRefusalOf = (file: DroppedFile): string | undefined => {
+  if (!takes(SHOT_TYPES, file.type) && !takes(CLIP_TYPES, file.type))
+    return "The media panel takes PNG, JPG or WebP pictures and WebM, MP4 or MOV recordings";
+  return (file.size ?? 0) > MAX_BYTES ? reasonOf({ _tag: "TooLarge" }) : undefined;
+};
+
 /** Why a file was refused, for the note that says so. */
 export const reasonOf = (drop: Drop): string => {
   switch (drop._tag) {

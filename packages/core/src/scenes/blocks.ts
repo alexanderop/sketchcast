@@ -7,12 +7,21 @@ import type { Cue } from "../sound.ts";
 import { margin, tall, theme, within } from "../theme.ts";
 import type { ScenePlan } from "../timeline.ts";
 import type { Block, BlocksScene } from "../types.ts";
+import { clockOf, entrance, movesOf, plainMoves, pop } from "./moves.ts";
 import { esc, fit, sceneFile, t } from "./shared.ts";
 
 const LINE = 1.55;
 const CHAR = 0.6;
 
 type CodeBlock = Extract<Block, { block: "code" }>;
+
+/** How many characters a typed entrance writes out. */
+const blockChars = (block: Block) =>
+  block.block === "code"
+    ? Math.max(...block.code.split("\n").map((line) => line.length))
+    : block.block === "text" || block.block === "verdict"
+      ? block.text.length
+      : 12;
 
 /** One line of code that exists in at least one version of a block, and where it sits in each. */
 interface CodeLine {
@@ -57,11 +66,9 @@ export async function blocksScene(
   const split = scene.layout === "split" && !tall();
   const hasCode = scene.blocks.some((block) => block.block === "code");
   const el = (block: Block) => `${id}-${block.id}`;
-  // When each step starts. The first is on screen from the first frame.
-  const at = (step: number) => (step === 0 ? 0 : plan.beats[step]!.at - 0.05);
-  const moves = scene.steps.flatMap((step, index) =>
-    (step.moves ?? []).map((move) => ({ ...move, step: index })),
-  );
+  const clock = clockOf(plan);
+  const at = clock.at;
+  const moves = movesOf(scene.steps);
   const firstMove = (block: Block) => moves.find((move) => move.on === block.id);
 
   const style: string[] = [];
@@ -90,7 +97,7 @@ export async function blocksScene(
     reveals.slice(0, count).forEach((move, n) => {
       const wait = busy.get(move.step) ?? (move.step === 0 ? 0.2 : 0);
       busy.set(move.step, wait + takes(n));
-      const when = at(move.step) + wait;
+      const when = move.after === undefined ? at(move.step) + wait : clock.when(move);
       cue(when + 0.12, sound);
       timeline.push(...appear(n, when).map((line) => `    ${line}`));
     });
@@ -135,7 +142,7 @@ export async function blocksScene(
       });
       let version = 0;
       for (const move of moves.filter((m) => m.on === block.id)) {
-        const when = at(move.step) + (move.step === 0 ? 0.6 : 0);
+        const when = clock.when(move, move.step === 0 ? 0.6 : 0);
         if (move.do === "morph") {
           version++;
           cue(when + 0.1, "key");
@@ -262,7 +269,7 @@ export async function blocksScene(
       for (const move of moves.filter((m) => m.on === block.id && m.do === "highlight")) {
         block.lines.forEach((_, n) =>
           timeline.push(
-            `    tl.to("#${el(block)}-i${n}", { opacity: ${move.lines?.includes(n + 1) ? 1 : 0.28}, duration: 0.3, ease: "power2.out" }, ${t(at(move.step) + (move.step === 0 ? 0.6 : 0))});`,
+            `    tl.to("#${el(block)}-i${n}", { opacity: ${move.lines?.includes(n + 1) ? 1 : 0.28}, duration: 0.3, ease: "power2.out" }, ${t(clock.when(move, move.step === 0 ? 0.6 : 0))});`,
           ),
         );
       }
@@ -297,41 +304,53 @@ export async function blocksScene(
       );
       html = `<div id="${el(block)}"><svg width="${Math.round(size * 1.14)}" height="${Math.round(size * 1.14)}" viewBox="0 0 96 96">${icon}</svg><span data-edit="block:${block.id}:text">${esc(block.text)}</span></div>`;
     }
-    columns[split ? side : "left"].push(`      ${html}`);
+    // The wrapper is what a nudge and a `move` push around; the block inside keeps its entrance.
+    const wrapper = `#${el(block)}-w`;
+    const nudged = block.nudge !== undefined && !tall();
+    columns[split ? side : "left"].push(
+      `      <div id="${el(block)}-w" data-place="block:${block.id}" data-edit="block:${block.id}"${nudged ? " data-layout-allow-overlap" : ""}>${html}</div>`,
+    );
+    if (nudged)
+      timeline.push(
+        `    gsap.set("${wrapper}", { x: ${Math.round(block.nudge!.x * theme.width)}, y: ${Math.round(block.nudge!.y * theme.height)} });`,
+      );
 
     // The moves every kind of block understands.
+    const own = moves.filter((m) => m.on === block.id);
     const first = firstMove(block);
-    for (const move of moves.filter((m) => m.on === block.id)) {
-      const when = at(move.step);
-      const target = `#${el(block)}`;
+    const target = `#${el(block)}`;
+    for (const move of own) {
+      const when = clock.when(move);
       if (move.do === "enter") {
         // In the first step a block slides in already visible, so the scene never opens empty.
         timeline.push(
-          move.step === 0
-            ? `    tl.fromTo("${target}", { x: -40 }, { x: 0, duration: 0.45, ease: "power3.out" }, 0);`
-            : `    tl.fromTo("${target}", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, ${t(when)});`,
+          move.how !== undefined && move.how !== "draw"
+            ? `    ${entrance(move.how, target, when, blockChars(block), move)}`
+            : move.step === 0 && move.after === undefined
+              ? `    tl.fromTo("${target}", { x: -40 }, { x: 0, duration: 0.45, ease: "power3.out" }, 0);`
+              : `    ${entrance("rise", target, when, 12, move)}`,
         );
-        if (block.block === "code") cue(when + 0.12, "key");
+        if (block.block === "code" || move.how === "type") cue(when + 0.12, "key");
       }
-      if (move.do === "pop") {
-        cue(when + 0.15, "pop");
-        timeline.push(
-          `    tl.fromTo("${target}", { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, duration: 0.38, ease: "back.out(2.4)" }, ${t(when)});`,
-        );
-      }
-      if (move.do === "dim")
-        timeline.push(
-          `    tl.to("${target}", { opacity: 0.25, duration: 0.3, ease: "power2.out" }, ${t(when)});`,
-        );
-      if (move.do === "bright")
-        timeline.push(
-          `    tl.to("${target}", { opacity: 1, duration: 0.3, ease: "power2.out" }, ${t(when)});`,
-        );
-      if (move.do === "leave")
-        timeline.push(
-          `    tl.to("${target}", { opacity: 0, y: -20, duration: 0.3, ease: "power2.in" }, ${t(when)});`,
-        );
+      if (move.do === "pop") timeline.push(pop(target, when, cue));
     }
+    timeline.push(
+      ...plainMoves(
+        own,
+        target,
+        wrapper,
+        clock,
+        (place) => ({
+          // A tall picture stacks its blocks, so only the wide one is pushed around.
+          ...(place.x === undefined || tall() ? {} : { x: place.x * theme.width }),
+          ...(place.y === undefined || tall() ? {} : { y: place.y * theme.height }),
+          ...(place.scale === undefined ? {} : { scale: place.scale }),
+          ...(place.turn === undefined ? {} : { rotation: place.turn }),
+          ...(place.opacity === undefined ? {} : { opacity: place.opacity }),
+        }),
+        blockChars(block),
+      ),
+    );
     // A block with no way in is simply there from the start.
     if (!first || !["enter", "pop"].includes(first.do)) {
       timeline.unshift(

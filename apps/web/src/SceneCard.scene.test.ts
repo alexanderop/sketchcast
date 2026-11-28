@@ -35,7 +35,7 @@ describe("SceneCard", () => {
         image: "shots/page.png",
         focus: { x: 0.5, y: 0, w: 0.25, h: 1 },
       });
-      s.expect(Locator.attr("src", "/media/fixture/shot/page.png"))
+      s.expect(Locator.attr("src", "/media/fixture/file/shots/page.png"))
         .toExist()
         .expect(Locator.attr("class", "region"))
         .toHaveAttribute("style", "left:50%;top:0%;width:25%;height:100%");

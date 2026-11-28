@@ -10,7 +10,11 @@ import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
+import { deletesFocusedScene, isDeleteKey } from "./actions.logic.ts";
 import { markOf } from "./App.logic";
+import { ItemBars, ROW } from "./ItemBars.ts";
+import { timingOf } from "./Layers.logic.ts";
+import { laneCount, placedChips, takesMoves, thingsOf, type PlacedChip } from "./Place.logic.ts";
 import { SceneData } from "./domain/Draft.ts";
 import { MenuDo, Note, PartView } from "./domain/Editor.ts";
 import { Peaks, Program, VideoState } from "./domain/State.ts";
@@ -27,6 +31,7 @@ import {
   dropSecond,
   fittedScale,
   followScroll,
+  itemsRow,
   movesScene,
   partBlocks,
   partOfScene,
@@ -40,6 +45,7 @@ import {
   zoomedOut,
   type PartBlock,
 } from "./Timeline.logic";
+import { INTO } from "./Transitions.logic.ts";
 import { closeTip, Tip } from "./ui/Tip.ts";
 import "./Timeline.css";
 
@@ -74,6 +80,10 @@ export const TimelineProps = Schema.Struct({
   playing: Schema.Boolean,
   // Pixels per second, as last stored (`Preference.zoom`). Read once; the Model owns it after.
   initialZoom: Schema.Number,
+  // What is selected in the selected scene, as the field it names, such as `item:box`.
+  picked: Schema.optional(Schema.String),
+  // Whether the item bars are shown, as last stored (`Preference.itemsOpen`). Read once.
+  initialItemsOpen: Schema.optional(Schema.Boolean),
 });
 export type TimelineProps = typeof TimelineProps.Type;
 
@@ -84,6 +94,8 @@ const TimelineModel = Schema.Struct({
   room: Schema.NullOr(Schema.Number),
   // The playhead is being dragged in the ruler: the view does not follow it then.
   scrubbing: Schema.Boolean,
+  // The item bars of the selected scene are shown, or folded to one row.
+  itemsOpen: Schema.Boolean,
 });
 export type TimelineModel = typeof TimelineModel.Type;
 
@@ -93,13 +105,32 @@ const requests = {
   RequestedSelectLine: { line: Schema.Number },
   // Move scene `from` to just before scene `before` (the scene count puts it last).
   RequestedReorder: { from: Schema.Number, before: Schema.Number },
+  // Delete or Backspace on the selected scene's own button.
+  RequestedRemoveScene: { scene: Schema.Number },
   // An item of the right-click menu.
   ChoseMenuItem: { does: MenuDo },
+  // A transition card was dropped on a scene.
+  RequestedTransition: { scene: Schema.Number, into: Schema.String },
+  // A move was dragged to another moment of its sentence: `after` seconds into it.
+  RequestedMoveTiming: {
+    scene: Schema.Number,
+    step: Schema.Number,
+    index: Schema.Number,
+    after: Schema.Number,
+    // Set when its right edge was dragged: how long its transition takes now.
+    length: Schema.optionalKey(Schema.Number),
+  },
+  // Delete or Backspace on a move chip.
+  RequestedRemoveMove: { scene: Schema.Number, step: Schema.Number, index: Schema.Number },
 };
 
 export const TimelineEvents = UiSchema.TaggedEnum({
   // The owner owns `time`: it moves the playhead there.
   RequestedSeek: { seconds: Schema.Number },
+  // A bar of the item bars was clicked: select its thing, `item:<id>` or `block:<id>`.
+  RequestedPick: { place: Schema.String },
+  // An end of an item bar was dragged: the scene at `scene` with its moves retimed.
+  RequestedChangeScene: { scene: Schema.Number, data: SceneData },
   ...requests,
 });
 export type TimelineEvents = typeof TimelineEvents.Type;
@@ -114,6 +145,9 @@ export const TimelineMessage = UiSchema.TaggedEnum({
   RequestedOpenTip: { key: Schema.String },
   RequestedCloseTip: { key: Schema.String },
   ResizedScroller: { width: Schema.Number },
+  ClickedItemsToggle: {},
+  PickedItemBars: { place: Schema.String },
+  RequestedChangeItemBars: { scene: Schema.Number, data: SceneData },
   // `x` is in pixels from the start of the tracks.
   PressedRuler: { x: Schema.Number },
   DraggedRuler: { x: Schema.Number },
@@ -121,7 +155,18 @@ export const TimelineMessage = UiSchema.TaggedEnum({
   RequestedSelectSceneTracks: { scene: Schema.Number },
   RequestedSelectLineTracks: { line: Schema.Number },
   RequestedReorderTracks: { from: Schema.Number, before: Schema.Number },
+  RequestedRemoveSceneTracks: { scene: Schema.Number },
   ChoseMenuItemTracks: { does: MenuDo },
+  RequestedTransitionTracks: { scene: Schema.Number, into: Schema.String },
+  RequestedRemoveMoveTracks: { scene: Schema.Number, step: Schema.Number, index: Schema.Number },
+  RequestedMoveTimingTracks: {
+    scene: Schema.Number,
+    step: Schema.Number,
+    index: Schema.Number,
+    after: Schema.Number,
+    // Set when its right edge was dragged: how long its transition takes now.
+    length: Schema.optionalKey(Schema.Number),
+  },
 });
 export type TimelineMessage = typeof TimelineMessage.Type;
 
@@ -158,11 +203,23 @@ export const TimelineTracksMessage = UiSchema.TaggedEnum({
   CancelledScene: {},
   // Enter or Space on a scene card: the pointer selects on release instead (`TrackSceneDrag`).
   ClickedSceneWithKeyboard: { scene: Schema.Number },
+  PressedDeleteOnScene: { scene: Schema.Number },
   ClickedPart: { scene: Schema.Number },
   ClickedClip: { line: Schema.Number },
   RequestedOpenMenu: { target: Schema.String },
   RequestedCloseMenu: {},
   ChoseMenuItem: { does: MenuDo },
+  // A move chip was let go `seconds` from the start of its sentence, or only clicked.
+  DroppedMove: {
+    scene: Schema.Number,
+    step: Schema.Number,
+    index: Schema.Number,
+    seconds: Schema.Number,
+    length: Schema.optionalKey(Schema.Number),
+  },
+  ClickedMove: { scene: Schema.Number },
+  PressedDeleteOnMove: { scene: Schema.Number, step: Schema.Number, index: Schema.Number },
+  DroppedTransition: { scene: Schema.Number, into: Schema.String },
 });
 export type TimelineTracksMessage = typeof TimelineTracksMessage.Type;
 
@@ -203,6 +260,146 @@ export const TrackScrub = Mount.makeStream("TrackScrub", {}, (node: HTMLElement)
       (remove) => Effect.sync(remove),
     ),
   ),
+);
+
+// A transition card dragged from the transitions panel lands on the scene under the pointer, which
+// is marked while the card is over it. The first scene has nothing to come in from, so it takes none.
+export const TakeTransition = Mount.makeStream("TakeTransition", {}, (node: HTMLElement) =>
+  Stream.callback<TimelineTracksMessage>((queue) =>
+    Effect.gen(function* () {
+      let over: HTMLElement | undefined;
+      const mark = (scene: HTMLElement | undefined) => {
+        if (scene === over) return;
+        over?.classList.remove("taking");
+        scene?.classList.add("taking");
+        over = scene;
+      };
+      const sceneOf = (event: DragEvent) => {
+        if (!event.dataTransfer?.types.includes(INTO) || !(event.target instanceof Element)) return;
+        const scene = event.target.closest<HTMLElement>(".scene[data-scene]") ?? undefined;
+        return scene?.dataset["scene"] === "0" ? undefined : scene;
+      };
+      const hover = (event: DragEvent) => {
+        const scene = sceneOf(event);
+        mark(scene);
+        if (scene) event.preventDefault();
+      };
+      const leave = () => mark(undefined);
+      const drop = (event: DragEvent) => {
+        const scene = sceneOf(event);
+        mark(undefined);
+        const into = event.dataTransfer?.getData(INTO);
+        if (!scene || !into) return;
+        event.preventDefault();
+        Queue.offerUnsafe(
+          queue,
+          TimelineTracksMessage.DroppedTransition({ scene: Number(scene.dataset["scene"]), into }),
+        );
+      };
+      // A drag called off with Escape, or let go somewhere else, sends no dragleave here. The card
+      // that was dragged still hears that its drag ended, and it is in this document.
+      const ended = () => mark(undefined);
+      yield* Effect.acquireRelease(
+        Effect.sync(() => {
+          node.addEventListener("dragover", hover);
+          node.addEventListener("dragleave", leave);
+          node.addEventListener("drop", drop);
+          node.ownerDocument.addEventListener("dragend", ended);
+        }),
+        () =>
+          Effect.sync(() => {
+            node.removeEventListener("dragover", hover);
+            node.removeEventListener("dragleave", leave);
+            node.removeEventListener("drop", drop);
+            node.ownerDocument.removeEventListener("dragend", ended);
+          }),
+      );
+    }),
+  ),
+);
+
+// Pointer work on the moves row: a chip follows the pointer inside its own sentence, and says
+// where it was let go. The chip is moved here and not by the view, so a drag redraws nothing.
+export const TrackMoveDrag = Mount.makeStream(
+  "TrackMoveDrag",
+  { args: { scale: Schema.Number } },
+  (node: HTMLElement, args, changes) =>
+    Stream.callback<TimelineTracksMessage>((queue) =>
+      Effect.gen(function* () {
+        let scale = args.scale;
+        // `grip` is set while the right edge is dragged: the chip then grows and stays in place.
+        let held: { chip: HTMLElement; x: number; dx: number; grip: boolean } | undefined;
+        // A transition takes a tenth of a second to three seconds.
+        const lengthAt = (chip: HTMLElement, dx: number) =>
+          Math.min(3, Math.max(0.1, number(chip, "length") + dx / scale));
+        const number = (chip: HTMLElement, key: string) => Number(chip.dataset[key]);
+        // How far the chip may go: back to the start of its sentence, on to its end.
+        const within = (chip: HTMLElement, dx: number) =>
+          Math.min(
+            (number(chip, "until") - number(chip, "at")) * scale,
+            Math.max((number(chip, "from") - number(chip, "at")) * scale, dx),
+          );
+        const down = (event: PointerEvent) => {
+          if (event.button !== 0 || !(event.target instanceof Element)) return;
+          const chip = event.target.closest<HTMLElement>("[data-move]");
+          if (!chip) return;
+          const grip = event.target.closest("[data-grip]") !== null;
+          held = { chip, x: event.clientX, dx: 0, grip };
+          chip.setPointerCapture(event.pointerId);
+        };
+        const move = (event: PointerEvent) => {
+          if (!held) return;
+          if (held.grip) {
+            held.dx = event.clientX - held.x;
+            held.chip.style.setProperty("--len", `${lengthAt(held.chip, held.dx) * scale}px`);
+            return;
+          }
+          held.dx = within(held.chip, event.clientX - held.x);
+          held.chip.style.translate = `${held.dx}px 0`;
+        };
+        const up = () => {
+          if (!held) return;
+          const { chip, dx, grip } = held;
+          held = undefined;
+          chip.style.translate = "";
+          const place = { scene: number(chip, "scene") };
+          const move = { ...place, step: number(chip, "step"), index: number(chip, "index") };
+          const after = number(chip, "at") - number(chip, "from");
+          Queue.offerUnsafe(
+            queue,
+            Math.abs(dx) < 3
+              ? TimelineTracksMessage.ClickedMove(place)
+              : grip
+                ? TimelineTracksMessage.DroppedMove({
+                    ...move,
+                    seconds: after,
+                    length: lengthAt(chip, dx),
+                  })
+                : TimelineTracksMessage.DroppedMove({ ...move, seconds: after + dx / scale }),
+          );
+        };
+        yield* Effect.acquireRelease(
+          Effect.sync(() => {
+            node.addEventListener("pointerdown", down);
+            node.addEventListener("pointermove", move);
+            node.addEventListener("pointerup", up);
+            node.addEventListener("pointercancel", up);
+          }),
+          () =>
+            Effect.sync(() => {
+              node.removeEventListener("pointerdown", down);
+              node.removeEventListener("pointermove", move);
+              node.removeEventListener("pointerup", up);
+              node.removeEventListener("pointercancel", up);
+            }),
+        );
+        yield* Stream.runForEach(changes, (next) =>
+          Effect.sync(() => {
+            scale = next.scale;
+          }),
+        ).pipe(Effect.forkScoped);
+      }),
+    ),
 );
 
 // Pointer work on the scene track: a press on a scene card with the main button starts what is a
@@ -311,6 +508,32 @@ const recordedOf = (block: PartBlock) =>
 const voiceName = (source?: string) => (source === "recorded" ? "Your recording" : "AI draft");
 const px = (value: number) => `${value}px`;
 
+// The chips of the moves row, worked out once per program, draft and zoom: the timeline is drawn on
+// every frame while it plays, and the tracks and the height of the row both need them.
+let lastChips:
+  | {
+      program: Program | undefined;
+      scenes: ReadonlyArray<SceneData>;
+      scale: number;
+      chips: ReadonlyArray<PlacedChip>;
+    }
+  | undefined;
+const chipsOf = (program: Program | undefined, scenes: ReadonlyArray<SceneData>, scale: number) => {
+  if (
+    lastChips === undefined ||
+    lastChips.program !== program ||
+    lastChips.scenes !== scenes ||
+    lastChips.scale !== scale
+  )
+    lastChips = { program, scenes, scale, chips: placedChips(program, scenes, scale) };
+  return lastChips.chips;
+};
+
+// The height of the moves row: a row of chips each, as many as stand over each other. It gives
+// up height down to two rows when the timeline is small, and scrolls then.
+const movesRow = (chips: ReadonlyArray<PlacedChip>) =>
+  `minmax(40px, ${laneCount(chips) * 18 + 4}px)`;
+
 const blocksOf = (props: TimelineTracksProps) =>
   partBlocks(props.parts ?? [], props.state.scenes, props.program).filter(
     (block) => block.end > block.start,
@@ -373,6 +596,15 @@ export const TimelineTracks = Html.component({
     CancelledScene: ($) => $.evolve({ drag: null }),
     ClickedSceneWithKeyboard: ($, { scene }) =>
       $.emit(TimelineTracksEvents.RequestedSelectScene({ scene })),
+    PressedDeleteOnScene: ($, { scene }) =>
+      deletesFocusedScene({
+        index: scene,
+        selected: $.props.selectedScene,
+        total: $.props.scenes.length,
+        agentWorking: $.props.agentWorking === true,
+      })
+        ? $.emit(TimelineTracksEvents.RequestedRemoveScene({ scene }))
+        : $.model,
     ClickedPart: ($, { scene }) => $.emit(TimelineTracksEvents.RequestedSelectScene({ scene })),
     ClickedClip: ($, { line }) => $.emit(TimelineTracksEvents.RequestedSelectLine({ line })),
     // A right-click selects what it is on first, so the menu and the inspector agree. Where there
@@ -392,6 +624,24 @@ export const TimelineTracks = Html.component({
     },
     RequestedCloseMenu: ($) => $.evolve({ menuOpen: false }),
     ChoseMenuItem: ($, { does }) => $.emit(TimelineTracksEvents.ChoseMenuItem({ does })),
+    DroppedMove: ($, { scene, step, index, seconds, length }) =>
+      $.emit(
+        TimelineTracksEvents.RequestedMoveTiming({
+          scene,
+          step,
+          index,
+          after: seconds,
+          ...(length === undefined ? {} : { length }),
+        }),
+      ),
+    ClickedMove: ($, { scene }) => $.emit(TimelineTracksEvents.RequestedSelectScene({ scene })),
+    // The key waits while Claude changes the script, as it does on a scene.
+    PressedDeleteOnMove: ($, { scene, step, index }) =>
+      $.props.agentWorking === true
+        ? $.model
+        : $.emit(TimelineTracksEvents.RequestedRemoveMove({ scene, step, index })),
+    DroppedTransition: ($, { scene, into }) =>
+      $.emit(TimelineTracksEvents.RequestedTransition({ scene, into })),
   },
   view: (h, model) => {
     const props = h.props;
@@ -403,174 +653,241 @@ export const TimelineTracks = Html.component({
     const dropAt = drag?.moved ? dropSecond(list, drag.before) : undefined;
     const voices = (props.program?.clips ?? []).filter((clip) => clip.kind === "voice");
     const lineOf = (index?: number) => (index === undefined ? undefined : props.state.lines[index]);
-    return h.div.attr("data-c", "TimelineTracks").children(
-      RightMenu(h, {
-        props: {
-          open: model.menuOpen,
-          menu: rightMenuOf(menuOf(props, model.menuTarget) ?? []),
-        },
-        onEmit: {
-          RequestedOpen: ({ target }) => TimelineTracksMessage.RequestedOpenMenu({ target }),
-          RequestedClose: () => TimelineTracksMessage.RequestedCloseMenu(),
-          Chose: ({ does }) => TimelineTracksMessage.ChoseMenuItem({ does }),
-        },
-        view: (rightMenu) => {
-          // A right-click lands on the target around a part, a scene or a clip button.
-          // The button inside takes the focus, so the wrapper is no tab stop of its own.
-          const target = (key: string) =>
-            rightMenu.target(h.div.key(key).class("target").attr("tabindex", "-1"), key);
-          return h.div.class("menu-area").children(
-            h.div.class("lane", "p").children(
-              blocks.map((block) => {
-                const done = block.total > 0 && block.recorded === block.total;
-                return target(targetKey({ kind: "part", index: block.index })).children(
-                  h.button
-                    .class("part", current === block.index && "on", done && "done")
-                    .style({
-                      left: px(block.start * scale),
-                      width: px((block.end - block.start) * scale - 2),
-                      "--recorded": `${block.total ? (block.recorded / block.total) * 100 : 0}%`,
-                    })
-                    .attr("title", `${block.index + 1} · ${block.name}: ${recordedOf(block)}`)
-                    .attr(
-                      "aria-label",
-                      `Part ${block.index + 1}, ${block.name}, ${recordedOf(block)}`,
-                    )
-                    .attr("aria-pressed", String(current === block.index))
-                    .attr("data-part", String(block.index))
-                    .on("click", TimelineTracksMessage.ClickedPart({ scene: block.first }))
-                    .children(
-                      h.span.class("name").children(`${block.index + 1} · ${block.name}`),
-                      h.span
-                        .class("count")
-                        .children(done ? "✓" : `${block.recorded}/${block.total}`),
-                    ),
-                );
-              }),
-            ),
-            h.div
-              .class("lane", "v")
-              .onMount(TrackSceneDrag())
-              .children(
-                list.map((scene, i) => {
-                  const mark = markOf(props.notes?.[i]);
-                  const dragged = drag !== null && drag.moved && drag.from === i;
-                  const data = props.scenes[i];
-                  return target(targetKey({ kind: "scene", index: i })).children(
+    return h.div
+      .attr("data-c", "TimelineTracks")
+      .onMount(TakeTransition())
+      .children(
+        RightMenu(h, {
+          props: {
+            open: model.menuOpen,
+            menu: rightMenuOf(menuOf(props, model.menuTarget) ?? []),
+          },
+          onEmit: {
+            RequestedOpen: ({ target }) => TimelineTracksMessage.RequestedOpenMenu({ target }),
+            RequestedClose: () => TimelineTracksMessage.RequestedCloseMenu(),
+            Chose: ({ does }) => TimelineTracksMessage.ChoseMenuItem({ does }),
+          },
+          view: (rightMenu) => {
+            // A right-click lands on the target around a part, a scene or a clip button.
+            // The button inside takes the focus, so the wrapper is no tab stop of its own.
+            const target = (key: string) =>
+              rightMenu.target(h.div.key(key).class("target").attr("tabindex", "-1"), key);
+            return h.div.class("menu-area").children(
+              h.div.class("lane", "p").children(
+                blocks.map((block) => {
+                  const done = block.total > 0 && block.recorded === block.total;
+                  return target(targetKey({ kind: "part", index: block.index })).children(
                     h.button
-                      .class(
-                        "scene",
-                        scene.type,
-                        props.selectedScene === i && "on",
-                        dragged && "dragged",
-                      )
+                      .class("part", current === block.index && "on", done && "done")
                       .style({
-                        left: px(scene.start * scale),
-                        width: px(scene.duration * scale - 2),
-                        translate: dragged ? `${drag.dx}px 0` : undefined,
+                        left: px(block.start * scale),
+                        width: px((block.end - block.start) * scale - 2),
+                        "--recorded": `${block.total ? (block.recorded / block.total) * 100 : 0}%`,
                       })
+                      .attr("title", `${block.index + 1} · ${block.name}: ${recordedOf(block)}`)
                       .attr(
                         "aria-label",
-                        [`Scene ${i + 1}, ${scene.type}`, mark?.label].filter(Boolean).join(", "),
+                        `Part ${block.index + 1}, ${block.name}, ${recordedOf(block)}`,
                       )
-                      .attr("aria-pressed", String(props.selectedScene === i))
-                      .attr("data-scene", String(i))
-                      .attr(
-                        "title",
-                        "Click to select. Drag sideways to reorder. Right-click for more.",
-                      )
-                      // A keydown handler here would keep Shift+F10 from the menu's target around it, so
-                      // the keyboard selects through the button's own click, which has no pointer.
-                      .on("click", ({ pointerId }) =>
-                        pointerId === -1
-                          ? TimelineTracksMessage.ClickedSceneWithKeyboard({ scene: i })
-                          : undefined,
-                      )
+                      .attr("aria-pressed", String(current === block.index))
+                      .attr("data-part", String(block.index))
+                      .on("click", TimelineTracksMessage.ClickedPart({ scene: block.first }))
                       .children(
-                        data && SceneCard(h, { name: props.state.name, scene: data }),
+                        h.span.class("name").children(`${block.index + 1} · ${block.name}`),
                         h.span
-                          .class("tag")
-                          .children(
-                            String(i + 1),
-                            mark &&
-                              h.i
-                                .class("mark", mark.kind)
-                                .attr("title", mark.label)
-                                .attr("aria-hidden", "true"),
-                          ),
+                          .class("count")
+                          .children(done ? "✓" : `${block.recorded}/${block.total}`),
                       ),
                   );
                 }),
-                dropAt !== undefined && h.span.class("drop").style({ left: px(dropAt * scale) }),
               ),
-            h.div.class("lane", "a").children(
-              voices.map((clip, i) => {
-                const line = lineOf(clip.line);
-                const wave =
-                  clip.line === undefined
-                    ? undefined
-                    : line?.source === "recorded"
-                      ? props.peaks[clip.line]?.recorded
-                      : props.peaks[clip.line]?.ai;
-                const on = props.selectedLine !== undefined && props.selectedLine === clip.line;
-                const button = h.button
-                  .class(
-                    "clip",
-                    clip.src ? (line?.source ?? "ai") : "none",
-                    on && "on",
-                    line?.hasAi === true && line.hasRecorded && "both",
-                  )
-                  .style({
-                    left: px(clip.start * scale),
-                    width: px(Math.max(6, clip.length * scale)),
-                  })
-                  .attr("title", clip.src ? `${voiceName(line?.source)}: ${line?.say}` : line?.say)
-                  .attr(
-                    "aria-label",
-                    [
-                      `Voice of sentence ${(clip.line ?? 0) + 1}`,
-                      clip.src && voiceName(line?.source),
-                    ]
-                      .filter(Boolean)
-                      .join(", "),
-                  )
-                  .attr("aria-pressed", String(on))
-                  .attr("data-line", clip.line === undefined ? undefined : String(clip.line))
-                  .on("click", () =>
+              h.div
+                .class("lane", "v")
+                .onMount(TrackSceneDrag())
+                .children(
+                  list.map((scene, i) => {
+                    const mark = markOf(props.notes?.[i]);
+                    const dragged = drag !== null && drag.moved && drag.from === i;
+                    const data = props.scenes[i];
+                    return (
+                      target(targetKey({ kind: "scene", index: i }))
+                        // On the target, so the menu's own keys on it still work.
+                        .on("keydown", ({ key }) =>
+                          isDeleteKey(key)
+                            ? TimelineTracksMessage.PressedDeleteOnScene({ scene: i })
+                            : undefined,
+                        )
+                        .children(
+                          h.button
+                            .class(
+                              "scene",
+                              scene.type,
+                              props.selectedScene === i && "on",
+                              dragged && "dragged",
+                            )
+                            .style({
+                              left: px(scene.start * scale),
+                              width: px(scene.duration * scale - 2),
+                              translate: dragged ? `${drag.dx}px 0` : undefined,
+                            })
+                            .attr(
+                              "aria-label",
+                              [`Scene ${i + 1}, ${scene.type}`, mark?.label]
+                                .filter(Boolean)
+                                .join(", "),
+                            )
+                            .attr("aria-pressed", String(props.selectedScene === i))
+                            .attr("data-scene", String(i))
+                            .attr(
+                              "title",
+                              "Click to select. Drag sideways to reorder. Right-click for more.",
+                            )
+                            // A keydown handler here would keep Shift+F10 from the menu's target around it, so
+                            // the keyboard selects through the button's own click, which has no pointer.
+                            .on("click", ({ pointerId }) =>
+                              pointerId === -1
+                                ? TimelineTracksMessage.ClickedSceneWithKeyboard({ scene: i })
+                                : undefined,
+                            )
+                            .children(
+                              data && SceneCard(h, { name: props.state.name, scene: data }),
+                              typeof data?.["into"] === "string" &&
+                                h.span
+                                  .class("into")
+                                  .attr("title", `Comes in with a ${data["into"]}`)
+                                  .children(`◀ ${data["into"]}`),
+                              h.span
+                                .class("tag")
+                                .children(
+                                  String(i + 1),
+                                  mark &&
+                                    h.i
+                                      .class("mark", mark.kind)
+                                      .attr("title", mark.label)
+                                      .attr("aria-hidden", "true"),
+                                ),
+                            ),
+                        )
+                    );
+                  }),
+                  dropAt !== undefined && h.span.class("drop").style({ left: px(dropAt * scale) }),
+                ),
+              h.div
+                .class("lane", "m")
+                .onMount(TrackMoveDrag({ scale }))
+                .children(
+                  chipsOf(props.program, props.scenes, scale).map((chip) =>
+                    h.button
+                      .key(`${chip.scene}-${chip.step}-${chip.index}`)
+                      .attr("type", "button")
+                      .class("move", chip.does, props.selectedScene === chip.scene && "on")
+                      .style({
+                        left: px(chip.at * scale),
+                        top: px(2 + chip.lane * 18),
+                        "--len": px(chip.length * scale),
+                      })
+                      .attrs({
+                        "data-move": "",
+                        "data-length": String(chip.length),
+                        "data-scene": String(chip.scene),
+                        "data-step": String(chip.step),
+                        "data-index": String(chip.index),
+                        "data-at": String(chip.at),
+                        "data-from": String(chip.from),
+                        "data-until": String(chip.until),
+                      })
+                      .attr(
+                        "title",
+                        `${chip.on}: ${chip.does}, ${(chip.at - chip.from).toFixed(2)} s into its sentence, ${chip.length.toFixed(2)} s long. Drag sideways to change when it happens${chip.paced ? ", or its right edge to change how long it takes" : ""}. Click it and press Delete to remove it.`,
+                      )
+                      .on("keydown", ({ key }) =>
+                        isDeleteKey(key)
+                          ? TimelineTracksMessage.PressedDeleteOnMove({
+                              scene: chip.scene,
+                              step: chip.step,
+                              index: chip.index,
+                            })
+                          : undefined,
+                      )
+                      .attr("aria-label", `Move of ${chip.on}: ${chip.does}`)
+                      .children(
+                        h.b(chip.does),
+                        ` ${chip.on}`,
+                        chip.paced && h.i.class("grip").attr("data-grip", ""),
+                      ),
+                  ),
+                ),
+              h.div.class("lane", "a").children(
+                voices.map((clip, i) => {
+                  const line = lineOf(clip.line);
+                  const wave =
                     clip.line === undefined
                       ? undefined
-                      : TimelineTracksMessage.ClickedClip({ line: clip.line }),
-                  )
-                  .children(
-                    clip.src
-                      ? h.svg
-                          .attrs({
-                            viewBox: "0 0 48 20",
-                            preserveAspectRatio: "none",
-                            "aria-hidden": "true",
-                          })
-                          .children(
-                            (wave ?? []).map((peak, bucket) =>
-                              h.rect.key(String(bucket)).attrs({
-                                x: String(bucket + 0.15),
-                                y: String(10 - Math.max(0.4, peak * 9.5)),
-                                width: "0.7",
-                                height: String(Math.max(0.8, peak * 19)),
-                              }),
-                            ),
-                          )
-                      : h.span.class("novoice").children("no voice"),
-                  );
-                return clip.line === undefined
-                  ? h.div.key(`clip-${i}`).class("target").children(button)
-                  : target(targetKey({ kind: "line", index: clip.line })).children(button);
-              }),
-            ),
-            rightMenu.popup(h),
-          );
-        },
-      }),
-    );
+                      : line?.source === "recorded"
+                        ? props.peaks[clip.line]?.recorded
+                        : props.peaks[clip.line]?.ai;
+                  const on = props.selectedLine !== undefined && props.selectedLine === clip.line;
+                  const button = h.button
+                    .class(
+                      "clip",
+                      clip.src ? (line?.source ?? "ai") : "none",
+                      on && "on",
+                      line?.hasAi === true && line.hasRecorded && "both",
+                    )
+                    .style({
+                      left: px(clip.start * scale),
+                      width: px(Math.max(6, clip.length * scale)),
+                    })
+                    .attr(
+                      "title",
+                      clip.src ? `${voiceName(line?.source)}: ${line?.say}` : line?.say,
+                    )
+                    .attr(
+                      "aria-label",
+                      [
+                        `Voice of sentence ${(clip.line ?? 0) + 1}`,
+                        clip.src && voiceName(line?.source),
+                      ]
+                        .filter(Boolean)
+                        .join(", "),
+                    )
+                    .attr("aria-pressed", String(on))
+                    .attr("data-line", clip.line === undefined ? undefined : String(clip.line))
+                    .on("click", () =>
+                      clip.line === undefined
+                        ? undefined
+                        : TimelineTracksMessage.ClickedClip({ line: clip.line }),
+                    )
+                    .children(
+                      clip.src
+                        ? h.svg
+                            .attrs({
+                              viewBox: "0 0 48 20",
+                              preserveAspectRatio: "none",
+                              "aria-hidden": "true",
+                            })
+                            .children(
+                              (wave ?? []).map((peak, bucket) =>
+                                h.rect.key(String(bucket)).attrs({
+                                  x: String(bucket + 0.15),
+                                  y: String(10 - Math.max(0.4, peak * 9.5)),
+                                  width: "0.7",
+                                  height: String(Math.max(0.8, peak * 19)),
+                                }),
+                              ),
+                            )
+                        : h.span.class("novoice").children("no voice"),
+                    );
+                  return clip.line === undefined
+                    ? h.div.key(`clip-${i}`).class("target").children(button)
+                    : target(targetKey({ kind: "line", index: clip.line })).children(button);
+                }),
+              ),
+              rightMenu.popup(h),
+            );
+          },
+        }),
+      );
   },
 });
 
@@ -605,7 +922,17 @@ const SoundLane = (h: H, _row: "sound", program: Program | undefined, scale: num
       ),
   );
 
-const Heads = (h: H, tip: string | null) => {
+// The selected scene's things and the times of its sentences, when it has things to show bars for.
+const itemsOf = (props: TimelineProps) => {
+  const index = props.selectedScene;
+  const scene = index === undefined ? undefined : props.scenes[index];
+  if (index === undefined || scene === undefined || !takesMoves(scene)) return undefined;
+  const count = thingsOf(scene).length;
+  const timing = timingOf(props.program ?? null, props.scenes, index);
+  return count === 0 || timing === undefined ? undefined : { index, scene, count, timing };
+};
+
+const Heads = (h: H, tip: string | null, items: { count: number; open: boolean } | undefined) => {
   const zoom = (key: string, text: string, label: string | undefined, message: TimelineMessage) =>
     Tip(
       h,
@@ -636,6 +963,26 @@ const Heads = (h: H, tip: string | null) => {
         ),
       h.div.class("head", "p").children(h.b("P"), " Parts"),
       h.div.class("head", "v").children(h.b("V1"), " Scenes"),
+      h.div.class("head", "m").children(h.b("M"), " Moves"),
+      // Always there, so every head keeps its row; without things it has no height.
+      h.div.class("head", "i", items === undefined && "none").children(
+        items && h.b("I"),
+        items && " Items",
+        items &&
+          h.button
+            .class("mini", "fold")
+            .attr("type", "button")
+            .attr("aria-expanded", String(items.open))
+            .attr("aria-label", items.open ? "Fold the item bars" : "Show the item bars")
+            .attr(
+              "title",
+              items.open
+                ? "Fold the item bars of this scene"
+                : `Show a bar for each of the ${items.count} things of this scene`,
+            )
+            .on("click", TimelineMessage.ClickedItemsToggle())
+            .children(items.open ? "▾" : "▸"),
+      ),
       h.div
         .class("head", "a")
         .children(
@@ -664,7 +1011,13 @@ export const TimelineNoDeps = Html.component({
   message: TimelineMessage,
   events: TimelineEvents,
 }).make({
-  init: ($) => ({ scale: $.props.initialZoom, tip: null, room: null, scrubbing: false }),
+  init: ($) => ({
+    scale: $.props.initialZoom,
+    tip: null,
+    room: null,
+    scrubbing: false,
+    itemsOpen: $.props.initialItemsOpen ?? true,
+  }),
   update: ($, message) => {
     const zoomTo = (scale: number) =>
       scale === $.model.scale
@@ -677,6 +1030,13 @@ export const TimelineNoDeps = Html.component({
       RequestedOpenTip: ({ key }) => $.evolve({ tip: key }),
       RequestedCloseTip: ({ key }) => $.evolve({ tip: (tip) => closeTip(tip, key) }),
       ResizedScroller: ({ width }) => $.evolve({ room: width }),
+      ClickedItemsToggle: () => {
+        const itemsOpen = !$.model.itemsOpen;
+        return $.evolve({ itemsOpen }).run(writePreference(Preference.itemsOpen, itemsOpen));
+      },
+      PickedItemBars: ({ place }) => $.emit(TimelineEvents.RequestedPick({ place })),
+      RequestedChangeItemBars: ({ scene, data }) =>
+        $.emit(TimelineEvents.RequestedChangeScene({ scene, data })),
       PressedRuler: ({ x }) =>
         $.evolve({ scrubbing: true }).emit(
           TimelineEvents.RequestedSeek({ seconds: secondsAt($.model.scale, $.props, x) }),
@@ -691,18 +1051,32 @@ export const TimelineNoDeps = Html.component({
       RequestedSelectLineTracks: ({ line }) => $.emit(TimelineEvents.RequestedSelectLine({ line })),
       RequestedReorderTracks: ({ from, before }) =>
         $.emit(TimelineEvents.RequestedReorder({ from, before })),
+      RequestedRemoveSceneTracks: ({ scene }) =>
+        $.emit(TimelineEvents.RequestedRemoveScene({ scene })),
       ChoseMenuItemTracks: ({ does }) => $.emit(TimelineEvents.ChoseMenuItem({ does })),
+      RequestedMoveTimingTracks: ({ _tag: _, ...timing }) =>
+        $.emit(TimelineEvents.RequestedMoveTiming(timing)),
+      RequestedRemoveMoveTracks: ({ _tag: _, ...move }) =>
+        $.emit(TimelineEvents.RequestedRemoveMove(move)),
+      RequestedTransitionTracks: ({ scene, into }) =>
+        $.emit(TimelineEvents.RequestedTransition({ scene, into })),
     });
   },
   view: (h, model) => {
     const props = h.props;
     const total = props.program?.total ?? 0;
     const scale = model.scale;
+    const items = itemsOf(props);
+    const open = model.itemsOpen;
     return h.section
       .attr("data-c", "Timeline")
       .attr("aria-label", "Timeline")
+      .style({
+        "--items": itemsRow(items?.count, open, ROW),
+        "--moves": movesRow(chipsOf(props.program, props.scenes, scale)),
+      })
       .children(
-        Heads(h, model.tip),
+        Heads(h, model.tip, items && { count: items.count, open }),
         h.div
           .class("scroller")
           .onMount(
@@ -742,9 +1116,41 @@ export const TimelineNoDeps = Html.component({
                       TimelineMessage.RequestedSelectLineTracks({ line }),
                     RequestedReorder: ({ from, before }) =>
                       TimelineMessage.RequestedReorderTracks({ from, before }),
+                    RequestedRemoveScene: ({ scene }) =>
+                      TimelineMessage.RequestedRemoveSceneTracks({ scene }),
                     ChoseMenuItem: ({ does }) => TimelineMessage.ChoseMenuItemTracks({ does }),
+                    RequestedMoveTiming: ({ _tag: _, ...timing }) =>
+                      TimelineMessage.RequestedMoveTimingTracks(timing),
+                    RequestedRemoveMove: ({ _tag: _, ...move }) =>
+                      TimelineMessage.RequestedRemoveMoveTracks(move),
+                    RequestedTransition: ({ scene, into }) =>
+                      TimelineMessage.RequestedTransitionTracks({ scene, into }),
                   },
                 }),
+                // In the row under the moves (`grid-row` in the CSS), whatever comes before it.
+                items && open
+                  ? ItemBars(h, {
+                      key: `items-${items.index}`,
+                      props: {
+                        scene: items.scene,
+                        index: items.index,
+                        timing: items.timing,
+                        scale,
+                        ...(props.picked === undefined ? {} : { picked: props.picked }),
+                      },
+                      onEmit: {
+                        Picked: ({ place }) => TimelineMessage.PickedItemBars({ place }),
+                        RequestedChange: ({ scene, data }) =>
+                          TimelineMessage.RequestedChangeItemBars({ scene, data }),
+                      },
+                    })
+                  : h.div.class("items-off").children(
+                      items &&
+                        h.span
+                          .class("hint")
+                          .style({ left: px((items.timing.starts[0] ?? 0) * scale) })
+                          .children(`${items.count} item bars folded`),
+                    ),
                 h.lazy(SoundLane, "sound", props.program, scale),
                 h.span.class("playhead").style({ left: px(props.time * scale) }),
               ),

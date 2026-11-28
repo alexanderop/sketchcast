@@ -1,7 +1,7 @@
 import { Tooltip, TooltipEvents } from "@effect/ui-kit";
 import { HtmlLocator, HtmlScene } from "@effect/ui/html/testing";
 import { Locator } from "@effect/ui/testing";
-import { describe, it } from "@effect/vitest";
+import { assert, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 
 import type { DraftVideo } from "./domain/Draft.ts";
@@ -14,6 +14,7 @@ import {
   MonitorNoDeps,
   type MonitorProps,
 } from "./Monitor.ts";
+import { FIT } from "./Monitor.logic.ts";
 
 const video: DraftVideo = {
   title: "Fixture",
@@ -36,7 +37,21 @@ const props: MonitorProps = {
 };
 
 const frames = (time: number, playing: boolean, total = 0) =>
-  DriveFrames({ front: 0, version: 0, total, time, playing, picked: null });
+  DriveFrames({
+    front: 0,
+    version: 0,
+    total,
+    time,
+    playing,
+    picked: null,
+    also: [],
+    tool: "select",
+    refused: NONE_REFUSED,
+    nudged: NONE_NUDGED,
+    view: FIT,
+  });
+const NONE_REFUSED = { count: 0, places: [] };
+const NONE_NUDGED = { count: 0, scene: -1, places: [], dx: 0, dy: 0 };
 const button = (name: string) => HtmlLocator.role("button", { name });
 
 describe("Monitor transport bar", () => {
@@ -68,13 +83,37 @@ describe("Monitor transport bar", () => {
         .mounted(DriveFrames, MonitorMessage.LoadedPage({ frame: 1 }))
         .emitted(MonitorEvents.Built({ program }))
         .expectMount(
-          DriveFrames({ front: 1, version: 1, total: 12, time: 4, playing: false, picked: null }),
+          DriveFrames({
+            front: 1,
+            version: 1,
+            total: 12,
+            time: 4,
+            playing: false,
+            picked: null,
+            also: [],
+            tool: "select",
+            refused: NONE_REFUSED,
+            nudged: NONE_NUDGED,
+            view: FIT,
+          }),
         )
         .expect(Locator.text("00:12:00"))
         .toExist()
         .props({ ...props, time: 5.5, playing: true })
         .expectMount(
-          DriveFrames({ front: 1, version: 1, total: 12, time: 5.5, playing: true, picked: null }),
+          DriveFrames({
+            front: 1,
+            version: 1,
+            total: 12,
+            time: 5.5,
+            playing: true,
+            picked: null,
+            also: [],
+            tool: "select",
+            refused: NONE_REFUSED,
+            nudged: NONE_NUDGED,
+            view: FIT,
+          }),
         )
         .expect(Locator.text("00:05:15"))
         .toExist()
@@ -102,6 +141,180 @@ describe("Monitor transport bar", () => {
         .resolve(BuildProgram, MonitorMessage.FailedBuildProgram({ message: "line 3 is too long" }))
         .expect(Locator.text("cannot draw this yet"))
         .toHaveAttribute("title", "line 3 is too long");
+    }),
+  );
+});
+
+describe("Monitor keys on a canvas", () => {
+  const board: DraftVideo = {
+    title: "Fixture",
+    parts: [
+      {
+        name: "Part",
+        scenes: [
+          {
+            type: "canvas",
+            items: [{ id: "box", is: "rect", x: 0.1, y: 0.2, w: 0.3, h: 0.3 }],
+            steps: [{ say: "One." }],
+          },
+        ],
+      },
+    ],
+  };
+  const onBoard: MonitorProps = { ...props, video: board };
+  const tool = (name: string) => button(name);
+  const drive = (at: { tool?: string; picked?: { scene: number; edit: string }; zoom?: number }) =>
+    DriveFrames({
+      front: 0,
+      version: 0,
+      total: 0,
+      time: 4,
+      playing: false,
+      picked: at.picked ?? null,
+      also: [],
+      tool: at.tool ?? "select",
+      refused: NONE_REFUSED,
+      nudged: NONE_NUDGED,
+      view: at.zoom === undefined ? FIT : { zoom: at.zoom, x: 0.5, y: 0.5 },
+    });
+
+  it.effect("shows each tool's number and picks it by that key", () =>
+    Effect.gen(function* () {
+      const s = yield* HtmlScene.make(MonitorNoDeps, onBoard);
+      s.expectMount(drive({}))
+        .resolve(BuildProgram, MonitorMessage.SucceededBuildProgram({ program }))
+        .expect(tool("Draw a box"))
+        .toHaveAttribute("title", "Draw a box (2)")
+        .fireDocument("keydown", { key: "2" })
+        .expectDefaultPrevented()
+        .expectMount(drive({ tool: "rect" }))
+        .expect(tool("Draw a box"))
+        .toHaveAttribute("aria-pressed", "true")
+        .fireDocument("keydown", { key: "Escape" })
+        .expectMount(drive({}))
+        .expect(tool("Select and move"))
+        .toHaveAttribute("aria-pressed", "true");
+    }),
+  );
+
+  it.effect("pushes the selection with an arrow, and leaves the arrows alone without one", () =>
+    Effect.gen(function* () {
+      const s = yield* HtmlScene.make(MonitorNoDeps, onBoard);
+      s.expectMount(drive({}))
+        .resolve(BuildProgram, MonitorMessage.SucceededBuildProgram({ program }))
+        // Nothing selected: the arrow is the editor's, and steps a frame.
+        .fireDocument("keydown", { key: "ArrowRight" })
+        .expectIgnored()
+        .props({ ...onBoard, picked: { scene: 0, edit: "item:box" } })
+        .expectMount(drive({ picked: { scene: 0, edit: "item:box" } }))
+        // Typed into a field, an arrow moves the cursor there.
+        .fireDocument("keydown", { key: "ArrowRight", editable: true })
+        .expectIgnored()
+        .fireDocument("keydown", { key: "ArrowRight", shift: true })
+        .expectDefaultPrevented();
+      const [change] = s.current.emitted;
+      if (change?._tag !== "RequestedChange") return assert.fail("expected a RequestedChange");
+      assert.deepInclude(change.video.parts[0]?.scenes[0]?.items, {
+        id: "box",
+        is: "rect",
+        x: 0.1052,
+        y: 0.2,
+        w: 0.3,
+        h: 0.3,
+      });
+      s.emitted(change);
+    }),
+  );
+
+  it.effect("shows the look of the selected item above the picture, and changes it there", () =>
+    Effect.gen(function* () {
+      const s = yield* HtmlScene.make(MonitorNoDeps, onBoard);
+      const picked = { scene: 0, edit: "item:box" };
+      s.expectMount(drive({}))
+        .resolve(BuildProgram, MonitorMessage.SucceededBuildProgram({ program }))
+        .expect(HtmlLocator.role("group", { name: "Look of the selection" }))
+        .toBeAbsent()
+        .props({ ...onBoard, picked })
+        .expectMount(drive({ picked }))
+        .expect(button("Colour ink"))
+        .toHaveAttribute("aria-pressed", "true")
+        // The line sits in a popover that `Monitor.css` shows in the row of a wide monitor.
+        .expect(HtmlLocator.role("button", { name: "The usual line", hidden: true }))
+        .toHaveAttribute("aria-pressed", "true")
+        .click(HtmlLocator.role("button", { name: "Bold line", hidden: true }));
+      const [change] = s.current.emitted;
+      if (change?._tag !== "RequestedChange") return assert.fail("expected a RequestedChange");
+      assert.deepInclude(change.video.parts[0]?.scenes[0]?.items, {
+        id: "box",
+        is: "rect",
+        x: 0.1,
+        y: 0.2,
+        w: 0.3,
+        h: 0.3,
+        stroke: "bold",
+      });
+      s.emitted(change);
+    }),
+  );
+
+  it.effect("zooms with the buttons and keys under the picture, and fits it again", () =>
+    Effect.gen(function* () {
+      const s = yield* HtmlScene.make(MonitorNoDeps, onBoard);
+      const zoomed = (zoom: number) => drive({ zoom });
+      s.expectMount(drive({}))
+        .resolve(BuildProgram, MonitorMessage.SucceededBuildProgram({ program }))
+        .expect(Locator.text("100%"))
+        .toExist()
+        .click(button("Zoom in"))
+        .expectMount(zoomed(1.25))
+        .expect(Locator.text("125%"))
+        .toExist()
+        // The command key and = zoom in too, also with nothing selected.
+        .fireDocument("keydown", { key: "=", meta: true })
+        .expectDefaultPrevented()
+        .expectMount(zoomed(1.5))
+        .click(button("Fit the picture"))
+        .expectMount(drive({}))
+        .expect(Locator.text("100%"))
+        .toExist();
+    }),
+  );
+
+  it.effect("brings the selected item to the front with the command key and Shift and ]", () =>
+    Effect.gen(function* () {
+      const twoItems: DraftVideo = {
+        ...board,
+        parts: [
+          {
+            name: "Part",
+            scenes: [
+              {
+                type: "canvas",
+                items: [
+                  { id: "box", is: "rect", x: 0.1, y: 0.2, w: 0.3, h: 0.3 },
+                  { id: "dot", is: "ellipse", x: 0.6, y: 0.2, w: 0.1, h: 0.1 },
+                ],
+                steps: [{ say: "One." }],
+              },
+            ],
+          },
+        ],
+      };
+      const picked = { scene: 0, edit: "item:box" };
+      const s = yield* HtmlScene.make(MonitorNoDeps, { ...onBoard, video: twoItems, picked });
+      s.expectMount(drive({ picked }))
+        .resolve(BuildProgram, MonitorMessage.SucceededBuildProgram({ program }))
+        .fireDocument("keydown", { key: "}", meta: true, shift: true })
+        .expectDefaultPrevented();
+      const [change] = s.current.emitted;
+      if (change?._tag !== "RequestedChange") return assert.fail("expected a RequestedChange");
+      assert.deepStrictEqual(
+        (change.video.parts[0]!.scenes[0]!.items as ReadonlyArray<{ id: string }>).map(
+          (item) => item.id,
+        ),
+        ["dot", "box"],
+      );
+      s.emitted(change);
     }),
   );
 });

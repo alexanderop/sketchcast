@@ -71,9 +71,7 @@ const content = <M>(h: Html.H<M>, { name, scene }: SceneCardProps) => {
   if (keyword) return [h.span.class("word").children(String(keyword.text ?? ""))];
   const shot = sceneAs(scene, "shot");
   if (shot) {
-    const image = shot.image
-      ? `/media/${name}/shot/${String(shot.image).replace(/^shots\//, "")}`
-      : "";
+    const image = shot.image ? `/media/${name}/file/${String(shot.image)}` : "";
     const focus = shot.focus;
     return [
       image !== "" && h.img.attrs({ src: image, alt: "", loading: "lazy" }),
@@ -125,6 +123,25 @@ const content = <M>(h: Html.H<M>, { name, scene }: SceneCardProps) => {
                   "",
               ),
       blocks.layout === "split" && h.i.class("half"),
+    ];
+  }
+  const canvas = sceneAs(scene, "canvas");
+  if (canvas) {
+    // A canvas is shown as its items where they are placed, as plain marks.
+    return [
+      h.div.class("board").children(
+        (canvas.items ?? []).slice(0, 12).map((item) =>
+          h.i
+            .key(item.id)
+            .class(item.is)
+            .style({
+              left: `${Math.min(item.x, item.x + item.w) * 100}%`,
+              top: `${Math.min(item.y, item.y + item.h) * 100}%`,
+              width: `${Math.max(0.02, Math.abs(item.w)) * 100}%`,
+              height: `${Math.max(0.02, Math.abs(item.h)) * 100}%`,
+            }),
+        ),
+      ),
     ];
   }
   const diagram = sceneAs(scene, "diagram");

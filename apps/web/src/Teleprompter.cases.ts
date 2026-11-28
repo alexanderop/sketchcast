@@ -76,6 +76,7 @@ export const state: VideoState = {
   advice: [],
   clips: [],
   shots: [],
+  images: [],
   lines,
   scenes: [],
   total: 15,

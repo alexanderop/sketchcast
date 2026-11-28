@@ -80,7 +80,7 @@ const props: TimelineProps = {
   initialZoom: 22,
 };
 
-const model = { scale: 22, tip: null, room: null, scrubbing: false };
+const model = { scale: 22, tip: null, room: null, scrubbing: false, itemsOpen: true };
 
 // Each case is at /__workbench/Timeline/<key> while `pnpm exec vp dev` runs.
 export const TimelineCases = Case.make(Timeline, {

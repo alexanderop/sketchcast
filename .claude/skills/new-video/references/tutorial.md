@@ -2,7 +2,7 @@
 
 A tutorial teaches one pattern by building one small example, step by step, the way Matt Pocock teaches TypeScript. The viewer should be able to write it again afterwards without the video.
 
-**Where this comes from.** Unlike the other references, this one is not measured from transcripts. It is the structure of `videos/elm-architecture-in-vue/script.json`, which the owner asked for "the way Matt Pocock would explain it" and accepted, plus what is widely known about how he teaches: a small problem first, one change at a time, and the name of the idea after the viewer has seen it work. Read that script before you write a tutorial. If the owner wants this reference to be as exact as `voice.md`, the next step is to read ten of his transcripts and replace this paragraph.
+**Where this comes from.** Unlike the other references, this one is not measured from transcripts. It is the structure of a tutorial on the Elm architecture in Vue, which the owner asked for "the way Matt Pocock would explain it" and accepted (that video is no longer in the repo, so this page is the record of it), plus what is widely known about how he teaches: a small problem first, one change at a time, and the name of the idea after the viewer has seen it work. If the owner wants this reference to be as exact as `voice.md`, the next step is to read ten of his transcripts and replace this paragraph.
 
 ## When to pick it
 
@@ -31,7 +31,7 @@ The limits of the format are the same for both: one sentence per scene, five lin
 
 ## The order of a tutorial
 
-The times are estimates for `elm-architecture-in-vue` (about 4 minutes by word count). It has no voice yet, so they are not measured.
+The times are estimates for that Elm architecture tutorial (about 4 minutes by word count). It never had a voice, so they are not measured.
 
 | Time | Part | What happens |
 | --- | --- | --- |

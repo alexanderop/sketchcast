@@ -1,8 +1,36 @@
+import { normalize, wordStarts } from "../align.ts";
 import type { Cue } from "../sound.ts";
 import { theme, within } from "../theme.ts";
 import type { ScenePlan } from "../timeline.ts";
 import type { StatementScene } from "../types.ts";
 import { esc, fit, sceneFile, t } from "./shared.ts";
+
+// A word shorter than this ("the", "not") is said too often to tell where a line starts.
+const TELLING = 4;
+
+/**
+ * The second each line is spoken at, when every line after the first opens with a word of the
+ * sentence. The card and the sentence are written apart, so often they share no words: then the
+ * lines share the time evenly.
+ */
+function lineStarts(
+  lines: string[],
+  say: string,
+  words: ScenePlan["beats"][number]["words"],
+): number[] | undefined {
+  const starts = words && wordStarts(say, words);
+  if (!starts) return undefined;
+  const written = normalize(say);
+  let from = 0;
+  const found = lines.map((line, index) => {
+    if (index === 0) return 0;
+    const first = normalize(line)[0] ?? "";
+    const at = first.length >= TELLING ? written.indexOf(first, from) : -1;
+    from = at + 1;
+    return at < 0 ? undefined : starts[at];
+  });
+  return found.every((time) => time !== undefined) ? found : undefined;
+}
 
 export function statementScene(
   scene: StatementScene,
@@ -26,7 +54,8 @@ export function statementScene(
     });
   const size = fit(Math.max(...lines.map((l) => l.length)), 150, within(1500), 0.64);
   const beat = plan.beats[0]!;
-  const landAt = (i: number) => beat.at + (beat.length * i) / lines.length;
+  const spoken = lineStarts(lines, scene.say, beat.words);
+  const landAt = (i: number) => beat.at + (spoken?.[i] ?? (beat.length * i) / lines.length);
   // Every line after the first pops in, and you hear it.
   lines.slice(1).forEach((_, i) => cue(landAt(i + 1) + 0.15, "pop"));
   return sceneFile(

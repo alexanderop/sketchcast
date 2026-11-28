@@ -92,6 +92,7 @@ export const outlineProps = (options: Options): OutlineProps => {
     advice: [],
     clips: [],
     shots: [],
+    images: [],
     lines,
     scenes: [],
     total: lines.length * 3,

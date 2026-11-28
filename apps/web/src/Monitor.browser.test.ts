@@ -41,7 +41,141 @@ async function shown(screen: {
   return { front, received };
 }
 
+const BOX = { id: "box", is: "rect", x: 0.1, y: 0.2, w: 0.3, h: 0.3 };
+
+// The case's video with a whiteboard of these items as its third scene.
+const boardWith = (items: ReadonlyArray<Record<string, unknown>>) => ({
+  ...caseProps,
+  video: {
+    ...caseProps.video,
+    parts: [
+      ...caseProps.video.parts,
+      { name: "Board", scenes: [{ type: "canvas", items, steps: [{ say: "Three." }] }] },
+    ],
+  },
+});
+const withCanvas = boardWith([BOX]);
+
 describe("Monitor in Chromium", () => {
+  it("keeps the picture's frames when the tools of a canvas come and go", async () => {
+    await using screen = await render(MonitorNoDeps, {
+      props: withCanvas,
+      layer,
+      container: box(),
+    });
+    const { front, received } = await shown(screen);
+    const frame = front();
+    await screen.rerender({ ...withCanvas, selectedScene: 2, time: 3 });
+    const tool = () => screen.container.querySelector('button[aria-label="Draw a box"]');
+    await expect.poll(tool).not.toBeNull();
+    // The same frame is still there and still follows the playhead.
+    expect(front()).toBe(frame);
+    await expect.poll(received).toContainEqual({ type: "seek", time: 3 });
+    await screen.rerender({ ...withCanvas, selectedScene: 0, time: 1 });
+    await expect.poll(tool).toBeNull();
+    expect(front()).toBe(frame);
+    await expect.poll(received).toContainEqual({ type: "seek", time: 1 });
+  });
+
+  it("turns a drag reported by the picture into the item's new place", async () => {
+    await using screen = await render(MonitorNoDeps, {
+      props: { ...withCanvas, selectedScene: 2 },
+      layer,
+      container: box(),
+    });
+    const { front } = await shown(screen);
+    const page = front().contentWindow as Window & { eval: (code: string) => void };
+    page.eval(
+      'tell({ type: "placed", scene: 2, place: "item:box", dx: 0.2, dy: 0, dw: 0, dh: 0, turn: 0 })',
+    );
+    await expect
+      .poll(() => screen.emitted.findLast((event) => event._tag === "RequestedChange"))
+      .toMatchObject({
+        video: { parts: [{}, { scenes: [{ items: [{ id: "box", x: 0.3, y: 0.2 }] }] }] },
+      });
+  });
+
+  it("pushes the selected item by a key pressed inside the picture", async () => {
+    await using screen = await render(MonitorNoDeps, {
+      props: { ...withCanvas, selectedScene: 2, picked: { scene: 2, edit: "item:box" } },
+      layer,
+      container: box(),
+    });
+    const { front } = await shown(screen);
+    const page = front().contentWindow as Window & { eval: (code: string) => void };
+    // The page hands the key to the editor's document, where the picture hears it first.
+    page.eval('tell({ type: "key", key: "ArrowDown", code: "ArrowDown", shiftKey: true })');
+    await expect
+      .poll(() => screen.emitted.findLast((event) => event._tag === "RequestedChange"))
+      .toMatchObject({
+        video: { parts: [{}, { scenes: [{ items: [{ id: "box", x: 0.1, y: 0.2093 }] }] }] },
+      });
+  });
+
+  it("fits the tools and the look of a shape in one row of a 560 px monitor, and the picture keeps its size", async () => {
+    const container = box();
+    // The monitor of a 1280 px window.
+    container.style.width = "560px";
+    await using screen = await render(MonitorNoDeps, {
+      props: { ...withCanvas, selectedScene: 2 },
+      layer,
+      container,
+    });
+    await shown(screen);
+    const row = screen.container.querySelector<HTMLElement>(".tools")!;
+    const screenHeight = () =>
+      screen.container.querySelector(".screen")!.getBoundingClientRect().height;
+    const before = screenHeight();
+    expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
+
+    await screen.rerender({
+      ...withCanvas,
+      selectedScene: 2,
+      picked: { scene: 2, edit: "item:box" },
+    });
+    const more = screen.container.querySelector<HTMLElement>('[aria-label="More of the look"]')!;
+    await expect.poll(() => more.offsetWidth).toBeGreaterThan(0);
+    expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
+    expect(screenHeight()).toBe(before);
+    const bold = () => screen.container.querySelector<HTMLElement>('[aria-label="Bold line"]')!;
+    // The line folds behind the button, and opens from it.
+    expect(bold().offsetWidth).toBe(0);
+    await userEvent.click(more);
+    expect(bold().offsetWidth).toBeGreaterThan(0);
+  });
+
+  it("keeps the fill, the line and the opacity in the row of a wide monitor", async () => {
+    const container = box();
+    container.style.width = "880px";
+    await using screen = await render(MonitorNoDeps, {
+      props: { ...withCanvas, selectedScene: 2, picked: { scene: 2, edit: "item:box" } },
+      layer,
+      container,
+    });
+    await shown(screen);
+    const row = screen.container.querySelector<HTMLElement>(".tools")!;
+    const bold = () => screen.container.querySelector<HTMLElement>('[aria-label="Bold line"]');
+    await expect.poll(() => bold()?.offsetWidth ?? 0).toBeGreaterThan(0);
+    expect(
+      screen.container.querySelector<HTMLElement>('[aria-label="More of the look"]')!.offsetWidth,
+    ).toBe(0);
+    expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
+  });
+
+  it("sets a new page to the playhead and the pick before it takes over", async () => {
+    await using screen = await render(MonitorNoDeps, {
+      props: { ...caseProps, picked: { scene: 1, edit: "text" } },
+      layer,
+      container: box(),
+    });
+    const { received } = await shown(screen);
+    expect(received().slice(0, 3)).toEqual([
+      { type: "seek", time: 2 },
+      { type: "pick", scene: 1, edit: "text", also: [] },
+      { type: "sync" },
+    ]);
+  });
+
   it("moves the frame to the owner's playhead while it stands still", async () => {
     await using screen = await render(MonitorNoDeps, { ...options, container: box() });
     const { received } = await shown(screen);
@@ -104,5 +238,88 @@ describe("Monitor in Chromium", () => {
     } finally {
       document.removeEventListener("keydown", listen);
     }
+  });
+
+  it("keeps the delete keys from the editor's document listeners, so they never delete a scene", async () => {
+    await using screen = await render(MonitorNoDeps, { ...options, container: box() });
+    const { front } = await shown(screen);
+    const heard: Array<string> = [];
+    const listen = (event: KeyboardEvent) => heard.push(event.key);
+    document.addEventListener("keydown", listen);
+    try {
+      const press = (key: string) =>
+        front().contentWindow!.dispatchEvent(new KeyboardEvent("keydown", { key }));
+      press("Backspace");
+      press("Delete");
+      // A key after them arrives alone: the two before it were kept back, not late.
+      press("K");
+      await expect.poll(() => heard).toEqual(["K"]);
+      expect(screen.emitted.some((event) => event._tag === "RequestedChange")).toBe(false);
+    } finally {
+      document.removeEventListener("keydown", listen);
+    }
+  });
+
+  it("removes the item picked on the picture on Delete, and keeps its scene", async () => {
+    const twoItems = {
+      ...boardWith([BOX, { id: "dot", is: "ellipse", x: 0.6, y: 0.2, w: 0.1, h: 0.1 }]),
+      selectedScene: 2,
+      picked: { scene: 2, edit: "item:box" },
+    };
+    await using screen = await render(MonitorNoDeps, { props: twoItems, layer, container: box() });
+    const { front } = await shown(screen);
+    front().contentWindow!.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete" }));
+    await expect
+      .poll(() => screen.emitted.findLast((event) => event._tag === "RequestedChange"))
+      .toMatchObject({ video: { parts: [{}, { scenes: [{ items: [{ id: "dot" }] }] }] } });
+    expect(screen.emitted).toContainEqual(MonitorEvents.Picked({ scene: 2 }));
+  });
+
+  it("opens the picture's menu where it was right-clicked, and runs what is picked", async () => {
+    const twoItems = {
+      ...boardWith([BOX, { id: "dot", is: "ellipse", x: 0.6, y: 0.2, w: 0.1, h: 0.1 }]),
+      selectedScene: 2,
+    };
+    await using screen = await render(MonitorNoDeps, { props: twoItems, layer, container: box() });
+    const { front } = await shown(screen);
+    const page = front().contentWindow as Window & { eval: (code: string) => void };
+    // The test page is narrower than the box and may have scrolled; the editor never does.
+    window.scrollTo(0, 0);
+    page.eval('tell({ type: "contextmenu", scene: 2, place: "item:box", x: 120, y: 90 })');
+    // The right-click selects the item, and the menu opens at that point of the window.
+    await expect
+      .poll(() => screen.emitted)
+      .toContainEqual(MonitorEvents.Picked({ scene: 2, edit: "item:box", quiet: true }));
+    const front_ = screen.getByRole("menuitem", { name: /^Bring to front/ });
+    await expect.element(front_).toBeVisible();
+    const at = front().getBoundingClientRect();
+    // Its corner sits at the pointer, once it is placed: the kit puts it 2 px right of the
+    // point and 5 px above it.
+    const corner = () => {
+      const popup = document.querySelector(".ui-right-menu-popup")!.getBoundingClientRect();
+      return [Math.round(popup.left - at.left - 120), Math.round(popup.top - at.top - 90)];
+    };
+    await expect.poll(corner).toEqual([2, -5]);
+    await userEvent.click(front_);
+    await expect
+      .poll(() => screen.emitted.findLast((event) => event._tag === "RequestedChange"))
+      .toMatchObject({
+        video: { parts: [{}, { scenes: [{ items: [{ id: "dot" }, { id: "box" }] }] }] },
+      });
+    await expect.element(front_).not.toBeInTheDocument();
+  });
+
+  it("zooms both frames the same way, and fits the picture in again", async () => {
+    await using screen = await render(MonitorNoDeps, { ...options, container: box() });
+    const { front, received } = await shown(screen);
+    const page = front().contentWindow as Window & { eval: (code: string) => void };
+    page.eval(
+      'tell({ type: "wheel", zoom: true, x: 0.5, y: 0.5, dx: 0, dy: -138.63, width: 800, height: 450 })',
+    );
+    await expect.element(screen.getByText("200%")).toBeVisible();
+    await expect.poll(received).toContainEqual({ type: "view", zoom: 2, x: 0.5, y: 0.5 });
+    await userEvent.click(screen.getByRole("button", { name: "Fit the picture" }));
+    await expect.element(screen.getByText("100%")).toBeVisible();
+    await expect.poll(received).toContainEqual({ type: "view", zoom: 1, x: 0.5, y: 0.5 });
   });
 });

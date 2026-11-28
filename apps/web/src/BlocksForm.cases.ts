@@ -134,6 +134,25 @@ export const blockScenes = {
       { say: "Only that line is new.", moves: [{ on: "c", do: "highlight", lines: [1] }] },
     ],
   },
+  canvas: {
+    type: "canvas",
+    items: [
+      { id: "page", is: "rect", x: 0.1, y: 0.34, w: 0.24, h: 0.26, text: "Page", fill: true },
+      { id: "call", is: "arrow", x: 0.36, y: 0.47, w: 0.28, h: 0 },
+      { id: "note", is: "text", x: 0.44, y: 0.37, w: 0.14, h: 0.07, text: "tools" },
+    ],
+    steps: [
+      { say: "The page knows what it can do." },
+      {
+        say: "It hands that to the agent.",
+        moves: [
+          { on: "call", do: "enter", how: "draw" },
+          { on: "note", do: "enter", how: "type", after: 0.6 },
+          { on: "page", do: "move", place: { y: 0.3, scale: 1.1 } },
+        ],
+      },
+    ],
+  },
 } satisfies Record<string, SceneData>;
 
 const shots = ["release.png"];
@@ -149,4 +168,5 @@ export const BlocksFormCases = Case.make(BlocksForm, {
   chart: { props: { scene: blockScenes.chart, shots } },
   image: { props: { scene: blockScenes.image, shots } },
   "morph and highlight": { props: { scene: blockScenes.morph, shots } },
+  canvas: { props: { scene: blockScenes.canvas, shots, picked: "item:call" } },
 });

@@ -1,5 +1,5 @@
-// View settings remembered in this browser: the tab, panel sizes, zoom, microphone, the agent's
-// model and level, the last video, the tour, a draft's phase. The entry module reads them all once
+// View settings remembered in this browser: the tab, panel sizes, zoom, the item bars, microphone,
+// the agent's model and level, the last video, the tour, a draft's phase. The entry module reads them all once
 // (`readInitialPreferences`) and passes them down as `initial*` seed props; a component that
 // changes one keeps it in its Model and runs `writePreference(...)`, a silent Command.
 import { Command } from "@effect/ui";
@@ -124,7 +124,7 @@ const decimal = <A extends number | null>(key: string, fallback: A): Preference<
   fallback,
 });
 
-const Tab = Schema.Literals(["edit", "chat"]);
+const Tab = Schema.Literals(["edit", "transitions", "media", "chat"]);
 
 // Every key the editor stores. The names never change, so nothing a person set is lost.
 export const Preference = {
@@ -149,6 +149,13 @@ export const Preference = {
     encode: (seen) => (seen ? "1" : null),
     fallback: false,
   } satisfies Preference<boolean>,
+  // The timeline's item bars are open unless they were folded.
+  itemsOpen: {
+    key: "sketchcast-items",
+    decode: (stored) => Option.some(stored !== "0"),
+    encode: (open) => (open ? null : "0"),
+    fallback: true,
+  } satisfies Preference<boolean>,
   // Per video: the agent's level, and the phase of a draft the agent is writing (as text;
   // `Editor.logic.ts` has `phaseOfStored`).
   chatLevel: (video: string) => oneOf(`sketchcast-level-${video}`, RunLevel, "edit"),
@@ -170,6 +177,7 @@ export const InitialPreferences = Schema.Struct({
   chatModel: ChatModel,
   lastVideo: Schema.NullOr(Schema.String),
   tourSeen: Schema.Boolean,
+  itemsOpen: Schema.Boolean,
   // By video name. A video with nothing stored is missing.
   chatLevels: Schema.Record(Schema.String, RunLevel),
   draftPhases: Schema.Record(Schema.String, Schema.String),
@@ -205,6 +213,7 @@ export const readInitialPreferences: Effect.Effect<InitialPreferences, never, Pr
       chatModel: yield* readPreference(Preference.chatModel),
       lastVideo: yield* readPreference(Preference.lastVideo),
       tourSeen: yield* readPreference(Preference.tourSeen),
+      itemsOpen: yield* readPreference(Preference.itemsOpen),
       chatLevels,
       draftPhases: yield* preferences.readPrefix(DRAFT_PREFIX),
     };

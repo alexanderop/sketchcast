@@ -64,7 +64,7 @@ import {
   renderIsFresh,
   pickedReference,
   requestOfIdea,
-  sceneEndTime,
+  sceneEditTime,
   sceneIndexAt,
   sceneStartTime,
   scenesOf,
@@ -85,6 +85,7 @@ import {
 import type { ActionId, MenuDo, Notice, VoiceVersion } from "./domain/Editor.ts";
 import type {
   DraftStage,
+  Program,
   RunLevel,
   UploadOutcome,
   VideoState,
@@ -101,6 +102,10 @@ type S = EditorStep;
 
 const hasDraft = (model: EditorModel) => model.state !== null && model.draft !== null;
 const nameOf = (model: EditorModel) => model.state?.name ?? "";
+
+// The frame a scene is worked on at (`sceneEditTime`), or the playhead as it is before the picture is built.
+const editTimeOf = (s: S, index: number, time: number) =>
+  sceneEditTime(s.model.program, index, scenesOf(s.model.draft)[index]) ?? time;
 
 // Remembered in this browser, like the panel sizes.
 export const withTab = (s: S, tab: Tab): S =>
@@ -179,6 +184,8 @@ const openedVideo = (s: S, name: string): S =>
     .evolve({
       checking: false,
       lastVideo: name,
+      // The picture of the video before is not this one's: the playhead waits for this one's.
+      program: null,
       drafting: UiStruct.evolve({ phase: phaseOfStored(s.model.draftPhases[name]) }),
     })
     .run(
@@ -357,6 +364,8 @@ export const uploaded = (s: S, use: UploadUse, outcome: UploadOutcome): S => {
   const counted = uploadEnded(s);
   if (!hasDraft(counted.model)) return counted;
   const shown = showState(counted, outcome.state, false);
+  // A file added in the media panel only joins the video's files; a click there puts it in a scene.
+  if (use === "library") return shown;
   const draft = shown.model.draft!;
   if (use === "music")
     return rearranged(shown.evolve({ draft: setSetting(draft, "music", { file: outcome.image }) }));
@@ -423,7 +432,7 @@ export const viewed = (s: S, view: ViewCommand): S => {
     selectedScene: index,
     selectedLine: null,
     picked: null,
-    time: (time) => sceneEndTime(s.model.program, index) ?? time,
+    time: (time) => editTimeOf(s, index, time),
   });
   return view.type === "playFrom" && !s.model.playing ? shown.evolve({ playing: true }) : shown;
 };
@@ -608,6 +617,11 @@ export const changedChatScript = (s: S): S =>
     ? s
     : request(s, Job.Voice());
 
+// A selection opens the inspector, unless the transitions or the media are open: they work on what
+// is selected too, so they stay.
+const tabForSelection = (s: S): Tab =>
+  s.model.tab === "transitions" || s.model.tab === "media" ? s.model.tab : "edit";
+
 // The selection and the playhead.
 export const selectScene = (s: S, index: number): S =>
   withTab(
@@ -615,10 +629,9 @@ export const selectScene = (s: S, index: number): S =>
       selectedScene: index,
       selectedLine: null,
       picked: null,
-      // Stop on the frame where the scene is complete, so everything on it can be clicked.
-      time: (time) => sceneEndTime(s.model.program, index) ?? time,
+      time: (time) => editTimeOf(s, index, time),
     }),
-    "edit",
+    tabForSelection(s),
   );
 
 export const selectLine = (s: S, line: number): S => {
@@ -654,7 +667,10 @@ export const pick = (
         ...(hit.quiet === undefined ? {} : { quiet: hit.quiet }),
       }
     : null;
-  const next = withTab(s.evolve({ selectedScene: hit.scene, selectedLine: null, picked }), "edit");
+  const next = withTab(
+    s.evolve({ selectedScene: hit.scene, selectedLine: null, picked }),
+    tabForSelection(s),
+  );
   const target = scenesOf(next.model.draft)[hit.scene];
   if (
     !hit.alt ||
@@ -680,6 +696,19 @@ export const toggle = (s: S): S => (s.model.playing ? stopped(s) : s.evolve({ pl
 
 export const reachedEnd = (s: S): S => stopped(s);
 
+/**
+ * A new picture is on screen. The first one of a video brings the playhead to the selected scene,
+ * which an address may have named before there was a picture to go to.
+ */
+export const builtProgram = (s: S, program: Program): S => {
+  const first = s.model.program === null;
+  const built = s.evolve({ program });
+  const index = built.model.selectedScene;
+  if (!first || built.model.playing || sceneIndexAt(program, built.model.time) === index)
+    return built;
+  return built.evolve({ time: (time) => editTimeOf(built, index, time) });
+};
+
 export const seek = (s: S, time: number): S => s.evolve({ time: clampTime(s.model.program, time) });
 
 export const stepFrames = (s: S, frames: number): S =>
@@ -689,7 +718,7 @@ export const stepFrames = (s: S, frames: number): S =>
 export const jump = (s: S, by: number): S => {
   const target = jumpTarget(s.model.program, s.model.time, by);
   if (target === undefined) return s;
-  return pick(s.evolve({ time: (time) => sceneEndTime(s.model.program, target) ?? time }), {
+  return pick(s.evolve({ time: (time) => editTimeOf(s, target, time) }), {
     scene: target,
   });
 };
@@ -799,6 +828,9 @@ export const act = (s: S, does: MenuDo): S => {
       return request(s, Job.Use({ line: does.line, source: does.source }));
     case "RemoveTake":
       return request(s, Job.RemoveTake({ line: does.line }));
+    // The picture's own menu is the monitor's: it never reaches the root.
+    case "Picture":
+      return s;
   }
 };
 
@@ -855,7 +887,7 @@ export const runAction = (s: S, id: ActionId): S => {
     case "redo":
       return request(s, Job.Redo());
     case "switchPanel":
-      return withTab(s, s.model.tab === "edit" ? "chat" : "edit");
+      return withTab(s, s.model.tab === "chat" ? "edit" : "chat");
     case "newVideo":
       return evolveDrafting(s, { creating: true });
     case "settings":

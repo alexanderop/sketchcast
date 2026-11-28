@@ -45,7 +45,7 @@ if (!name || !COMMANDS.includes(command)) {
 
   schema    every scene type, block and move with a working example (read this before writing a script)
   check     validate videos/<name>/script.json against the format rules (fast, no voice)
-  voice     generate the AI voice for sentences that have none; --verify transcribes every clip
+  voice     generate the AI voice for sentences that have none; --verify checks what Whisper heard in every clip
   build     check, voice, write the HyperFrames project and run its checks
   stills    one frame per scene in videos/<name>/out/stills/, without making any voice (fast)
   snapshot  build with the voice, then save one frame per scene

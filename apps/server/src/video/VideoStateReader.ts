@@ -26,6 +26,8 @@ import {
   takesPerPart,
 } from "./videoState.logic.ts";
 
+const isPicture = (file: string) => /\.(png|jpe?g|webp)$/i.test(file);
+
 const RenderPlan = Schema.fromJsonString(Schema.Array(Schema.Number));
 const decodeRenderPlan = Schema.decodeUnknownEffect(RenderPlan);
 
@@ -93,19 +95,23 @@ const make = Effect.gen(function* () {
 
     const rendered = path.join(dir, "out", `${name}.mp4`);
     const renderedAt = yield* probe.modifiedAt(rendered);
-    const [voiceFiles, recordedFiles, takes, clips, shots, stills] = yield* Effect.all([
+    const [voiceFiles, recordedFiles, takes, clips, shots, images, stills] = yield* Effect.all([
       filesIn(path.join(dir, "voice")),
       filesIn(path.join(dir, "recorded")),
       filesIn(path.join(dir, "takes")),
       filesIn(path.join(dir, "clips")),
       filesIn(path.join(dir, "shots")),
+      filesIn(path.join(dir, "images")),
       filesIn(path.join(dir, "out", "stills")),
     ]);
+    // Beside each clip lies a file of facts about it, written whenever they are first needed.
+    // It changes nothing in the video, so only the clips count.
+    const clip = (file: string) => file.endsWith(".mp3");
     const sources = [
       path.join(dir, "script.json"),
       path.join(dir, "voice.json"),
-      ...voiceFiles.map((file) => path.join(dir, "voice", file)),
-      ...recordedFiles.map((file) => path.join(dir, "recorded", file)),
+      ...voiceFiles.filter(clip).map((file) => path.join(dir, "voice", file)),
+      ...recordedFiles.filter(clip).map((file) => path.join(dir, "recorded", file)),
     ];
     const sourceTimes = yield* Effect.forEach(sources, probe.modifiedAt, {
       concurrency: "unbounded",
@@ -131,7 +137,8 @@ const make = Effect.gen(function* () {
       problems: checkVideo(video, dir),
       advice: advise(video, readReference(dir)),
       clips: clips.filter((clip) => /\.(webm|mp4|mov)$/i.test(clip)).toSorted(),
-      shots: shots.filter((shot) => /\.(png|jpe?g|webp)$/i.test(shot)).toSorted(),
+      shots: shots.filter(isPicture).toSorted(),
+      images: images.filter(isPicture).toSorted(),
       lines,
       scenes,
       total: last ? last.start + last.duration : 0,

@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { stepsOf } from "./App.logic.ts";
-import { actionsOf, keysOf, type ActionState } from "./actions.logic.ts";
+import {
+  actionsOf,
+  deletesFocusedScene,
+  isDeleteKey,
+  keysOf,
+  type ActionState,
+} from "./actions.logic.ts";
 
 const steps = stepsOf({
   lines: [{ source: "ai" }, { source: "none" }],
@@ -96,12 +102,38 @@ describe("actionsOf", () => {
     expect(find({ ...open, scene: { index: 0, total: 1 } }, "deleteScene").disabled).toBe(true);
     expect(find({ ...at(1), agentWorking: true }, "deleteScene").disabled).toBe(true);
     expect(find(open, "duplicateScene").disabled).toBe(true);
-    // Backspace and Delete both delete; neither works while a field has the focus.
-    expect(find(at(1), "deleteScene")).toMatchObject({
-      kbds: ["backspace"],
-      alsoKbds: ["delete"],
-    });
+    // Its key works only on the scene's own card, never in a field.
+    expect(find(at(1), "deleteScene")).toMatchObject({ kbds: ["backspace"], onScene: true });
     expect(find(at(1), "deleteScene").inFields).toBeUndefined();
+  });
+});
+
+describe("the delete keys on a scene's own card", () => {
+  const at = { index: 1, selected: 1, total: 3, agentWorking: false };
+
+  it("are Backspace and Delete", () => {
+    expect(["Backspace", "Delete", "d", "Enter"].map(isDeleteKey)).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ]);
+  });
+
+  it("delete the scene when it is the selected one", () => {
+    expect(deletesFocusedScene(at)).toBe(true);
+  });
+
+  it("keep a scene that has the focus but is not selected", () => {
+    expect(deletesFocusedScene({ ...at, selected: 2 })).toBe(false);
+    expect(deletesFocusedScene({ ...at, selected: undefined })).toBe(false);
+  });
+
+  it("keep the last scene, and wait while Claude works", () => {
+    expect(deletesFocusedScene({ index: 0, selected: 0, total: 1, agentWorking: false })).toBe(
+      false,
+    );
+    expect(deletesFocusedScene({ ...at, agentWorking: true })).toBe(false);
   });
 });
 

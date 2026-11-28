@@ -27,6 +27,18 @@ it("a picture comes in on its word, and the others share the sentence evenly", (
   expect(times[2]).toBeGreaterThanOrEqual(times[1]! + 0.5);
 });
 
+it("a picture comes in at the second its word was heard, not where the text puts it", () => {
+  // The speaker pauses after the comma, so "three" is said later than its place in the text.
+  const words = "The notes promised this, and it took three years to arrive."
+    .split(" ")
+    .map((word, i) => ({ word, start: i < 4 ? i * 0.3 : 1 + i * 0.3, end: 0 }));
+  const times = cutTimes(
+    { say, cuts: [{ image: "a.png" }, { image: "b.png", on: "three" }] },
+    { ...beat, words },
+  );
+  expect(times[1]).toBe(3.22);
+});
+
 it("two pictures never cut closer than half a second", () => {
   const times = cutTimes(
     {

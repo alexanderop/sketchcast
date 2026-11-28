@@ -85,8 +85,8 @@ export const sketchcast = async (videos: Readonly<Record<string, Script>>): Prom
   return {
     page,
     open: async (video) => {
-      await page.goto(`http://localhost:${WEB_PORT}/`);
-      await page.getByRole("combobox", { name: "Video" }).selectOption(video);
+      // The plain address is the library, so a scenario goes straight to its video.
+      await page.goto(`http://localhost:${WEB_PORT}/v/${video}`);
       await page.getByRole("navigation", { name: "Script" }).waitFor();
     },
     script: (video) =>

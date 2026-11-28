@@ -2,25 +2,14 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { factsOf, seconds } from "./facts.ts";
+import { ensureWords } from "./record.ts";
 import type { Line } from "./speech.ts";
 import { LEAD, TAIL } from "./theme.ts";
 import type { Clip } from "./timeline.ts";
 import { scenesOf, type Video } from "./types.ts";
 
 const ROOT = join(import.meta.dirname, "../../..");
-
-export const seconds = (file: string) =>
-  Number(
-    execFileSync("ffprobe", [
-      "-v",
-      "error",
-      "-show_entries",
-      "format=duration",
-      "-of",
-      "csv=p=0",
-      file,
-    ]).toString(),
-  );
 
 /** Width divided by height of a recording. */
 export function aspectOf(file: string): number {
@@ -103,6 +92,7 @@ export function generateVoice(dir: string, lines: Line[]) {
   execFileSync("uv", ["run", join(ROOT, "voice/narrate.py"), jobs], {
     stdio: ["ignore", "inherit", "ignore"],
   });
+  ensureWords(wanted.map((line) => join(dir, "voice", `${line.hash}.mp3`)));
 }
 
 /** Makes an AI clip for every sentence that has no voice yet, and returns the clip of each sentence. */
@@ -111,10 +101,10 @@ export function ensureVoice(dir: string, lines: Line[]): Clip[] {
     dir,
     lines.filter((line) => voiceOf(dir, line).source === "none"),
   );
-  return lines.map((line) => {
-    const { file } = voiceOf(dir, line);
-    return { file, length: seconds(file) };
-  });
+  const files = lines.map((line) => voiceOf(dir, line).file);
+  // A recording, or a draft made before words were kept, is heard here.
+  ensureWords(files);
+  return files.map((file) => ({ file, ...factsOf(file) }));
 }
 
 /** The clip of each sentence without making any: a sentence with no voice stays silent, at the length it will roughly have. */
@@ -123,7 +113,7 @@ export function draftVoice(dir: string, lines: Line[]): Clip[] {
     const voice = voiceOf(dir, line);
     return voice.source === "none"
       ? { file: "", length: Math.max(1.2, line.say.trim().split(/\s+/).length / 2.7) }
-      : { file: voice.file, length: seconds(voice.file) };
+      : { file: voice.file, ...factsOf(voice.file) };
   });
 }
 

@@ -1,6 +1,7 @@
+import { wordAt, wordStarts } from "../align.ts";
 import type { Cue } from "../sound.ts";
 import { tall, theme } from "../theme.ts";
-import type { ScenePlan } from "../timeline.ts";
+import type { Beat, ScenePlan } from "../timeline.ts";
 import type { Cut, CutsScene } from "../types.ts";
 import { drawGraphic } from "./graphics.ts";
 import { drawNotes } from "./notes.ts";
@@ -15,14 +16,16 @@ const MARKER = "rgba(255, 221, 51, 0.42)";
 
 /**
  * When each picture comes in, in seconds from the start of the scene. A picture with `on` comes
- * in where that word is spoken, taken from its place in the sentence; the others share the time
- * evenly. A cut never lands closer than half a second to the one before.
+ * in when that word is spoken: at the second Whisper heard it, or, for a clip nobody has heard
+ * yet, at its place in the written sentence. The others share the time evenly. A cut never lands
+ * closer than half a second to the one before.
  */
 export function cutTimes(
   scene: Pick<CutsScene, "cuts" | "say">,
-  beat: { at: number; length: number },
+  beat: Pick<Beat, "at" | "length" | "words">,
 ): number[] {
   const say = scene.say.toLowerCase();
+  const heard = beat.words && wordStarts(scene.say, beat.words);
   const times: number[] = [];
   scene.cuts.forEach((cut, index) => {
     if (index === 0) {
@@ -31,7 +34,8 @@ export function cutTimes(
     }
     const found = cut.on ? say.indexOf(cut.on.toLowerCase()) : -1;
     const share = found >= 0 ? found / Math.max(say.length, 1) : index / scene.cuts.length;
-    times.push(Math.max(times[index - 1]! + 0.5, beat.at + beat.length * share));
+    const spoken = found >= 0 ? heard?.[wordAt(scene.say, found)] : undefined;
+    times.push(Math.max(times[index - 1]! + 0.5, beat.at + (spoken ?? beat.length * share)));
   });
   return times.map((time) => Math.round(time * 100) / 100);
 }

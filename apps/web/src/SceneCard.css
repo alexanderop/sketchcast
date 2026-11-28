@@ -132,4 +132,28 @@
     color: var(--accent);
     border-color: var(--accent);
   }
+  /* A canvas in small: one mark per item, where it stands. */
+  .board {
+    position: absolute;
+    inset: 0;
+  }
+  .board i {
+    position: absolute;
+    box-sizing: border-box;
+    border: 1px solid var(--ink);
+    border-radius: 1px;
+    opacity: 0.8;
+  }
+  .board .ellipse {
+    border-radius: 50%;
+  }
+  .board .text,
+  .board .code {
+    border: 0;
+    background: var(--dim);
+  }
+  .board .line,
+  .board .arrow {
+    border-width: 1px 0 0;
+  }
 }

@@ -82,6 +82,8 @@ export const SceneFormMessage = UiSchema.TaggedEnum({
   LoadedClip: { duration: Schema.Number },
   MovedTrimmer: { value: Schema.String },
   ToggledSound: { checked: Schema.Boolean },
+  // The transition from the scene before this one. An empty value is a hard cut.
+  ChangedInto: { value: Schema.String },
   RequestedChangeBlocks: { scene: SceneData },
   UpdatedNodeText: { id: Id, value: Schema.String },
   UpdatedNodeSub: { id: Id, value: Schema.String },
@@ -130,7 +132,9 @@ export const SceneFormDef = Html.component({
   model: SceneFormModel,
   message: SceneFormMessage,
   events: SceneFormEvents,
-  slots: ["actions"],
+  // `layers` is the layers list of a blocks scene or a canvas: it needs the playhead, which is
+  // the editor's.
+  slots: ["actions", "layers"],
 });
 
 // Brings the picked field into view and puts the cursor in it; for code, it selects the clicked

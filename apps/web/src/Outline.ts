@@ -6,7 +6,7 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
-import { keysOf } from "./actions.logic.ts";
+import { deletesFocusedScene, isDeleteKey, keysOf } from "./actions.logic.ts";
 import { markOf } from "./App.logic.ts";
 import type { SceneData } from "./domain/Draft.ts";
 import { MenuDo, Note, PartView } from "./domain/Editor.ts";
@@ -49,6 +49,7 @@ type OutlineModel = typeof OutlineModel.Type;
 export const OutlineMessage = UiSchema.TaggedEnum({
   ClickedScene: { scene: Schema.Number },
   PressedEnterOnScene: { scene: Schema.Number },
+  PressedDeleteOnScene: { scene: Schema.Number },
   ClickedMoveScene: { scene: Schema.Number, by: Schema.Number },
   ClickedCopyScene: { scene: Schema.Number },
   ClickedRemoveScene: { scene: Schema.Number },
@@ -151,6 +152,15 @@ export const Outline = Html.component({
   update: {
     ClickedScene: ($, { scene }) => $.emit(OutlineEvents.RequestedSelect({ scene })),
     PressedEnterOnScene: ($, { scene }) => $.emit(OutlineEvents.RequestedSelect({ scene })),
+    PressedDeleteOnScene: ($, { scene }) =>
+      deletesFocusedScene({
+        index: scene,
+        selected: $.props.selected,
+        total: totalOf($.props),
+        agentWorking: $.props.agentWorking,
+      })
+        ? $.emit(OutlineEvents.RequestedRemoveScene({ scene }))
+        : $.model,
     ClickedMoveScene: ($, { scene, by }) => $.emit(OutlineEvents.RequestedMoveScene({ scene, by })),
     ClickedCopyScene: ($, { scene }) => $.emit(OutlineEvents.RequestedCopyScene({ scene })),
     ClickedRemoveScene: ($, { scene }) => $.emit(OutlineEvents.RequestedRemoveScene({ scene })),
@@ -257,7 +267,11 @@ export const Outline = Html.component({
             })
             .on("click", OutlineMessage.ClickedScene({ scene: index }))
             .on("keydown", ({ key }: { readonly key: string }) =>
-              key === "Enter" ? OutlineMessage.PressedEnterOnScene({ scene: index }) : undefined,
+              key === "Enter"
+                ? OutlineMessage.PressedEnterOnScene({ scene: index })
+                : isDeleteKey(key)
+                  ? OutlineMessage.PressedDeleteOnScene({ scene: index })
+                  : undefined,
             )
             .children(
               h.div.class("thumb").children(SceneCard(h, { name: props.state.name, scene })),

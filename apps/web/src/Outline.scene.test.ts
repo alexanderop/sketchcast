@@ -45,6 +45,29 @@ describe("Outline", () => {
     }),
   );
 
+  it.effect("keeps a scene on Delete or Backspace when its card is not the selected one", () =>
+    Effect.gen(function* () {
+      const s = yield* scene(outlineProps({ selected: 1 }));
+      s.expectMount(KeepSelected(1))
+        .keydown(Locator.attr("data-scene", "2"), "Delete")
+        .keydown(Locator.attr("data-scene", "0"), "Backspace")
+        .props({ ...outlineProps({ selected: 1 }), agentWorking: true })
+        .keydown(Locator.attr("data-scene", "1"), "Delete")
+        .check(({ emitted }) => expect(emitted).toEqual([]));
+    }),
+  );
+
+  it.effect("deletes the selected scene on Delete or Backspace on its own card", () =>
+    Effect.gen(function* () {
+      const s = yield* scene(outlineProps({ selected: 1 }));
+      s.expectMount(KeepSelected(1))
+        .keydown(Locator.attr("data-scene", "1"), "Backspace")
+        .emitted(OutlineEvents.RequestedRemoveScene({ scene: 1 }))
+        .keydown(Locator.attr("data-scene", "1"), "Delete")
+        .emitted(OutlineEvents.RequestedRemoveScene({ scene: 1 }));
+    }),
+  );
+
   it.effect("listens to and records a part, but not while a job runs", () =>
     Effect.gen(function* () {
       const s = yield* scene(outlineProps({ playingPart: 1 }));

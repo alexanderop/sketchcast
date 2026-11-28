@@ -27,6 +27,10 @@ const ItemFields = {
   disabled: Schema.optional(Schema.Boolean),
   // Deletes something: drawn in red.
   destructive: Schema.optional(Schema.Boolean),
+  // The way things are now: drawn with a tick.
+  checked: Schema.optional(Schema.Boolean),
+  // A colour to pick, drawn as a swatch: a group of swatches is one row.
+  swatch: Schema.optional(Schema.String),
   does: Schema.optional(MenuDo),
 };
 
@@ -58,6 +62,8 @@ const itemOf = (item: MenuItem): RightMenuItem => ({
   ...(item.kbds === undefined ? {} : { kbds: item.kbds }),
   ...(item.disabled === undefined ? {} : { disabled: item.disabled }),
   ...(item.destructive === undefined ? {} : { destructive: item.destructive }),
+  ...(item.checked === undefined ? {} : { checked: item.checked }),
+  ...(item.swatch === undefined ? {} : { swatch: item.swatch }),
   ...(item.does === undefined ? {} : { does: menuDoOf(item.does) }),
   ...(item.children === undefined ? {} : { children: item.children.map((child) => itemOf(child)) }),
 });
@@ -218,20 +224,36 @@ export const RightMenu = Html.component({
         p.child(RightMenuProvider, {
           onEmit: { Picked: ({ value }) => RightMenuMessage.PickedItem({ value }) },
           parts: () => {
-            const text = <M>(h: Html.H<M>, item: Item) => [
-              h.span.class("ui-right-menu-text").children(item.label),
-              item.kbds !== undefined &&
-                item.kbds.length > 0 &&
-                h.span.class("ui-right-menu-keys").children(item.kbds.map((key) => Kbd(h, key))),
-            ];
+            const text = <M>(h: Html.H<M>, item: Item) =>
+              item.swatch !== undefined
+                ? [h.span.class("ui-right-menu-dot").style({ background: item.swatch })]
+                : [
+                    h.span.class("ui-right-menu-text").children(item.label),
+                    item.checked === true &&
+                      h.span.class("ui-right-menu-check").attr("aria-label", "now").children("✓"),
+                    item.kbds !== undefined &&
+                      item.kbds.length > 0 &&
+                      h.span
+                        .class("ui-right-menu-keys")
+                        .children(item.kbds.map((key) => Kbd(h, key))),
+                  ];
             const itemClass = (item: Item) => [
               "ui-right-menu-item",
               item.destructive === true && "destructive",
+              item.swatch !== undefined && "swatch",
+              item.checked === true && "checked",
             ];
             const entry = <M>(h: Html.H<M>, item: RightMenuItem, value: string) => {
               if (item.children === undefined || item.children.length === 0) {
+                const element = h.div.class(...itemClass(item));
                 return menu
-                  .item({ element: h.div.class(...itemClass(item)), value })
+                  .item({
+                    element:
+                      item.swatch === undefined
+                        ? element
+                        : element.attr("aria-label", item.label).attr("title", item.label),
+                    value,
+                  })
                   .children(text(h, item));
               }
               const children = item.children;
@@ -284,9 +306,13 @@ export const RightMenu = Html.component({
                   menu.popup(h.div.class("ui-right-menu-popup")).children(
                     p.props.menu.map((group, g) => {
                       const name = `g${g}`;
+                      const swatches =
+                        group.length > 0 && group.every((item) => item.swatch !== undefined);
                       return menu
                         .group({
-                          element: h.div.class("ui-right-menu-group").key(name),
+                          element: h.div
+                            .class("ui-right-menu-group", swatches && "swatches")
+                            .key(name),
                           group: name,
                         })
                         .children(

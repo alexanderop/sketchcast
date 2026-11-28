@@ -36,29 +36,27 @@ export const normalize = (text: string) =>
     .split(/\s+/)
     .filter(Boolean);
 
-/** Where each sentence is in the take, or `undefined` for a sentence that was skipped or misread. */
-export function alignSentences(sentences: string[], heard: HeardWord[]): (Cut | undefined)[] {
-  const expected = sentences.flatMap((sentence, index) =>
-    normalize(sentence).map((word) => ({ word, index })),
-  );
+/**
+ * For each written word, the place of the heard word it matches, or -1.
+ * It is the longest common subsequence of both: it skips words Whisper misheard and words you
+ * added, and keeps everything else in order.
+ */
+function matchWords(written: string[], heard: ReadonlyArray<HeardWord>): number[] {
   const spoken = heard.map((h) => normalize(h.word).join(""));
-
-  // Longest common subsequence of written and heard words. It skips words Whisper
-  // misheard and words you added, and keeps everything else in order.
   const cols = spoken.length + 1;
-  const table = new Uint16Array((expected.length + 1) * cols);
-  for (let i = expected.length - 1; i >= 0; i--) {
+  const table = new Uint16Array((written.length + 1) * cols);
+  for (let i = written.length - 1; i >= 0; i--) {
     for (let j = spoken.length - 1; j >= 0; j--) {
       table[i * cols + j] =
-        expected[i]!.word === spoken[j]
+        written[i] === spoken[j]
           ? table[(i + 1) * cols + j + 1]! + 1
           : Math.max(table[(i + 1) * cols + j]!, table[i * cols + j + 1]!);
     }
   }
-  const matches: number[][] = sentences.map(() => []);
-  for (let i = 0, j = 0; i < expected.length && j < spoken.length;) {
-    if (expected[i]!.word === spoken[j]) {
-      matches[expected[i]!.index]!.push(j);
+  const places = written.map(() => -1);
+  for (let i = 0, j = 0; i < written.length && j < spoken.length;) {
+    if (written[i] === spoken[j]) {
+      places[i] = j;
       i++;
       j++;
     } else if (table[(i + 1) * cols + j]! >= table[i * cols + j + 1]!) {
@@ -67,6 +65,59 @@ export function alignSentences(sentences: string[], heard: HeardWord[]): (Cut | 
       j++;
     }
   }
+  return places;
+}
+
+/**
+ * The second each written word of a sentence starts at in its clip, or `undefined` when too
+ * little of the sentence was heard to trust it. A word Whisper misheard has no time of its own,
+ * so it takes its place between the words around it.
+ */
+export function wordStarts(say: string, heard: ReadonlyArray<HeardWord>): number[] | undefined {
+  const written = normalize(say);
+  const places = matchWords(written, heard);
+  const found = places.filter((place) => place >= 0).length;
+  if (!written.length || found / written.length < MIN_FOUND) return undefined;
+  return written.map((_, index) => {
+    if (places[index]! >= 0) return heard[places[index]!]!.start;
+    let before = index - 1;
+    while (before >= 0 && places[before]! < 0) before--;
+    let after = index + 1;
+    while (after < written.length && places[after]! < 0) after++;
+    // The word after a heard one starts where that one ends.
+    const from =
+      before >= 0
+        ? { index: before + 1, time: heard[places[before]!]!.end }
+        : { index: 0, time: heard[0]!.start };
+    const until =
+      after < written.length
+        ? { index: after, time: heard[places[after]!]!.start }
+        : { index: written.length, time: heard.at(-1)!.end };
+    const share = (index - from.index) / Math.max(1, until.index - from.index);
+    return Math.round((from.time + (until.time - from.time) * share) * 100) / 100;
+  });
+}
+
+/** Which written word of a sentence holds the character at `at`, counted the way `wordStarts` counts. */
+export function wordAt(say: string, at: number): number {
+  const before = normalize(say.slice(0, at)).length;
+  // A place inside a word belongs to that word, which the text before it has already counted.
+  const inside = /[a-z]/i.test(say[at - 1] ?? "") && /[a-z]/i.test(say[at] ?? "");
+  return Math.max(0, inside ? before - 1 : before);
+}
+
+/** Where each sentence is in the take, or `undefined` for a sentence that was skipped or misread. */
+export function alignSentences(sentences: string[], heard: HeardWord[]): (Cut | undefined)[] {
+  const expected = sentences.flatMap((sentence, index) =>
+    normalize(sentence).map((word) => ({ word, index })),
+  );
+  const matches: number[][] = sentences.map(() => []);
+  matchWords(
+    expected.map((entry) => entry.word),
+    heard,
+  ).forEach((place, i) => {
+    if (place >= 0) matches[expected[i]!.index]!.push(place);
+  });
 
   // A sentence is anchored by its first and last matched word.
   const anchors = sentences.map((sentence, index) => {

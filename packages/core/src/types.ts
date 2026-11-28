@@ -3,6 +3,8 @@ import type { Scene, Video } from "@sketchcast/contracts/video";
 export type {
   Block,
   BlocksScene,
+  CanvasItem,
+  CanvasScene,
   ClipScene,
   CodeScene,
   Cut,

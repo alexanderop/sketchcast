@@ -2,6 +2,8 @@
 // draft, the notes of finished work, the keys, and what the view derives from the Model.
 import type { AsyncResult } from "effect/reactivity/AsyncResult";
 
+import { intoLength } from "@sketchcast/core/pace";
+
 import { articleOf, markOf, notesByScene, stepsOf } from "./App.logic.ts";
 import { actionsOf } from "./actions.logic.ts";
 import {
@@ -47,6 +49,25 @@ export const sceneEndTime = (program: Program | null, index: number): number | u
 
 export const sceneStartTime = (program: Program | null, index: number): number | undefined =>
   program?.scenes[index]?.start;
+
+/**
+ * The frame a scene is worked on at when it is selected. A whiteboard or a blocks scene stops
+ * just after it has come in, so what is on it from the start is there and nothing has left yet;
+ * any other scene stops where it is complete.
+ */
+export const sceneEditTime = (
+  program: Program | null,
+  index: number,
+  scene: SceneData | undefined,
+): number | undefined => {
+  const timed = program?.scenes[index];
+  if (timed === undefined) return undefined;
+  if (scene === undefined || !(scene.type === "canvas" || scene.type === "blocks"))
+    return sceneEndTime(program, index);
+  const into = typeof scene["into"] === "string" ? scene["into"] : undefined;
+  const settled = timed.start + intoLength(into) + 1 / FPS;
+  return clampTime(program, Math.min(settled, timed.start + Math.max(0, timed.duration - 0.05)));
+};
 
 /** The scene before or after the one under the playhead, within the video. */
 export const jumpTarget = (program: Program | null, time: number, by: number) => {
@@ -479,15 +500,13 @@ export const keyRowsOf = (
   return [{ ...base, key: main }];
 };
 
-/** Every row to bind for these actions: the enabled ones that have keys. */
+/** Every row to bind on the document: the enabled actions that have keys, but not a scene's own. */
 export const keyRows = (actions: ReadonlyArray<Action>): ReadonlyArray<KeyRow> =>
-  actions
-    .filter((action) => action.kbds !== undefined && !action.disabled)
-    .flatMap((action) =>
-      [action.kbds, action.alsoKbds]
-        .filter((kbds) => kbds !== undefined)
-        .flatMap((kbds) => keyRowsOf(action.id, kbds, !!action.inFields)),
-    );
+  actions.flatMap((action) =>
+    action.kbds === undefined || action.disabled || action.onScene
+      ? []
+      : keyRowsOf(action.id, action.kbds, !!action.inFields),
+  );
 
 // The list of videos, from the `ListVideos` query's result.
 export const namesOf = (result: AsyncResult<ReadonlyArray<string>, unknown>) =>

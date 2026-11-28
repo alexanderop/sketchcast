@@ -8,9 +8,9 @@ import * as Effect from "effect/Effect";
 import { FocusPartName, RunJob, SaveScript } from "./Editor.commands.ts";
 import { DraftPhase, EditorMessage, Job, type EditorModel } from "./Editor.def.ts";
 import { closed, opened, programOf, props, stateOf, wrote } from "./Editor.fixtures.ts";
-import { FPS, sceneEndTime, scenesOf } from "./Editor.logic.ts";
+import { FPS, sceneEndTime } from "./Editor.logic.ts";
 import { EditorNoDeps, initialModel } from "./Editor.ts";
-import { setSetting, type DraftVideo, type SceneData } from "./domain/Draft.ts";
+import { setSetting, updateSceneAt, type DraftVideo, type SceneData } from "./domain/Draft.ts";
 import { Preference, writePreference } from "./services/Preferences.ts";
 
 const vapor = stateOf("vapor");
@@ -141,7 +141,7 @@ describe("editing scenes and parts", () => {
     }),
   );
 
-  it.effect("deletes, duplicates and moves the selected scene by key", () =>
+  it.effect("duplicates and moves the selected scene by key", () =>
     Effect.gen(function* () {
       const s = (yield* start({ selectedScene: 1 }))
         .subscription(KEYS, EditorMessage.PressedShortcut({ id: "duplicateScene" }))
@@ -150,8 +150,19 @@ describe("editing scenes and parts", () => {
         ["Scene 1.1", "Scene 1.2"],
         ["Scene 1.2", "Scene 2.1", "Scene 2.2"],
       ]);
-      s.subscription(KEYS, EditorMessage.PressedShortcut({ id: "deleteScene" }));
-      assert.strictEqual(scenesOf(s.model.draft).length, 4);
+      s.resolve(SaveScript, saved);
+    }),
+  );
+
+  it.effect("deletes the scene the timeline's key asks for, and from the palette", () =>
+    Effect.gen(function* () {
+      const s = (yield* start({ selectedScene: 2 })).send(
+        EditorMessage.RequestedRemoveTimelineScene({ index: 2 }),
+      );
+      assert.deepStrictEqual(titles(s.model.draft), [["Scene 1.1", "Scene 1.2"], ["Scene 2.2"]]);
+      assert.strictEqual(s.model.selectedScene, 1);
+      s.send(EditorMessage.RanPaletteItem({ run: { _tag: "Action", id: "deleteScene" } }));
+      assert.deepStrictEqual(titles(s.model.draft), [["Scene 1.1"], ["Scene 2.2"]]);
       s.resolve(SaveScript, saved);
     }),
   );
@@ -165,6 +176,43 @@ describe("editing scenes and parts", () => {
       assert.strictEqual(s.model.draft!.parts[1]!.scenes[0], scene);
       assert.strictEqual(s.model.saving._tag, "Changed");
       s.expectNone();
+    }),
+  );
+
+  it.effect("retimes a move from the timeline in the order it happens, and removes one", () =>
+    Effect.gen(function* () {
+      const go = (after: number, x: number) => ({ on: "box", do: "move", after, place: { x } });
+      const canvas: SceneData = {
+        type: "canvas",
+        items: [{ id: "box", is: "rect", x: 0.1, y: 0.1, w: 0.2, h: 0.2 }],
+        steps: [{ say: "One.", moves: [go(0.5, 0.2), go(1.5, 0.4)] }],
+      };
+      const draft = updateSceneAt(opened(vapor).draft!, 2, () => canvas);
+      const movesAt = (s: { model: EditorModel }) =>
+        s.model.draft!.parts[1]!.scenes[0]!.steps?.[0]?.moves;
+      const s = (yield* start({ draft })).send(
+        EditorMessage.RequestedMoveTimingTimeline({ scene: 2, step: 0, index: 0, after: 2 }),
+      );
+      assert.deepStrictEqual(movesAt(s), [go(1.5, 0.4), go(2, 0.2)]);
+      s.send(EditorMessage.RequestedRemoveMoveTimeline({ scene: 2, step: 0, index: 1 }));
+      assert.deepStrictEqual(movesAt(s), [go(1.5, 0.4)]);
+      assert.strictEqual(s.model.saving._tag, "Changed");
+    }),
+  );
+
+  it.effect("takes the scene an item bar's drag made, and selects a thing from its bar", () =>
+    Effect.gen(function* () {
+      const canvas: SceneData = {
+        type: "canvas",
+        items: [{ id: "box", is: "rect", x: 0.1, y: 0.1, w: 0.2, h: 0.2 }],
+        steps: [{ say: "One.", moves: [{ on: "box", do: "enter", after: 0.5 }] }],
+      };
+      const s = (yield* start({ selectedScene: 2 }))
+        .send(EditorMessage.RequestedChangeSceneTimeline({ scene: 2, data: canvas }))
+        .send(EditorMessage.RequestedPickTimeline({ place: "item:box" }));
+      assert.strictEqual(s.model.draft!.parts[1]!.scenes[0], canvas);
+      assert.strictEqual(s.model.saving._tag, "Changed");
+      assert.deepStrictEqual(s.model.picked, { scene: 2, edit: "item:box", quiet: true });
     }),
   );
 
@@ -207,6 +255,36 @@ describe("the selection", () => {
     }),
   );
 
+  it.effect("stops a whiteboard just after it has come in, so what leaves later is there", () =>
+    Effect.gen(function* () {
+      const board: SceneData = {
+        type: "canvas",
+        into: "push",
+        items: [{ id: "box", is: "rect", x: 0.1, y: 0.1, w: 0.2, h: 0.2 }],
+        steps: [{ say: "One.", moves: [{ on: "box", do: "leave" }] }],
+      };
+      const draft = updateSceneAt(opened(vapor).draft!, 2, () => board);
+      const s = (yield* start({ draft })).send(EditorMessage.SelectedTimelineScene({ index: 2 }));
+      assert.closeTo(s.model.time, program.scenes[2]!.start + 0.4 + 1 / FPS, 1e-9);
+      wrote(s);
+    }),
+  );
+
+  it.effect("goes to the scene of the address once the first picture is there", () =>
+    Effect.gen(function* () {
+      // A link to scene 3 selected it before there was a picture to go to.
+      const s = (yield* start({ program: null, selectedScene: 2, time: 0 })).send(
+        EditorMessage.BuiltMonitorProgram({ program }),
+      );
+      assert.strictEqual(s.model.time, sceneEndTime(program, 2));
+      // A picture built again after an edit leaves the playhead where it is.
+      s.send(EditorMessage.RequestedSeekMonitor({ time: 1 }));
+      s.send(EditorMessage.BuiltMonitorProgram({ program: { ...program } }));
+      assert.strictEqual(s.model.time, 1);
+      s.expectNone();
+    }),
+  );
+
   it.effect("selects a sentence and its scene, with the playhead at its start", () =>
     Effect.gen(function* () {
       const s = (yield* start()).send(EditorMessage.SelectedTimelineLine({ line: 3 }));
@@ -225,6 +303,35 @@ describe("the selection", () => {
 
       s.send(EditorMessage.PickedMonitorTarget({ scene: 0 }));
       assert.isNull(s.model.picked);
+    }),
+  );
+
+  it.effect("selects a thing from the layers list, and shows one where it is seen", () =>
+    Effect.gen(function* () {
+      const s = (yield* start({ selectedScene: 1, time: 1, playing: true })).send(
+        EditorMessage.PickedLayer({ place: "item:box" }),
+      );
+      assert.deepStrictEqual(s.model.picked, { scene: 1, edit: "item:box", quiet: true });
+      assert.strictEqual(s.model.time, 1);
+
+      s.send(EditorMessage.RequestedShowLayer({ place: "item:word", time: 2.5 }));
+      assert.deepStrictEqual(s.model.picked, { scene: 1, edit: "item:word", quiet: true });
+      assert.strictEqual(s.model.time, 2.5);
+      assert.isFalse(s.model.playing);
+      s.expectNone();
+    }),
+  );
+
+  it.effect("keeps the media panel open while things are selected, and opens it for the tool", () =>
+    Effect.gen(function* () {
+      const s = (yield* start({ tab: "edit" })).send(EditorMessage.RequestedMediaTabMonitor());
+      assert.strictEqual(s.model.tab, "media");
+      s.expectExact(writePreference(Preference.tab, "media"));
+      wrote(s).send(EditorMessage.RequestedPickMedia({ place: "item:image" }));
+      assert.deepStrictEqual(s.model.picked, { scene: 0, edit: "item:image", quiet: true });
+      s.send(EditorMessage.SelectedOutlineScene({ index: 1 }));
+      assert.strictEqual(s.model.tab, "media");
+      s.expectNone();
     }),
   );
 
@@ -483,7 +590,7 @@ describe("the panels", () => {
         timelineHeight: null,
       },
     });
-    assert.deepInclude(model, { sceneListWidth: 520, inspectorWidth: 400, timelineHeight: 196 });
+    assert.deepInclude(model, { sceneListWidth: 520, inspectorWidth: 400, timelineHeight: 300 });
   });
 
   it.effect("follow what their edges ask for", () =>

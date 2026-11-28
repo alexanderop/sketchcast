@@ -1,9 +1,10 @@
 // Your own voice. One take covers a whole part; this cuts it into one clip per sentence.
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { alignSentences, type HeardWord } from "./align.ts";
+import { factsOf, saveWords } from "./facts.ts";
 import type { Line } from "./speech.ts";
 
 export interface TakeResult {
@@ -14,22 +15,29 @@ export interface TakeResult {
   seconds?: number;
 }
 
-/** When every word of a recording was spoken, according to Whisper. */
-export function transcribe(audio: string): HeardWord[] {
+/**
+ * When every word of each recording was spoken, according to Whisper.
+ * All of them are heard in one run, because loading Whisper takes longer than hearing a sentence.
+ */
+export function transcribeAll(audio: ReadonlyArray<string>): HeardWord[][] {
+  if (!audio.length) return [];
   const out = mkdtempSync(join(tmpdir(), "sketchcast-whisper-"));
-  const wav = join(out, "take.wav");
-  execFileSync("ffmpeg", [
-    "-loglevel",
-    "error",
-    "-y",
-    "-i",
-    audio,
-    "-ac",
-    "1",
-    "-ar",
-    "16000",
-    wav,
-  ]);
+  const wavs = audio.map((file, index) => {
+    const wav = join(out, `${index}.wav`);
+    execFileSync("ffmpeg", [
+      "-loglevel",
+      "error",
+      "-y",
+      "-i",
+      file,
+      "-ac",
+      "1",
+      "-ar",
+      "16000",
+      wav,
+    ]);
+    return wav;
+  });
   execFileSync(
     "uvx",
     [
@@ -38,7 +46,7 @@ export function transcribe(audio: string): HeardWord[] {
       "--from",
       "openai-whisper",
       "whisper",
-      wav,
+      ...wavs,
       "--model",
       "small.en",
       "--language",
@@ -52,10 +60,31 @@ export function transcribe(audio: string): HeardWord[] {
     ],
     { stdio: "ignore" },
   );
-  const json = JSON.parse(readFileSync(join(out, "take.json"), "utf8")) as {
-    segments: { words?: HeardWord[] }[];
-  };
-  return json.segments.flatMap((segment) => segment.words ?? []);
+  return audio.map((_, index) => {
+    const json = JSON.parse(readFileSync(join(out, `${index}.json`), "utf8")) as {
+      segments: { words?: HeardWord[] }[];
+    };
+    return json.segments.flatMap((segment) => segment.words ?? []);
+  });
+}
+
+export const transcribe = (audio: string): HeardWord[] => transcribeAll([audio])[0]!;
+
+/**
+ * Hears every clip that has not been heard yet and keeps its words beside it, so a picture can
+ * land on a word. A clip Whisper cannot hear keeps the timing guessed from its text.
+ */
+export function ensureWords(clips: ReadonlyArray<string>) {
+  const unheard = [...new Set(clips)].filter((clip) => existsSync(clip) && !factsOf(clip).words);
+  if (!unheard.length) return;
+  console.log(`Voice: listening to ${unheard.length} clip(s) for the time of each word.`);
+  try {
+    transcribeAll(unheard).forEach((words, index) => saveWords(unheard[index]!, words));
+  } catch (error) {
+    console.warn(
+      `Voice: Whisper did not run, so pictures land where the text says, not where the word is heard. ${(error as Error).message.split("\n")[0]}`,
+    );
+  }
 }
 
 /**
@@ -64,9 +93,10 @@ export function transcribe(audio: string): HeardWord[] {
  * A sentence that is not in the take is left as it was.
  */
 export function cutTake(dir: string, take: string, lines: Line[]): TakeResult[] {
+  const heard = transcribe(take);
   const cuts = alignSentences(
     lines.map((line) => line.say),
-    transcribe(take),
+    heard,
   );
   mkdirSync(join(dir, "recorded"), { recursive: true });
   return lines.map((line, index) => {
@@ -74,6 +104,7 @@ export function cutTake(dir: string, take: string, lines: Line[]): TakeResult[] 
     if (!cut) {
       return { sayHash: line.sayHash, say: line.say, found: false };
     }
+    const clip = join(dir, "recorded", `${line.sayHash}.mp3`);
     const end = Number.isFinite(cut.end) ? ["-to", cut.end.toFixed(3)] : [];
     execFileSync("ffmpeg", [
       "-loglevel",
@@ -90,8 +121,15 @@ export function cutTake(dir: string, take: string, lines: Line[]): TakeResult[] 
       "1",
       "-b:a",
       "128k",
-      join(dir, "recorded", `${line.sayHash}.mp3`),
+      clip,
     ]);
+    // The take was heard already, so the clip's words are known without hearing it again.
+    saveWords(
+      clip,
+      heard
+        .filter((word) => word.start >= cut.start && word.end <= cut.end)
+        .map((word) => ({ ...word, start: word.start - cut.start, end: word.end - cut.start })),
+    );
     return {
       sayHash: line.sayHash,
       say: line.say,

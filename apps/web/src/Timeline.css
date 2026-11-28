@@ -1,8 +1,11 @@
 @scope ([data-c="Timeline"]) to (:scope [data-c] > *) {
   :scope {
-    /* Ruler, parts, scenes, voice, sound. Scenes and voice give up height when the timeline is
-       dragged small, so every row stays usable at its smallest (150 px). */
-    --rows: 24px 20px minmax(44px, 76px) minmax(34px, 52px) 24px;
+    /* Ruler, parts, scenes, moves, items, voice, sound. Scenes, items and voice give up height when
+       the timeline is dragged small, so every row stays usable at its smallest (208 px). The items
+       row is set by the view: none, one folded row, or a row per thing of the selected scene that
+       keeps four bars in sight while the timeline has the room. `itemsRow` adds up these minimums. */
+    --rows: 24px 20px minmax(44px, 76px) var(--moves, 40px) var(--items, 0px) minmax(34px, 52px)
+      24px;
     min-height: 0;
     display: grid;
     grid-template-columns: auto 1fr;
@@ -10,6 +13,8 @@
     grid-template-rows: minmax(0, 1fr);
     background: #0f1217;
     border-top: 1px solid var(--line);
+    /* Its height is the dock's: the items row reads it (`itemsRow` in `Timeline.logic.ts`). */
+    container-type: size;
   }
   .heads {
     display: grid;
@@ -46,6 +51,18 @@
     border-bottom: 1px solid var(--line);
     font-size: 12px;
     color: var(--dim);
+  }
+  /* The items head keeps its row when there is nothing to show, at no height. */
+  .head.none {
+    overflow: hidden;
+    border-bottom: 0;
+  }
+  .head.i {
+    padding-right: 4px;
+  }
+  .fold {
+    margin-left: auto;
+    padding: 1px 5px;
   }
   .head b {
     font-family: var(--mono);
@@ -86,6 +103,30 @@
   .lane {
     position: relative;
     border-bottom: 1px solid var(--line);
+  }
+  /* The item bars stand under the moves whatever comes before them, as the tracks draw the moves
+     and the voice together. */
+  .lanes > [data-c="ItemBars"],
+  .items-off {
+    grid-row: 5;
+    min-height: 0;
+  }
+  .items-off {
+    position: relative;
+    overflow: hidden;
+  }
+  .items-off:has(.hint) {
+    border-bottom: 1px solid var(--line);
+  }
+  .hint {
+    position: absolute;
+    top: 3px;
+    padding-left: 6px;
+    font-family: var(--mono);
+    font-size: 9px;
+    line-height: 14px;
+    color: var(--dim);
+    white-space: nowrap;
   }
   .legend {
     display: flex;
@@ -150,6 +191,89 @@
   .lane {
     position: relative;
     border-bottom: 1px solid var(--line);
+  }
+  /* The moves row scrolls up and down when the timeline is too small for all its rows of chips. */
+  .lane.m {
+    min-height: 0;
+    overflow: hidden auto;
+    scrollbar-width: thin;
+  }
+  /* One chip per move, at the second it happens. It is dragged sideways inside its sentence. */
+  .move {
+    position: absolute;
+    /* Rows of chips: one that would cover another stands in the next row down. */
+    height: 17px;
+    /* As wide as its transition is long, and never too narrow to read. */
+    width: max(var(--len), 52px);
+    max-width: 240px;
+    padding: 0 8px 0 6px;
+    border: 1px solid #39414d;
+    border-left: 3px solid var(--accent);
+    border-radius: 3px;
+    /* The lighter part is how long the transition takes. */
+    background: linear-gradient(to right, #27303d var(--len), #1b212b var(--len));
+    font-family: var(--mono);
+    font-size: 9px;
+    line-height: 1;
+    color: var(--dim);
+    text-align: left;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: grab;
+    touch-action: none;
+  }
+  /* The right edge: dragging it changes how long the transition takes. */
+  .move .grip {
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: 6px;
+    border-right: 2px solid #55606f;
+    cursor: ew-resize;
+  }
+  .move:hover .grip {
+    border-right-color: var(--ink);
+  }
+  /* A transition card is over this scene and would land on it. */
+  .scene.taking {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+  /* The transition a scene comes in with, at its left edge. */
+  .scene .into {
+    position: absolute;
+    left: 2px;
+    bottom: 2px;
+    padding: 1px 4px;
+    border-radius: 3px;
+    background: var(--accent);
+    font-family: var(--mono);
+    font-size: 8px;
+    line-height: 1.2;
+    color: #10131a;
+    pointer-events: none;
+  }
+  .move b {
+    color: var(--ink);
+    font-weight: 400;
+  }
+  .move:hover,
+  .move.on {
+    border-color: var(--dim);
+    z-index: 1;
+  }
+  .move.move {
+    border-left-color: var(--good);
+  }
+  /* The chip that Delete would remove: a click gives it the focus. */
+  .move:focus {
+    outline: 1px solid var(--ink);
+    outline-offset: 1px;
+    z-index: 2;
+  }
+  .move.leave,
+  .move.dim {
+    border-left-color: var(--dim);
   }
   /* One block per part. The green fill grows with the sentences you have recorded. */
   .part {

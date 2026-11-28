@@ -15,7 +15,7 @@ export interface ActionState {
   readonly canRedo: boolean;
   // Scenes the check or the critic says something about.
   readonly toFix: number;
-  readonly tab: "edit" | "chat";
+  readonly tab: "edit" | "transitions" | "media" | "chat";
   readonly tall: boolean;
   readonly steps: ReadonlyArray<Step>;
   // The selected scene, and how many scenes the video has.
@@ -48,6 +48,38 @@ export const KEYS = {
   shortcuts: ["?"],
   palette: ["meta", "k"],
 } as const satisfies Partial<Record<ActionId, ReadonlyArray<string>>>;
+
+// The keys of the picture, which the monitor hears before the editor's own. The "?" sheet and the
+// picture's right-click menu read them from here.
+export const HAND_KEYS = {
+  copy: ["meta", "c"],
+  paste: ["meta", "v"],
+  duplicate: ["meta", "d"],
+  delete: ["backspace"],
+  selectAll: ["meta", "a"],
+  forward: ["meta", "]"],
+  backward: ["meta", "["],
+  front: ["shift", "meta", "]"],
+  back: ["shift", "meta", "["],
+  zoomIn: ["meta", "="],
+  zoomOut: ["meta", "-"],
+  fit: ["meta", "0"],
+} as const satisfies Record<string, ReadonlyArray<string>>;
+
+// Backspace and Delete both delete, a scene or a thing on the picture.
+export const isDeleteKey = (key: string) => key === "Backspace" || key === "Delete";
+
+/**
+ * Whether a delete key on scene `index`'s own card in the outline, or its button in the timeline,
+ * deletes it. Only the selected scene goes, so a card that has the focus but not the highlight
+ * keeps its scene, and the key waits while Claude changes the script.
+ */
+export const deletesFocusedScene = (at: {
+  readonly index: number;
+  readonly selected: number | undefined;
+  readonly total: number;
+  readonly agentWorking: boolean;
+}) => at.index === at.selected && at.total > 1 && !at.agentWorking;
 
 /** The keys of an action, as a tooltip's `kbds` takes them. */
 export const keysOf = (id: keyof typeof KEYS): string[] => [...KEYS[id]];
@@ -161,10 +193,7 @@ function sceneActions(state: ActionState): Action[] {
   });
   return [
     edit("duplicateScene", "Duplicate the scene"),
-    {
-      ...edit("deleteScene", "Delete the scene", scene?.total === 1),
-      alsoKbds: ["delete"],
-    },
+    { ...edit("deleteScene", "Delete the scene", scene?.total === 1), onScene: true },
     edit("moveSceneUp", "Move the scene up", scene?.index === 0),
     edit("moveSceneDown", "Move the scene down", !!scene && scene.index === scene.total - 1),
   ];

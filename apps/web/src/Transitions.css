@@ -1,0 +1,497 @@
+@scope ([data-c="Transitions"]) to (:scope [data-c] > *) {
+  :scope {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+  .lead,
+  .hint {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--dim);
+  }
+  section {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  h3 {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+    gap: 8px;
+    margin-top: 2px;
+  }
+  .card {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #161b23;
+    color: var(--ink);
+    text-align: left;
+    overflow: hidden;
+    cursor: grab;
+  }
+  .card:hover,
+  .card:focus-visible {
+    border-color: var(--dim);
+    background: #1e2530;
+  }
+  .card.on {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent);
+  }
+  .card.off {
+    cursor: default;
+  }
+  .card.off .name {
+    color: var(--dim);
+  }
+  .card.off .stage {
+    opacity: 0.55;
+  }
+  /* The small picture: a checked ground, like a frame with nothing on it yet. */
+  .stage {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    border-bottom: 1px solid var(--line);
+    background:
+      conic-gradient(#ffffff0a 25%, transparent 0 50%, #ffffff0a 0 75%, transparent 0) 0 0 / 16px
+        16px,
+      #10141a;
+  }
+  .name {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 6px 8px;
+    font-size: 12px;
+    text-transform: capitalize;
+  }
+  .needs {
+    font-style: normal;
+    font-size: 11px;
+    color: var(--dim);
+  }
+  .tile {
+    grid-area: 1 / 1;
+    display: grid;
+    place-items: center;
+    width: 62%;
+    height: 56%;
+    border-radius: 5px;
+    background: var(--accent);
+    font: 700 13px var(--mono);
+    font-style: normal;
+    color: #10131a;
+  }
+  .tile.b {
+    background: #f4f1ea;
+  }
+  /* At rest a pair shows what it ends on. */
+  .tile.a:has(+ .tile.b) {
+    opacity: 0;
+  }
+  /* A scene fills the frame, a thing stands in it. */
+  .card.scene .tile {
+    width: 100%;
+    height: 100%;
+    border-radius: 0;
+  }
+  .word {
+    font: 700 13px var(--mono);
+    font-style: normal;
+    letter-spacing: 0.08em;
+    color: var(--ink);
+  }
+  /* Two lines of words in one place: the old one only shows while the shift plays. */
+  .line {
+    grid-area: 1 / 1;
+    font: 700 12px var(--mono);
+    font-style: normal;
+    white-space: pre;
+    color: var(--ink);
+  }
+  .line.a {
+    opacity: 0;
+  }
+  .w {
+    display: inline-block;
+    font-weight: inherit;
+  }
+  svg {
+    width: 100%;
+    height: 100%;
+  }
+  path {
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-dasharray: 1;
+  }
+
+  /* The pictures play only under the pointer or the keyboard's focus, so the panel stands still
+     until one is asked for. Something coming in plays forwards; going out is the same backwards. */
+  @media (prefers-reduced-motion: no-preference) {
+    .card:is(:hover, :focus-visible) :is(.tile, .word, path, .w) {
+      animation: 1.9s ease-in-out infinite both;
+    }
+    .card.out:is(:hover, :focus-visible) :is(.tile, .word, path) {
+      animation-direction: reverse;
+    }
+    .card:is(.in, .out) .d-rise .tile {
+      animation-name: tr-rise;
+    }
+    .card:is(.in, .out) .d-fade .tile {
+      animation-name: tr-fade;
+    }
+    .card:is(.in, .out) .d-slide .tile {
+      animation-name: tr-slide;
+    }
+    .card:is(.in, .out) .d-zoom .tile {
+      animation-name: tr-zoom;
+    }
+    .card:is(.in, .out) .d-wipe .tile {
+      animation-name: tr-wipe;
+    }
+    .card:is(.in, .out) .d-dissolve .tile {
+      animation-name: tr-dissolve;
+    }
+    .card:is(.in, .out) .d-pop .tile {
+      animation-name: tr-pop;
+    }
+    .card:is(.in, .out) .d-type .word {
+      animation-name: tr-wipe;
+      animation-timing-function: steps(7);
+    }
+    .card:is(.in, .out) .d-draw path {
+      animation-name: tr-draw;
+    }
+    /* Two things: the first goes while the second comes. */
+    .card:is(.scene, .swap) .d-cut .a {
+      animation-name: tr-cut-a;
+    }
+    .card:is(.scene, .swap) .d-cut .b {
+      animation-name: tr-cut-b;
+    }
+    .card:is(.scene, .swap) :is(.d-fade, .d-wipe) .a {
+      animation-name: tr-hold-a;
+    }
+    .card:is(.scene, .swap) .d-fade .b {
+      animation-name: tr-fade;
+    }
+    .card:is(.scene, .swap) .d-wipe .b {
+      animation-name: tr-wipe;
+    }
+    .card:is(.scene, .swap) .d-dissolve .a {
+      animation-name: tr-dissolve-a;
+    }
+    .card:is(.scene, .swap) .d-dissolve .b {
+      animation-name: tr-dissolve;
+    }
+    .card:is(.scene, .swap) .d-push .a {
+      animation-name: tr-push-a;
+    }
+    .card:is(.scene, .swap) .d-push .b {
+      animation-name: tr-push-b;
+    }
+    .card:is(.scene, .swap) .d-rise .a {
+      animation-name: tr-rise-a;
+    }
+    .card:is(.scene, .swap) .d-rise .b {
+      animation-name: tr-rise;
+    }
+    .card.swap:is(:hover, :focus-visible) .d-shift .line.a {
+      opacity: 1;
+    }
+    .card.swap .d-shift .a .x {
+      animation-name: tr-shift-gone;
+    }
+    .card.swap .d-shift .a .s {
+      animation-name: tr-shift-slide;
+    }
+    .card.swap .d-shift .b .s {
+      animation-name: tr-shift-land;
+    }
+    .card.swap .d-shift .b .x {
+      animation-name: tr-shift-come;
+    }
+    .card.swap .d-morph .a {
+      animation-name: tr-morph-a;
+    }
+    .card.swap .d-morph .b {
+      animation-name: tr-morph-b;
+    }
+  }
+}
+
+/* Each picture waits a moment, plays, and holds its end, so one round reads as before and after. */
+@keyframes tr-fade {
+  0%,
+  20% {
+    opacity: 0;
+  }
+  55%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes tr-rise {
+  0%,
+  20% {
+    opacity: 0;
+    translate: 0 14px;
+  }
+  55%,
+  100% {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@keyframes tr-slide {
+  0%,
+  20% {
+    opacity: 0;
+    translate: -26px 0;
+  }
+  55%,
+  100% {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@keyframes tr-zoom {
+  0%,
+  20% {
+    opacity: 0;
+    scale: 0.5;
+  }
+  48% {
+    opacity: 1;
+    scale: 1.08;
+  }
+  58%,
+  100% {
+    opacity: 1;
+    scale: 1;
+  }
+}
+@keyframes tr-pop {
+  0%,
+  20% {
+    opacity: 0;
+    scale: 0.3;
+  }
+  42% {
+    opacity: 1;
+    scale: 1.25;
+  }
+  54%,
+  100% {
+    opacity: 1;
+    scale: 1;
+  }
+}
+@keyframes tr-wipe {
+  0%,
+  20% {
+    clip-path: inset(0 100% 0 0);
+  }
+  55%,
+  100% {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes tr-dissolve {
+  0%,
+  20% {
+    opacity: 0;
+    filter: blur(6px);
+  }
+  55%,
+  100% {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+@keyframes tr-draw {
+  0%,
+  20% {
+    stroke-dashoffset: 1;
+  }
+  60%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes tr-cut-a {
+  0%,
+  45% {
+    opacity: 1;
+  }
+  45.1%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes tr-cut-b {
+  0%,
+  45% {
+    opacity: 0;
+  }
+  45.1%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes tr-hold-a {
+  0%,
+  55% {
+    opacity: 1;
+  }
+  56%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes tr-dissolve-a {
+  0%,
+  20% {
+    opacity: 1;
+    filter: blur(0);
+  }
+  55%,
+  100% {
+    opacity: 0;
+    filter: blur(6px);
+  }
+}
+@keyframes tr-push-a {
+  0%,
+  20% {
+    opacity: 1;
+    translate: 0 0;
+  }
+  55%,
+  100% {
+    opacity: 0;
+    translate: -105% 0;
+  }
+}
+@keyframes tr-push-b {
+  0%,
+  20% {
+    opacity: 0;
+    translate: 105% 0;
+  }
+  55%,
+  100% {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@keyframes tr-rise-a {
+  0%,
+  20% {
+    opacity: 1;
+    translate: 0 0;
+  }
+  55%,
+  100% {
+    opacity: 0;
+    translate: 0 -14px;
+  }
+}
+/* The shared word moves four characters to the left, which in a monospaced font is exactly where
+   it stands in the new line. */
+@keyframes tr-shift-gone {
+  0%,
+  20% {
+    opacity: 1;
+    translate: 0 0;
+  }
+  40%,
+  100% {
+    opacity: 0;
+    translate: 0 -6px;
+  }
+}
+@keyframes tr-shift-slide {
+  0%,
+  20% {
+    opacity: 1;
+    translate: 0 0;
+  }
+  60% {
+    opacity: 1;
+    translate: -4ch 0;
+  }
+  60.1%,
+  100% {
+    opacity: 0;
+    translate: -4ch 0;
+  }
+}
+@keyframes tr-shift-land {
+  0%,
+  60% {
+    opacity: 0;
+  }
+  60.1%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes tr-shift-come {
+  0%,
+  45% {
+    opacity: 0;
+    translate: 0 6px;
+  }
+  65%,
+  100% {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@keyframes tr-morph-a {
+  0%,
+  20% {
+    opacity: 1;
+    translate: -28% 0;
+    scale: 0.45;
+  }
+  60%,
+  100% {
+    opacity: 0;
+    translate: 0 0;
+    scale: 1;
+  }
+}
+@keyframes tr-morph-b {
+  0%,
+  20% {
+    opacity: 0;
+    translate: -28% 0;
+    scale: 0.45;
+  }
+  60%,
+  100% {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+  }
+}

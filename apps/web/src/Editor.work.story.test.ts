@@ -593,6 +593,18 @@ describe("adding a file", () => {
     }),
   );
 
+  it.effect("keeps a file of the media panel in the folder and leaves the scene alone", () =>
+    Effect.gen(function* () {
+      const model = withShot();
+      const s = (yield* start(model)).send(EditorMessage.RequestedUploadMedia({ file }));
+      s.expectExact(UploadMedia.make({ name: "vapor", file, use: "library" }));
+      s.resolve(UploadMedia, EditorMessage.SucceededUploadMedia({ use: "library", outcome }));
+      assert.strictEqual(s.model.state, withTheShot);
+      assert.strictEqual(s.model.draft, model.draft);
+      s.expectNone();
+    }),
+  );
+
   it.effect("puts music under the whole video and saves at once", () =>
     Effect.gen(function* () {
       const music = { image: "music/bed.mp3", state: withTheShot };

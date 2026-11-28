@@ -5,9 +5,13 @@ import { page, userEvent } from "vite-plus/test/browser";
 import { videoOf } from "../test/fixtures";
 import { render } from "../test/render.ts";
 import { draftOf } from "./domain/Draft.ts";
+import { stage } from "./ItemBars.cases.ts";
+import { ROW } from "./ItemBars.ts";
 import type { PartView } from "./domain/Editor.ts";
+import { TIMELINE } from "./Resizer.logic.ts";
 import { Preferences, WritePreference } from "./services/Preferences.ts";
 import { TimelineEvents, TimelineNoDeps, type TimelineProps } from "./Timeline.ts";
+import { INTO } from "./Transitions.logic.ts";
 
 // The timeline draws 22 pixels per second until the zoom is changed.
 const PIXELS_PER_SECOND = 22;
@@ -205,6 +209,57 @@ describe("Timeline in Chromium", () => {
     await expect.element(page.getByRole("menu")).not.toBeInTheDocument();
   });
 
+  it("lines the item bars of a selected canvas up with its scene, under the moves, at the smallest height", async () => {
+    const props = timelineOf(3);
+    const scenes = [...props.scenes];
+    scenes[1] = stage;
+    const container = dock();
+    // The timeline at its smallest.
+    container.style.height = "208px";
+    await using screen = await render(TimelineNoDeps, {
+      props: { ...props, scenes, selectedScene: 1 },
+      layer,
+      container,
+    });
+    const rect = (selector: string) =>
+      screen.container.querySelector(selector)!.getBoundingClientRect();
+    const items = rect('[data-c="ItemBars"]');
+    // The box is there from the start of scene 2, four seconds in.
+    expect(rect('[data-bar="box"]').left).toBeCloseTo(rect('[data-scene="1"]').left, 0);
+    expect(items.top).toBeCloseTo(rect(".lane.m").bottom, 0);
+    expect(items.height).toBeGreaterThanOrEqual(19);
+    expect(rect(".lane.a").top).toBeCloseTo(items.bottom, 0);
+    expect(rect(".lane.s").bottom).toBeLessThanOrEqual(rect(".scroller").bottom + 0.5);
+    expect(rect(".head.i").top).toBeCloseTo(items.top, 0);
+  });
+
+  it("keeps four item bars of a busy whiteboard in sight at the timeline's first height", async () => {
+    const props = timelineOf(3);
+    const scenes = [...props.scenes];
+    const items = Array.from({ length: 6 }, (_, n) => ({
+      id: `box${n}`,
+      is: "rect" as const,
+      x: 0.1,
+      y: 0.1 * n,
+      w: 0.2,
+      h: 0.08,
+    }));
+    scenes[1] = { ...stage, items } as typeof stage;
+    const container = dock();
+    container.style.height = `${TIMELINE.initial}px`;
+    await using screen = await render(TimelineNoDeps, {
+      props: { ...props, scenes, selectedScene: 1 },
+      layer,
+      container,
+    });
+    const rect = (selector: string) =>
+      screen.container.querySelector(selector)!.getBoundingClientRect();
+    expect(rect('[data-c="ItemBars"]').height).toBeGreaterThanOrEqual(4 * ROW + 6);
+    expect(rect(".lane.v").height).toBeGreaterThanOrEqual(44);
+    expect(rect(".lane.a").height).toBeGreaterThanOrEqual(34);
+    expect(rect(".lane.s").bottom).toBeLessThanOrEqual(rect(".scroller").bottom + 0.5);
+  });
+
   it("Shift+F10 opens the menu of the focused scene, and Escape gives the focus back", async () => {
     await using screen = await render(TimelineNoDeps, {
       props: { ...timelineOf(3), selectedScene: 2 },
@@ -221,5 +276,64 @@ describe("Timeline in Chromium", () => {
     await expect.element(page.getByRole("menu")).not.toBeInTheDocument();
     expect(document.activeElement).toBe(card);
     expect(screen.emitted).toEqual([]);
+  });
+
+  it("Delete on the focused, selected scene asks to delete it; on another scene it does not", async () => {
+    await using screen = await render(TimelineNoDeps, {
+      props: { ...timelineOf(3), selectedScene: 2 },
+      layer,
+      container: dock(),
+    });
+    const card = (scene: number) =>
+      screen.container.querySelector<HTMLElement>(`[data-scene="${scene}"]`)!;
+    card(1).focus();
+    await userEvent.keyboard("{Delete}");
+
+    card(2).focus();
+    await userEvent.keyboard("{Backspace}");
+    // Only the second key asked: the first, on a scene that is not selected, did nothing.
+    await expect
+      .poll(() => screen.emitted)
+      .toEqual([TimelineEvents.RequestedRemoveScene({ scene: 2 })]);
+  });
+  it("a transition card marks the scene it is over, not the first, and the mark goes when the drag ends", async () => {
+    await using screen = await render(TimelineNoDeps, {
+      props: timelineOf(3),
+      layer,
+      container: dock(),
+    });
+    const card = (scene: number) =>
+      screen.container.querySelector<HTMLElement>(`[data-scene="${scene}"]`)!;
+    const carrying = () => {
+      const data = new DataTransfer();
+      data.setData(INTO, "push");
+      return data;
+    };
+    const send = (type: string, scene: number) => {
+      const event = new DragEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        dataTransfer: carrying(),
+      });
+      card(scene).dispatchEvent(event);
+      return event;
+    };
+    // The listener attaches once the first render is done, so the card goes over until it is heard.
+    await expect.poll(() => send("dragover", 2).defaultPrevented).toBe(true);
+    expect(card(2).classList.contains("taking")).toBe(true);
+
+    // Called off with Escape: the panel's card hears that its drag ended, and the timeline does too.
+    document.dispatchEvent(new DragEvent("dragend", { bubbles: true }));
+    expect(screen.container.querySelector(".taking")).toBeNull();
+
+    // The first scene has nothing to come in from, so it is not marked and takes no drop.
+    expect(send("dragover", 0).defaultPrevented).toBe(false);
+    expect(card(0).classList.contains("taking")).toBe(false);
+    send("drop", 0);
+    send("drop", 2);
+    await expect
+      .poll(() => screen.emitted)
+      .toEqual([TimelineEvents.RequestedTransition({ scene: 2, into: "push" })]);
+    expect(screen.container.querySelector(".taking")).toBeNull();
   });
 });

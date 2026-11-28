@@ -1,7 +1,7 @@
 import { expect, it } from "vite-plus/test";
 import { BLOCKS, MOVES, SCENES } from "./catalog.ts";
 import { checkVideo } from "./rules.ts";
-import type { Scene } from "./types.ts";
+import type { Block, Scene } from "./types.ts";
 
 const video = (scenes: Scene[]) => ({
   title: "Catalogue",
@@ -32,30 +32,40 @@ it("the catalogue names every move the renderer knows", () => {
     highlight: true,
     morph: true,
     reveal: true,
+    move: true,
+    swap: true,
   };
   expect(MOVES.map((entry) => entry.name).sort()).toEqual(Object.keys(known).sort());
 });
 
-it("the showcase video uses every scene type, block and move", async () => {
-  const { readFileSync } = await import("node:fs");
-  const showcase = JSON.parse(
-    readFileSync(new URL("../../../videos/showcase/script.json", import.meta.url), "utf8"),
-  ) as { parts: { scenes: Scene[] }[] };
-  const scenes = showcase.parts.flatMap((part) => part.scenes);
-  const blocks = scenes.flatMap((scene) => (scene.type === "blocks" ? scene.blocks : []));
-  const moves = scenes.flatMap((scene) =>
-    scene.type === "blocks" ? scene.steps.flatMap((step) => step.moves ?? []) : [],
-  );
-  const missing = [
-    ...SCENES.filter((entry) => !scenes.some((scene) => scene.type === entry.name)).map(
-      (entry) => `scene ${entry.name}`,
-    ),
-    ...BLOCKS.filter(
-      (entry) => entry.name !== "image" && !blocks.some((block) => block.block === entry.name),
-    ).map((entry) => `block ${entry.name}`),
-    ...MOVES.filter((entry) => !moves.some((move) => move.do === entry.name)).map(
-      (entry) => `move ${entry.name}`,
-    ),
-  ];
-  expect(missing).toEqual([]);
+// The catalogue is where an example of every scene type and block lives, so a new one fails here
+// until it has an entry, and `pnpm video schema` shows it.
+it("the catalogue has an example of every scene type", () => {
+  const known: Record<Scene["type"], true> = {
+    code: true,
+    shot: true,
+    clip: true,
+    cuts: true,
+    blocks: true,
+    canvas: true,
+    sketch: true,
+    diagram: true,
+    statement: true,
+    keyword: true,
+  };
+  expect(SCENES.map((entry) => entry.example.type).sort()).toEqual(Object.keys(known).sort());
+});
+
+it("the catalogue has an example of every block", () => {
+  const known: Record<Block["block"], true> = {
+    code: true,
+    text: true,
+    verdict: true,
+    list: true,
+    terminal: true,
+    tree: true,
+    chart: true,
+    image: true,
+  };
+  expect(BLOCKS.map((entry) => entry.example.block).sort()).toEqual(Object.keys(known).sort());
 });

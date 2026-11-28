@@ -25,6 +25,7 @@ export const props: EditorProps = {
     lastVideo: null,
     // The tour is seen, so it does not start in every test.
     tourSeen: true,
+    itemsOpen: true,
     chatLevels: {},
     draftPhases: {},
   },
@@ -64,6 +65,7 @@ export const stateOf = (
     advice: [],
     clips: ["demo.webm"],
     shots: ["release.png"],
+    images: [],
     lines: scenes.map(({ part, at, source }, index) => ({
       index,
       part,

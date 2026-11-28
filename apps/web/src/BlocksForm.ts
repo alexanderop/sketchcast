@@ -3,14 +3,43 @@
 // each edit asks the owner to take the new scene (`RequestedChange`).
 import { UiSchema } from "@effect/ui";
 import { Html } from "@effect/ui/html";
+import { Select } from "@effect/ui-kit";
+import { CANVAS_COLORS, isHexColor } from "@sketchcast/core/canvasLook";
 import { BLOCKS } from "@sketchcast/core/catalog";
+import { lengthOf } from "@sketchcast/core/pace";
 import * as Schema from "effect/Schema";
 
 import {
   addBar,
   addBlock,
   addBlockStep,
+  addItemOf,
   addMove,
+  COLORS,
+  ITEM_KINDS,
+  itemsOf,
+  opacitiesFor,
+  placeKeysFor,
+  takesColor,
+  easePath,
+  easeUseOf,
+  hexOf,
+  placeHint,
+  renameItem,
+  resizeWords,
+  setItemField,
+  setItemNumber,
+  setItemsStyle,
+  styleApplies,
+  wordsSizeOf,
+  WORDS_STEP,
+  EASES,
+  howsFor,
+  isPaced,
+  partnersFor,
+  setMoveHow,
+  setMoveOption,
+  setMovePlace,
   barsOf,
   barValueOf,
   blocksOf,
@@ -36,6 +65,14 @@ import {
   type AnyMove,
 } from "./BlocksForm.logic.ts";
 import { fieldOf, SceneData } from "./domain/Draft.ts";
+import {
+  DRAWN,
+  removeThing,
+  reorderItems,
+  setMoveAfter,
+  thingsOf,
+  type Thing,
+} from "./Place.logic.ts";
 import { LANGS } from "./SceneForm.logic.ts";
 import { LIMITS, wordsIn } from "./scenes.ts";
 import "./BlocksForm.css";
@@ -44,6 +81,8 @@ const BlocksFormProps = Schema.Struct({
   scene: SceneData,
   // The screenshots of the video, for an image block.
   shots: Schema.Array(Schema.String),
+  // The field the picture's selection names, such as `item:box`: its card is marked.
+  picked: Schema.optionalKey(Schema.String),
 });
 export type BlocksFormProps = typeof BlocksFormProps.Type;
 
@@ -62,6 +101,22 @@ const BlockField = Schema.Literals([
 ]);
 type BlockField = typeof BlockField.Type;
 const OPTIONAL: ReadonlySet<BlockField> = new Set(["unit", "best", "side"]);
+
+const ItemField = Schema.Literals(["text", "lang", "image", "color"]);
+const ItemNumber = Schema.Literals(["x", "y", "w", "h", "turn"]);
+const ItemStyle = Schema.Literals([
+  "color",
+  "stroke",
+  "textSize",
+  "opacity",
+  "corner",
+  "rough",
+  "font",
+  "weight",
+  "align",
+  "mask",
+]);
+const ItemEffect = Schema.Literals(["shadow", "float"]);
 
 const BlocksFormMessage = UiSchema.TaggedEnum({
   ClickedOneColumn: {},
@@ -89,6 +144,39 @@ const BlocksFormMessage = UiSchema.TaggedEnum({
   ClickedRemoveMove: { step: Schema.Number, index: Schema.Number },
   ClickedMoveLine: { step: Schema.Number, index: Schema.Number, line: Schema.Number },
   UpdatedMoveTo: { step: Schema.Number, index: Schema.Number, value: Schema.String },
+  ChangedMoveHow: { step: Schema.Number, index: Schema.Number, value: Schema.String },
+  ChangedMoveOption: {
+    step: Schema.Number,
+    index: Schema.Number,
+    key: Schema.Literals(["with", "ease", "for"]),
+    value: Schema.String,
+  },
+  UpdatedMoveAfter: { step: Schema.Number, index: Schema.Number, value: Schema.String },
+  // The feel of a move, picked from a list that draws each one's curve.
+  RequestedOpenEase: { step: Schema.Number, index: Schema.Number },
+  RequestedCloseEase: {},
+  PickedEase: { step: Schema.Number, index: Schema.Number, value: Schema.String },
+  UpdatedMovePlace: {
+    step: Schema.Number,
+    index: Schema.Number,
+    key: Schema.Literals(["x", "y", "w", "h", "scale", "turn", "opacity", "color"]),
+    value: Schema.String,
+  },
+  // The items of a canvas.
+  ChangedItemName: { id: Schema.String, value: Schema.String },
+  UpdatedItemField: { id: Schema.String, field: ItemField, value: Schema.String },
+  UpdatedItemNumber: { id: Schema.String, field: ItemNumber, value: Schema.String },
+  ToggledItemFill: { id: Schema.String, checked: Schema.Boolean },
+  ChangedItemStyle: { id: Schema.String, key: ItemStyle, value: Schema.String },
+  ToggledItemDash: { id: Schema.String, checked: Schema.Boolean },
+  ToggledItemEffect: { id: Schema.String, key: ItemEffect, checked: Schema.Boolean },
+  // A colour of its own, typed as hex digits. What is not six of them changes nothing.
+  ChangedItemHex: { id: Schema.String, value: Schema.String },
+  ClickedWordsSize: { id: Schema.String, by: Schema.Number },
+  ClickedItemBack: { id: Schema.String },
+  ClickedItemFront: { id: Schema.String },
+  ClickedRemoveItem: { id: Schema.String },
+  ClickedAddItem: { kind: Schema.String },
 });
 export type BlocksFormMessage = typeof BlocksFormMessage.Type;
 
@@ -100,7 +188,8 @@ const BlocksFormDef = Html.component({
   name: "BlocksForm",
   restore: false,
   props: BlocksFormProps,
-  model: Schema.Struct({}),
+  // The move whose list of eases is open, as "step:index".
+  model: Schema.Struct({ easeOpen: Schema.NullOr(Schema.String) }),
   message: BlocksFormMessage,
   events: BlocksFormEvents,
 });
@@ -394,6 +483,7 @@ const layoutField = BlocksFormDef.fragment((h) => {
 
 const blocksField = BlocksFormDef.fragment((h) => {
   const blocks = blocksOf(h.props.scene);
+  const picked = h.props.picked ?? "";
   return h.div.class("field").children(
     h.span(
       "On screen ",
@@ -402,7 +492,13 @@ const blocksField = BlocksFormDef.fragment((h) => {
     blocks.map((block, b) =>
       h.div
         .key(block.id)
-        .class("card")
+        .class(
+          "card",
+          (picked === `block:${block.id}` || picked.startsWith(`block:${block.id}:`)) && "on",
+        )
+        .attr("data-block", block.id)
+        // A pick of the block itself, on the picture or in the layers, brings its card into view.
+        .attr("data-field", `block:${block.id}`)
         .children(header(h, block, b, blocks.length), blockBody(h, block)),
     ),
     h.div.class("chips").children(
@@ -420,70 +516,623 @@ const blocksField = BlocksFormDef.fragment((h) => {
   );
 });
 
-const moveRow = BlocksFormDef.fragment((h, step: number, move: AnyMove, m: number) => {
-  const blocks = blocksOf(h.props.scene);
-  return h.div
-    .key(`move-${m}`)
-    .class("move")
+const USUAL_FEEL = "the usual feel";
+const easeItems = [
+  { value: "", label: USUAL_FEEL },
+  ...EASES.map((ease) => ({ value: ease, label: ease })),
+];
+
+// A small drawing of how an ease goes: time to the right, the way gone upwards.
+const easeCurve = BlocksFormDef.fragment((h, ease: string, move: AnyMove) =>
+  h.svg
+    .class("curve")
+    .attrs({ viewBox: "0 0 28 18", width: "28", height: "18", "aria-hidden": "true" })
     .children(
-      h.div.class("pair").children(
-        h.select
-          .attr("aria-label", "Block")
-          .value(move.on)
-          .on("change", ({ value }) =>
-            BlocksFormMessage.ChangedMoveBlock({ step, index: m, value }),
-          )
-          .children(
-            blocks.map((block) =>
-              h.option.key(block.id).attr("value", block.id).children(block.id),
-            ),
-          ),
-        h.select
-          .attr("aria-label", "What it does")
-          .value(move.do)
-          .on("change", ({ value }) => BlocksFormMessage.ChangedMoveKind({ step, index: m, value }))
-          .children(
-            movesFor(h.props.scene, move.on).map((entry) =>
-              h.option
-                .key(entry.name)
-                .attr("value", entry.name)
-                .attr("title", entry.use)
-                .children(entry.name),
-            ),
-          ),
-        h.button
-          .attr("type", "button")
-          .class("icon")
-          .attr("aria-label", "Remove move")
-          .on("click", BlocksFormMessage.ClickedRemoveMove({ step, index: m }))
-          .children("✕"),
+      h.path.attr(
+        "d",
+        (EASES as ReadonlyArray<string>).includes(ease)
+          ? easePath(ease as (typeof EASES)[number], easeUseOf(move))
+          : "",
       ),
-      move.do === "highlight" &&
-        h.div.class("chips").children(
-          rowsOf(h.props.scene, move.on).map((row, n) =>
-            h.button
-              .key(String(n))
-              .attr("type", "button")
-              .class("chip", "mono", move.lines?.includes(n + 1) && "on")
-              .attr("title", row)
-              .attr("aria-label", `Line ${n + 1}`)
-              .on("click", BlocksFormMessage.ClickedMoveLine({ step, index: m, line: n + 1 }))
-              .children(String(n + 1)),
+    ),
+);
+
+// The feel of a transition, as a list that shows each ease's curve beside its name.
+const easeSelect = BlocksFormDef.fragment(
+  (h, step: number, move: AnyMove, m: number, open: boolean) =>
+    Select(h, {
+      key: `ease-${step}-${m}`,
+      props: { open, value: move.ease ?? "", items: easeItems, alignItemWithTrigger: false },
+      onEmit: {
+        RequestedOpen: () => BlocksFormMessage.RequestedOpenEase({ step, index: m }),
+        RequestedClose: () => BlocksFormMessage.RequestedCloseEase(),
+        Picked: ({ value }) =>
+          BlocksFormMessage.PickedEase({ step, index: m, value: String(value ?? "") }),
+        Settled: () => undefined,
+      },
+      view: (select) =>
+        h.span.class("ease").children(
+          select
+            .trigger(
+              h.button.attr("type", "button").attr("aria-label", "The feel of the transition"),
+            )
+            .class("ease-trigger")
+            .children(
+              move.ease ? easeCurve(h, move.ease, move) : undefined,
+              select.value(h.span).children(move.ease ?? USUAL_FEEL),
+              select.icon(h.span).children("▾"),
+            ),
+          select
+            .positioner(h.div.class("ease-positioner"))
+            .children(
+              select
+                .popup(h.div.class("ease-popup"))
+                .children(
+                  easeItems.map(({ value, label }) =>
+                    select
+                      .item({ element: h.div.class("ease-item"), value })
+                      .children(
+                        value ? easeCurve(h, value, move) : h.span.class("curve"),
+                        select.itemText(h.div.class("ease-name")).children(label),
+                      ),
+                  ),
+                ),
+            ),
+        ),
+    }),
+);
+
+const moveRow = BlocksFormDef.fragment(
+  (h, step: number, move: AnyMove, m: number, easeOpen: string | null) => {
+    const blocks = thingsOf(h.props.scene);
+    const hows = howsFor(h.props.scene, move);
+    return h.div
+      .key(`move-${m}`)
+      .class("move")
+      .children(
+        h.div.class("pair").children(
+          h.select
+            .attr("aria-label", "Block")
+            .value(move.on)
+            .on("change", ({ value }) =>
+              BlocksFormMessage.ChangedMoveBlock({ step, index: m, value }),
+            )
+            .children(
+              blocks.map((block) =>
+                h.option.key(block.id).attr("value", block.id).children(block.id),
+              ),
+            ),
+          h.select
+            .attr("aria-label", "What it does")
+            .value(move.do)
+            .on("change", ({ value }) =>
+              BlocksFormMessage.ChangedMoveKind({ step, index: m, value }),
+            )
+            .children(
+              movesFor(h.props.scene, move.on).map((entry) =>
+                h.option
+                  .key(entry.name)
+                  .attr("value", entry.name)
+                  .attr("title", entry.use)
+                  .children(entry.name),
+              ),
+            ),
+          h.button
+            .attr("type", "button")
+            .class("icon")
+            .attr("aria-label", "Remove move")
+            .on("click", BlocksFormMessage.ClickedRemoveMove({ step, index: m }))
+            .children("✕"),
+        ),
+        move.do === "highlight" &&
+          h.div.class("chips").children(
+            rowsOf(h.props.scene, move.on).map((row, n) =>
+              h.button
+                .key(String(n))
+                .attr("type", "button")
+                .class("chip", "mono", move.lines?.includes(n + 1) && "on")
+                .attr("title", row)
+                .attr("aria-label", `Line ${n + 1}`)
+                .on("click", BlocksFormMessage.ClickedMoveLine({ step, index: m, line: n + 1 }))
+                .children(String(n + 1)),
+            ),
+          ),
+        move.do === "morph" &&
+          h.textarea
+            .class("mono", "code")
+            .attr("spellcheck", "false")
+            .attr("rows", String(Math.max(2, lineCount(move.to ?? ""))))
+            .attr("aria-label", "The code it changes into")
+            .value(move.to ?? "")
+            .on("input", ({ value }) => BlocksFormMessage.UpdatedMoveTo({ step, index: m, value })),
+        move.do === "move" &&
+          h.div.class("places").children(
+            placeKeysFor(h.props.scene).map(([key, label, by]) =>
+              h.label.key(key).children(
+                label,
+                h.input
+                  .attrs({ type: "number", step: by, "aria-label": `Move to ${label}` })
+                  .attr("placeholder", placeHint(h.props.scene, move.on, step, key))
+                  .value(move.place?.[key] === undefined ? "" : String(move.place[key]))
+                  .on("input", ({ value }) =>
+                    BlocksFormMessage.UpdatedMovePlace({ step, index: m, key, value }),
+                  ),
+              ),
+            ),
+            takesColor(h.props.scene, move.on) &&
+              h.label.key("color").children(
+                "colour",
+                h.select
+                  .attr("aria-label", "Move to colour")
+                  .value(move.place?.color ?? "")
+                  .on("change", ({ value }) =>
+                    BlocksFormMessage.UpdatedMovePlace({ step, index: m, key: "color", value }),
+                  )
+                  .children(
+                    h.option
+                      .attr("value", "")
+                      .children(`as is (${placeHint(h.props.scene, move.on, step, "color")})`),
+                    colorOptions(h, move.place?.color),
+                  ),
+              ),
+          ),
+        h.div.class("pair", "timing").children(
+          move.do === "swap" &&
+            h.label.class("after").children(
+              "with",
+              h.select
+                .attr("aria-label", "The item that takes its place")
+                .value(move.with ?? "")
+                .on("change", ({ value }) =>
+                  BlocksFormMessage.ChangedMoveOption({ step, index: m, key: "with", value }),
+                )
+                .children(
+                  partnersFor(h.props.scene, move.on).map((id) =>
+                    h.option.key(id).attr("value", id).children(id),
+                  ),
+                ),
+            ),
+          hows.length > 0 &&
+            h.select
+              .attr(
+                "aria-label",
+                move.do === "leave"
+                  ? "How it goes out"
+                  : move.do === "swap"
+                    ? "How they swap"
+                    : "How it comes in",
+              )
+              .value(move.how ?? "")
+              .on("change", ({ value }) =>
+                BlocksFormMessage.ChangedMoveHow({ step, index: m, value }),
+              )
+              .children(
+                h.option.attr("value", "").children("the usual way"),
+                hows.map((how) => h.option.key(how).attr("value", how).children(how)),
+              ),
+          h.label.class("after").children(
+            "after",
+            h.input
+              .attrs({ type: "number", min: "0", max: "10", step: "0.05", placeholder: "0" })
+              .attr("aria-label", "Seconds into the sentence")
+              .value(move.after === undefined ? "" : String(move.after))
+              .on("input", ({ value }) =>
+                BlocksFormMessage.UpdatedMoveAfter({ step, index: m, value }),
+              ),
+            "s",
           ),
         ),
-      move.do === "morph" &&
-        h.textarea
-          .class("mono", "code")
-          .attr("spellcheck", "false")
-          .attr("rows", String(Math.max(2, lineCount(move.to ?? ""))))
-          .attr("aria-label", "The code it changes into")
-          .value(move.to ?? "")
-          .on("input", ({ value }) => BlocksFormMessage.UpdatedMoveTo({ step, index: m, value })),
-      h.small(useOfMove(move.do) ?? ""),
+        isPaced(move) &&
+          h.div.class("pair", "timing").children(
+            h.label.class("after").children(
+              "for",
+              h.input
+                .attrs({ type: "number", min: "0.1", max: "3", step: "0.05" })
+                .attr("placeholder", String(lengthOf(move)))
+                .attr("aria-label", "How long it takes, in seconds")
+                .value(move.for === undefined ? "" : String(move.for))
+                .on("input", ({ value }) =>
+                  BlocksFormMessage.ChangedMoveOption({ step, index: m, key: "for", value }),
+                ),
+              "s",
+            ),
+            easeSelect(h, step, move, m, easeOpen === `${step}:${m}`),
+          ),
+        h.small(useOfMove(move.do) ?? ""),
+      );
+  },
+);
+
+const itemNumber = BlocksFormDef.fragment(
+  (h, item: Thing, field: typeof ItemNumber.Type, label: string) =>
+    h.label.children(
+      label,
+      h.input
+        .attrs({ type: "number", step: field === "turn" ? "1" : "0.01", "aria-label": label })
+        .value(String(item[field] ?? (field === "turn" ? 0 : "")))
+        .on("input", ({ value }) =>
+          BlocksFormMessage.UpdatedItemNumber({ id: item.id, field, value }),
+        ),
+    ),
+);
+
+// The palette, and the colour of its own the item has, if it has one.
+const colorOptions = BlocksFormDef.fragment((h, current: unknown) => [
+  ...COLORS.map((color) => h.option.key(color).attr("value", color).children(color)),
+  isHexColor(current) &&
+    h.option.key(current).attr("value", current).children(`own ${current.toLowerCase()}`),
+]);
+
+// A select of one free look, with the usual look first.
+const lookSelect = BlocksFormDef.fragment(
+  (
+    h,
+    item: Thing,
+    key: "corner" | "rough" | "font" | "align" | "mask",
+    label: string,
+    options: ReadonlyArray<readonly [value: string, text: string]>,
+  ) =>
+    h.select
+      .key(key)
+      .attr("aria-label", label)
+      .value(String(item[key] ?? ""))
+      .on("change", ({ value }) => BlocksFormMessage.ChangedItemStyle({ id: item.id, key, value }))
+      .children(
+        options.map(([value, text]) => h.option.key(value).attr("value", value).children(text)),
+      ),
+);
+
+// The free looks of an item, folded away: a colour of its own, round corners, the pen, the font
+// and the effects. The chosen looks above stay the usual way to style an item.
+const moreLooks = BlocksFormDef.fragment((h, item: Thing) => {
+  const color = item["color"];
+  const hex = isHexColor(color)
+    ? color.toLowerCase()
+    : (CANVAS_COLORS[String(color ?? "ink") as keyof typeof CANVAS_COLORS] ?? CANVAS_COLORS.ink);
+  const check = (key: "shadow" | "float", label: string) =>
+    h.label
+      .key(key)
+      .class("check")
+      .children(
+        h.input
+          .attr("type", "checkbox")
+          .attr("aria-label", label)
+          .checked(item[key] === true)
+          .on("change", ({ checked }) =>
+            BlocksFormMessage.ToggledItemEffect({ id: item.id, key, checked }),
+          ),
+        ` ${label}`,
+      );
+  return h.details
+    .key("more")
+    .class("more")
+    .children(
+      h.summary("More"),
+      styleApplies(item, "color") &&
+        h.div
+          .key("own")
+          .class("pair")
+          .children(
+            h.input
+              .class("own-color")
+              .attr("type", "color")
+              .attr("aria-label", "A colour of its own")
+              .value(hex)
+              .on("change", ({ value }) =>
+                BlocksFormMessage.ChangedItemStyle({ id: item.id, key: "color", value }),
+              ),
+            // Typed freely: only its first value is given, and a new colour makes a new field.
+            h.input
+              .key(`hex-${isHexColor(color) ? color.toLowerCase() : ""}`)
+              .class("mono", "hex")
+              .attr("aria-label", "Hex colour")
+              .attr("placeholder", "#rrggbb")
+              .attr("spellcheck", "false")
+              .attr("value", isHexColor(color) ? color.toLowerCase() : "")
+              .on("change", ({ value }) =>
+                BlocksFormMessage.ChangedItemHex({ id: item.id, value }),
+              ),
+          ),
+      (styleApplies(item, "corner") || styleApplies(item, "rough")) &&
+        h.div
+          .key("pen")
+          .class("pair")
+          .children(
+            styleApplies(item, "corner") &&
+              lookSelect(h, item, "corner", "Corners", [
+                ["", "square corners"],
+                ["round", "round corners"],
+                ["pill", "pill"],
+              ]),
+            styleApplies(item, "rough") &&
+              lookSelect(h, item, "rough", "Pen", [
+                ["", "the usual pen"],
+                ["clean", "clean pen"],
+                ["wild", "wild pen"],
+              ]),
+          ),
+      styleApplies(item, "font") &&
+        h.div
+          .key("font")
+          .class("pair")
+          .children(
+            lookSelect(h, item, "font", "Font", [
+              ["", "hand font"],
+              ["sans", "sans"],
+              ["mono", "mono"],
+              ["serif", "serif"],
+            ]),
+            styleApplies(item, "align") &&
+              lookSelect(h, item, "align", "Line up the lines", [
+                ["", "lines as written"],
+                ["left", "left"],
+                ["center", "centre"],
+                ["right", "right"],
+              ]),
+            styleApplies(item, "weight") &&
+              h.label
+                .key("weight")
+                .class("check")
+                .children(
+                  h.input
+                    .attr("type", "checkbox")
+                    .attr("aria-label", "Bold")
+                    .checked(item["weight"] === "bold")
+                    .on("change", ({ checked }) =>
+                      BlocksFormMessage.ChangedItemStyle({
+                        id: item.id,
+                        key: "weight",
+                        value: checked ? "bold" : "",
+                      }),
+                    ),
+                  " bold",
+                ),
+          ),
+      styleApplies(item, "mask") &&
+        lookSelect(h, item, "mask", "Cut the picture", [
+          ["", "the whole picture"],
+          ["circle", "cut to a circle"],
+          ["round", "round corners"],
+        ]),
+      h.div
+        .key("effects")
+        .class("pair")
+        .children(check("shadow", "shadow"), check("float", "float")),
     );
 });
 
-const stepsField = BlocksFormDef.fragment((h) => {
+const itemBody = BlocksFormDef.fragment((h, item: Thing) => {
+  const kind = String(item["is"]);
+  const words = String(item["text"] ?? "");
+  const image = String(item["image"] ?? "");
+  const field = (name: typeof ItemField.Type) => (value: string) =>
+    BlocksFormMessage.UpdatedItemField({ id: item.id, field: name, value });
+  const style = (key: typeof ItemStyle.Type) => (value: string) =>
+    BlocksFormMessage.ChangedItemStyle({ id: item.id, key, value });
+  const size = wordsSizeOf(item);
+  return [
+    kind === "code" &&
+      h.textarea
+        .key("code")
+        .class("mono", "code")
+        .attr("data-field", `item:${item.id}:code`)
+        .attr("spellcheck", "false")
+        .attr("rows", String(Math.max(2, lineCount(words))))
+        .attr("aria-label", "Code")
+        .value(words)
+        .on("input", ({ value }) => field("text")(value)),
+    kind === "code" &&
+      h.select
+        .key("lang")
+        .attr("aria-label", "Language")
+        .value(String(item["lang"] ?? "ts"))
+        .on("change", ({ value }) => field("lang")(value))
+        .children(LANGS.map((lang) => h.option.key(lang).attr("value", lang).children(lang))),
+    (kind === "text" || kind === "rect" || kind === "ellipse") &&
+      h.input
+        .key("text")
+        .attr("data-field", `item:${item.id}:text`)
+        .attr("aria-label", kind === "text" ? "Text" : "Words inside")
+        .attr("placeholder", kind === "text" ? "" : "words inside, if any")
+        .value(words)
+        .on("input", ({ value }) => field("text")(value)),
+    kind === "image" &&
+      h.select
+        .key("image")
+        .attr("aria-label", "Image")
+        .value(image)
+        .on("change", ({ value }) => field("image")(value))
+        .children(
+          !image && h.option.key("").attr("value", "").children("choose…"),
+          h.props.shots.map((shot) =>
+            h.option.key(shot).attr("value", `shots/${shot}`).children(shot),
+          ),
+        ),
+    h.div
+      .key("look")
+      .class("pair")
+      .children(
+        styleApplies(item, "color") &&
+          h.select
+            .attr("aria-label", "Colour")
+            .value(String(item["color"] ?? "ink"))
+            .on("change", ({ value }) => field("color")(value))
+            .children(colorOptions(h, item["color"])),
+        styleApplies(item, "fill") &&
+          h.label.class("check").children(
+            h.input
+              .attr("type", "checkbox")
+              .checked(item["fill"] === true)
+              .on("change", ({ checked }) =>
+                BlocksFormMessage.ToggledItemFill({ id: item.id, checked }),
+              ),
+            " filled",
+          ),
+        h.select
+          .class("opacity")
+          .attr("aria-label", "Opacity")
+          .value(item["opacity"] === undefined ? "" : String(item["opacity"]))
+          .on("change", ({ value }) => style("opacity")(value))
+          .children(
+            h.option.attr("value", "").children("opacity 1"),
+            opacitiesFor(item["opacity"]).map((share) =>
+              h.option.key(String(share)).attr("value", String(share)).children(`opacity ${share}`),
+            ),
+          ),
+      ),
+    styleApplies(item, "stroke") &&
+      h.div
+        .key("pen")
+        .class("pair")
+        .children(
+          h.select
+            .attr("aria-label", "Line")
+            .value(String(item["stroke"] ?? ""))
+            .on("change", ({ value }) => style("stroke")(value))
+            .children(
+              h.option.attr("value", "").children("the usual line"),
+              h.option.attr("value", "thin").children("thin line"),
+              h.option.attr("value", "bold").children("bold line"),
+            ),
+          h.label.class("check").children(
+            h.input
+              .attr("type", "checkbox")
+              .checked(item["dash"] === true)
+              .on("change", ({ checked }) =>
+                BlocksFormMessage.ToggledItemDash({ id: item.id, checked }),
+              ),
+            " dashed",
+          ),
+        ),
+    styleApplies(item, "textSize") &&
+      h.select
+        .key("textSize")
+        .attr("aria-label", "Size of the words inside")
+        .value(String(item["textSize"] ?? ""))
+        .on("change", ({ value }) => style("textSize")(value))
+        .children(
+          h.option.attr("value", "").children("words fitted to the shape"),
+          h.option.attr("value", "small").children("smaller words"),
+          h.option.attr("value", "large").children("larger words"),
+        ),
+    moreLooks(h, item),
+    h.div
+      .key("place")
+      .class("places")
+      .children(
+        itemNumber(h, item, "x", "x"),
+        itemNumber(h, item, "y", "y"),
+        itemNumber(h, item, "w", "w"),
+        itemNumber(h, item, "h", "h"),
+        itemNumber(h, item, "turn", "turn °"),
+      ),
+    // A text or code is as large as it is tall, so its size is changed through `h`.
+    size !== undefined &&
+      h.div
+        .key("size")
+        .class("pair", "size")
+        .children(
+          h.span.class("meta").children(`font ${size} px, from h`),
+          h.span.class("grow"),
+          h.button
+            .attr("type", "button")
+            .class("chip", "mono")
+            .attr("aria-label", "Smaller words")
+            .attr("title", `${WORDS_STEP} px smaller`)
+            .disabled(size <= 8)
+            .on("click", BlocksFormMessage.ClickedWordsSize({ id: item.id, by: -WORDS_STEP }))
+            .children("A−"),
+          h.button
+            .attr("type", "button")
+            .class("chip", "mono")
+            .attr("aria-label", "Larger words")
+            .attr("title", `${WORDS_STEP} px larger`)
+            .on("click", BlocksFormMessage.ClickedWordsSize({ id: item.id, by: WORDS_STEP }))
+            .children("A+"),
+        ),
+  ];
+});
+
+// The items of a canvas, from the one at the back to the one in front.
+const itemsField = BlocksFormDef.fragment((h) => {
+  const items = itemsOf(h.props.scene);
+  const picked = h.props.picked ?? "";
+  return h.div.class("field").children(
+    h.span(
+      "On the canvas ",
+      counted(
+        h,
+        items.length > LIMITS.canvasItems,
+        `${items.length} / ${LIMITS.canvasItems} items`,
+      ),
+    ),
+    h.small(
+      "Drag, resize and turn them on the picture. The tools above it draw new ones, and the delete key removes the selected one.",
+    ),
+    items.map((item, n) =>
+      h.div
+        .key(item.id)
+        .class(
+          "card",
+          (picked === `item:${item.id}` || picked.startsWith(`item:${item.id}:`)) && "on",
+        )
+        .attr("data-item", item.id)
+        // A pick of the item itself, on the picture or in the layers, brings its card into view.
+        .attr("data-field", `item:${item.id}`)
+        .children(
+          h.div.class("bar").children(
+            h.b(String(item["is"])),
+            h.input
+              .class("id", "mono")
+              .attr("aria-label", "Item name")
+              .value(item.id)
+              .on("change", ({ value }) =>
+                BlocksFormMessage.ChangedItemName({ id: item.id, value }),
+              ),
+            h.span.class("grow"),
+            h.button
+              .attr("type", "button")
+              .class("icon")
+              .attr("aria-label", "Send backward")
+              .attr("title", "Send backward")
+              .disabled(n === 0)
+              .on("click", BlocksFormMessage.ClickedItemBack({ id: item.id }))
+              .children("↑"),
+            h.button
+              .attr("type", "button")
+              .class("icon")
+              .attr("aria-label", "Bring forward")
+              .attr("title", "Bring forward")
+              .disabled(n === items.length - 1)
+              .on("click", BlocksFormMessage.ClickedItemFront({ id: item.id }))
+              .children("↓"),
+            h.button
+              .attr("type", "button")
+              .class("icon")
+              .attr("aria-label", "Remove item")
+              .disabled(items.length === 1)
+              .on("click", BlocksFormMessage.ClickedRemoveItem({ id: item.id }))
+              .children("✕"),
+          ),
+          itemBody(h, item),
+        ),
+    ),
+    h.div.class("chips").children(
+      ITEM_KINDS.map((kind) =>
+        h.button
+          .key(kind)
+          .attr("type", "button")
+          .class("chip")
+          .attr("title", DRAWN.includes(kind) ? "A shape drawn by the pen" : `A ${kind}`)
+          .disabled(items.length >= LIMITS.canvasItems)
+          .on("click", BlocksFormMessage.ClickedAddItem({ kind }))
+          .children(`+ ${kind}`),
+      ),
+    ),
+  );
+});
+
+const stepsField = BlocksFormDef.fragment((h, easeOpen: string | null) => {
   const steps = blockStepsOf(h.props.scene);
   return h.div.class("field").children(
     h.span(
@@ -515,7 +1164,7 @@ const stepsField = BlocksFormDef.fragment((h) => {
             .value(step.say)
             .on("input", ({ value }) => BlocksFormMessage.UpdatedStepSay({ step: s, value })),
           h.span.class("meta").children("and this happens"),
-          (step.moves ?? []).map((move, m) => moveRow(h, s, move, m)),
+          (step.moves ?? []).map((move, m) => moveRow(h, s, move, m, easeOpen)),
           h.div.class("pair").children(
             h.button
               .attr("type", "button")
@@ -542,7 +1191,7 @@ const stepsField = BlocksFormDef.fragment((h) => {
 });
 
 export const BlocksForm = BlocksFormDef.make({
-  init: () => ({}),
+  init: () => ({ easeOpen: null }),
   update: ($, message) => {
     const emit = (scene: SceneData) => $.emit(BlocksFormEvents.RequestedChange({ scene }));
     const scene = $.props.scene;
@@ -580,8 +1229,70 @@ export const BlocksForm = BlocksFormDef.make({
       ClickedRemoveMove: ({ step, index }) => emit(removeMove(scene, step, index)),
       ClickedMoveLine: ({ step, index, line }) => emit(toggleMoveLine(scene, step, index, line)),
       UpdatedMoveTo: ({ step, index, value }) => emit(setMoveTo(scene, step, index, value)),
+      ChangedMoveHow: ({ step, index, value }) => emit(setMoveHow(scene, step, index, value)),
+      ChangedMoveOption: ({ step, index, key, value }) =>
+        emit(setMoveOption(scene, step, index, key, value)),
+      UpdatedMoveAfter: ({ step, index, value }) =>
+        emit(setMoveAfter(scene, step, index, Number.parseFloat(value) || 0)),
+      UpdatedMovePlace: ({ step, index, key, value }) =>
+        emit(setMovePlace(scene, step, index, key, value)),
+      RequestedOpenEase: ({ step, index }) => $.evolve({ easeOpen: `${step}:${index}` }),
+      RequestedCloseEase: () => $.evolve({ easeOpen: null }),
+      PickedEase: ({ step, index, value }) =>
+        $.evolve({ easeOpen: null }).emit(
+          BlocksFormEvents.RequestedChange({
+            scene: setMoveOption(scene, step, index, "ease", value),
+          }),
+        ),
+      ChangedItemName: ({ id, value }) => {
+        const next = renameItem(scene, id, value);
+        return next === scene ? $.model : emit(next);
+      },
+      UpdatedItemField: ({ id, field, value }) =>
+        emit(
+          setItemField(
+            scene,
+            id,
+            field,
+            (field === "color" && value === "ink") || (field === "text" && value === "")
+              ? undefined
+              : value,
+          ),
+        ),
+      UpdatedItemNumber: ({ id, field, value }) => {
+        const next = setItemNumber(scene, id, field, value);
+        return next === scene ? $.model : emit(next);
+      },
+      ToggledItemFill: ({ id, checked }) =>
+        emit(setItemField(scene, id, "fill", checked || undefined)),
+      ChangedItemStyle: ({ id, key, value }) => {
+        const next = setItemsStyle(scene, [id], key, value);
+        return next === scene ? $.model : emit(next);
+      },
+      ToggledItemDash: ({ id, checked }) => emit(setItemsStyle(scene, [id], "dash", checked)),
+      ToggledItemEffect: ({ id, key, checked }) => {
+        const next = setItemsStyle(scene, [id], key, checked);
+        return next === scene ? $.model : emit(next);
+      },
+      ChangedItemHex: ({ id, value }) => {
+        const hex = hexOf(value);
+        const next = hex === undefined ? scene : setItemsStyle(scene, [id], "color", hex);
+        return next === scene ? $.model : emit(next);
+      },
+      ClickedWordsSize: ({ id, by }) => {
+        const next = resizeWords(scene, id, by);
+        return next === scene ? $.model : emit(next);
+      },
+      ClickedItemBack: ({ id }) => emit(reorderItems(scene, [id], "backward")),
+      ClickedItemFront: ({ id }) => emit(reorderItems(scene, [id], "forward")),
+      ClickedRemoveItem: ({ id }) => emit(removeThing(scene, id)),
+      ClickedAddItem: ({ kind }) => emit(addItemOf(scene, kind, $.props.shots)),
     });
   },
-  view: (h) =>
-    h.div.attr("data-c", "BlocksForm").children(layoutField(h), blocksField(h), stepsField(h)),
+  view: (h, model) =>
+    h.props.scene.type === "canvas"
+      ? h.div.attr("data-c", "BlocksForm").children(itemsField(h), stepsField(h, model.easeOpen))
+      : h.div
+          .attr("data-c", "BlocksForm")
+          .children(layoutField(h), blocksField(h), stepsField(h, model.easeOpen)),
 });

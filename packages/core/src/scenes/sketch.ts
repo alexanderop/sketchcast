@@ -88,8 +88,10 @@ function drawLayout(
           ? `    tl.fromTo("text.${id}-t0", { y: 14 }, { y: 0, duration: 0.4, ease: "power2.out", stagger: 0.05 }, 0);`
           : `    tl.fromTo("text.${id}-t${step}", { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.35, ease: "power2.out", stagger: 0.06 }, ${t(at + 0.3)});`;
       return [
+        // The paths have a length of 1, so GSAP's rounding to whole pixels would pop a line in
+        // halfway instead of drawing it: `autoRound: false` keeps the fractions.
         hasPaths
-          ? `    tl.fromTo("path.${id}-p${step}", { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.6, ease: "power2.out", stagger: 0.08 }, ${t(at)});`
+          ? `    tl.fromTo("path.${id}-p${step}", { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.6, ease: "power2.out", stagger: 0.08, autoRound: false }, ${t(at)});`
           : "",
         texts,
       ]

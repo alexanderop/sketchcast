@@ -62,6 +62,10 @@ export const workUpdate = {
     rejectedFile($, reason),
   ),
   ChoseDropFile: EditorDef.update("ChoseDropFile", ($, { file }) => pickedFile($, file, "scene")),
+  RequestedUploadMedia: EditorDef.update("RequestedUploadMedia", ($, { file }) =>
+    pickedFile($, file, "library"),
+  ),
+  RejectedMedia: EditorDef.update("RejectedMedia", ($, { reason }) => rejectedFile($, reason)),
   RejectedDropFile: EditorDef.update("RejectedDropFile", ($, { reason }) =>
     rejectedFile($, reason),
   ),
