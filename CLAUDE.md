@@ -272,3 +272,9 @@ The owner may be talking to you from the chat panel in the editor (`apps/server/
 - The title and the description are written by you or the owner; chapters, subtitles and the thumbnail are generated.
 - A recording can be trimmed at its start (`from`). Cutting the middle out of one is done before it is added.
 - Zoom regions set by looking at the screenshot automatically. You set `focus` and check the still.
+
+## Reference repositories
+
+Source-of-truth code for libraries this project depends on, checked out outside the repository. Treat as **read-only reference material**. When asked about a library listed below, explore its source there first instead of guessing or relying on training data. Claude Code reaches these through `permissions.additionalDirectories`; other agents need the equivalent grant.
+
+- `~/Projects/opensource/effect-ui` — https://github.com/Effect-TS/ui.git @ `main` (`7bff56b`, the same snapshot the pnpm catalog installs). How an Effect UI component, command, query, and test is written. The guide is `LLMS.md`; `apps/web/README.md` is what this repo adds to it.

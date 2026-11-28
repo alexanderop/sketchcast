@@ -306,7 +306,7 @@ const library = (names: ReadonlyArray<string>) =>
 
 const createFrom = (play: { readonly root: { readonly send: (message: EditorMessage) => void } }) =>
   Effect.gen(function* () {
-    play.root.send(EditorMessage.ClickedNewVideo());
+    play.root.send(EditorMessage.RequestedNewVideo());
     play.root.send(EditorMessage.TypedIdea({ text: "Signals in Vue" }));
     play.root.send(EditorMessage.TypedName({ text: "signals" }));
     play.root.send(EditorMessage.SubmittedIdea());

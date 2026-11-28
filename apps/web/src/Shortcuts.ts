@@ -37,8 +37,10 @@ export const ShortcutsMessage = UiSchema.TaggedEnum({
   // A click into the monitor lands in its frame, which the page cannot see. The window loses
   // focus then, so that closes the sheet too.
   BlurredWindow: {},
-  // The owner opened or closed the sheet, by the button or by the "?" key.
-  ChangedOpen: { open: Schema.Boolean },
+  // The owner opened the sheet, by the button or by the "?" key.
+  OpenedSheet: {},
+  // The owner closed it the same way. The first look, while it was never open, is not a close.
+  ClosedSheet: {},
   ClickedTour: {},
   RequestedOpenTip: { key: Schema.String },
   RequestedCloseTip: { key: Schema.String },
@@ -66,12 +68,9 @@ export const Shortcuts = Html.component({
     RequestedOpenSheet: ($) => $.emit(ShortcutsEvents.RequestedOpen()),
     RequestedCloseSheet: ($) => $.emit(ShortcutsEvents.RequestedClose()),
     BlurredWindow: ($) => ($.props.open ? $.emit(ShortcutsEvents.RequestedClose()) : $.model),
-    ChangedOpen: ($, { open }) =>
-      open
-        ? $.evolve({ tip: null, wasOpen: true })
-        : $.model.wasOpen
-          ? $.evolve({ tip: null, hushed: true, wasOpen: false })
-          : $.model,
+    OpenedSheet: ($) => $.evolve({ tip: null, wasOpen: true }),
+    ClosedSheet: ($) =>
+      $.model.wasOpen ? $.evolve({ tip: null, hushed: true, wasOpen: false }) : $.model,
     // The sheet closes first, so the tour's first popover is not covered by it.
     ClickedTour: ($) =>
       $.emit(ShortcutsEvents.RequestedClose()).emit(ShortcutsEvents.RequestedTour()),
@@ -166,7 +165,7 @@ export const Shortcuts = Html.component({
     ),
   subscriptions: ({ props }) => [
     Subscription.make("open", props.open, (open) =>
-      Stream.make(ShortcutsMessage.ChangedOpen({ open })),
+      Stream.make(open ? ShortcutsMessage.OpenedSheet() : ShortcutsMessage.ClosedSheet()),
     ),
     props.open && HtmlSubscription.onWindow("blur", ShortcutsMessage.BlurredWindow()),
   ],

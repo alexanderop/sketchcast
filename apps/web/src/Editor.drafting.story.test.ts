@@ -64,7 +64,7 @@ describe("the New video dialog", () => {
   it.effect("opens, keeps what you typed when it closes, and opens with it again", () =>
     Effect.gen(function* () {
       const s = (yield* drafting())
-        .send(EditorMessage.ClickedNewVideo())
+        .send(EditorMessage.RequestedNewVideo())
         .send(EditorMessage.TypedIdea({ text: "Vapor mode" }))
         .send(EditorMessage.TypedName({ text: "vapor" }))
         .send(EditorMessage.ClosedDialog());
@@ -74,7 +74,7 @@ describe("the New video dialog", () => {
         newName: "vapor",
       });
 
-      s.send(EditorMessage.ClickedNewVideo());
+      s.send(EditorMessage.RequestedNewVideo());
       assert.deepInclude(s.model.drafting, { creating: true, idea: "Vapor mode" });
     }),
   );

@@ -36,7 +36,7 @@ export const syncUpdate = {
   Viewed: EditorDef.update("Viewed", ($, { view }) => viewed($, view)),
   ChangedRoute: EditorDef.update("ChangedRoute", ($, { route }) => changedRoute($, route)),
   MovedPlace: EditorDef.update("MovedPlace", ($) => movedPlace($)),
-  OpenedLibraryVideo: EditorDef.update("OpenedLibraryVideo", ($, { name }) =>
+  PickedLibraryVideo: EditorDef.update("PickedLibraryVideo", ($, { name }) =>
     openedFromLibrary($, name),
   ),
   ClickedLibrary: EditorDef.update("ClickedLibrary", ($) => wentToLibrary($)),

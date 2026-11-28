@@ -108,7 +108,7 @@ const header = EditorDef.fragment((h, model: EditorModel) => {
       h.button
         .class("btn", "ghost")
         .disabled(busy)
-        .on("click", EditorMessage.ClickedNewVideo())
+        .on("click", EditorMessage.RequestedNewVideo())
         .children("+ New video"),
       { describes: true },
     ),
@@ -188,7 +188,7 @@ const nothing = EditorDef.fragment((h, unreachable: boolean) =>
           actions: [
             h.button
               .class("btn", "solid")
-              .on("click", EditorMessage.ClickedNewVideo())
+              .on("click", EditorMessage.RequestedNewVideo())
               .children("New video"),
           ],
         }),
@@ -296,8 +296,8 @@ export const editorView = EditorDef.view((h, model) => {
                 lastVideo: model.lastVideo,
               },
               onEmit: {
-                Opened: ({ name }) => EditorMessage.OpenedLibraryVideo({ name }),
-                RequestedNew: () => EditorMessage.ClickedNewVideo(),
+                Picked: ({ name }) => EditorMessage.PickedLibraryVideo({ name }),
+                RequestedNew: () => EditorMessage.RequestedNewVideo(),
               },
             })
           : header(h, model),

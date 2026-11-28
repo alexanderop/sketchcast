@@ -34,9 +34,9 @@ describe("Library", () => {
     Effect.gen(function* () {
       const s = yield* HtmlScene.make(Library, props);
       s.click(button("The Elm architecture in Vue, Rendered"))
-        .emitted(LibraryEvents.Opened({ name: "elm" }))
+        .emitted(LibraryEvents.Picked({ name: "elm" }))
         .click(button("Continue with 17 million lines of Lean"))
-        .emitted(LibraryEvents.Opened({ name: "riemann" }))
+        .emitted(LibraryEvents.Picked({ name: "riemann" }))
         .click(button("+ New video"))
         .emitted(LibraryEvents.RequestedNew());
     }),

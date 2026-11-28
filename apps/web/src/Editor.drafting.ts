@@ -16,7 +16,7 @@ import {
 
 export const draftingUpdate = {
   // The reference videos belong to an idea. A dialog that opens empty starts without them.
-  ClickedNewVideo: EditorDef.update("ClickedNewVideo", ($) =>
+  RequestedNewVideo: EditorDef.update("RequestedNewVideo", ($) =>
     $.model.drafting.idea.trim() === ""
       ? evolveDrafting($, {
           creating: true,

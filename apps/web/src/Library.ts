@@ -42,7 +42,7 @@ const LibraryMessage = UiSchema.TaggedEnum({
 });
 
 export const LibraryEvents = UiSchema.TaggedEnum({
-  Opened: { name: Schema.String },
+  Picked: { name: Schema.String },
   RequestedNew: {},
 });
 export type LibraryEvents = typeof LibraryEvents.Type;
@@ -62,7 +62,7 @@ export const Library = Html.component({
   update: {
     ClickedFilter: ($, { filter }) => $.evolve({ filter }),
     TypedSearch: ($, { text }) => $.evolve({ search: text }),
-    ClickedVideo: ($, { name }) => $.emit(LibraryEvents.Opened({ name })),
+    ClickedVideo: ($, { name }) => $.emit(LibraryEvents.Picked({ name })),
     ClickedNew: ($) => $.emit(LibraryEvents.RequestedNew()),
   },
   view: (h, model) => {

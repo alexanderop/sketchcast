@@ -357,7 +357,7 @@ describe("the address", () => {
       assert.strictEqual(s.model.state?.name, "vapor");
       s.expectNone();
 
-      s.send(EditorMessage.OpenedLibraryVideo({ name: "intro" }));
+      s.send(EditorMessage.PickedLibraryVideo({ name: "intro" }));
       assert.deepStrictEqual(pending(s), [Command.nameOf(Router.Push)]);
       s.resolve(Router.Push, "navigated");
     }),

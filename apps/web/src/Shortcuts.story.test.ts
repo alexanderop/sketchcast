@@ -21,18 +21,18 @@ describe("the tooltip of the ? button", () => {
   it.effect("does not open for the focus the closed sheet gives back, and opens after", () =>
     Effect.gen(function* () {
       const s = yield* Story.make(Shortcuts, { actions, open: false });
-      s.send(ShortcutsMessage.ChangedOpen({ open: false }));
+      s.send(ShortcutsMessage.ClosedSheet());
       // Before the sheet was ever open, a hover shows it.
       s.send(ShortcutsMessage.RequestedOpenTip({ key: "help" }));
       assert.strictEqual(s.model.tip, "help");
       s.send(ShortcutsMessage.RequestedCloseTip({ key: "help" }));
 
-      s.props({ actions, open: true }).send(ShortcutsMessage.ChangedOpen({ open: true }));
+      s.props({ actions, open: true }).send(ShortcutsMessage.OpenedSheet());
       // Not over the open sheet.
       s.send(ShortcutsMessage.RequestedOpenTip({ key: "help" }));
       assert.isNull(s.model.tip);
 
-      s.props({ actions, open: false }).send(ShortcutsMessage.ChangedOpen({ open: false }));
+      s.props({ actions, open: false }).send(ShortcutsMessage.ClosedSheet());
       // The focus comes back to the button: no tooltip.
       s.send(ShortcutsMessage.RequestedOpenTip({ key: "help" }));
       assert.isNull(s.model.tip);

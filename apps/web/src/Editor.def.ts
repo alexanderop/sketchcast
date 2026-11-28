@@ -221,7 +221,7 @@ export const EditorMessage = UiSchema.TaggedEnum({
   // Another video is open or another scene is selected, so the address may be out of date.
   MovedPlace: {},
   // The library: a card was chosen, and the way back to it from a video.
-  OpenedLibraryVideo: { name: Schema.String },
+  PickedLibraryVideo: { name: Schema.String },
   ClickedLibrary: {},
   EndedClip: {},
   ReadyForTour: {},
@@ -247,8 +247,8 @@ export const EditorMessage = UiSchema.TaggedEnum({
   RequestedTransitionTimeline: { scene: Schema.Number, into: Schema.String },
   ChoseStep: { id: StepId },
   ClickedNextToFix: {},
-  // The New video dialog and the requests to the agent. `NewVideo` sends these as they are.
-  ClickedNewVideo: {},
+  // The header and the library both ask for one. The dialog sends the rest as they are.
+  RequestedNewVideo: {},
   ClosedDialog: {},
   TypedIdea: { text: Schema.String },
   TypedName: { text: Schema.String },
