@@ -1,6 +1,7 @@
 // The text fields of SceneForm: the sentence, a keyword or a statement, and code.
 import { SceneFormDef, SceneFormMessage } from "./SceneForm.def.ts";
 import { codeLinesOf, focusLinesOf, LANGS, textOf, verdictOf } from "./SceneForm.logic.ts";
+import { cameraChoice } from "./Place.logic.ts";
 import { LIMITS, wordsIn } from "./scenes.ts";
 
 // A count against its limit, red once it is over.
@@ -199,5 +200,32 @@ export const intoField = SceneFormDef.fragment((h) =>
         ),
       ),
     h.small("The scene before it goes out the same way, so the two read as one transition."),
+  ),
+);
+
+const CAMERAS: ReadonlyArray<readonly [value: string, label: string]> = [
+  ["", "as the video shows it"],
+  ["off", "off"],
+  ["small circle", "a small circle"],
+  ["large circle", "a large circle"],
+  ["small round", "a small rectangle"],
+  ["large round", "a large rectangle"],
+  ["full", "the whole picture"],
+];
+
+// You on camera over the scene, when the take was filmed. Every kind of scene has it.
+export const cameraField = SceneFormDef.fragment((h) =>
+  h.label.class("narrow").children(
+    h.span("Camera"),
+    h.select
+      .attr("data-field", "camera")
+      .value(cameraChoice(h.props.scene))
+      .on("change", ({ value }) => SceneFormMessage.ChangedCamera({ value }))
+      .children(
+        CAMERAS.map(([value, label]) => h.option.key(label).attr("value", value).children(label)),
+      ),
+    h.small(
+      "Shows when you recorded with the camera on. Drag it on the picture to move it; a Short puts it in the lower half.",
+    ),
   ),
 );

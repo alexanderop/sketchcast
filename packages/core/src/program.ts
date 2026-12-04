@@ -4,13 +4,14 @@
 // effects at the right moments. Nothing is rendered, so it follows every edit.
 import { existsSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
-import { renderScene } from "./build.ts";
+import { renderScene, splitOverlay } from "./build.ts";
+import { boxStyle, cameraFileOf, cameraOf, splitBox } from "./camera.ts";
 import { factsOf, seconds } from "./facts.ts";
 import { dirOf } from "./pipeline.ts";
 import { esc } from "./scenes/shared.ts";
 import { placeSound } from "./sound.ts";
 import { linesOf } from "./speech.ts";
-import { paceOf, theme, withFormat } from "./theme.ts";
+import { paceOf, theme, withFormat, withHeight } from "./theme.ts";
 import { plan } from "./timeline.ts";
 import { scenesOf, type Video } from "./types.ts";
 import { aspectOf, voiceClips, voiceOf } from "./voice.ts";
@@ -30,6 +31,16 @@ export interface Program {
     line?: number;
   }[];
 }
+
+// The camera picture of a recorded sentence, addressed like any other file of the video.
+const cameraUrl = (name: string, recorded: string) => {
+  const file = recorded ? cameraFileOf(recorded) : undefined;
+  return file
+    ? {
+        camera: `/media/${name}/file/recorded/${basename(file)}?v=${Math.round(statSync(file).mtimeMs)}`,
+      }
+    : {};
+};
 
 const estimate = (say: string) => Math.max(1.2, say.trim().split(/\s+/).length / 2.7);
 
@@ -54,6 +65,7 @@ async function program(name: string, video: Video, short: boolean): Promise<Prog
           // one, so the browser does not play the take before it from its cache.
           src: `/media/${name}/clip/${voice.source}/${basename(voice.file, ".mp3")}?v=${Math.round(statSync(voice.file).mtimeMs)}`,
           ...factsOf(voice.file),
+          ...cameraUrl(name, voice.source === "recorded" ? voice.file : ""),
         };
   });
   const plans = plan(
@@ -66,32 +78,44 @@ async function program(name: string, video: Video, short: boolean): Promise<Prog
   let whooshes = 0;
   let line = 0;
   const parts: string[] = [];
+  let splitAny = false;
   for (const [index, scene] of scenesOf(video).entries()) {
     const scenePlan = plans[index]!;
     const id = `scene-${String(index + 1).padStart(2, "0")}`;
-    const composition = await renderScene(
-      scene,
-      scenePlan,
-      id,
-      {
-        url: (path) => (existsSync(join(dir, path)) ? `/media/${name}/file/${path}` : ""),
-        seconds: (path) => (existsSync(join(dir, path)) ? seconds(join(dir, path)) : 1),
-        aspect: (path) => (existsSync(join(dir, path)) ? aspectOf(join(dir, path)) : 16 / 9),
-      },
-      (at, sound) => {
-        if (video.sound === false || at >= scenePlan.duration - 0.2) return;
-        const placed = placeSound(scenePlan.start + at, sound, sound === "whoosh" ? whooshes++ : 0);
-        clips.push({
-          kind: "sound",
-          src: `/media/_sfx/${placed.file}`,
-          start: placed.start,
-          length: placed.duration,
-          volume: placed.volume,
-          rate: placed.rate,
-        });
-      },
-      video.style,
-      scenesOf(video)[index + 1]?.into,
+    // A Short with the camera on shows the scene in the upper half and you in the lower one.
+    const split = short && cameraOf(video, scene, scenePlan, true) !== undefined;
+    splitAny ||= split;
+    const room = split ? splitBox().top : theme.height;
+    const camera = cameraOf(video, scene, scenePlan, split);
+    const composition = await withHeight(room, () =>
+      renderScene(
+        scene,
+        scenePlan,
+        id,
+        {
+          url: (path) => (existsSync(join(dir, path)) ? `/media/${name}/file/${path}` : ""),
+          seconds: (path) => (existsSync(join(dir, path)) ? seconds(join(dir, path)) : 1),
+          aspect: (path) => (existsSync(join(dir, path)) ? aspectOf(join(dir, path)) : 16 / 9),
+        },
+        (at, sound) => {
+          if (video.sound === false || at >= scenePlan.duration - 0.2) return;
+          const placed = placeSound(
+            scenePlan.start + at,
+            sound,
+            sound === "whoosh" ? whooshes++ : 0,
+          );
+          clips.push({
+            kind: "sound",
+            src: `/media/_sfx/${placed.file}`,
+            start: placed.start,
+            length: placed.duration,
+            volume: placed.volume,
+            rate: placed.rate,
+          });
+        },
+        video.style,
+        scenesOf(video)[index + 1]?.into,
+      ),
     );
     for (const beat of scenePlan.beats) {
       // A sentence without a voice is listed too, with no file, so the timeline can show the gap.
@@ -113,7 +137,18 @@ async function program(name: string, video: Video, short: boolean): Promise<Prog
       .replace('url("assets/fonts/', 'url("/media/_fonts/')
       .replace("<script>", "<script>{")
       .replace("</script>", "}</script>");
-    parts.push(`<section class="scene" data-scene="${index}" data-id="${id}">${inner}</section>`);
+    // The camera is dragged like a block. In a Short its place is the lower half, so it stays put.
+    const cameraHtml = camera
+      ? `<div class="camera" ${split ? "" : 'data-place="camera" '}style="position: absolute; left: ${camera.box.left}px; top: ${camera.box.top}px; width: ${camera.box.width}px; height: ${camera.box.height}px; z-index: 4;">${camera.spans
+          .map(
+            (span) =>
+              `<video class="cam" src="${span.file}" muted playsinline preload="auto" data-start="${span.start}" data-duration="${span.duration}" data-media-start="${span.from}" style="${boxStyle({ ...camera.box, left: 0, top: 0 })}"></video>`,
+          )
+          .join("")}</div>`
+      : "";
+    parts.push(
+      `<section class="scene" data-scene="${index}" data-id="${id}"${split ? ` style="bottom: auto; height: ${room}px;"` : ""}>${inner}${cameraHtml}</section>`,
+    );
   }
 
   const last = plans.at(-1);
@@ -139,7 +174,7 @@ async function program(name: string, video: Video, short: boolean): Promise<Prog
     scenePlan.beats.map((beat) => scenePlan.start + beat.at),
   );
   const overlay = short
-    ? `<div id="short-title">${esc(video.title)}</div>${starts.map((start, n) => `<div class="caption" data-from="${Math.max(0, start - 0.1).toFixed(2)}" data-until="${(n + 1 < starts.length ? starts[n + 1]! - 0.1 : total).toFixed(2)}">${esc(lines[n]!.say)}</div>`).join("")}`
+    ? `${splitAny ? `<style>${splitOverlay()}</style>` : ""}<div id="short-title">${esc(video.title)}</div>${starts.map((start, n) => `<div class="caption" data-from="${Math.max(0, start - 0.1).toFixed(2)}" data-until="${(n + 1 < starts.length ? starts[n + 1]! - 0.1 : total).toFixed(2)}">${esc(lines[n]!.say)}</div>`).join("")}`
     : "";
 
   const html = `<!doctype html>
@@ -233,11 +268,16 @@ async function program(name: string, video: Video, short: boolean): Promise<Prog
           // A screen recording follows the clock too: it stands on the matching frame, or plays along.
           recordings[i].forEach((video) => {
             const rate = Number(video.dataset.playbackRate || 1);
-            const want = Number(video.dataset.mediaStart || 0) + Math.max(0, at - scene.start) * rate;
+            // A camera picture plays over its own stretch of the scene.
+            const from = Number(video.dataset.start || 0);
+            const inside = at - scene.start - from;
+            const here = on && inside >= 0 && inside < Number(video.dataset.duration || Infinity);
+            if (video.classList.contains("cam")) video.style.visibility = here ? "visible" : "hidden";
+            const want = Number(video.dataset.mediaStart || 0) + Math.max(0, inside) * rate;
             video.playbackRate = rate;
-            if (!on || !playing) {
+            if (!here || !playing) {
               video.pause();
-              if (on && Math.abs(video.currentTime - want) > 0.04) video.currentTime = want;
+              if (here && Math.abs(video.currentTime - want) > 0.04) video.currentTime = want;
             } else {
               if (video.paused || Math.abs(video.currentTime - want) > 0.35) video.currentTime = want;
               if (video.paused) video.play().catch(() => {});

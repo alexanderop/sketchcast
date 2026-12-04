@@ -77,7 +77,7 @@ const results: ReadonlyArray<TakeResult> = [
 ];
 const CUT_STATE = { ...state, name: "after the take" };
 
-const holdKey = (device = "") => Subscription.keyOf("HoldMic", device);
+const holdKey = (device = "", camera = false) => Subscription.keyOf("HoldMic", [device, camera]);
 const countKey = (take = 1) => Subscription.keyOf("CountIn", take);
 const clockKey = (take = 1) => Subscription.keyOf("RecordingClock", take);
 const followKey = (take = 1) => Subscription.keyOf("FollowVoice", take);
@@ -88,6 +88,7 @@ const undo = (part: number) => UndoTake.make({ name: state.name, part });
 const base: TeleprompterModel = {
   part: 0,
   device: "",
+  camera: false,
   size: 1,
   take: 0,
   mic: { _tag: "Open" },
@@ -185,6 +186,22 @@ describe("opening the microphone", () => {
       assert.isFalse(has(s.subscriptions, holdKey()));
       assert.isTrue(has(s.subscriptions, holdKey("usb")));
       s.expectExact(writePreference(Preference.mic, "usb")).resolve(
+        WritePreference,
+        Component.noop,
+      );
+    }),
+  );
+
+  it.effect("opens the camera with the microphone when you turn it on, and remembers it", () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(TeleprompterNoDeps, props);
+      s.given(base).send(TeleprompterMessage.ToggledCamera({ checked: true }));
+      assert.isTrue(s.model.camera);
+      assert.deepStrictEqual(s.model.mic, { _tag: "Asking", thenRecord: false });
+      // The microphone alone is let go, and both are held together.
+      assert.isFalse(has(s.subscriptions, holdKey()));
+      assert.isTrue(has(s.subscriptions, holdKey("", true)));
+      s.expectExact(writePreference(Preference.camera, true)).resolve(
         WritePreference,
         Component.noop,
       );

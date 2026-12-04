@@ -21,6 +21,7 @@ export const props: EditorProps = {
     zoom: 22,
     teleprompterSize: 1,
     mic: "",
+    camera: false,
     chatModel: "opus",
     lastVideo: null,
     // The tour is seen, so it does not start in every test.

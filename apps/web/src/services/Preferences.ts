@@ -137,6 +137,13 @@ export const Preference = {
   zoom: decimal("sketchcast-zoom", 0),
   teleprompterSize: decimal("sketchcast-size", 1),
   mic: text("sketchcast-mic", ""),
+  // Whether a take films you with the camera too.
+  camera: {
+    key: "sketchcast-camera",
+    decode: (stored) => Option.some(stored === "1"),
+    encode: (on) => (on ? "1" : null),
+    fallback: false,
+  } satisfies Preference<boolean>,
   chatModel: oneOf("sketchcast-model", ChatModel, "opus"),
   lastVideo: {
     key: "sketchcast-video",
@@ -175,6 +182,7 @@ export const InitialPreferences = Schema.Struct({
   zoom: Schema.Number,
   teleprompterSize: Schema.Number,
   mic: Schema.String,
+  camera: Schema.Boolean,
   chatModel: ChatModel,
   lastVideo: Schema.NullOr(Schema.String),
   tourSeen: Schema.Boolean,
@@ -211,6 +219,7 @@ export const readInitialPreferences: Effect.Effect<InitialPreferences, never, Pr
       zoom: yield* readPreference(Preference.zoom),
       teleprompterSize: yield* readPreference(Preference.teleprompterSize),
       mic: yield* readPreference(Preference.mic),
+      camera: yield* readPreference(Preference.camera),
       chatModel: yield* readPreference(Preference.chatModel),
       lastVideo: yield* readPreference(Preference.lastVideo),
       tourSeen: yield* readPreference(Preference.tourSeen),

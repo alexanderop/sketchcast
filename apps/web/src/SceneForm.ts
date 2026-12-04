@@ -15,12 +15,13 @@ import {
 import {
   codeFields,
   keywordField,
+  cameraField,
   intoField,
   kickerField,
   sayField,
   statementField,
 } from "./SceneForm.fields.ts";
-import { setInto } from "./Place.logic.ts";
+import { setCamera, setInto } from "./Place.logic.ts";
 import {
   addCut,
   addLine,
@@ -103,6 +104,7 @@ export const SceneForm = SceneFormDef.make({
       MovedTrimmer: ({ value }) => change(trimClip(scene, Number(value))),
       ToggledSound: ({ checked }) => change(setFlag(scene, "sound", checked)),
       ChangedInto: ({ value }) => change(setInto(scene, value)),
+      ChangedCamera: ({ value }) => change(setCamera(scene, value)),
       RequestedChangeBlocks: ({ scene: next }) => change(next),
       UpdatedNodeText: ({ id, value }) => change(setNodeField(scene, id, "text", value)),
       UpdatedNodeSub: ({ id, value }) => change(setNodeField(scene, id, "sub", value)),
@@ -178,6 +180,7 @@ export const SceneForm = SceneFormDef.make({
       type === "diagram" && diagramFields(h),
       // Nothing comes before the first scene, so it has nothing to come in from.
       h.props.index > 0 && intoField(h),
+      cameraField(h),
     );
   },
 });

@@ -84,6 +84,8 @@ export const SceneFormMessage = UiSchema.TaggedEnum({
   ToggledSound: { checked: Schema.Boolean },
   // The transition from the scene before this one. An empty value is a hard cut.
   ChangedInto: { value: Schema.String },
+  // How the camera shows on this scene: "" as the video says, "off", or a size and a shape.
+  ChangedCamera: { value: Schema.String },
   RequestedChangeBlocks: { scene: SceneData },
   UpdatedNodeText: { id: Id, value: Schema.String },
   UpdatedNodeSub: { id: Id, value: Schema.String },

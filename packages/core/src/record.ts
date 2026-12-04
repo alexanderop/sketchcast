@@ -4,6 +4,7 @@ import { renameSync, rmSync, existsSync, mkdirSync, mkdtempSync, readFileSync } 
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { alignSentences, type HeardWord } from "./align.ts";
+import { CAMERA_PAD } from "./camera.ts";
 import { seconds, factsOf, saveWords } from "./facts.ts";
 import type { Line } from "./speech.ts";
 
@@ -87,6 +88,63 @@ export function ensureWords(clips: ReadonlyArray<string>) {
   }
 }
 
+/** True when a take filmed a picture with the voice. */
+export function hasPicture(take: string): boolean {
+  try {
+    return (
+      execFileSync("ffprobe", [
+        "-v",
+        "error",
+        "-select_streams",
+        "v",
+        "-show_entries",
+        "stream=index",
+        "-of",
+        "csv=p=0",
+        take,
+      ])
+        .toString()
+        .trim() !== ""
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Cuts the picture of one sentence out of a filmed take: from CAMERA_PAD seconds before `start`
+ * to well after `end`. Where the take has no picture that early or that late, its first or last
+ * frame stands still, so every clip starts exactly CAMERA_PAD before its sentence.
+ */
+export function cutPicture(take: string, start: number, end: number, out: string) {
+  const from = Math.max(0, start - CAMERA_PAD);
+  const until = Number.isFinite(end) ? ["-to", (end + 3 * CAMERA_PAD).toFixed(3)] : [];
+  execFileSync("ffmpeg", [
+    "-loglevel",
+    "error",
+    "-y",
+    "-i",
+    take,
+    "-ss",
+    from.toFixed(3),
+    ...until,
+    "-an",
+    "-vf",
+    `tpad=start_mode=clone:start_duration=${(CAMERA_PAD - (start - from)).toFixed(3)}:stop_mode=clone:stop_duration=2,scale=-2:'min(720,ih)'`,
+    "-c:v",
+    "libx264",
+    "-preset",
+    "veryfast",
+    "-crf",
+    "23",
+    "-pix_fmt",
+    "yuv420p",
+    "-movflags",
+    "+faststart",
+    out,
+  ]);
+}
+
 /**
  * Cuts a take of one part into its sentences and saves each as
  * `recorded/<sayHash>.mp3`, at the same loudness as the AI voice.
@@ -99,12 +157,17 @@ export function cutTake(dir: string, take: string, lines: Line[]): TakeResult[] 
     heard,
   );
   mkdirSync(join(dir, "recorded"), { recursive: true });
+  const filmed = hasPicture(take);
   return lines.map((line, index) => {
     const cut = cuts[index];
     if (!cut) {
       return { sayHash: line.sayHash, say: line.say, found: false };
     }
     const clip = join(dir, "recorded", `${line.sayHash}.mp3`);
+    const picture = join(dir, "recorded", `${line.sayHash}.mp4`);
+    // A take without a picture takes away the picture of the take before it.
+    rmSync(picture, { force: true });
+    if (filmed) cutPicture(take, cut.start, cut.end, picture);
     const end = Number.isFinite(cut.end) ? ["-to", cut.end.toFixed(3)] : [];
     execFileSync("ffmpeg", [
       "-loglevel",
@@ -161,6 +224,9 @@ export function saveSentenceTake(dir: string, take: string, line: Line): TakeRes
     ]);
     const length = seconds(temporary);
     renameSync(temporary, clip);
+    const picture = join(dir, "recorded", line.sayHash + ".mp4");
+    rmSync(picture, { force: true });
+    if (hasPicture(take)) cutPicture(take, 0, Number.POSITIVE_INFINITY, picture);
     return { sayHash: line.sayHash, say: line.say, found: true, seconds: length };
   } finally {
     rmSync(dirname(temporary), { recursive: true, force: true });

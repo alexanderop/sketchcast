@@ -18,11 +18,15 @@ export type Microphone = typeof Microphone.Type;
 class StudioError extends Schema.TaggedError<StudioError>()("StudioError", {}) {}
 
 export interface StudioShape {
-  // Opens a microphone ("" for the system default) and holds it until the scope closes.
-  // Answers with the microphones the browser lists.
+  // Opens a microphone ("" for the system default), and the camera with it when `camera` is on,
+  // and holds them until the scope closes. Answers with the microphones the browser lists.
+  // A take then films you with the voice.
   readonly hold: (
     device: string,
+    camera?: boolean,
   ) => Effect.Effect<ReadonlyArray<Microphone>, StudioError, Scope.Scope>;
+  // Shows the held camera in `video` until the scope closes.
+  readonly preview: (video: HTMLVideoElement) => Effect.Effect<void, never, Scope.Scope>;
   // A browser may start audio paused until a key is pressed; the meter then hears nothing.
   readonly resume: Effect.Effect<void>;
   // Starts recording the held microphone.
@@ -73,7 +77,7 @@ const levelOf = (held: Held | undefined) => {
   return Math.min(1, max / 110);
 };
 
-const openStream = (device: string) =>
+const openStream = (device: string, camera: boolean) =>
   Effect.tryPromise({
     try: () =>
       navigator.mediaDevices.getUserMedia({
@@ -83,6 +87,9 @@ const openStream = (device: string) =>
           noiseSuppression: false,
           autoGainControl: false,
         },
+        video: camera
+          ? { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" }
+          : false,
       }),
     catch: () => new StudioError(),
   });
@@ -129,9 +136,9 @@ const makeBrowser = Effect.gen(function* () {
     ),
   );
 
-  const hold = (device: string) =>
+  const hold = (device: string, camera = false) =>
     Effect.gen(function* () {
-      const stream = yield* Effect.acquireRelease(openStream(device), (stream) =>
+      const stream = yield* Effect.acquireRelease(openStream(device, camera), (stream) =>
         Effect.sync(() => release(stream)),
       );
       const microphones = yield* listMicrophones;
@@ -163,6 +170,15 @@ const makeBrowser = Effect.gen(function* () {
 
   return Studio.of({
     hold: Effect.fn("Studio.hold")(hold),
+    preview: (video) =>
+      Effect.acquireRelease(
+        Effect.sync(() => {
+          video.srcObject = held?.stream ?? null;
+          video.muted = true;
+          void video.play().catch(() => {});
+        }),
+        () => Effect.sync(() => void (video.srcObject = null)),
+      ),
     resume: Effect.sync(() => void held?.audio.resume()).pipe(Effect.withSpan("Studio.resume")),
     startTake: Effect.suspend(() => {
       if (take) drop(take);
@@ -172,7 +188,17 @@ const makeBrowser = Effect.gen(function* () {
       return Effect.try({
         // The microphone went away between the level check and the take, for example unplugged.
         try: () => {
-          const recorder = new MediaRecorder(stream);
+          // A take with the camera is a video; the server cuts the picture with the voice.
+          const filmed = stream.getVideoTracks().length > 0;
+          const type = [
+            "video/webm;codecs=vp9,opus",
+            "video/webm;codecs=vp8,opus",
+            "video/mp4",
+          ].find((each) => MediaRecorder.isTypeSupported(each));
+          const recorder = new MediaRecorder(
+            stream,
+            filmed && type ? { mimeType: type, videoBitsPerSecond: 4_000_000 } : undefined,
+          );
           const chunks: Array<Blob> = [];
           recorder.ondataavailable = (event) => chunks.push(event.data);
           recorder.start();
@@ -228,6 +254,7 @@ const makeBrowser = Effect.gen(function* () {
 // A booth with no devices: every call succeeds and nothing is heard. A test passes what it needs.
 const quiet: StudioShape = {
   hold: () => Effect.succeed([]),
+  preview: () => Effect.void,
   resume: Effect.void,
   startTake: Effect.void,
   stopTake: Effect.sync(() => new Blob(["take"], { type: "audio/webm" })),

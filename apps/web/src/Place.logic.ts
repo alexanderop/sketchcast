@@ -1,6 +1,7 @@
 // What working on the picture by hand does to a scene: dragging a block or an item of a canvas,
 // drawing a new item, giving something an entrance, and moving a move within its sentence. Each
 // is a pure function from the scene to the new scene.
+import { CAMERA_DEFAULT, type CameraLook } from "@sketchcast/contracts/video";
 import { LIMITS } from "@sketchcast/core/limits";
 import { lengthOf } from "@sketchcast/core/pace";
 import { fieldOf, setField, type SceneData } from "./domain/Draft.ts";
@@ -302,6 +303,33 @@ export const applyDrag = (
       ...(turn % 360 === 0 ? {} : { turn }),
     };
   });
+};
+
+// The camera dragged on the picture: its middle moves with the pointer, and a corner pulled out
+// or in makes it large or small. `base` is how the video shows the camera when the scene does
+// not say. The scene keeps its own place from then on.
+export const applyCameraDrag = (
+  scene: SceneData,
+  base: CameraLook | "off" | undefined,
+  drag: Drag,
+): SceneData => {
+  const own = scene["camera"];
+  const look: Required<CameraLook> = {
+    ...CAMERA_DEFAULT,
+    ...(typeof base === "object" ? base : {}),
+    ...(typeof own === "object" && own !== null ? (own as CameraLook) : {}),
+  };
+  const grown = drag.dw + drag.dh;
+  const size =
+    look.size === "full" || Math.abs(grown) < 0.04 ? look.size : grown > 0 ? "large" : "small";
+  const clamp = (value: number) => fine(Math.min(1, Math.max(0, value)));
+  const next: CameraLook = {
+    ...look,
+    size,
+    x: clamp(look.x + drag.dx + drag.dw / 2),
+    y: clamp(look.y + drag.dy + drag.dh / 2),
+  };
+  return { ...scene, camera: next };
 };
 
 // The same drag on several things at once, as one change of the scene.
@@ -869,6 +897,26 @@ export const swapOf = (scene: SceneData, id: string): string | undefined => {
 // How a scene takes over from the one before it. A hard cut is the usual, so it drops the key.
 export const setInto = (scene: SceneData, into: string): SceneData =>
   setField(scene, "into", into || undefined);
+
+// How the camera shows on a scene, from the inspector: "" follows the video, "off" hides it, and
+// otherwise "<size> <mask>" ("small circle", "full"). A place dragged before is kept.
+export const setCamera = (scene: SceneData, value: string): SceneData => {
+  if (value === "" || value === "off") return setField(scene, "camera", value || undefined);
+  const [size, mask] = value.split(" ") as [CameraLook["size"], CameraLook["mask"] | undefined];
+  const own = scene["camera"];
+  const kept = typeof own === "object" && own !== null ? (own as CameraLook) : {};
+  return setField(scene, "camera", { ...kept, size, ...(mask ? { mask } : {}) });
+};
+
+// The inspector's value of a scene's camera, the reverse of `setCamera`.
+export const cameraChoice = (scene: SceneData): string => {
+  const own = scene["camera"];
+  if (own === "off") return "off";
+  if (typeof own !== "object" || own === null) return "";
+  const look = own as CameraLook;
+  const size = look.size ?? CAMERA_DEFAULT.size;
+  return size === "full" ? "full" : `${size} ${look.mask ?? CAMERA_DEFAULT.mask}`;
+};
 
 // How long a move's transition takes. The usual length of its kind drops the key.
 export const setMoveFor = (

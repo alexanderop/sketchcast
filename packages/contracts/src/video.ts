@@ -26,12 +26,39 @@ export const SceneTransition = Schema.Literals([
 export type SceneTransition = typeof SceneTransition.Type;
 const Into = Schema.optionalKey(SceneTransition);
 
+// You on camera, filmed with the voice in the teleprompter, over a scene. `size` is how much of
+// the picture the bubble takes ("full" is all of it), `x` and `y` are where its middle is, as
+// shares of the picture, and `mask` its shape. A Short puts the camera in its lower half instead.
+export const CameraSize = Schema.Literals(["small", "large", "full"]);
+export type CameraSize = typeof CameraSize.Type;
+export const CameraMask = Schema.Literals(["circle", "round"]);
+export type CameraMask = typeof CameraMask.Type;
+export const CameraLook = Schema.Struct({
+  size: Schema.optionalKey(CameraSize),
+  x: Schema.optionalKey(Schema.Number),
+  y: Schema.optionalKey(Schema.Number),
+  mask: Schema.optionalKey(CameraMask),
+});
+export interface CameraLook extends Schema.Schema.Type<typeof CameraLook> {}
+// Where the camera is when nothing says otherwise: a small circle in the lower right corner.
+export const CAMERA_DEFAULT: Required<CameraLook> = {
+  size: "small",
+  x: 0.86,
+  y: 0.76,
+  mask: "circle",
+};
+// Left out, a scene shows the camera the way the video does. "off" hides it for this scene.
+export const Camera = Schema.Union([CameraLook, Schema.Literal("off")]);
+export type Camera = typeof Camera.Type;
+const OnCamera = Schema.optionalKey(Camera);
+
 export const Verdict = Schema.Struct({ ok: Schema.Boolean, text: Schema.String });
 export interface Verdict extends Schema.Schema.Type<typeof Verdict> {}
 
 export const KeywordScene = Schema.Struct({
   type: Schema.tag("keyword"),
   into: Into,
+  camera: OnCamera,
   kicker: Kicker,
   text: Schema.String,
   ...Spoken,
@@ -41,6 +68,7 @@ export interface KeywordScene extends Schema.Schema.Type<typeof KeywordScene> {}
 export const StatementScene = Schema.Struct({
   type: Schema.tag("statement"),
   into: Into,
+  camera: OnCamera,
   kicker: Kicker,
   text: Schema.String,
   ...Spoken,
@@ -50,6 +78,7 @@ export interface StatementScene extends Schema.Schema.Type<typeof StatementScene
 export const CodeScene = Schema.Struct({
   type: Schema.tag("code"),
   into: Into,
+  camera: OnCamera,
   lang: Schema.String,
   code: Schema.String,
   // Lines that stay bright, counted from 1.
@@ -93,6 +122,7 @@ export interface SketchStep extends Schema.Schema.Type<typeof SketchStep> {}
 export const SketchScene = Schema.Struct({
   type: Schema.tag("sketch"),
   into: Into,
+  camera: OnCamera,
   title: Schema.optionalKey(Schema.String),
   rows: Schema.Array(Schema.Union([SketchRow, Schema.Array(SketchNode)])),
   lines: Schema.optionalKey(Schema.Array(SketchLine)),
@@ -218,6 +248,7 @@ export type Diagram = typeof Diagram.Type;
 export const DiagramScene = Schema.Struct({
   type: Schema.tag("diagram"),
   into: Into,
+  camera: OnCamera,
   title: Schema.optionalKey(Schema.String),
   diagram: Diagram,
   steps: Schema.Array(SketchStep),
@@ -236,6 +267,7 @@ export interface Focus extends Schema.Schema.Type<typeof Focus> {}
 export const ShotScene = Schema.Struct({
   type: Schema.tag("shot"),
   into: Into,
+  camera: OnCamera,
   image: Schema.String,
   focus: Schema.optionalKey(Focus),
   label: Schema.optionalKey(Schema.String),
@@ -246,6 +278,7 @@ export interface ShotScene extends Schema.Schema.Type<typeof ShotScene> {}
 export const ClipScene = Schema.Struct({
   type: Schema.tag("clip"),
   into: Into,
+  camera: OnCamera,
   video: Schema.String,
   from: Schema.optionalKey(Schema.Number),
   label: Schema.optionalKey(Schema.String),
@@ -381,6 +414,7 @@ export interface Cut extends Schema.Schema.Type<typeof Cut> {}
 export const CutsScene = Schema.Struct({
   type: Schema.tag("cuts"),
   into: Into,
+  camera: OnCamera,
   cuts: Schema.Array(Cut),
   ...Spoken,
 });
@@ -575,6 +609,7 @@ export interface BlocksStep extends Schema.Schema.Type<typeof BlocksStep> {}
 export const BlocksScene = Schema.Struct({
   type: Schema.tag("blocks"),
   into: Into,
+  camera: OnCamera,
   layout: Schema.optionalKey(Schema.Literals(["stack", "split"])),
   blocks: Schema.Array(Block),
   steps: Schema.Array(BlocksStep),
@@ -664,6 +699,7 @@ export interface CanvasItem extends Schema.Schema.Type<typeof CanvasItem> {}
 export const CanvasScene = Schema.Struct({
   type: Schema.tag("canvas"),
   into: Into,
+  camera: OnCamera,
   items: Schema.Array(CanvasItem),
   steps: Schema.Array(BlocksStep),
 });
@@ -716,6 +752,8 @@ export const Video = Schema.Struct({
   music: Schema.optionalKey(
     Schema.Struct({ file: Schema.String, volume: Schema.optionalKey(Schema.Number) }),
   ),
+  // How the camera looks on every scene that does not say otherwise; "off" hides it everywhere.
+  camera: OnCamera,
   parts: Schema.Array(Part),
 });
 export interface Video extends Schema.Schema.Type<typeof Video> {}

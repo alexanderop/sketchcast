@@ -131,6 +131,24 @@
     border-radius: 10px;
     background: var(--deep);
   }
+  .camera-toggle {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin: 4px 0 8px;
+    cursor: pointer;
+  }
+  /* Mirrored, as a mirror shows you; the take itself is filmed the right way round. */
+  .camera-preview {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    margin-bottom: 10px;
+    border-radius: 10px;
+    object-fit: cover;
+    background: #000;
+    transform: scaleX(-1);
+  }
   .vu {
     position: relative;
     height: 16px;

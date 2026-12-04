@@ -19,7 +19,7 @@ import {
   type Point,
 } from "../sketch/sketch.ts";
 import type { Cue } from "../sound.ts";
-import { tall, theme } from "../theme.ts";
+import { theme } from "../theme.ts";
 import type { ScenePlan } from "../timeline.ts";
 import type { CanvasItem, CanvasScene, Move } from "../types.ts";
 import { headOf, matched, pathOf, turned, type Outline } from "./morph.ts";
@@ -232,9 +232,12 @@ const seedOf = (text: string) => {
   return (value % 9973) + 1;
 };
 
-/** The board in pixels: the whole wide picture, or as wide as a tall one with the same shape. */
+/**
+ * The board in pixels: the whole wide picture, or as wide as a narrower one (a Short, or the
+ * upper half of a Short with the camera below) with the same shape.
+ */
 export const boardOf = () =>
-  tall()
+  theme.width / theme.height < 16 / 9 - 0.01
     ? { width: theme.width, height: Math.round((theme.width * 9) / 16) }
     : { width: theme.width, height: theme.height };
 

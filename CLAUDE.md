@@ -178,6 +178,16 @@ When a limit blocks you, split the scene. Do not raise the limit.
 
 The picture is timed to the voice. Never set a scene length by hand.
 
+## Camera
+
+The owner can film himself while he records: **Film me with the camera** in the teleprompter films the take with the voice. The cut sentences become `recorded/<hash>.mp4` beside `recorded/<hash>.mp3` (`packages/core/src/record.ts`), each starting half a second before its sentence, so the picture fills the pauses too. Nothing about it is in the script until someone places it:
+
+- `"camera": { "size": "small" | "large" | "full", "x", "y", "mask": "circle" | "round" }` on the video sets how every scene shows it, and on a scene overrides it for that scene. `x` and `y` are its middle, as shares of the picture. `"camera": "off"` hides it. Left out, it is a small circle in the lower right, on every scene whose sentences were filmed.
+- He drags the bubble on the picture, and pulls a corner to make it large or small; the inspector's **Camera** field picks a size and a shape.
+- A Short with the camera puts the scene in the upper half and him in the lower half; the title moves to the top edge and the captions sit low over the camera. `packages/core/src/camera.ts` holds the layout.
+
+You cannot film. Leave the camera to him; you may set `camera` in a script when he asks for a place or a size.
+
 ## Sound
 
 Sound effects are added by the scene types, not by the script. Each one has a cause on screen:

@@ -8,6 +8,8 @@ export interface Clip {
   length: number;
   /** When each word is spoken, in seconds from the start of the clip, once Whisper has heard it. */
   words?: ReadonlyArray<HeardWord>;
+  /** The camera picture filmed with this sentence, when there is one. */
+  camera?: string;
 }
 
 export interface Beat extends Clip {

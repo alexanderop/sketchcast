@@ -112,6 +112,7 @@ export const microphones = [
 const model = (fields: Partial<TeleprompterModel>): TeleprompterModel => ({
   part: 0,
   device: "",
+  camera: false,
   size: 1,
   take: 1,
   mic: { _tag: "Open" },

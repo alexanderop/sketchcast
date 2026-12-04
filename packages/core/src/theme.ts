@@ -43,6 +43,19 @@ export function withFormat<T>(format: "wide" | "tall", work: () => Promise<T>): 
   line = turn.catch(() => {});
   return turn;
 }
+/**
+ * Builds something in a picture of another height, like the upper half of a Short that shows
+ * the camera below. The scene inside lays itself out for the room it really has.
+ */
+export async function withHeight<T>(height: number, work: () => Promise<T>): Promise<T> {
+  const before = theme.height;
+  theme.height = height;
+  try {
+    return await work();
+  } finally {
+    theme.height = before;
+  }
+}
 export const tall = () => theme.height > theme.width;
 /** A width that fits the picture: the wide layout's value, or the tall picture minus its margins. */
 export const within = (px: number) => Math.min(px, theme.width - 120);

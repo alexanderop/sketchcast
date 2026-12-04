@@ -4,7 +4,10 @@ import type { SceneData } from "./domain/Draft.ts";
 import {
   addItem,
   alignItems,
+  applyCameraDrag,
   applyDrag,
+  cameraChoice,
+  setCamera,
   applyDrags,
   applyEntrance,
   applyExit,
@@ -671,5 +674,30 @@ describe("lining up items on a canvas", () => {
     expect(tall["box"]).toEqual([0.1, 0.275]);
     expect(tall["dot"]).toEqual([0.5, 0.6]);
     expect(distributeItems(board, ["box", "dot"], "x")).toBe(board);
+  });
+});
+
+describe("given the camera over a scene", () => {
+  const scene: SceneData = { type: "keyword", text: "ref()", say: "One." };
+  const still = { place: "camera", dx: 0, dy: 0, dw: 0, dh: 0, turn: 0 };
+
+  it("should move its middle with a drag, from where the video puts it", () => {
+    const moved = applyCameraDrag(scene, { size: "large" }, { ...still, dx: -0.5, dy: -0.5 });
+    expect(moved["camera"]).toEqual({ size: "large", x: 0.36, y: 0.26, mask: "circle" });
+  });
+
+  it("should make it large when a corner is pulled out, and keep it inside the picture", () => {
+    const moved = applyCameraDrag(scene, undefined, { ...still, dx: 0.5, dw: 0.1, dh: 0.1 });
+    expect(moved["camera"]).toMatchObject({ size: "large", x: 1 });
+  });
+
+  it("should pick a size and a shape in the inspector, keeping a dragged place", () => {
+    const placed = { ...scene, camera: { x: 0.2, y: 0.3 } };
+    const next = setCamera(placed, "large round");
+    expect(next["camera"]).toEqual({ x: 0.2, y: 0.3, size: "large", mask: "round" });
+    expect(cameraChoice(next)).toBe("large round");
+    expect(cameraChoice(setCamera(next, "off"))).toBe("off");
+    expect(setCamera(next, "")["camera"]).toBeUndefined();
+    expect(cameraChoice(setCamera(scene, "full"))).toBe("full");
   });
 });

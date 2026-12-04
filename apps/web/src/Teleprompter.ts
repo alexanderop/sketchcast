@@ -28,6 +28,8 @@ export const TeleprompterProps = Schema.Struct({
   start: Schema.Number,
   // The microphone picked last time ("" for the system default) and the text size: seeds.
   initialMic: Schema.String,
+  // Whether the last take filmed you too.
+  initialCamera: Schema.optionalKey(Schema.Boolean),
   initialSize: Schema.Number,
   initialSentence: Schema.optionalKey(Schema.Number),
 });
@@ -68,6 +70,8 @@ export const TeleprompterModel = Schema.Struct({
   part: Schema.Number,
   // The microphone picked in the list; "" for the system default.
   device: Schema.String,
+  // On: the take films you with the camera too, and the video shows you over its scenes.
+  camera: Schema.Boolean,
   size: Schema.Number,
   // Counts the takes started since the booth opened, so each one runs its own clock and guide.
   take: Schema.Number,
@@ -85,6 +89,7 @@ export type TeleprompterModel = typeof TeleprompterModel.Type;
 export const TeleprompterMessage = UiSchema.TaggedEnum({
   PickedSentence: { sentence: Schema.Number },
   PickedMicrophone: { device: Schema.String },
+  ToggledCamera: { checked: Schema.Boolean },
   OpenedMic: { devices: Schema.Array(Microphone) },
   RefusedMic: {},
   PressedSpace: {},
@@ -251,12 +256,17 @@ const ticks = (ms: number) =>
     ),
   );
 
-// Holds the microphone for as long as it is listed, and says whether the browser gave it.
-const holdMic = (device: string): Stream.Stream<TeleprompterMessage, never, Studio> =>
+// Holds the microphone (and the camera when it is on) for as long as it is listed, and says
+// whether the browser gave it.
+const holdMic = ([device, camera]: readonly [string, boolean]): Stream.Stream<
+  TeleprompterMessage,
+  never,
+  Studio
+> =>
   Stream.unwrap(
     Effect.gen(function* () {
       const studio = yield* Studio;
-      return yield* studio.hold(device).pipe(
+      return yield* studio.hold(device, camera).pipe(
         Effect.match({
           onSuccess: (devices): Stream.Stream<TeleprompterMessage> =>
             Stream.concat(Stream.make(TeleprompterMessage.OpenedMic({ devices })), Stream.never),
@@ -309,6 +319,15 @@ export const DrawLevel = Mount.makeStream("DrawLevel", {}, (node: HTMLElement) =
       );
     }),
   ),
+);
+
+// Shows you as the camera sees you, while the booth holds it.
+const ShowCamera = Mount.make("ShowCamera", {}, (node: HTMLVideoElement) =>
+  Effect.gen(function* () {
+    const studio = yield* Studio;
+    yield* studio.preview(node);
+    return Component.noop;
+  }),
 );
 
 // Keeps the sentence you are on in view when a part is longer than the screen.
@@ -561,6 +580,22 @@ const view = TeleprompterDef.view((h, model) => {
                 .children(device.label || "Microphone"),
             ),
           ),
+        h.label.class("camera-toggle").children(
+          h.input
+            .attr("type", "checkbox")
+            .attr("aria-label", "Film me with the camera")
+            .disabled(!idle)
+            .checked(model.camera)
+            .on("change", ({ checked }) => TeleprompterMessage.ToggledCamera({ checked })),
+          " Film me with the camera",
+        ),
+        model.camera &&
+          model.mic._tag === "Open" &&
+          h.video
+            .key(`camera-${model.device}`)
+            .class("camera-preview")
+            .attrs({ muted: "", playsinline: "", autoplay: "" })
+            .onMount(ShowCamera()),
         h.div
           .class("vu")
           .attrs({
@@ -758,6 +793,7 @@ export const TeleprompterNoDeps = TeleprompterDef.make({
       part: $.props.start,
       ...($.props.initialSentence === undefined ? {} : { sentence: $.props.initialSentence }),
       device: $.props.initialMic,
+      camera: $.props.initialCamera ?? false,
       size: $.props.initialSize,
       take: 0,
       mic: { _tag: "Asking", thenRecord: false },
@@ -773,6 +809,12 @@ export const TeleprompterNoDeps = TeleprompterDef.make({
       isIdle($.model.booth)
         ? $.evolve({ device, mic: { _tag: "Asking", thenRecord: false } }).run(
             writePreference(Preference.mic, device),
+          )
+        : $.model,
+    ToggledCamera: ($, { checked }) =>
+      isIdle($.model.booth)
+        ? $.evolve({ camera: checked, mic: { _tag: "Asking", thenRecord: false } }).run(
+            writePreference(Preference.camera, checked),
           )
         : $.model,
     OpenedMic: openedMic,
@@ -863,7 +905,7 @@ export const TeleprompterNoDeps = TeleprompterDef.make({
   },
   subscriptions: ({ model, props }) => [
     (model.mic._tag === "Asking" || model.mic._tag === "Open") &&
-      Subscription.make("HoldMic", model.device, holdMic),
+      Subscription.make("HoldMic", [model.device, model.camera] as const, holdMic),
     model.booth._tag === "CountingDown" && Subscription.make("CountIn", model.take, () => countIn),
     model.booth._tag === "Recording" &&
       Subscription.make("RecordingClock", model.take, () => ticks(CLOCK_MS)),

@@ -75,8 +75,9 @@ const make = Effect.gen(function* () {
     return { ...opened, line };
   });
 
-  const recordingOf = (dir: string, line: Line) =>
-    path.join(dir, "recorded", `${line.sayHash}.mp3`);
+  // The voice of a sentence and, when the take filmed one, its camera picture.
+  const filesOf = (dir: string, line: Line) =>
+    ["mp3", "mp4"].map((kind) => path.join(dir, "recorded", `${line.sayHash}.${kind}`));
   const undoFolder = (dir: string, part: number) => path.join(dir, "takes", `.undo-${part + 1}`);
 
   const generate = Effect.fn("VoiceBooth.generate")(function* (name: string) {
@@ -121,7 +122,9 @@ const make = Effect.gen(function* () {
         .writeFileString(path.join(dir, "recorded", line.sayHash + ".detached"), "")
         .pipe(Effect.orDie);
     }
-    yield* fs.remove(recordingOf(dir, line), { force: true }).pipe(Effect.orDie);
+    yield* Effect.forEach(filesOf(dir, line), (file) => fs.remove(file, { force: true })).pipe(
+      Effect.orDie,
+    );
   });
 
   const recordTake = Effect.fn("VoiceBooth.recordTake")(function* (input: {
@@ -143,13 +146,13 @@ const make = Effect.gen(function* () {
       // What the part sounded like before this take, so the take can be thrown away.
       yield* fs.remove(undo, { recursive: true, force: true });
       yield* fs.makeDirectory(undo, { recursive: true });
-      yield* Effect.forEach(partLines, (line) =>
-        Effect.gen(function* () {
-          const clip = recordingOf(dir, line);
-          if (yield* fs.exists(clip)) {
-            yield* fs.copyFile(clip, path.join(undo, `${line.sayHash}.mp3`));
-          }
-        }),
+      yield* Effect.forEach(
+        partLines.flatMap((line) => filesOf(dir, line)),
+        (file) =>
+          Effect.gen(function* () {
+            if (yield* fs.exists(file))
+              yield* fs.copyFile(file, path.join(undo, path.basename(file)));
+          }),
       );
     }).pipe(Effect.orDie);
     return yield* jobs.take({
@@ -165,13 +168,12 @@ const make = Effect.gen(function* () {
     const undo = undoFolder(dir, part);
     yield* Effect.gen(function* () {
       yield* Effect.forEach(
-        lines.filter((line) => line.part === part),
-        (line) =>
+        lines.filter((line) => line.part === part).flatMap((line) => filesOf(dir, line)),
+        (file) =>
           Effect.gen(function* () {
-            const clip = recordingOf(dir, line);
-            const kept = path.join(undo, `${line.sayHash}.mp3`);
-            yield* fs.remove(clip, { force: true });
-            if (yield* fs.exists(kept)) yield* fs.copyFile(kept, clip);
+            const kept = path.join(undo, path.basename(file));
+            yield* fs.remove(file, { force: true });
+            if (yield* fs.exists(kept)) yield* fs.copyFile(kept, file);
           }),
       );
       yield* fs.remove(undo, { recursive: true, force: true });
@@ -181,8 +183,8 @@ const make = Effect.gen(function* () {
   const discardPart = Effect.fn("VoiceBooth.discardPart")(function* (name: string, part: number) {
     const { dir, lines } = yield* open(name);
     yield* Effect.forEach(
-      lines.filter((line) => line.part === part),
-      (line) => fs.remove(recordingOf(dir, line), { force: true }),
+      lines.filter((line) => line.part === part).flatMap((line) => filesOf(dir, line)),
+      (file) => fs.remove(file, { force: true }),
     ).pipe(Effect.orDie);
   });
 

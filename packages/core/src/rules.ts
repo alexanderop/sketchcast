@@ -315,8 +315,21 @@ export function checkVideo(video: Video, dir?: string, allowEmpty = false): stri
       problems.push(`The thumbnail names ${video.thumbnail.image}, which does not exist.`);
     }
   }
+  const cameraPlace = (camera: unknown, at: string) => {
+    if (typeof camera !== "object" || camera === null) return;
+    for (const key of ["x", "y"] as const) {
+      const value = (camera as Record<string, unknown>)[key];
+      if (value !== undefined && !(typeof value === "number" && value >= 0 && value <= 1)) {
+        problems.push(
+          `${at}: the camera's "${key}" is ${String(value)}. It is the middle of the bubble, as a share of the picture from 0 to 1.`,
+        );
+      }
+    }
+  };
+  cameraPlace(video.camera, "The video");
   scenesOf(video).forEach((scene, i) => {
     const at = `Scene ${i + 1} (${scene.type})`;
+    cameraPlace(scene.camera, at);
     const spoken =
       scene.type === "sketch" ||
       scene.type === "diagram" ||

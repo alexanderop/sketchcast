@@ -64,6 +64,7 @@ import {
   addItem,
   type Align,
   alignItems,
+  applyCameraDrag,
   applyDrags,
   applyEntrance,
   applyExit,
@@ -1455,7 +1456,9 @@ export const MonitorNoDeps = MonitorDef.make({
       const places = together ?? [drag.place];
       // Several things moved together are one change, so one step of undo.
       const video = updateSceneAt($.props.video, scene, (target) =>
-        applyDrags(target, places, drag, step, $.model.keying, into),
+        drag.place === "camera"
+          ? applyCameraDrag(target, $.props.video.camera, drag)
+          : applyDrags(target, places, drag, step, $.model.keying, into),
       );
       // A drag too small to change the script, or one that cannot be taken up, is undone on the picture.
       if (sameScene($.props.video, video, scene))

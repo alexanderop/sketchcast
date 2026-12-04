@@ -345,6 +345,7 @@ export const editorView = EditorDef.view((h, model) => {
                   }
                 : {}),
               initialMic: h.props.initialPreferences.mic,
+              initialCamera: h.props.initialPreferences.camera,
               initialSize: h.props.initialPreferences.teleprompterSize,
             },
             onEmit: {

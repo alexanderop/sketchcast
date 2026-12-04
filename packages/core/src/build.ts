@@ -13,7 +13,8 @@ import { withTransition } from "./scenes/moves.ts";
 import { esc } from "./scenes/shared.ts";
 import { linesOf } from "./speech.ts";
 import { placeSound, type Cue, type PlacedSound } from "./sound.ts";
-import { theme } from "./theme.ts";
+import { boxStyle, cameraOf, splitBox } from "./camera.ts";
+import { tall, theme, withHeight } from "./theme.ts";
 import type { ScenePlan } from "./timeline.ts";
 import { scenesOf, type Scene, type Video } from "./types.ts";
 import { aspectOf } from "./voice.ts";
@@ -86,6 +87,13 @@ function compose(
   }
 }
 
+/**
+ * With the camera in the lower half of a Short, the title moves to the top edge, out of the
+ * scene's way, and the captions sit low over the camera, below the face.
+ */
+export const splitOverlay = () =>
+  `#short-title { top: 44px !important; font-size: 44px !important; } .caption { top: ${Math.round(theme.height * 0.85)}px !important; }`;
+
 /** Writes a HyperFrames project for the video into `out`, replacing what was there. */
 export async function buildProject(
   name: string,
@@ -118,32 +126,52 @@ export async function buildProject(
 
   const hosts: string[] = [];
   const audio: string[] = [];
+  const cameras: string[] = [];
+  // A Short with the camera on puts the scene in the upper half and you in the lower one.
+  const splits = scenesOf(video).map(
+    (scene, index) => tall() && cameraOf(video, scene, plans[index]!, true) !== undefined,
+  );
   const sounds: PlacedSound[] = [];
   let whooshes = 0;
   const scenes = scenesOf(video);
   for (const [index, scene] of scenes.entries()) {
     const plan = plans[index]!;
     const sceneId = id(index);
+    const split = splits[index]!;
+    const room = split ? splitBox().top : theme.height;
     writeFileSync(
       join(out, `compositions/${sceneId}.html`),
-      await renderScene(
-        scene,
-        plan,
-        sceneId,
-        assets,
-        (at, sound) => {
-          // Never let a sound run into the next scene's first frames or past the end of this one.
-          if (video.sound !== false && at < plan.duration - 0.2) {
-            sounds.push(placeSound(plan.start + at, sound, sound === "whoosh" ? whooshes++ : 0));
-          }
-        },
-        video.style,
-        scenes[index + 1]?.into,
+      await withHeight(room, () =>
+        renderScene(
+          scene,
+          plan,
+          sceneId,
+          assets,
+          (at, sound) => {
+            // Never let a sound run into the next scene's first frames or past the end of this one.
+            if (video.sound !== false && at < plan.duration - 0.2) {
+              sounds.push(placeSound(plan.start + at, sound, sound === "whoosh" ? whooshes++ : 0));
+            }
+          },
+          video.style,
+          scenes[index + 1]?.into,
+        ),
       ),
     );
     hosts.push(
-      `      <div id="${sceneId}" data-composition-id="${sceneId}" data-composition-src="compositions/${sceneId}.html" data-start="${plan.start}" data-duration="${plan.duration}" data-track-index="1" data-track-kind="graphics" data-width="${theme.width}" data-height="${theme.height}"></div>`,
+      `      <div id="${sceneId}" data-composition-id="${sceneId}" data-composition-src="compositions/${sceneId}.html" data-start="${plan.start}" data-duration="${plan.duration}" data-track-index="1" data-track-kind="graphics" data-width="${theme.width}" data-height="${room}"></div>`,
     );
+    const camera = cameraOf(video, scene, plan, split);
+    if (camera) {
+      mkdirSync(join(out, "assets/camera"), { recursive: true });
+      camera.spans.forEach((span, n) => {
+        const asset = `assets/camera/${basename(span.file)}`;
+        copyFileSync(span.file, join(out, asset));
+        cameras.push(
+          `      <video id="camera-${index + 1}-${n + 1}" class="clip camera" src="${asset}" muted playsinline data-start="${(plan.start + span.start).toFixed(2)}" data-duration="${span.duration.toFixed(2)}" data-media-start="${span.from.toFixed(2)}" data-track-index="3" style="${boxStyle(camera.box)}"></video>`,
+        );
+      });
+    }
     for (const [beat, clip] of plan.beats.entries()) {
       // A sentence without a voice yet leaves a silent gap of its length.
       if (!clip.file) continue;
@@ -192,6 +220,7 @@ export async function buildProject(
     over.push(
       `      <div id="short-title" class="clip" data-start="0" data-duration="${total}" data-track-index="20">${esc(overlay.title)}</div>`,
     );
+    if (splits.some(Boolean)) over.unshift(`      <style>${splitOverlay()}</style>`);
     ends.forEach((start, n) => {
       // A caption stays until the next sentence starts, so the screen is never without words.
       const from = Math.max(0, start - 0.1);
@@ -215,6 +244,7 @@ export async function buildProject(
       html, body { margin: 0; width: ${theme.width}px; height: ${theme.height}px; overflow: hidden; background: ${theme.ground}; }
       #ground { position: absolute; inset: 0; background: ${theme.ground}; }
       #short-title { position: absolute; left: 80px; right: 80px; top: 170px; z-index: 5; text-align: center; font-family: ${theme.loudFont}; font-weight: 900; font-size: 60px; line-height: 1.1; color: ${theme.accent}; }
+      .camera { z-index: 4; }
       .caption { position: absolute; left: 90px; right: 90px; top: ${Math.round(theme.height * 0.74)}px; z-index: 5; text-align: center; font-family: ${theme.loudFont}; font-weight: 900; font-size: 58px; line-height: 1.2; color: #fff; -webkit-text-stroke: 12px #000; paint-order: stroke fill; }
     </style>
   </head>
@@ -222,6 +252,7 @@ export async function buildProject(
     <div id="root" data-composition-id="main" data-start="0" data-duration="${total}" data-width="${theme.width}" data-height="${theme.height}">
       <div id="ground"></div>
 ${hosts.join("\n")}
+${cameras.join("\n")}
 ${audio.join("\n")}
 ${over.join("\n")}
     </div>
