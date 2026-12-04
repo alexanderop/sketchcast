@@ -125,7 +125,7 @@ const watchView = (name: string) =>
   Stream.unwrap(
     Effect.gen(function* () {
       const client = yield* EditorClient;
-      return client.watchView(name).pipe(
+      return client.watchView({ name }).pipe(
         Stream.map((view) => EditorMessage.Viewed({ view })),
         Stream.catchCause(() => Stream.empty),
       );

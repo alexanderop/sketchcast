@@ -73,11 +73,14 @@ const layerTakeRoute = HttpRouter.add(
     const editor = yield* Editor.Editor;
     const { name = "", part = "" } = yield* HttpRouter.params;
     if (!/^\d+$/.test(part)) return notFound;
+    const sentence = request.headers["x-sentence"];
+    if (sentence !== undefined && !/^\d+$/.test(sentence)) return notFound;
     const audio = new Uint8Array(yield* request.arrayBuffer);
     return yield* editor
       .recordTake({
         name,
         part: Number(part),
+        ...(sentence === undefined ? {} : { sentence: Number(sentence) }),
         audio,
         contentType: request.headers["content-type"] ?? "",
       })
@@ -115,4 +118,52 @@ const layerUploadRoute = HttpRouter.add(
   }).pipe(Effect.orDie),
 );
 
-export const layerRoutes = Layer.mergeAll(layerMediaRoute, layerTakeRoute, layerUploadRoute);
+const layerFinish = HttpRouter.add(
+  "GET",
+  "/api/videos/:name/finish",
+  Effect.gen(function* () {
+    const { name = "" } = yield* HttpRouter.params;
+    const editor = yield* Editor.Editor;
+    const state = yield* editor.getVideo(name);
+    if (!state.rendered || state.stale)
+      return HttpServerResponse.jsonUnsafe(
+        { error: "Render the current script before opening the finishing editor." },
+        { status: 409 },
+      );
+    const program = yield* editor.buildProgram({ name, format: "wide" });
+    const footage = state.video.parts
+      .flatMap((part) => part.scenes)
+      .flatMap((scene, i) => {
+        const timing = program.scenes[i];
+        if (!timing || scene.type !== "clip" || !scene.sound) return [];
+        return [
+          {
+            kind: "footage",
+            src: "/media/" + encodeURIComponent(name) + "/file/" + scene.video,
+            start: timing.start,
+            length: timing.duration,
+            rate: 1,
+            volume: 1,
+            offset: scene.from ?? 0,
+          },
+        ];
+      });
+    return HttpServerResponse.jsonUnsafe({
+      title: state.video.title,
+      version: state.rendered,
+      scenes: program.scenes,
+      clips: [...program.clips.filter((clip) => clip.src), ...footage],
+      assets: [
+        ...state.shots.map((file) => "shots/" + file),
+        ...state.images.map((file) => "images/" + file),
+        ...state.clips.map((file) => "clips/" + file),
+      ],
+    });
+  }).pipe(Effect.catch((error) => Effect.succeed(failed(error, 422)))),
+);
+export const layerRoutes = Layer.mergeAll(
+  layerFinish,
+  layerMediaRoute,
+  layerTakeRoute,
+  layerUploadRoute,
+);

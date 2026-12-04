@@ -53,6 +53,7 @@ export class Editor extends Context.Service<
     readonly createVideo: (input: {
       readonly name: string;
       readonly title: string;
+      readonly manual?: boolean;
     }) => Effect.Effect<VideoState, VideoNameRejected | LibraryError>;
     readonly getVideo: (name: string) => Effect.Effect<VideoState, LibraryError>;
     readonly saveScript: (
@@ -86,6 +87,7 @@ export class Editor extends Context.Service<
     readonly recordTake: (input: {
       readonly name: string;
       readonly part: number;
+      readonly sentence?: number;
       readonly audio: Uint8Array;
       readonly contentType: string;
     }) => Effect.Effect<TakeOutcome, LibraryError | PipelineFailed>;
@@ -134,9 +136,19 @@ const make = Effect.gen(function* () {
   const view = yield* ViewChannel.ViewChannel;
   const images = yield* ImageMaker.ImageMaker;
 
+  // Most actions change something on disk and answer with the video's state after it.
+  const thenState =
+    <Args extends ReadonlyArray<unknown>, A, E>(
+      span: string,
+      act: (name: string, ...args: Args) => Effect.Effect<A, E>,
+    ) =>
+    (name: string, ...args: Args) =>
+      Effect.andThen(act(name, ...args), states.read(name)).pipe(Effect.withSpan(span));
+
   const createVideo = Effect.fn("Editor.createVideo")(function* (input: {
     readonly name: string;
     readonly title: string;
+    readonly manual?: boolean;
   }) {
     return yield* states.read(yield* library.create(input));
   });
@@ -148,59 +160,15 @@ const make = Effect.gen(function* () {
     return { problems, state: yield* states.read(name) };
   });
 
-  const undoEdit = Effect.fn("Editor.undoEdit")(function* (name: string) {
-    yield* history.undo(name);
-    return yield* states.read(name);
-  });
-
-  const redoEdit = Effect.fn("Editor.redoEdit")(function* (name: string) {
-    yield* history.redo(name);
-    return yield* states.read(name);
-  });
-
-  const generateVoice = Effect.fn("Editor.generateVoice")(function* (name: string) {
-    yield* voice.generate(name);
-    return yield* states.read(name);
-  });
-
-  const chooseVoice = Effect.fn("Editor.chooseVoice")(function* (
-    name: string,
-    line: number,
-    source: "ai" | "recorded",
-  ) {
-    yield* voice.choose(name, line, source);
-    return yield* states.read(name);
-  });
-
-  const removeRecording = Effect.fn("Editor.removeRecording")(function* (
-    name: string,
-    line: number,
-  ) {
-    yield* voice.removeRecording(name, line);
-    return yield* states.read(name);
-  });
-
   const recordTake = Effect.fn("Editor.recordTake")(function* (input: {
     readonly name: string;
     readonly part: number;
+    readonly sentence?: number;
     readonly audio: Uint8Array;
     readonly contentType: string;
   }) {
     const results = yield* voice.recordTake(input);
     return { results, state: yield* states.read(input.name) };
-  });
-
-  const undoTake = Effect.fn("Editor.undoTake")(function* (name: string, part: number) {
-    yield* voice.undoTake(name, part);
-    return yield* states.read(name);
-  });
-
-  const discardPartRecording = Effect.fn("Editor.discardPartRecording")(function* (
-    name: string,
-    part: number,
-  ) {
-    yield* voice.discardPart(name, part);
-    return yield* states.read(name);
   });
 
   const addMedia = Effect.fn("Editor.addMedia")(function* (input: {
@@ -237,16 +205,16 @@ const make = Effect.gen(function* () {
     getVideo: states.read,
     saveScript,
     scriptVersion: library.version,
-    undoEdit,
-    redoEdit,
+    undoEdit: thenState("Editor.undoEdit", history.undo),
+    redoEdit: thenState("Editor.redoEdit", history.redo),
     buildProgram: renderer.program,
-    generateVoice,
+    generateVoice: thenState("Editor.generateVoice", voice.generate),
     voicePeaks: voice.peaks,
-    chooseVoice,
-    removeRecording,
+    chooseVoice: thenState("Editor.chooseVoice", voice.choose),
+    removeRecording: thenState("Editor.removeRecording", voice.removeRecording),
     recordTake,
-    undoTake,
-    discardPartRecording,
+    undoTake: thenState("Editor.undoTake", voice.undoTake),
+    discardPartRecording: thenState("Editor.discardPartRecording", voice.discardPart),
     addMedia,
     makeImage: images.make,
     makeThumbnail: renderer.thumbnail,

@@ -579,10 +579,11 @@ export const nextPartOf = (model: EditorModel) => nextToRecord(partsOf(model));
 
 export const stepsOfModel = (model: EditorModel): ReadonlyArray<Step> =>
   stepsOf({
+    manual: model.draft?.manual === true,
     lines: model.state?.lines ?? [],
     rendered: model.state?.rendered ?? 0,
     stale: model.state?.stale ?? false,
-    problems: model.problems.length,
+    problems: model.problems.length + (model.state?.lines.length === 0 ? 1 : 0),
     nextPart: nextPartOf(model),
   });
 

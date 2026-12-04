@@ -15,6 +15,9 @@ export interface Line {
   tempo: number;
   /** Names your recording of the sentence. Changing the sentence makes the recording stale. */
   sayHash: string;
+  previousTake?: { hash: string; text: string };
+  manual?: boolean;
+  silent?: boolean;
 }
 
 const sha = (text: string) => createHash("sha1").update(text).digest("hex").slice(0, 12);
@@ -59,6 +62,11 @@ export function linesOf(video: Video): Line[] {
           hash: sha(tempo === 1 ? text : `${text}@${tempo}`),
           tempo,
           sayHash: sha(sentence.say),
+          ...(sentence.recordingText && sentence.recordingText !== sentence.say
+            ? { previousTake: { hash: sha(sentence.recordingText), text: sentence.recordingText } }
+            : {}),
+          ...(video.manual ? { manual: true } : {}),
+          ...(sentence.silent ? { silent: true } : {}),
         });
       });
       scene++;

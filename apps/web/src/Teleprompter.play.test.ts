@@ -36,7 +36,7 @@ const boothWithFakes = () => {
     }),
   });
   const client = EditorClient.layerTest({
-    uploadTake: (name, part, audio) =>
+    uploadTake: ({ name, part, audio }) =>
       Effect.sync(() => {
         log.push(`upload ${name} ${part} ${audio.size}`);
         return { results, state: CUT_STATE };

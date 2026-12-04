@@ -51,9 +51,17 @@ const choices = (dir: string): Record<string, "ai"> =>
 export function voiceOf(dir: string, line: Line): Voice {
   const recordedFile = join(dir, "recorded", `${line.sayHash}.mp3`);
   const aiFile = join(dir, "voice", `${line.hash}.mp3`);
-  const recorded = existsSync(recordedFile) ? recordedFile : undefined;
+  const inherited = line.previousTake && join(dir, "recorded", line.previousTake.hash + ".mp3");
+  const recorded = existsSync(recordedFile)
+    ? recordedFile
+    : inherited &&
+        existsSync(inherited) &&
+        !existsSync(join(dir, "recorded", line.sayHash + ".detached"))
+      ? inherited
+      : undefined;
   const ai = existsSync(aiFile) ? aiFile : undefined;
-  if (recorded && !(ai && choices(dir)[line.sayHash] === "ai")) {
+  if (line.silent || (line.manual && !recorded)) return { source: "none", file: "", ai, recorded };
+  if (recorded && (line.manual || !(ai && choices(dir)[line.sayHash] === "ai"))) {
     return { source: "recorded", file: recorded, ai, recorded };
   }
   return { source: ai ? "ai" : "none", file: aiFile, ai, recorded };
@@ -99,12 +107,12 @@ export function generateVoice(dir: string, lines: Line[]) {
 export function ensureVoice(dir: string, lines: Line[]): Clip[] {
   generateVoice(
     dir,
-    lines.filter((line) => voiceOf(dir, line).source === "none"),
+    lines.filter((line) => !line.manual && !line.silent && voiceOf(dir, line).source === "none"),
   );
-  const files = lines.map((line) => voiceOf(dir, line).file);
-  // A recording, or a draft made before words were kept, is heard here.
-  ensureWords(files);
-  return files.map((file) => ({ file, ...factsOf(file) }));
+  ensureWords(
+    lines.filter((line) => !line.manual && !line.silent).map((line) => voiceOf(dir, line).file),
+  );
+  return draftVoice(dir, lines);
 }
 
 /** The clip of each sentence without making any: a sentence with no voice stays silent, at the length it will roughly have. */

@@ -95,7 +95,7 @@ const server = BuildProgram.toLayer(
   Effect.gen(function* () {
     const client = yield* EditorClient;
     return ({ name, format }) =>
-      client.buildProgram(name, { format }).pipe(
+      client.buildProgram({ name, format }).pipe(
         Effect.match({
           onSuccess: (program) => MonitorMessage.SucceededBuildProgram({ program }),
           onFailure: ({ message }) => MonitorMessage.FailedBuildProgram({ message }),

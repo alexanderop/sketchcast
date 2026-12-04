@@ -25,6 +25,8 @@ export type {
 } from "@sketchcast/contracts/video";
 
 export interface Spoken {
+  readonly recordingText?: string;
+  readonly silent?: boolean;
   readonly say: string;
   readonly speak?: string;
 }

@@ -95,7 +95,7 @@ export const NewVideo = EditorDef.fragment((h, drafting: DraftingModel, busy: bo
     open: drafting.creating,
     title: "What is the video about?",
     description:
-      "A release, a feature, a library, a question, or a link to an article to share. Brainstorm first: Claude sketches the story and asks you questions, one at a time, before it writes anything. Draft right away: it writes the whole script now.",
+      "Enter a title and choose Start blank to write and record it yourself. For help from Claude, describe your idea and choose Brainstorm first or Draft right away.",
     panelClass: "new-video",
     onRequestedClose: EditorMessage.ClosedDialog(),
     children: [
@@ -150,6 +150,12 @@ export const NewVideo = EditorDef.fragment((h, drafting: DraftingModel, busy: bo
             .disabled(blocked)
             .on("click", EditorMessage.SubmittedIdea())
             .children("Draft right away"),
+          h.button
+            .attr("type", "button")
+            .class("btn")
+            .disabled(blocked)
+            .on("click", EditorMessage.StartedBlank())
+            .children("Start blank"),
           h.button
             .attr("type", "submit")
             .attr("form", "new-video")

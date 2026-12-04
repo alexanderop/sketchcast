@@ -48,6 +48,7 @@ export const VideoSettingsMessage = UiSchema.TaggedEnum({
   RequestedOpenTip: { key: Schema.String },
   RequestedCloseTip: { key: Schema.String },
   UpdatedTitle: { value: Schema.String },
+  ToggledManual: { checked: Schema.Boolean },
   ToggledSound: { checked: Schema.Boolean },
   ChoseMusicFiles: { files: Schema.Array(Schema.instanceOf(File)) },
   ClickedRemoveMusic: {},
@@ -97,6 +98,12 @@ export const VideoSettings = Html.component({
     RequestedCloseTip: ($, { key }) => $.evolve({ tip: (tip) => closeTip(tip, key) }),
     UpdatedTitle: ($, { value }) =>
       $.emit(VideoSettingsEvents.RequestedChange({ draft: { ...$.props.draft, title: value } })),
+    ToggledManual: ($, { checked }) =>
+      $.emit(
+        VideoSettingsEvents.RequestedChange({
+          draft: setSetting($.props.draft, "manual", checked || undefined),
+        }),
+      ),
     ToggledSound: ($, { checked }) =>
       $.emit(
         VideoSettingsEvents.RequestedChange({
@@ -181,6 +188,13 @@ export const VideoSettings = Html.component({
           h.input
             .value(draft.title)
             .on("input", ({ value }) => VideoSettingsMessage.UpdatedTitle({ value })),
+        ),
+        h.label.class("check").children(
+          h.input
+            .attr("type", "checkbox")
+            .checked(draft.manual === true)
+            .on("change", ({ checked }) => VideoSettingsMessage.ToggledManual({ checked })),
+          " Manual narration (unrecorded sentences stay silent)",
         ),
         h.label.class("check").children(
           h.input

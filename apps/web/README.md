@@ -258,6 +258,16 @@ a case with `model:` starts there, `messages:` replays. Screenshot with `agent-b
 - While the dev server runs, the DevTools plugin puts its inspector button in the bottom-right
   corner and starts a DevTools server on `127.0.0.1:4774` (it only warns when taken).
 
+## Debug the editor with MCP
+
+Run `pnpm editor`, open the editor in a browser, then start or reload your coding agent.
+The repository configures the `effect-ui` MCP server for Codex and clients that read
+`.mcp.json`. For other clients, use Streamable HTTP at `http://127.0.0.1:4774/mcp`.
+
+Reproduce the issue in the editor and ask the agent to use `list_sessions`, then
+`list_entries`, `diff_state`, and `get_chain` to trace the message and its commands.
+Dispatch is off by default.
+
 ## If you think in Vue
 
 | Vue | Here |

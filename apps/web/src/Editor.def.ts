@@ -46,7 +46,12 @@ export const Job = UiSchema.TaggedEnum({
   Redo: {},
   Use: { line: Schema.Number, source: VoiceVersion },
   RemoveTake: { line: Schema.Number },
-  Create: { name: Schema.String, title: Schema.String, idea: Schema.String },
+  Create: {
+    manual: Schema.optionalKey(Schema.Boolean),
+    name: Schema.String,
+    title: Schema.String,
+    idea: Schema.String,
+  },
 });
 export type Job = typeof Job.Type;
 
@@ -104,7 +109,7 @@ export const DraftingModel = Schema.Struct({
   newName: Schema.String,
   // How the next video teaches. It stays as picked for the videos after it.
   style: VideoStyle,
-  startWith: Schema.Literals(["draft", "brainstorm"]),
+  startWith: Schema.Literals(["draft", "brainstorm", "manual"]),
   stage: Schema.NullOr(
     Schema.Struct({ stage: MakingStage, note: Schema.optionalKey(Schema.String) }),
   ),
@@ -253,6 +258,7 @@ export const EditorMessage = UiSchema.TaggedEnum({
   TypedIdea: { text: Schema.String },
   TypedName: { text: Schema.String },
   PickedStyle: { style: VideoStyle },
+  StartedBlank: {},
   SubmittedIdea: {},
   // Reference videos: found for the idea, played in the dialog, and one picked as the model.
   ClickedFindReferences: {},
@@ -332,6 +338,7 @@ export const EditorMessage = UiSchema.TaggedEnum({
   ClickedAudition: { source: VoiceVersion },
   ClickedUseVoice: { source: VoiceVersion },
   ClickedRemoveTake: {},
+  ToggledSentenceSilence: {},
   ClickedRecordAgain: {},
   ClickedPartBackToAi: {},
   RequestedOpenVideoSettings: {},

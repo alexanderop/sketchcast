@@ -4,5 +4,5 @@
     "types": ["node"],
     "lib": ["ESNext", "esnext.disposable", "DOM"]
   },
-  "include": ["scenarios", "vite.config.ts"]
+  "include": ["bombadil", "scenarios", "vite.config.ts"]
 }

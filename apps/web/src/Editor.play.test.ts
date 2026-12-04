@@ -33,11 +33,11 @@ const calls = { opened: [] as Array<string>, saved: [] as Array<DraftVideo>, voi
 const played = { played: [] as Array<string>, downloaded: [] as Array<string> };
 
 const server = EditorClient.layerTest({
-  listVideos: Effect.succeed(["intro", "vapor"]),
-  getVideo: (name) => Effect.sync(() => (calls.opened.push(name), stateOf(name))),
-  saveScript: (_name, draft) =>
+  listVideos: () => Effect.succeed(["intro", "vapor"]),
+  getVideo: ({ name }) => Effect.sync(() => (calls.opened.push(name), stateOf(name))),
+  saveScript: ({ draft }) =>
     Effect.sync(() => (calls.saved.push(draft), { problems: [], state: vapor })),
-  scriptVersion: () => Effect.succeed(vapor.version),
+  scriptVersion: () => Effect.succeed({ version: vapor.version }),
   voicePeaks: () => Effect.succeed([]),
   generateVoice: () => Effect.sync(() => ((calls.voiced += 1), voiced)),
   watchView: () => Stream.never,
@@ -132,17 +132,17 @@ const studio = Layer.unwrap(
   Effect.gen(function* () {
     const steering = yield* Steering;
     return EditorClient.layerTest({
-      listVideos: Effect.succeed(["vapor"]),
+      listVideos: () => Effect.succeed(["vapor"]),
       getVideo: () => Effect.succeed(edited),
-      scriptVersion: () => Effect.succeed(edited.version),
+      scriptVersion: () => Effect.succeed({ version: edited.version }),
       voicePeaks: () => Effect.succeed([]),
       undoEdit: () => Effect.sync(() => ((log.undone += 1), before)),
       redoEdit: () => Effect.sync(() => ((log.redone += 1), edited)),
-      uploadMedia: (_name, file) =>
+      uploadMedia: ({ file }) =>
         Effect.sync(
           () => (log.uploaded.push(file.name), { image: "music/bed.mp3", state: edited }),
         ),
-      saveScript: (_name, draft) =>
+      saveScript: ({ draft }) =>
         Effect.sync(() => (log.saved.push(draft), { problems: [], state: edited })),
       watchView: () => Stream.fromQueue(steering),
     });
@@ -292,16 +292,14 @@ describe("the address", () => {
 const asked: Array<{ readonly name: string; readonly prompt: string }> = [];
 const library = (names: ReadonlyArray<string>) =>
   EditorClient.layerTest({
-    listVideos: Effect.succeed(names),
-    getVideo: (name) => Effect.succeed(stateOf(name)),
-    createVideo: (name) => Effect.succeed(stateOf(name)),
-    scriptVersion: () => Effect.succeed(vapor.version),
+    listVideos: () => Effect.succeed(names),
+    getVideo: ({ name }) => Effect.succeed(stateOf(name)),
+    createVideo: ({ name }) => Effect.succeed(stateOf(name)),
+    scriptVersion: () => Effect.succeed({ version: vapor.version }),
     voicePeaks: () => Effect.succeed([]),
     watchView: () => Stream.never,
-    chat: (name, request) =>
-      Stream.fromEffect(Effect.sync(() => void asked.push({ name, prompt: request.prompt }))).pipe(
-        Stream.drain,
-      ),
+    chat: ({ name, prompt }) =>
+      Stream.fromEffect(Effect.sync(() => void asked.push({ name, prompt }))).pipe(Stream.drain),
   });
 
 const createFrom = (play: { readonly root: { readonly send: (message: EditorMessage) => void } }) =>

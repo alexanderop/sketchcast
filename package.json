@@ -13,7 +13,13 @@
     "fmt:check": "vp fmt --check",
     "knip": "knip",
     "check": "vp fmt --check && vp lint --report-unused-disable-directives && knip && vp run -r typecheck && vp run -r test",
-    "scenarios": "vp run --filter @sketchcast/scripts scenarios"
+    "scenarios": "vp run --filter @sketchcast/scripts scenarios",
+    "test:bombadil": "pnpm --filter @sketchcast/scripts test:bombadil",
+    "test:bombadil:history": "pnpm --filter @sketchcast/scripts test:bombadil:history",
+    "test:bombadil:two-tabs": "pnpm --filter @sketchcast/scripts test:bombadil:two-tabs",
+    "test:bombadil:redo": "pnpm --filter @sketchcast/scripts test:bombadil:redo",
+    "test:bombadil:canvas": "pnpm --filter @sketchcast/scripts test:bombadil:canvas",
+    "test:bombadil:autosave": "pnpm --filter @sketchcast/scripts test:bombadil:autosave"
   },
   "devDependencies": {
     "@effect/tsgo": "0.73.4",

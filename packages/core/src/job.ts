@@ -4,7 +4,7 @@
 import { join } from "node:path";
 import { captionOf } from "./align.ts";
 import { buildVideo, dirOf, loadVideo, renderVideo, snapshotVideo } from "./pipeline.ts";
-import { cutTake, transcribe, type TakeResult } from "./record.ts";
+import { saveSentenceTake, cutTake, transcribe, type TakeResult } from "./record.ts";
 import { linesOf } from "./speech.ts";
 import { makeThumbnail } from "./thumbnail.ts";
 import { generateVoice, voiceClips } from "./voice.ts";
@@ -19,7 +19,7 @@ export type Job =
   | { op: "render"; name: string }
   | { op: "thumbnail"; name: string }
   // Finds each sentence of a part in a recorded take and cuts the take up.
-  | { op: "take"; name: string; part: number; take: string }
+  | { op: "take"; name: string; part: number; sentence?: number; take: string }
   // What is said in a recording, as a caption.
   | { op: "caption"; file: string };
 
@@ -62,6 +62,11 @@ async function run(job: Job): Promise<JobResults[Job["op"]]> {
       return null;
     case "take": {
       const lines = linesOf(loadVideo(job.name)).filter((line) => line.part === job.part);
+      if (job.sentence !== undefined) {
+        const line = lines[job.sentence];
+        if (!line) throw new Error("This sentence no longer exists.");
+        return [saveSentenceTake(dirOf(job.name), join(dirOf(job.name), "takes", job.take), line)];
+      }
       return cutTake(dirOf(job.name), join(dirOf(job.name), "takes", job.take), lines);
     }
     case "caption":

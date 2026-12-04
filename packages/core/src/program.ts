@@ -3,7 +3,7 @@
 // scene shows and where its timeline stands, and starts the voice and the sound
 // effects at the right moments. Nothing is rendered, so it follows every edit.
 import { existsSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { renderScene } from "./build.ts";
 import { factsOf, seconds } from "./facts.ts";
 import { dirOf } from "./pipeline.ts";
@@ -52,7 +52,7 @@ async function program(name: string, video: Video, short: boolean): Promise<Prog
       : {
           // A take recorded again has the same address. The time it was written makes it a new
           // one, so the browser does not play the take before it from its cache.
-          src: `/media/${name}/clip/${voice.source}/${voice.source === "recorded" ? line.sayHash : line.hash}?v=${Math.round(statSync(voice.file).mtimeMs)}`,
+          src: `/media/${name}/clip/${voice.source}/${basename(voice.file, ".mp3")}?v=${Math.round(statSync(voice.file).mtimeMs)}`,
           ...factsOf(voice.file),
         };
   });

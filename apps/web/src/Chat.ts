@@ -291,7 +291,8 @@ export class RunAgent extends Command.Service<RunAgent>()("chat/RunAgent", {
       const client = yield* EditorClient;
       return ({ name, prompt, session, agentModel, level }) =>
         client
-          .chat(name, {
+          .chat({
+            name,
             prompt,
             model: agentModel,
             level,
@@ -316,7 +317,7 @@ export class ReloadVideo extends Command.Service<ReloadVideo>()("chat/ReloadVide
     Effect.gen(function* () {
       const client = yield* EditorClient;
       return ({ name }) =>
-        client.getVideo(name).pipe(
+        client.getVideo({ name }).pipe(
           Effect.match({
             onSuccess: (state) => ChatMessage.SucceededReloadVideo({ state }),
             onFailure: () => ChatMessage.FailedReloadVideo(),
@@ -335,7 +336,7 @@ export class UndoEdit extends Command.Service<UndoEdit>()("chat/UndoEdit", {
     Effect.gen(function* () {
       const client = yield* EditorClient;
       return ({ name }) =>
-        client.undoEdit(name).pipe(
+        client.undoEdit({ name }).pipe(
           Effect.match({
             onSuccess: (state) => ChatMessage.SucceededUndoEdit({ state }),
             onFailure: () => ChatMessage.FailedUndoEdit(),

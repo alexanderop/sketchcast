@@ -61,7 +61,7 @@ describe("Teleprompter", () => {
         .expect(Locator.attr("class", "sentence"))
         .toHaveCount(3)
         .expect(HtmlLocator.role("option"))
-        .toHaveCount(3)
+        .toHaveCount(7)
         .expect(HtmlLocator.role("meter", { name: "Input level" }))
         .toExist()
         .expect(Locator.text("Level is good.", { exact: true }))

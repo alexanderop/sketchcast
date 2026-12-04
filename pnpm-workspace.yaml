@@ -3,6 +3,8 @@ packages:
   - packages/*
   - oxlint-plugin-sketchcast
   - scripts
+  - videos/effect-ui/demo
+  - videos/effect-ui-save/demo
 
 allowBuilds:
   esbuild: true

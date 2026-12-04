@@ -134,7 +134,7 @@ if (command === "voice") {
   voiceClips(video, dirOf(name), lines);
   const recorded = lines.filter((line) => voiceOf(dirOf(name), line).source === "recorded").length;
   console.log(
-    `Voice: ${recorded} of ${lines.length} sentences are your recording, the rest is the AI draft.`,
+    `Voice: ${recorded} of ${lines.length} sentences are your recording, ${video.manual ? "unrecorded sentences stay silent" : "other sentences use the draft voice when available"}.`,
   );
   if (flags.includes("--verify")) {
     const lost = verifyVoice(name, lines);

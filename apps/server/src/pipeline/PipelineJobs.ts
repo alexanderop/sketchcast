@@ -10,6 +10,7 @@ import * as Stream from "effect/Stream";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import * as ServerConfig from "../config.ts";
+import { lastLines } from "../pipeline.ts";
 
 const Outcome = <Value extends Schema.Top>(value: Value) =>
   Schema.fromJsonString(
@@ -46,6 +47,7 @@ export class PipelineJobs extends Context.Service<
     readonly take: (input: {
       readonly name: string;
       readonly part: number;
+      readonly sentence?: number;
       // The take's file name inside the video's takes folder.
       readonly take: string;
     }) => Effect.Effect<ReadonlyArray<TakeResult>, PipelineFailed>;
@@ -71,7 +73,7 @@ const make = Effect.gen(function* () {
       Effect.mapError((error) => failed(`The step could not be started: ${error.message}`)),
     );
     const marked = output.lastIndexOf(RESULT_MARK);
-    if (marked === -1) return yield* failed(output.trim().split("\n").slice(-4).join("\n"));
+    if (marked === -1) return yield* failed(lastLines(output));
     return Option.getOrElse(
       Option.fromNullishOr(output.slice(marked + RESULT_MARK.length).split("\n")[0]),
       () => "",
@@ -125,6 +127,7 @@ const make = Effect.gen(function* () {
   const take = Effect.fn("PipelineJobs.take")(function* (input: {
     readonly name: string;
     readonly part: number;
+    readonly sentence?: number;
     readonly take: string;
   }) {
     const line = yield* run("take", { op: "take", ...input });

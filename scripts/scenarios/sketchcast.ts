@@ -47,7 +47,11 @@ const stopped = (child: NodeChildProcess.ChildProcess) =>
   });
 
 // Starts the app with `videos` as its library: a script per video name.
-export const sketchcast = async (videos: Readonly<Record<string, Script>>): Promise<App> => {
+export const sketchcast = async (
+  videos: Readonly<Record<string, Script>>,
+  microphone = false,
+  prepare?: (library: string) => void,
+): Promise<App> => {
   await using stack = new AsyncDisposableStack();
 
   const library = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "sketchcast-scenario-"));
@@ -60,8 +64,28 @@ export const sketchcast = async (videos: Readonly<Record<string, Script>>): Prom
     );
   }
 
+  const bin = NodePath.join(library, ".bin");
+  const attempts = NodePath.join(library, ".ai-attempts");
+  if (microphone) {
+    NodeFS.mkdirSync(bin);
+    for (const name of ["uv", "claude"]) {
+      NodeFS.writeFileSync(
+        NodePath.join(bin, name),
+        '#!/bin/sh\necho "$0" >> "$SKETCHCAST_AI_ATTEMPTS"\nexit 1\n',
+        { mode: 0o755 },
+      );
+    }
+    stack.defer(() => {
+      if (NodeFS.existsSync(attempts))
+        throw new Error(
+          "AI called during manual editing: " + NodeFS.readFileSync(attempts, "utf8"),
+        );
+    });
+  }
+  prepare?.(library);
   const env = {
-    PATH: process.env.PATH,
+    PATH: microphone ? bin + NodePath.delimiter + process.env.PATH : process.env.PATH,
+    SKETCHCAST_AI_ATTEMPTS: attempts,
     HOME: process.env.HOME,
     SKETCHCAST_PORT: String(SERVER_PORT),
     SKETCHCAST_VIDEOS: library,
@@ -76,7 +100,11 @@ export const sketchcast = async (videos: Readonly<Record<string, Script>>): Prom
   stack.defer(() => stopped(web));
   await Promise.all([started(server, "Listening on"), started(web, "Local:")]);
 
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({
+    args: microphone
+      ? ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"]
+      : [],
+  });
   stack.defer(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
 

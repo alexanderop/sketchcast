@@ -26,10 +26,12 @@ export type DraftPart = typeof DraftPart.Type;
 
 export const DraftVideo = Schema.Struct({
   title: Schema.String,
+  manual: Schema.optionalKey(Schema.Boolean),
   style: Schema.optionalKey(VideoStyle),
   source: Schema.optionalKey(Schema.String),
   thumbnail: Schema.optionalKey(Thumbnail),
   pronounce: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
+  speed: Schema.optionalKey(Schema.Number),
   sound: Schema.optionalKey(Schema.Boolean),
   music: Schema.optionalKey(
     Schema.Struct({ file: Schema.String, volume: Schema.optionalKey(Schema.Number) }),

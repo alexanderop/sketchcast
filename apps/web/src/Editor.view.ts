@@ -211,34 +211,39 @@ const renderedSheet = EditorDef.fragment((h, model: EditorModel) => {
       state !== null &&
         state.rendered > 0 &&
         h.div.class("sheet").children(
-          h.div
-            .class("sheet-head")
-            .children(
-              h.strong("Rendered video"),
-              state.file !== undefined &&
-                h.span
-                  .class("meta")
-                  .children(
-                    `${clock60(state.file.seconds)} · ${state.file.megabytes} MB · 1080p · 30 fps`,
-                  ),
-              state.stale && h.span.class("stale").children("Out of date"),
-              h.span.class("grow"),
-              state.stale &&
-                h.button
-                  .class("btn")
-                  .disabled(busy)
-                  .on("click", EditorMessage.ClickedRenderAgain())
-                  .children("Render again"),
+          h.div.class("sheet-head").children(
+            h.strong("Rendered video"),
+            state.file !== undefined &&
+              h.span
+                .class("meta")
+                .children(
+                  `${clock60(state.file.seconds)} · ${state.file.megabytes} MB · 1080p · 30 fps`,
+                ),
+            state.stale && h.span.class("stale").children("Out of date"),
+            h.span.class("grow"),
+            !state.stale &&
+              h.a
+                .class("btn")
+                .attr("target", "_blank")
+                .attr("rel", "noopener")
+                .attr("href", "/finish/" + encodeURIComponent(state.name))
+                .children("Open finishing editor"),
+            state.stale &&
               h.button
-                .class("btn", "solid")
+                .class("btn")
                 .disabled(busy)
-                .on("click", EditorMessage.ClickedExport())
-                .children("Export MP4"),
-              h.button
-                .class("btn", "ghost")
-                .on("click", EditorMessage.RequestedCloseRendered())
-                .children("Close"),
-            ),
+                .on("click", EditorMessage.ClickedRenderAgain())
+                .children("Render again"),
+            h.button
+              .class("btn", "solid")
+              .disabled(busy)
+              .on("click", EditorMessage.ClickedExport())
+              .children("Export MP4"),
+            h.button
+              .class("btn", "ghost")
+              .on("click", EditorMessage.RequestedCloseRendered())
+              .children("Close"),
+          ),
           // The video has the focus when the sheet opens, so Space plays and pauses it.
           h.video
             .key(String(state.rendered))
@@ -331,6 +336,14 @@ export const editorView = EditorDef.view((h, model) => {
               state,
               parts: partsOf(model),
               start: model.recording,
+              ...(model.selectedLine !== null &&
+              state.lines[model.selectedLine]?.part === model.recording
+                ? {
+                    initialSentence: state.lines
+                      .filter((line) => line.part === model.recording)
+                      .findIndex((line) => line.index === model.selectedLine),
+                  }
+                : {}),
               initialMic: h.props.initialPreferences.mic,
               initialSize: h.props.initialPreferences.teleprompterSize,
             },

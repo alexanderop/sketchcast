@@ -279,9 +279,9 @@ function graphicProblems(graphic: Graphic, dir?: string): string[] {
 }
 
 /** Problems with a script. An empty list means it can be built. With `dir`, files the script names are checked too. */
-export function checkVideo(video: Video, dir?: string): string[] {
+export function checkVideo(video: Video, dir?: string, allowEmpty = false): string[] {
   const problems: string[] = [];
-  if (!video.parts?.length || !scenesOf(video).length) {
+  if (!video.parts?.length || (!allowEmpty && !scenesOf(video).length)) {
     problems.push(
       "The video has no scenes. A script is a list of parts, and each part is a list of scenes.",
     );

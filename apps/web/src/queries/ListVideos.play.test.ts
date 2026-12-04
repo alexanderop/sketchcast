@@ -37,7 +37,7 @@ class OpenVideo extends Command.Service<OpenVideo>()("test/OpenVideo", {
     Effect.gen(function* () {
       const client = yield* EditorClient;
       return ({ name }) =>
-        client.getVideo(name).pipe(
+        client.getVideo({ name }).pipe(
           Effect.match({
             onSuccess: (state) => PickerMessage.SucceededOpenVideo({ title: state.video.title }),
             onFailure: (error) => PickerMessage.FailedOpenVideo({ message: error.message }),
@@ -96,8 +96,8 @@ const withFakes = (client: Parameters<typeof EditorClient.layerTest>[0]) =>
 describe("a component over the editor's services", () => {
   it.layer(
     withFakes({
-      listVideos: Effect.succeed(["intro", "vapor"]),
-      getVideo: (name) =>
+      listVideos: () => Effect.succeed(["intro", "vapor"]),
+      getVideo: ({ name }) =>
         name === "vapor"
           ? Effect.succeed(video("Vapor mode"))
           : Effect.fail(new EditorError({ message: `There is no video called "${name}".` })),
@@ -148,10 +148,11 @@ describe("a component over the editor's services", () => {
   let listed = 0;
   it.layer(
     withFakes({
-      listVideos: Effect.sync(() => {
-        listed += 1;
-        return Array.from({ length: listed }, (_, i) => `video-${i + 1}`);
-      }),
+      listVideos: () =>
+        Effect.sync(() => {
+          listed += 1;
+          return Array.from({ length: listed }, (_, i) => `video-${i + 1}`);
+        }),
     }),
     { buildPerTest: true },
   )("RefreshVideos", (it) => {
@@ -165,7 +166,7 @@ describe("a component over the editor's services", () => {
     );
   });
 
-  it.layer(withFakes({ listVideos: Effect.fail(new EditorError({ message: "down" })) }), {
+  it.layer(withFakes({ listVideos: () => Effect.fail(new EditorError({ message: "down" })) }), {
     buildPerTest: true,
   })("when the server is away", (it) => {
     it.effect("says so instead of showing an empty library", () =>

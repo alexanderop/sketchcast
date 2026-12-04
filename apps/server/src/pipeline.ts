@@ -15,3 +15,7 @@ export const runPipelinePromise = <A>(operation: string, run: () => Promise<A>) 
     try: run,
     catch: (cause) => new PipelineFailed({ operation, detail: detailOf(cause) }),
   });
+
+// The end of a step's output, which is where it says why it failed.
+export const lastLines = (output: string, count = 4) =>
+  output.trim().split("\n").slice(-count).join("\n");

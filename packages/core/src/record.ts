@@ -1,10 +1,10 @@
 // Your own voice. One take covers a whole part; this cuts it into one clip per sentence.
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
+import { renameSync, rmSync, existsSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { alignSentences, type HeardWord } from "./align.ts";
-import { factsOf, saveWords } from "./facts.ts";
+import { seconds, factsOf, saveWords } from "./facts.ts";
 import type { Line } from "./speech.ts";
 
 export interface TakeResult {
@@ -138,4 +138,31 @@ export function cutTake(dir: string, take: string, lines: Line[]): TakeResult[] 
         Math.round(((Number.isFinite(cut.end) ? cut.end : cut.start) - cut.start) * 100) / 100,
     };
   });
+}
+
+export function saveSentenceTake(dir: string, take: string, line: Line): TakeResult {
+  mkdirSync(join(dir, "recorded"), { recursive: true });
+  const clip = join(dir, "recorded", line.sayHash + ".mp3");
+  const temporary = join(mkdtempSync(join(dir, "recorded", "take-")), "audio.mp3");
+  try {
+    execFileSync("ffmpeg", [
+      "-loglevel",
+      "error",
+      "-i",
+      take,
+      "-vn",
+      "-af",
+      "loudnorm=I=-16:TP=-1.5",
+      "-ac",
+      "1",
+      "-b:a",
+      "128k",
+      temporary,
+    ]);
+    const length = seconds(temporary);
+    renameSync(temporary, clip);
+    return { sayHash: line.sayHash, say: line.say, found: true, seconds: length };
+  } finally {
+    rmSync(dirname(temporary), { recursive: true, force: true });
+  }
 }

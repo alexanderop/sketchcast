@@ -52,7 +52,10 @@ export class MediaLibrary extends Context.Service<
       readonly video: string;
       readonly fileName: string;
       readonly bytes: Uint8Array;
-    }) => Effect.Effect<{ readonly image: string; readonly said?: string }, VideoNotFound>;
+    }) => Effect.Effect<
+      { readonly image: string; readonly said?: string },
+      VideoNotFound | ScriptUnreadable
+    >;
   }
 >()("@sketchcast/server/media/MediaLibrary") {}
 
@@ -141,7 +144,7 @@ const make = Effect.gen(function* () {
     if (folder === "clips" && name.endsWith(".webm")) yield* addLength(file);
     // Footage filmed in the editor is listened to once, so its caption starts as what was said.
     const said =
-      folder === "clips" && name.startsWith("camera-")
+      folder === "clips" && name.startsWith("camera-") && !(yield* library.load(input.video)).manual
         ? yield* jobs.caption(file).pipe(Effect.orElseSucceed(() => ""))
         : "";
     return { image: `${folder}/${name}`, ...(said ? { said } : {}) };

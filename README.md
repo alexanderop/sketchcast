@@ -134,6 +134,7 @@ It needs the `claude` command installed and signed in. The agent may read and ed
 | `pnpm video <name> render` | Build, then render the MP4 |
 | `pnpm editor` | The editor with the teleprompter |
 | `pnpm check` | Every check for the tool itself: format, lint, unused code, typecheck, tests |
+| `pnpm test:bombadil` | [Property tests for autosave, history, canvas edits and concurrent tabs](scripts/bombadil/README.md) |
 | `pnpm scenarios` | Tests that drive the real editor in a browser |
 
 ## You need

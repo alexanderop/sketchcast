@@ -18,9 +18,12 @@ import * as MediaProbe from "../media/MediaProbe.ts";
 import { runPipeline } from "../pipeline.ts";
 import * as PipelineJobs from "../pipeline/PipelineJobs.ts";
 import * as VideoLibrary from "../video/VideoLibrary.ts";
-import { takeExtension } from "./voiceBooth.logic.ts";
 
 type LibraryError = VideoNotFound | ScriptUnreadable;
+
+// The container of a take, from what the browser's recorder says it produced.
+const takeExtension = (contentType: string) =>
+  contentType.includes("mp4") ? "mp4" : contentType.includes("wav") ? "wav" : "webm";
 
 // The voice of a video: the AI draft, the owner's recordings, and the takes they are cut from.
 export class VoiceBooth extends Context.Service<
@@ -42,6 +45,7 @@ export class VoiceBooth extends Context.Service<
     readonly recordTake: (input: {
       readonly name: string;
       readonly part: number;
+      readonly sentence?: number;
       readonly audio: Uint8Array;
       readonly contentType: string;
     }) => Effect.Effect<ReadonlyArray<TakeResult>, LibraryError | PipelineFailed>;
@@ -112,12 +116,18 @@ const make = Effect.gen(function* () {
     index: number,
   ) {
     const { dir, line } = yield* lineAt(name, index);
+    if (line.previousTake) {
+      yield* fs
+        .writeFileString(path.join(dir, "recorded", line.sayHash + ".detached"), "")
+        .pipe(Effect.orDie);
+    }
     yield* fs.remove(recordingOf(dir, line), { force: true }).pipe(Effect.orDie);
   });
 
   const recordTake = Effect.fn("VoiceBooth.recordTake")(function* (input: {
     readonly name: string;
     readonly part: number;
+    readonly sentence?: number;
     readonly audio: Uint8Array;
     readonly contentType: string;
   }) {
@@ -142,7 +152,12 @@ const make = Effect.gen(function* () {
         }),
       );
     }).pipe(Effect.orDie);
-    return yield* jobs.take({ name: input.name, part: input.part, take: takeName });
+    return yield* jobs.take({
+      name: input.name,
+      part: input.part,
+      ...(input.sentence === undefined ? {} : { sentence: input.sentence }),
+      take: takeName,
+    });
   });
 
   const undoTake = Effect.fn("VoiceBooth.undoTake")(function* (name: string, part: number) {

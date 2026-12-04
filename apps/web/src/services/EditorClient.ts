@@ -2,18 +2,11 @@
 // their `Command.Service` and `Query.Service` classes capture it in `toLayer`, so a test fakes the
 // Command or this service, never the socket.
 import {
-  ChatEvent,
-  ChatModel,
-  Peaks,
   Program,
   ProgramFormat,
-  RunLevel,
+  VideoState,
   TakeOutcome,
   UploadOutcome,
-  FoundVideo,
-  VideoState,
-  VideoSummary,
-  ViewCommand,
 } from "@sketchcast/contracts/state";
 import { EditorRpcGroup, RPC_PATH } from "@sketchcast/contracts/rpc";
 import * as Cause from "effect/Cause";
@@ -24,7 +17,10 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { FetchHttpClient, HttpBody, HttpClient, HttpClientRequest } from "effect/http";
+import type * as Rpc from "effect/rpc/Rpc";
 import * as RpcClient from "effect/rpc/RpcClient";
+import type * as RpcGroup from "effect/rpc/RpcGroup";
+import * as RpcSchema from "effect/rpc/RpcSchema";
 import * as RpcSerialization from "effect/rpc/RpcSerialization";
 import * as Socket from "effect/socket/Socket";
 
@@ -36,72 +32,58 @@ export class EditorError extends Schema.TaggedError<EditorError>()("EditorError"
   message: Schema.String,
 }) {}
 
-export interface ChatRequest {
-  readonly prompt: string;
-  readonly session?: string | undefined;
-  readonly model: ChatModel;
-  readonly level: RunLevel;
-}
+type Rpcs = RpcGroup.Rpcs<typeof EditorRpcGroup>;
 
-export interface EditorClientShape {
-  readonly listVideos: Effect.Effect<ReadonlyArray<string>, EditorError>;
-  // Videos on YouTube that match an idea.
-  readonly findReferences: (idea: string) => Effect.Effect<ReadonlyArray<FoundVideo>, EditorError>;
-  // Every video in short, for the library.
-  readonly listSummaries: Effect.Effect<ReadonlyArray<VideoSummary>, EditorError>;
-  readonly createVideo: (name: string, title: string) => Effect.Effect<VideoState, EditorError>;
-  readonly getVideo: (name: string) => Effect.Effect<VideoState, EditorError>;
-  // The draft is checked against the script's schema first; a draft that fails never leaves.
-  readonly saveScript: (
-    name: string,
-    draft: DraftVideo,
-  ) => Effect.Effect<
+// What a call answers, with every failure turned into one `EditorError`.
+type Answer<R> =
+  RpcClient.RpcClient.Result<R, never, false, false> extends Stream.Stream<
+    infer A,
+    infer _E,
+    infer _R
+  >
+    ? Stream.Stream<A, EditorError>
+    : RpcClient.RpcClient.Result<R, never, false, false> extends Effect.Effect<
+          infer A,
+          infer _E,
+          infer _R
+        >
+      ? Effect.Effect<A, EditorError>
+      : never;
+
+// Every RPC of the contract, called with its own payload. A new RPC needs no code here.
+type Remote = {
+  readonly [R in Rpcs as R["_tag"]]: (payload: Rpc.PayloadConstructor<R>) => Answer<R>;
+};
+
+// The calls that take something the wire does not: a draft is checked against the script's schema
+// first, and a draft that fails never leaves.
+type Checked = "saveScript" | "buildProgram";
+
+export interface EditorClientShape extends Omit<Remote, Checked> {
+  readonly saveScript: (input: {
+    readonly name: string;
+    readonly draft: DraftVideo;
+  }) => Effect.Effect<
     { readonly problems: ReadonlyArray<string>; readonly state: VideoState },
     EditorError
   >;
-  readonly scriptVersion: (name: string) => Effect.Effect<number, EditorError>;
-  readonly undoEdit: (name: string) => Effect.Effect<VideoState, EditorError>;
-  readonly redoEdit: (name: string) => Effect.Effect<VideoState, EditorError>;
   // Without a draft the saved script is built.
-  readonly buildProgram: (
-    name: string,
-    options: { readonly draft?: DraftVideo | undefined; readonly format: ProgramFormat },
-  ) => Effect.Effect<Program, EditorError>;
-  readonly generateVoice: (name: string) => Effect.Effect<VideoState, EditorError>;
-  readonly voicePeaks: (name: string) => Effect.Effect<ReadonlyArray<Peaks>, EditorError>;
-  readonly chooseVoice: (
-    name: string,
-    line: number,
-    source: "ai" | "recorded",
-  ) => Effect.Effect<VideoState, EditorError>;
-  readonly removeRecording: (name: string, line: number) => Effect.Effect<VideoState, EditorError>;
-  readonly undoTake: (name: string, part: number) => Effect.Effect<VideoState, EditorError>;
-  readonly discardPartRecording: (
-    name: string,
-    part: number,
-  ) => Effect.Effect<VideoState, EditorError>;
-  readonly makeThumbnail: (name: string) => Effect.Effect<{ readonly file: string }, EditorError>;
-  readonly makeShort: (
-    name: string,
-    part?: number | undefined,
-  ) => Effect.Effect<{ readonly file: string }, EditorError>;
-  readonly renderVideo: (
-    name: string,
-  ) => Effect.Effect<
-    { readonly warnings: ReadonlyArray<string>; readonly state: VideoState },
-    EditorError
-  >;
+  readonly buildProgram: (input: {
+    readonly name: string;
+    readonly draft?: DraftVideo | undefined;
+    readonly format: ProgramFormat;
+  }) => Effect.Effect<Program, EditorError>;
   // Takes and dropped files are binary, so they go over plain HTTP and not through the socket.
-  readonly uploadTake: (
-    name: string,
-    part: number,
-    audio: Blob,
-  ) => Effect.Effect<TakeOutcome, EditorError>;
-  readonly uploadMedia: (name: string, file: File) => Effect.Effect<UploadOutcome, EditorError>;
-  // Everything the agent reports for one request. Interrupting the stream stops the agent.
-  readonly chat: (name: string, request: ChatRequest) => Stream.Stream<ChatEvent, EditorError>;
-  // Everything the agent asks the editor that has this video open to show, while it is held.
-  readonly watchView: (name: string) => Stream.Stream<ViewCommand, EditorError>;
+  readonly uploadTake: (input: {
+    readonly name: string;
+    readonly part: number;
+    readonly audio: Blob;
+    readonly sentence?: number | undefined;
+  }) => Effect.Effect<TakeOutcome, EditorError>;
+  readonly uploadMedia: (input: {
+    readonly name: string;
+    readonly file: File;
+  }) => Effect.Effect<UploadOutcome, EditorError>;
 }
 
 // An interrupt stays an interrupt, so a Command in `switch` mode can stop a call. Everything else,
@@ -116,6 +98,12 @@ const asEditorError = <A, E, R>(self: Effect.Effect<A, E, R>) =>
 
 const streamAsEditorError = <A, E, R>(self: Stream.Stream<A, E, R>) =>
   Stream.catchCause(self, (cause) => Stream.fromEffect(editorErrorOf(cause)));
+
+// The tags of the contract, and whether each answers with a stream.
+const TAGS = Array.from(EditorRpcGroup.requests.values(), (rpc) => ({
+  tag: rpc._tag,
+  streams: RpcSchema.isStreamSchema(rpc.successSchema),
+}));
 
 const ErrorBody = Schema.Struct({ error: Schema.String });
 const decodeErrorBody = Schema.decodeUnknownOption(ErrorBody);
@@ -161,90 +149,46 @@ const make = Effect.gen(function* () {
       ),
     );
 
+  const send = rpc as unknown as Record<string, (payload: unknown) => unknown>;
+  const remote = Object.fromEntries(
+    TAGS.map(({ tag, streams }) => [
+      tag,
+      (payload: unknown) =>
+        streams
+          ? streamAsEditorError(send[tag]?.(payload) as Stream.Stream<unknown, unknown>)
+          : asEditorError(send[tag]?.(payload) as Effect.Effect<unknown, unknown>).pipe(
+              Effect.withSpan(`EditorClient.${tag}`),
+            ),
+    ]),
+  ) as unknown as Remote;
+
   return EditorClient.of({
-    listVideos: asEditorError(rpc.listVideos()).pipe(Effect.withSpan("EditorClient.listVideos")),
-    findReferences: Effect.fn("EditorClient.findReferences")((idea: string) =>
-      asEditorError(rpc.findReferences({ idea })),
-    ),
-    listSummaries: asEditorError(rpc.listSummaries()).pipe(
-      Effect.withSpan("EditorClient.listSummaries"),
-    ),
-    createVideo: Effect.fn("EditorClient.createVideo")((name: string, title: string) =>
-      asEditorError(rpc.createVideo({ name, title })),
-    ),
-    getVideo: Effect.fn("EditorClient.getVideo")((name: string) =>
-      asEditorError(rpc.getVideo({ name })),
-    ),
-    saveScript: Effect.fn("EditorClient.saveScript")((name: string, draft: DraftVideo) =>
+    ...remote,
+    saveScript: Effect.fn("EditorClient.saveScript")(({ name, draft }) =>
       asEditorError(Effect.flatMap(checkDraft(draft), (video) => rpc.saveScript({ name, video }))),
     ),
-    scriptVersion: Effect.fn("EditorClient.scriptVersion")((name: string) =>
-      asEditorError(Effect.map(rpc.scriptVersion({ name }), ({ version }) => version)),
-    ),
-    undoEdit: Effect.fn("EditorClient.undoEdit")((name: string) =>
-      asEditorError(rpc.undoEdit({ name })),
-    ),
-    redoEdit: Effect.fn("EditorClient.redoEdit")((name: string) =>
-      asEditorError(rpc.redoEdit({ name })),
-    ),
-    buildProgram: Effect.fn("EditorClient.buildProgram")(
-      (
-        name: string,
-        options: { readonly draft?: DraftVideo | undefined; readonly format: ProgramFormat },
-      ) =>
-        asEditorError(
-          Effect.flatMap(
-            options.draft === undefined ? Effect.succeed(undefined) : checkDraft(options.draft),
-            (video) =>
-              rpc.buildProgram({
-                name,
-                format: options.format,
-                ...(video === undefined ? {} : { draft: video }),
-              }),
-          ),
+    buildProgram: Effect.fn("EditorClient.buildProgram")(({ name, draft, format }) =>
+      asEditorError(
+        Effect.flatMap(
+          draft === undefined ? Effect.succeed(undefined) : checkDraft(draft),
+          (video) =>
+            rpc.buildProgram({ name, format, ...(video === undefined ? {} : { draft: video }) }),
         ),
+      ),
     ),
-    generateVoice: Effect.fn("EditorClient.generateVoice")((name: string) =>
-      asEditorError(rpc.generateVoice({ name })),
-    ),
-    voicePeaks: Effect.fn("EditorClient.voicePeaks")((name: string) =>
-      asEditorError(rpc.voicePeaks({ name })),
-    ),
-    chooseVoice: Effect.fn("EditorClient.chooseVoice")(
-      (name: string, line: number, source: "ai" | "recorded") =>
-        asEditorError(rpc.chooseVoice({ name, line, source })),
-    ),
-    removeRecording: Effect.fn("EditorClient.removeRecording")((name: string, line: number) =>
-      asEditorError(rpc.removeRecording({ name, line })),
-    ),
-    undoTake: Effect.fn("EditorClient.undoTake")((name: string, part: number) =>
-      asEditorError(rpc.undoTake({ name, part })),
-    ),
-    discardPartRecording: Effect.fn("EditorClient.discardPartRecording")(
-      (name: string, part: number) => asEditorError(rpc.discardPartRecording({ name, part })),
-    ),
-    makeThumbnail: Effect.fn("EditorClient.makeThumbnail")((name: string) =>
-      asEditorError(rpc.makeThumbnail({ name })),
-    ),
-    makeShort: Effect.fn("EditorClient.makeShort")((name: string, part?: number) =>
-      asEditorError(rpc.makeShort({ name, ...(part === undefined ? {} : { part }) })),
-    ),
-    renderVideo: Effect.fn("EditorClient.renderVideo")((name: string) =>
-      asEditorError(rpc.renderVideo({ name })),
-    ),
-    uploadTake: Effect.fn("EditorClient.uploadTake")((name: string, part: number, audio: Blob) =>
+    uploadTake: Effect.fn("EditorClient.uploadTake")(({ name, part, audio, sentence }) =>
       asEditorError(
         Effect.flatMap(
           upload(
             `/api/videos/${encodeURIComponent(name)}/takes/${part}`,
             audio.type === "" ? new Blob([audio], { type: "audio/webm" }) : audio,
-            {},
+            sentence === undefined ? {} : { "x-sentence": String(sentence) },
           ),
           decodeTakeOutcome,
         ),
       ),
     ),
-    uploadMedia: Effect.fn("EditorClient.uploadMedia")((name: string, file: File) =>
+    uploadMedia: Effect.fn("EditorClient.uploadMedia")(({ name, file }) =>
       asEditorError(
         Effect.flatMap(
           upload(`/api/videos/${encodeURIComponent(name)}/media`, file, {
@@ -254,51 +198,24 @@ const make = Effect.gen(function* () {
         ),
       ),
     ),
-    chat: (name, request) =>
-      streamAsEditorError(
-        rpc.chat({
-          name,
-          prompt: request.prompt,
-          model: request.model,
-          level: request.level,
-          ...(request.session === undefined ? {} : { session: request.session }),
-        }),
-      ),
-    watchView: (name) => streamAsEditorError(rpc.watchView({ name })),
   });
 });
 
 const notFaked = (method: string) =>
-  Effect.die(
-    `EditorClient.${method} is not faked in this test. Pass it to EditorClient.layerTest.`,
-  );
+  `EditorClient.${method} is not faked in this test. Pass it to EditorClient.layerTest.`;
 
-const unfaked: EditorClientShape = {
-  listVideos: notFaked("listVideos"),
-  findReferences: () => notFaked("findReferences"),
-  // A test that does not show the library needs no summaries.
-  listSummaries: Effect.succeed([]),
-  createVideo: () => notFaked("createVideo"),
-  getVideo: () => notFaked("getVideo"),
-  saveScript: () => notFaked("saveScript"),
-  scriptVersion: () => notFaked("scriptVersion"),
-  undoEdit: () => notFaked("undoEdit"),
-  redoEdit: () => notFaked("redoEdit"),
-  buildProgram: () => notFaked("buildProgram"),
-  generateVoice: () => notFaked("generateVoice"),
-  voicePeaks: () => notFaked("voicePeaks"),
-  chooseVoice: () => notFaked("chooseVoice"),
-  removeRecording: () => notFaked("removeRecording"),
-  undoTake: () => notFaked("undoTake"),
-  discardPartRecording: () => notFaked("discardPartRecording"),
-  makeThumbnail: () => notFaked("makeThumbnail"),
-  makeShort: () => notFaked("makeShort"),
-  renderVideo: () => notFaked("renderVideo"),
-  uploadTake: () => notFaked("uploadTake"),
-  uploadMedia: () => notFaked("uploadMedia"),
-  chat: () => Stream.fromEffect(notFaked("chat")),
-  watchView: () => Stream.fromEffect(notFaked("watchView")),
-};
+// Every method dies naming itself. A test that does not show the library needs no summaries.
+const unfaked = {
+  ...Object.fromEntries(
+    [...TAGS, { tag: "uploadTake", streams: false }, { tag: "uploadMedia", streams: false }].map(
+      ({ tag, streams }) => [
+        tag,
+        () => (streams ? Stream.die(notFaked(tag)) : Effect.die(notFaked(tag))),
+      ],
+    ),
+  ),
+  listSummaries: () => Effect.succeed([]),
+} as unknown as EditorClientShape;
 
 export class EditorClient extends Context.Service<EditorClient, EditorClientShape>()(
   "@sketchcast/web/services/EditorClient",

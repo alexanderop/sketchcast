@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { decodeVideoSync } from "@sketchcast/contracts/video";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -28,6 +30,14 @@ const draft: DraftVideo = draftOf({
 });
 
 describe("draft helpers", () => {
+  it("round-trips the showcase with its narration settings when only the title changes", () => {
+    const showcase = JSON.parse(
+      readFileSync(new URL("../../../../videos/showcase/script.json", import.meta.url), "utf8"),
+    );
+    const original = { ...showcase, speed: 1.18 };
+    const edited = { ...draftOf(decodeVideoSync(original)), title: "Another title" };
+    expect(decodeVideoSync(edited)).toEqual({ ...original, title: "Another title" });
+  });
   it("finds a scene by its index across parts", () => {
     expect(placeOf(draft, 2)).toEqual({ part: 1, scene: 0 });
     expect(sceneAt(draft, 1)?.say).toBe("Second.");

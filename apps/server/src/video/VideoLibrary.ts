@@ -38,6 +38,7 @@ export class VideoLibrary extends Context.Service<
     readonly create: (input: {
       readonly name: string;
       readonly title: string;
+      readonly manual?: boolean;
     }) => Effect.Effect<string, VideoNameRejected>;
     readonly version: (name: string) => Effect.Effect<number, VideoNotFound>;
   }
@@ -82,7 +83,7 @@ const make = Effect.gen(function* () {
 
   const save = Effect.fn("VideoLibrary.save")(function* (name: string, video: Video) {
     const dir = yield* dirOf(name);
-    const problems = checkVideo(video, dir);
+    const problems = checkVideo(video, dir, video.manual === true);
     if (problems.length === 0) yield* write(path.join(dir, "script.json"), video);
     return problems;
   });
@@ -90,6 +91,7 @@ const make = Effect.gen(function* () {
   const create = Effect.fn("VideoLibrary.create")(function* (input: {
     readonly name: string;
     readonly title: string;
+    readonly manual?: boolean;
   }) {
     const slug = slugOf(input.name);
     if (!slug) return yield* new VideoNameRejected({ reason: "empty", video: input.name });
@@ -101,18 +103,21 @@ const make = Effect.gen(function* () {
     // One placeholder scene is the smallest script the check accepts.
     yield* write(path.join(dir, "script.json"), {
       title: input.title.trim() || slug,
-      parts: [
-        {
-          name: "The problem",
-          scenes: [
+      ...(input.manual ? { manual: true } : {}),
+      parts: input.manual
+        ? [{ name: "Part 1", scenes: [] }]
+        : [
             {
-              type: "statement",
-              text: "A new video.",
-              say: "This is a placeholder until the script is written.",
+              name: "The problem",
+              scenes: [
+                {
+                  type: "statement",
+                  text: "A new video.",
+                  say: "This is a placeholder until the script is written.",
+                },
+              ],
             },
           ],
-        },
-      ],
     });
     return slug;
   });

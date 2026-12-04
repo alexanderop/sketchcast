@@ -16,6 +16,7 @@ export const LineState = Schema.Struct({
   start: Schema.Number,
   hasAi: Schema.Boolean,
   hasRecorded: Schema.Boolean,
+  recordedText: Schema.optionalKey(Schema.String),
 });
 export interface LineState extends Schema.Schema.Type<typeof LineState> {}
 

@@ -411,7 +411,7 @@ export class BuildProgram extends Command.Service<BuildProgram>()("monitor/Build
     Effect.gen(function* () {
       const client = yield* EditorClient;
       return ({ name, draft, format }) =>
-        client.buildProgram(name, { draft, format }).pipe(
+        client.buildProgram({ name, draft, format }).pipe(
           Effect.match({
             onSuccess: (program) => MonitorMessage.SucceededBuildProgram({ program }),
             onFailure: ({ message }) => MonitorMessage.FailedBuildProgram({ message }),

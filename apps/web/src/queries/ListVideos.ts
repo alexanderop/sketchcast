@@ -19,7 +19,7 @@ export class ListVideos extends Query.Service<ListVideos>()("editor/ListVideos",
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const client = yield* EditorClient;
-      return () => client.listVideos;
+      return () => client.listVideos();
     }),
   );
 }
@@ -44,7 +44,7 @@ export class ListSummaries extends Query.Service<ListSummaries>()("editor/ListSu
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const client = yield* EditorClient;
-      return () => client.listSummaries;
+      return () => client.listSummaries();
     }),
   );
 }

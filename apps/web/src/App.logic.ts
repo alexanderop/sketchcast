@@ -7,6 +7,7 @@ export const videoToOpen = (videos: ReadonlyArray<string>, last: string | null) 
   last !== null && videos.includes(last) ? last : videos[0];
 
 export interface Progress {
+  manual?: boolean;
   lines: ReadonlyArray<Pick<LineState, "source">>;
   // When the last render was made, 0 for never.
   rendered: number;
@@ -24,13 +25,20 @@ const recordAction = (recorded: number, total: number, part: number) => {
 // Exactly one step is next: AI voice until every sentence has a voice, then Record while
 // recording is started but unfinished (a video may go out with the AI voice alone, so an
 // unstarted recording is skipped), then Render until the render is current, then Export.
-export const stepsOf = ({ lines, rendered, stale, problems, nextPart }: Progress): Step[] => {
+export const stepsOf = ({
+  lines,
+  rendered,
+  stale,
+  problems,
+  nextPart,
+  manual,
+}: Progress): Step[] => {
   const total = lines.length;
   const voiced = lines.filter((line) => line.source !== "none").length;
   const recorded = lines.filter((line) => line.source === "recorded").length;
   const current = rendered > 0 && !stale;
   const next: StepId =
-    voiced < total
+    !manual && voiced < total
       ? "voice"
       : recorded > 0 && recorded < total
         ? "record"
@@ -71,7 +79,7 @@ export const stepsOf = ({ lines, rendered, stale, problems, nextPart }: Progress
       done: false,
       blocked: problems > 0,
     }),
-  ];
+  ].filter((step) => !manual || step.id !== "voice");
 };
 
 const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);

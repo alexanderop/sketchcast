@@ -19,8 +19,8 @@ const EditorTest = EditorNoDeps.pipe(Component.provide(editorCommands));
 // An empty library: the editor opens no video, and nothing is created or asked.
 const layer = Layer.mergeAll(
   EditorClient.layerTest({
-    listVideos: Effect.succeed([]),
-    scriptVersion: () => Effect.succeed(stateOf("intro").version),
+    listVideos: () => Effect.succeed([]),
+    scriptVersion: () => Effect.succeed({ version: stateOf("intro").version }),
     watchView: () => Stream.never,
   }),
   Preferences.layerMemory(),

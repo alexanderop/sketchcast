@@ -5,6 +5,8 @@ import * as Schema from "effect/Schema";
 
 const Spoken = {
   say: Schema.String,
+  recordingText: Schema.optionalKey(Schema.String),
+  silent: Schema.optionalKey(Schema.Boolean),
   // `speak` overrides how the voice pronounces `say`.
   speak: Schema.optionalKey(Schema.String),
 };
@@ -699,6 +701,7 @@ export type VideoStyle = typeof VideoStyle.Type;
 export const Video = Schema.Struct({
   title: Schema.String,
   // Left out, a video is an explainer. The critic judges each style by its own measure.
+  manual: Schema.optionalKey(Schema.Boolean),
   style: Schema.optionalKey(VideoStyle),
   // An article recap retells one article: `source` is its address, the critic then expects
   // screenshots of it and a length that fits a Short.

@@ -127,9 +127,22 @@ const voicePanel = EditorDef.fragment((h, model: EditorModel, chosen: LineState)
   const busy = isBusy(model);
   const auditioning = auditioningOf(model);
   const part = partsOf(model)[chosen.part];
+  const scene = selectedSceneOf(model);
+  const offset =
+    model.state?.lines
+      .filter((line) => line.scene === chosen.scene)
+      .findIndex((line) => line.index === chosen.index) ?? 0;
+  const sentence = scene?.steps?.[offset] ?? scene;
   return h.div.class("voice").children(
     h.p.class("meta", "head").children(`Voice of sentence ${chosen.index + 1}`),
     h.p.class("said").children(chosen.say),
+    chosen.recordedText !== undefined &&
+      h.p.class("meta").children("The sentence was edited. Listen to your take to review it."),
+    h.button
+      .class("btn")
+      .disabled(busy)
+      .on("click", EditorMessage.ToggledSentenceSilence())
+      .children(sentence?.["silent"] ? "Restore narration" : "Leave sentence silent"),
     h.div
       .class("version", chosen.source === "recorded" && "active", !chosen.hasRecorded && "missing")
       .children(
@@ -145,7 +158,7 @@ const voicePanel = EditorDef.fragment((h, model: EditorModel, chosen: LineState)
                 ? h.button
                     .key("use")
                     .class("btn", "accent")
-                    .disabled(busy)
+                    .disabled(busy || sentence?.["silent"] === true)
                     .on("click", EditorMessage.ClickedUseVoice({ source: "recorded" }))
                     .children("Use this")
                 : h.span.key("used").class("meta", "used").children("in the video"),
@@ -158,28 +171,32 @@ const voicePanel = EditorDef.fragment((h, model: EditorModel, chosen: LineState)
             ]
           : h.span.class("meta").children("not recorded yet"),
       ),
-    h.div.class("version", chosen.source === "ai" && "active", !chosen.hasAi && "missing").children(
-      h.strong.children(h.span.class("key", "ai"), " AI draft"),
-      chosen.hasAi &&
-        h.button
-          .class("btn")
-          .on("click", EditorMessage.ClickedAudition({ source: "ai" }))
-          .children(auditioning === "ai" ? "Stop" : "Play"),
-      chosen.source !== "ai"
-        ? h.button
-            .class("btn", "accent")
-            .disabled(busy)
-            .on("click", EditorMessage.ClickedUseVoice({ source: "ai" }))
-            .children(chosen.hasAi ? "Use this" : "Generate and use")
-        : h.span.class("meta", "used").children("in the video"),
-    ),
+    !model.state?.video.manual &&
+      h.div
+        .class("version", chosen.source === "ai" && "active", !chosen.hasAi && "missing")
+        .children(
+          h.strong.children(h.span.class("key", "ai"), " AI draft"),
+          chosen.hasAi &&
+            h.button
+              .class("btn")
+              .on("click", EditorMessage.ClickedAudition({ source: "ai" }))
+              .children(auditioning === "ai" ? "Stop" : "Play"),
+          chosen.source !== "ai"
+            ? h.button
+                .class("btn", "accent")
+                .disabled(busy || sentence?.["silent"] === true)
+                .on("click", EditorMessage.ClickedUseVoice({ source: "ai" }))
+                .children(chosen.hasAi ? "Use this" : "Generate and use")
+            : h.span.class("meta", "used").children("in the video"),
+        ),
     h.div.class("row").children(
       h.button
         .class("btn", "accent")
         .disabled(busy)
         .on("click", EditorMessage.ClickedRecordAgain())
         .children(`Record part ${chosen.part + 1} again`),
-      part !== undefined &&
+      !model.state?.video.manual &&
+        part !== undefined &&
         part.recorded > 0 &&
         h.button
           .class("btn", "ghost")

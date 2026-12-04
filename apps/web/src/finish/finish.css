@@ -1,0 +1,165 @@
+body:has(.finish) {
+  margin: 0;
+  background: #101315;
+  color: #edf1f2;
+  font:
+    15px system-ui,
+    sans-serif;
+  overflow: auto;
+}
+.finish {
+  max-width: 1600px;
+  margin: auto;
+  padding: 18px;
+  box-sizing: border-box;
+}
+.finish header,
+.finish nav,
+.finish-tools {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.finish header strong {
+  margin-right: auto;
+  color: #b1c2c7;
+}
+.finish header a {
+  color: #8ddccc;
+}
+.finish h1 {
+  font-size: 22px;
+}
+.finish h2 {
+  font-size: 17px;
+}
+.finish h3 {
+  font-size: 15px;
+}
+.finish main {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(250px, 1fr);
+  gap: 16px;
+}
+.finish-stage,
+.finish aside,
+.finish-track {
+  background: #1a2023;
+  padding: 12px;
+  border-radius: 6px;
+}
+.finish-stage > canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: black;
+}
+.finish aside {
+  max-height: 65vh;
+  overflow: auto;
+}
+.finish label {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  align-items: center;
+  margin: 8px 0;
+}
+.finish input,
+.finish button,
+.finish select {
+  font: inherit;
+  color: inherit;
+  background: #293336;
+  border: 1px solid #536164;
+  border-radius: 4px;
+  padding: 5px 8px;
+}
+.finish button {
+  cursor: pointer;
+  margin: 2px;
+}
+.finish button:disabled {
+  opacity: 0.5;
+}
+.finish input[type="number"] {
+  width: 90px;
+}
+.finish nav input {
+  flex: 1;
+}
+.finish nav {
+  margin: 8px 0;
+}
+.finish output {
+  display: block;
+  padding: 6px 0;
+  color: #bdd2cd;
+}
+.finish .wave,
+.finish .curve {
+  width: 100%;
+  display: block;
+  background: #111719;
+  touch-action: none;
+  margin-top: 6px;
+}
+.finish-track {
+  display: flex;
+  align-items: center;
+  margin: 3px 0;
+  font-size: 13px;
+}
+.finish-track strong {
+  width: 85px;
+}
+.finish-lane {
+  position: relative;
+  flex: 1;
+  height: 30px;
+  background: #101717;
+}
+.finish-lane button {
+  position: absolute;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  height: 100%;
+  margin: 0;
+}
+.finish button.selected {
+  border-color: #74dfbc;
+  background: #214a40;
+}
+.finish-tools input[type="file"] {
+  max-width: 200px;
+}
+.finish-tools select {
+  max-width: 220px;
+}
+@media (max-width: 760px) {
+  .finish main {
+    grid-template-columns: 1fr;
+  }
+  .finish aside {
+    max-height: none;
+  }
+  .finish {
+    padding: 8px;
+  }
+}
+.finish-lane::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--playhead, 0);
+  width: 2px;
+  background: #ffc965;
+  pointer-events: none;
+}
+.finish .curve {
+  cursor: ns-resize;
+  touch-action: none;
+}

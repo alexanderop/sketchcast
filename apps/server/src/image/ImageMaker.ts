@@ -8,6 +8,7 @@ import * as Path from "effect/Path";
 import * as Stream from "effect/Stream";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
+import { lastLines } from "../pipeline.ts";
 import * as VideoLibrary from "../video/VideoLibrary.ts";
 import { imageFileOf, OUTPUT_FILE, promptFor } from "./imagePrompt.logic.ts";
 
@@ -70,9 +71,7 @@ const make = Effect.gen(function* () {
       const log = yield* handle.all.pipe(Stream.decodeText(), Stream.mkString);
       const made = path.join(work, OUTPUT_FILE);
       if (!(yield* fs.exists(made))) {
-        return yield* failed(
-          `Codex made no picture.\n${log.trim().split("\n").slice(-4).join("\n")}`,
-        );
+        return yield* failed(`Codex made no picture.\n${lastLines(log)}`);
       }
       yield* fs.makeDirectory(path.join(dir, "images"), { recursive: true });
       yield* fs.copyFile(made, path.join(dir, "images", file));

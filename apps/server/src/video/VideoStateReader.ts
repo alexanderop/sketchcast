@@ -85,6 +85,10 @@ const make = Effect.gen(function* () {
       start: beats[index] ?? 0,
       hasAi: voices[index]?.ai !== undefined,
       hasRecorded: voices[index]?.recorded !== undefined,
+      ...(line.previousTake &&
+      voices[index]?.recorded === path.join(dir, "recorded", line.previousTake.hash + ".mp3")
+        ? { recordedText: line.previousTake.text }
+        : {}),
     }));
     const scenes = scenesOf(video).map((scene, index) => ({
       type: scene.type,
@@ -111,7 +115,9 @@ const make = Effect.gen(function* () {
       path.join(dir, "script.json"),
       path.join(dir, "voice.json"),
       ...voiceFiles.filter(clip).map((file) => path.join(dir, "voice", file)),
-      ...recordedFiles.filter(clip).map((file) => path.join(dir, "recorded", file)),
+      ...recordedFiles
+        .filter((file) => clip(file) || file.endsWith(".detached"))
+        .map((file) => path.join(dir, "recorded", file)),
     ];
     const sourceTimes = yield* Effect.forEach(sources, probe.modifiedAt, {
       concurrency: "unbounded",

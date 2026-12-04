@@ -51,7 +51,7 @@ describe("Monitor as a Play", () => {
   const builds: Array<string> = [];
   it.layer(
     EditorClient.layerTest({
-      buildProgram: (_name, { draft, format }) =>
+      buildProgram: ({ draft, format }) =>
         Effect.sync(() => {
           builds.push(`${draft?.title} ${format}`);
           return programOf(draft ?? video, format);

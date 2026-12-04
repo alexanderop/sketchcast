@@ -11,6 +11,7 @@ import {
   sceneAction,
   settledAgent,
   submittedIdea,
+  startedBlank,
   findReferences,
 } from "./Editor.steps.ts";
 
@@ -49,6 +50,7 @@ export const draftingUpdate = {
   PickedReference: EditorDef.update("PickedReference", ($, { id }) =>
     evolveDrafting($, { reference: (picked) => (picked === id ? null : id) }),
   ),
+  StartedBlank: EditorDef.update("StartedBlank", ($) => startedBlank($)),
   SubmittedIdea: EditorDef.update("SubmittedIdea", ($) => submittedIdea($)),
   ClickedBrainstorm: EditorDef.update("ClickedBrainstorm", ($) => clickedBrainstorm($)),
   ClickedReview: EditorDef.update("ClickedReview", ($) => review($)),

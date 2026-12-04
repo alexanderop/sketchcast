@@ -29,6 +29,7 @@ export const TeleprompterProps = Schema.Struct({
   // The microphone picked last time ("" for the system default) and the text size: seeds.
   initialMic: Schema.String,
   initialSize: Schema.Number,
+  initialSentence: Schema.optionalKey(Schema.Number),
 });
 export type TeleprompterProps = typeof TeleprompterProps.Type;
 
@@ -75,12 +76,14 @@ export const TeleprompterModel = Schema.Struct({
   booth: Booth,
   playback: Playback,
   // The sentence you are on while a take records, -1 otherwise.
+  sentence: Schema.optionalKey(Schema.Number),
   guide: Schema.Number,
   loudness: Loudness,
 });
 export type TeleprompterModel = typeof TeleprompterModel.Type;
 
 export const TeleprompterMessage = UiSchema.TaggedEnum({
+  PickedSentence: { sentence: Schema.Number },
   PickedMicrophone: { device: Schema.String },
   OpenedMic: { devices: Schema.Array(Microphone) },
   RefusedMic: {},
@@ -161,7 +164,7 @@ export class StartRecorder extends Command.Service<StartRecorder>()("teleprompte
 
 // Stops the recorder and sends the take to the server, which answers with each sentence found.
 export class UploadTake extends Command.Service<UploadTake>()("teleprompter/UploadTake", {
-  args: { name: Schema.String, part: Schema.Number },
+  args: { name: Schema.String, part: Schema.Number, sentence: Schema.optionalKey(Schema.Number) },
   success: TeleprompterMessage,
   mode: "switch",
 }) {
@@ -169,11 +172,11 @@ export class UploadTake extends Command.Service<UploadTake>()("teleprompter/Uplo
     Effect.gen(function* () {
       const studio = yield* Studio;
       const client = yield* EditorClient;
-      return ({ name, part }) =>
+      return ({ name, part, sentence }) =>
         Effect.flatMap(studio.stopTake, (audio) =>
           audio.size === 0
             ? Effect.succeed(TeleprompterMessage.FailedUploadTake({ message: EMPTY_TAKE }))
-            : client.uploadTake(name, part, audio).pipe(
+            : client.uploadTake({ name, part, audio, sentence }).pipe(
                 Effect.match({
                   onSuccess: ({ results, state }) =>
                     TeleprompterMessage.SucceededUploadTake({ results, state }),
@@ -193,7 +196,7 @@ export class UndoTake extends Command.Service<UndoTake>()("teleprompter/UndoTake
     Effect.gen(function* () {
       const client = yield* EditorClient;
       return ({ name, part }) =>
-        client.undoTake(name, part).pipe(
+        client.undoTake({ name, part }).pipe(
           Effect.match({
             onSuccess: (state) => TeleprompterMessage.SucceededUndoTake({ state }),
             onFailure: ({ message }) => TeleprompterMessage.FailedUndoTake({ message }),
@@ -385,7 +388,13 @@ const goTo = (part: number) =>
   TeleprompterDef.update(($) =>
     part < 0 || part >= $.props.parts.length
       ? $.model
-      : $.combine(silence).evolve({ part, booth: READY }),
+      : $.combine(silence).evolve({
+          part,
+          ...($.model.sentence === undefined
+            ? {}
+            : { sentence: $.props.state.video.manual ? 0 : -1 }),
+          booth: READY,
+        }),
   );
 
 const resize = (by: number) =>
@@ -444,6 +453,7 @@ const view = TeleprompterDef.view((h, model) => {
   const idle = isIdle(booth);
   const part = props.parts[model.part]!;
   const lines = part.lines;
+  const selected = model.sentence ?? (props.state.video.manual ? 0 : -1);
   const results = booth._tag === "Review" ? booth.results : [];
   const playing = model.playback._tag === "Playing" ? model.playback.position : -1;
   // How long each sentence takes in the draft voice. It sets the target.
@@ -510,6 +520,28 @@ const view = TeleprompterDef.view((h, model) => {
       ),
 
       h.aside(
+        h.label.children(
+          "Record",
+          h.select
+            .disabled(!idle)
+            .on("change", ({ value }) =>
+              TeleprompterMessage.PickedSentence({ sentence: Number(value) }),
+            )
+            .children(
+              !props.state.video.manual &&
+                h.option
+                  .attr("value", "-1")
+                  .selected(selected < 0)
+                  .children("Whole part with automatic transcription"),
+              lines.map((line, i) =>
+                h.option
+                  .key(String(line.index))
+                  .attr("value", String(i))
+                  .selected(selected === i)
+                  .children(`Sentence ${i + 1}: ${line.say}`),
+              ),
+            ),
+        ),
         h.h3("Microphone"),
         h.select
           .attr("aria-label", "Microphone")
@@ -571,9 +603,14 @@ const view = TeleprompterDef.view((h, model) => {
         h.ul
           .class("tips")
           .children(
-            h.li("Read the whole part in one go."),
-            h.li("Leave a short pause between sentences. The highlight moves on when you pause."),
-            h.li("A slip is fine. Finish the part and record it again."),
+            h.li(
+              selected >= 0
+                ? "Read the selected sentence, then stop the recording."
+                : "Read the whole part in one go.",
+            ),
+            selected < 0 &&
+              h.li("Leave a short pause between sentences. The highlight moves on when you pause."),
+            selected < 0 && h.li("A slip is fine. Finish the part and record it again."),
           ),
       ),
 
@@ -582,7 +619,8 @@ const view = TeleprompterDef.view((h, model) => {
           .class("kicker")
           .children(`Part ${part.index + 1} of ${props.parts.length} · ${part.name}`),
         lines.map((line, i) => {
-          const result = phase === "review" ? results[i] : undefined;
+          if (selected >= 0 && i !== selected) return false;
+          const result = phase === "review" ? results[selected >= 0 ? 0 : i] : undefined;
           const src = still(line);
           const now = model.guide === i;
           const row = h.div
@@ -633,14 +671,18 @@ const view = TeleprompterDef.view((h, model) => {
             .class("status")
             .children(
               h.kbd("Space"),
-              " stop after the last sentence ",
+              selected >= 0 ? " stop after this sentence " : " stop after the last sentence ",
               sep(),
               " ",
               h.kbd("↓"),
               " if the highlight falls behind",
             ),
         phase === "cutting" &&
-          h.p.class("status", "working").children("Finding your sentences in the take…"),
+          h.p
+            .class("status", "working")
+            .children(
+              selected >= 0 ? "Saving your recording…" : "Finding your sentences in the take…",
+            ),
         phase === "review" &&
           h.div.class("actions").children(
             h.p
@@ -714,6 +756,7 @@ export const TeleprompterNoDeps = TeleprompterDef.make({
   init: ($) =>
     $.set({
       part: $.props.start,
+      ...($.props.initialSentence === undefined ? {} : { sentence: $.props.initialSentence }),
       device: $.props.initialMic,
       size: $.props.initialSize,
       take: 0,
@@ -725,6 +768,7 @@ export const TeleprompterNoDeps = TeleprompterDef.make({
       loudness: "silent",
     }),
   update: {
+    PickedSentence: ($, { sentence }) => $.evolve({ sentence }),
     PickedMicrophone: ($, { device }) =>
       isIdle($.model.booth)
         ? $.evolve({ device, mic: { _tag: "Asking", thenRecord: false } }).run(
@@ -739,7 +783,14 @@ export const TeleprompterNoDeps = TeleprompterDef.make({
     PressedSpace: ($) => {
       if ($.model.booth._tag === "Recording")
         return $.evolve({ booth: { _tag: "Cutting" }, guide: -1 }).run(
-          UploadTake.make({ name: $.props.state.name, part: $.model.part }),
+          UploadTake.make({
+            name: $.props.state.name,
+            part: $.model.part,
+            ...($.props.state.video.manual ||
+            ($.model.sentence !== undefined && $.model.sentence >= 0)
+              ? { sentence: $.model.sentence ?? 0 }
+              : {}),
+          }),
         );
       return isIdle($.model.booth) ? $.combine(startTake) : $.model;
     },

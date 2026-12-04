@@ -16,10 +16,9 @@ import * as Stream from "effect/Stream";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import * as ServerConfig from "../config.ts";
-import { runPipelinePromise } from "../pipeline.ts";
+import { lastLines, runPipelinePromise } from "../pipeline.ts";
 import * as PipelineJobs from "../pipeline/PipelineJobs.ts";
 import * as VideoLibrary from "../video/VideoLibrary.ts";
-import { lastLines } from "./renderer.logic.ts";
 
 type RenderError = VideoNotFound | ScriptUnreadable | PipelineFailed;
 
@@ -94,7 +93,7 @@ const make = Effect.gen(function* () {
     );
     const made = yield* fs.exists(path.join(dir, "out", file)).pipe(Effect.orDie);
     if (!ran.ok || !made) {
-      return yield* new PipelineFailed({ operation: "short", detail: lastLines(ran.output, 4) });
+      return yield* new PipelineFailed({ operation: "short", detail: lastLines(ran.output) });
     }
     return `out/${file}?v=${yield* Clock.currentTimeMillis}`;
   });

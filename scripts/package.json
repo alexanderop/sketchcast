@@ -4,9 +4,16 @@
   "type": "module",
   "scripts": {
     "scenarios": "vp test run --config vite.config.ts",
-    "typecheck": "effect-tsgo tsrs --noEmit"
+    "typecheck": "effect-tsgo tsrs --noEmit",
+    "test:bombadil": "node bombadil/suite.ts",
+    "test:bombadil:history": "node bombadil/run.ts",
+    "test:bombadil:two-tabs": "BOMBADIL_TWO_TABS=1 node bombadil/run.ts",
+    "test:bombadil:redo": "node bombadil/run.ts redo",
+    "test:bombadil:canvas": "node bombadil/canvas.ts",
+    "test:bombadil:autosave": "node bombadil/autosave.ts"
   },
   "devDependencies": {
+    "@antithesishq/bombadil": "0.8.0",
     "@types/node": "catalog:",
     "playwright": "1.65.1",
     "vite-plus": "catalog:"

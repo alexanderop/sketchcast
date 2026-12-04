@@ -22,7 +22,9 @@ export const sayField = SceneFormDef.fragment((h) => {
       .attr("rows", "3")
       .value(say)
       .on("input", ({ value }) => SceneFormMessage.UpdatedField({ field: "say", value })),
-    h.small("Changing it sends this sentence back to the AI voice until you record it again."),
+    h.small(
+      "After editing, listen to your recording and decide whether to keep it or record again.",
+    ),
   );
 });
 

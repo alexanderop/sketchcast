@@ -23,7 +23,7 @@ export class SaveScript extends Command.Service<SaveScript>()("editor/SaveScript
     Effect.gen(function* () {
       const client = yield* EditorClient;
       return ({ name, draft }) =>
-        client.saveScript(name, draft).pipe(
+        client.saveScript({ name, draft }).pipe(
           Effect.match({
             onSuccess: ({ problems, state }) =>
               EditorMessage.SucceededSaveScript({ problems, state }),
@@ -41,32 +41,51 @@ const perform = (
 ): Effect.Effect<JobResult, EditorError> => {
   switch (job._tag) {
     case "Load":
-      return Effect.map(client.getVideo(job.name), (loaded) => ({ state: loaded }));
+      return Effect.map(client.getVideo({ name: job.name }), (loaded) => ({ state: loaded }));
     case "Voice":
-      return Effect.map(client.generateVoice(name), (voiced) => ({ state: voiced }));
+      return Effect.map(client.generateVoice({ name }), (voiced) => ({ state: voiced }));
     case "Render":
-      return Effect.map(client.renderVideo(name), (result) => ({
+      return Effect.map(client.renderVideo({ name }), (result) => ({
         state: result.state,
         warnings: result.warnings,
       }));
     case "Thumbnail":
-      return Effect.map(client.makeThumbnail(name), ({ file }) => ({ file }));
+      return Effect.map(client.makeThumbnail({ name }), ({ file }) => ({ file }));
     case "Short":
-      return Effect.map(client.makeShort(name, job.part || undefined), ({ file }) => ({ file }));
+      return Effect.map(
+        client.makeShort(job.part ? { name, part: job.part } : { name }),
+        ({ file }) => ({ file }),
+      );
     case "Discard":
-      return Effect.map(client.discardPartRecording(name, job.part), (next) => ({ state: next }));
-    case "Undo":
-      return Effect.map(client.undoEdit(name), (next) => ({ state: next }));
-    case "Redo":
-      return Effect.map(client.redoEdit(name), (next) => ({ state: next }));
-    case "Use":
-      return Effect.map(client.chooseVoice(name, job.line, job.source), (next) => ({
+      return Effect.map(client.discardPartRecording({ name, part: job.part }), (next) => ({
         state: next,
       }));
+    case "Undo":
+      return Effect.map(client.undoEdit({ name }), (next) => ({ state: next }));
+    case "Redo":
+      return Effect.map(client.redoEdit({ name }), (next) => ({ state: next }));
+    case "Use":
+      return Effect.map(
+        client.chooseVoice({ name, line: job.line, source: job.source }),
+        (next) => ({
+          state: next,
+        }),
+      );
     case "RemoveTake":
-      return Effect.map(client.removeRecording(name, job.line), (next) => ({ state: next }));
+      return Effect.map(client.removeRecording({ name, line: job.line }), (next) => ({
+        state: next,
+      }));
     case "Create":
-      return Effect.map(client.createVideo(job.name, job.title), (created) => ({ state: created }));
+      return Effect.map(
+        client.createVideo({
+          name: job.name,
+          title: job.title,
+          ...(job.manual ? { manual: true } : {}),
+        }),
+        (created) => ({
+          state: created,
+        }),
+      );
   }
 };
 
@@ -123,7 +142,7 @@ export class UploadMedia extends Command.Service<UploadMedia>()("editor/UploadMe
     Effect.gen(function* () {
       const client = yield* EditorClient;
       return ({ name, file, use }) =>
-        client.uploadMedia(name, file).pipe(
+        client.uploadMedia({ name, file }).pipe(
           Effect.match({
             onSuccess: (outcome) => EditorMessage.SucceededUploadMedia({ use, outcome }),
             onFailure: ({ message }) => EditorMessage.FailedUploadMedia({ message }),
@@ -143,7 +162,7 @@ export class FindReferences extends Command.Service<FindReferences>()("editor/Fi
     Effect.gen(function* () {
       const client = yield* EditorClient;
       return ({ idea }) =>
-        client.findReferences(idea).pipe(
+        client.findReferences({ idea }).pipe(
           Effect.match({
             onSuccess: (videos) => EditorMessage.SucceededFindReferences({ videos }),
             onFailure: ({ message }) => EditorMessage.FailedFindReferences({ message }),
@@ -163,9 +182,9 @@ export class CheckVersion extends Command.Service<CheckVersion>()("editor/CheckV
     Effect.gen(function* () {
       const client = yield* EditorClient;
       return ({ name }) =>
-        client.scriptVersion(name).pipe(
+        client.scriptVersion({ name }).pipe(
           Effect.match({
-            onSuccess: (version) => EditorMessage.SucceededCheckVersion({ name, version }),
+            onSuccess: ({ version }) => EditorMessage.SucceededCheckVersion({ name, version }),
             onFailure: () => EditorMessage.FailedCheckVersion(),
           }),
         );
@@ -183,7 +202,7 @@ export class LoadChange extends Command.Service<LoadChange>()("editor/LoadChange
     Effect.gen(function* () {
       const client = yield* EditorClient;
       return ({ name }) =>
-        client.getVideo(name).pipe(
+        client.getVideo({ name }).pipe(
           Effect.match({
             onSuccess: (state) => EditorMessage.SucceededLoadChange({ state }),
             onFailure: () => EditorMessage.FailedLoadChange(),
@@ -203,7 +222,7 @@ export class ReadPeaks extends Command.Service<ReadPeaks>()("editor/ReadPeaks", 
     Effect.gen(function* () {
       const client = yield* EditorClient;
       return ({ name }) =>
-        client.voicePeaks(name).pipe(
+        client.voicePeaks({ name }).pipe(
           Effect.match({
             onSuccess: (peaks) => EditorMessage.SucceededReadPeaks({ name, peaks }),
             onFailure: () => EditorMessage.FailedReadPeaks(),

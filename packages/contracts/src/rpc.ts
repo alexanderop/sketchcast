@@ -46,7 +46,11 @@ export const FindReferences = Rpc.make("findReferences", {
 });
 
 export const CreateVideo = Rpc.make("createVideo", {
-  payload: { name: Schema.String, title: Schema.String },
+  payload: {
+    name: Schema.String,
+    title: Schema.String,
+    manual: Schema.optionalKey(Schema.Boolean),
+  },
   success: VideoState,
   error: Schema.Union([VideoNameRejected, ScriptUnreadable, VideoNotFound]),
 });

@@ -530,10 +530,15 @@ const create = (s: S, startWith: DraftingModel["startWith"]): S => {
   if (!idea) return s;
   return request(
     evolveDrafting(s, { startWith }),
-    Job.Create({ ...namesOfIdea(idea, s.model.drafting.newName), idea }),
+    Job.Create({
+      ...namesOfIdea(idea, s.model.drafting.newName),
+      ...(startWith === "manual" ? { manual: true, title: idea } : {}),
+      idea,
+    }),
   );
 };
 
+export const startedBlank = (s: S): S => create(s, "manual");
 export const submittedIdea = (s: S): S => create(s, "draft");
 export const clickedBrainstorm = (s: S): S => create(s, "brainstorm");
 
@@ -542,6 +547,14 @@ export const clickedBrainstorm = (s: S): S => create(s, "brainstorm");
  * appears with this update would take the seed for one it had before, so it waits a step then.
  */
 const createdVideo = (s: S, idea: string, chatShown: boolean): S => {
+  if (s.model.drafting.startWith === "manual") {
+    return withTab(
+      evolveDrafting(s, { creating: false, idea: "", newName: "", seed: null, stage: null }).evolve(
+        { selectedScene: 0 },
+      ),
+      "edit",
+    );
+  }
   const shown = withTab(
     evolveDrafting(s, { creating: false, idea: "", newName: "", seedHeld: !chatShown }).evolve({
       selectedScene: 0,
@@ -777,10 +790,25 @@ export const removePart = (s: S, part: number): S =>
   rearrangedDraft(s, (draft) => removePartIn(draft, part, s.model.selectedScene));
 
 /** The scene the form changed, saved after the pause. */
-export const changedScene = (s: S, scene: SceneData): S =>
-  s.model.draft === null
-    ? s
-    : changedDraft(s, replaceSceneAt(s.model.draft, s.model.selectedScene, scene));
+export const changedScene = (s: S, scene: SceneData): S => {
+  const { draft, selectedScene, state } = s.model;
+  if (!draft) return s;
+  const previous = selectedSceneOf(s.model);
+  const lines = state?.lines.filter((line) => line.scene === selectedScene) ?? [];
+  const keep = <T extends { readonly say?: string }>(
+    value: T,
+    old: T | undefined,
+    step: number,
+  ): T =>
+    old?.say && old.say !== value.say && lines[step]?.hasRecorded
+      ? { ...value, recordingText: lines[step]?.recordedText ?? lines[step]?.say ?? old.say }
+      : value;
+  const next =
+    scene.steps && previous?.steps?.length === scene.steps.length
+      ? { ...scene, steps: scene.steps.map((step, i) => keep(step, previous.steps?.[i], i)) }
+      : keep(scene, previous, 0);
+  return changedDraft(s, replaceSceneAt(draft, selectedScene, next));
+};
 
 /** The music goes. That saves at once. */
 export const removedMusic = (s: S): S =>
