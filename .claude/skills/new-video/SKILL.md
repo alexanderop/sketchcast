@@ -92,11 +92,12 @@ When you run inside the editor's chat, keep each storyline to about six short li
 After the owner picks, capture every page the video points at, at 1600 x 900, dark mode:
 
 ```bash
-agent-browser set viewport 1600 900 && agent-browser set media dark
-agent-browser open <url> && agent-browser screenshot videos/<name>/shots/<file>.png
+pnpm video <name> capture <url> <file> --text "<exact words of the line>"
 ```
 
-Look at each screenshot with the Read tool. A cookie banner, a login wall or a half-loaded page is not usable: fix it or pick another source. Scroll so the line the video talks about is in view.
+It scrolls the line into the middle of the view, takes the screenshot and prints the `image` and the measured `focus` to paste into the `shot` scene. `--focus "<css selector>"` measures an element instead, and neither flag takes the top of the page. It fails with "Nothing on … matches" when the words are not on the page as written: copy them from the page's text, without line breaks.
+
+Look at each screenshot with the Read tool. A cookie banner, a login wall or a half-loaded page is not usable: fix it or pick another source.
 
 For "see it work", show a real thing running: a small demo app, a terminal, a browser tab. A description of a demo is not proof. Record it:
 
@@ -308,16 +309,13 @@ Then:
 4. Capture the article itself, at 1600 x 900 in dark mode, into the video's `shots/` folder: one screenshot of the headline, and one for each of the one or two passages you will quote (see step 5). Bring the passage into view first, so it sits in the upper half of the picture:
 
    ```bash
-   agent-browser set viewport 1600 900 && agent-browser set media dark
-   agent-browser open <url>
-   agent-browser screenshot videos/<name>/shots/headline.png
-   agent-browser eval "(() => { const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) { const el = n.parentElement; if (el && !el.closest('script,style,nav,header') && n.textContent.includes('<a few exact words of the passage>')) { window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 220); return 'found'; } } return 'not found'; })()"
-   agent-browser screenshot videos/<name>/shots/<what-it-says>.png
+   pnpm video <name> capture <url> headline
+   pnpm video <name> capture <url> <what-it-says> --text "<a few exact words of the passage>"
    ```
 
-   The `eval` line puts the passage about 220 pixels from the top. It answers `not found` when the words are not on the page as written: copy them from the text you read, without quotes or line breaks in them.
+   The second command puts the passage in the middle of the view and prints the measured `focus` for the scene. It fails with "Nothing on … matches" when the words are not on the page as written: copy them from the text you read, without quotes or line breaks in them.
 
-   Look at every screenshot with the Read tool before you use it. A cookie banner, a sticky header over the passage or the wrong passage in view is not usable: close the banner, scroll again, retake it. Run `agent-browser --help` if a command does not do what you expect.
+   Look at every screenshot with the Read tool before you use it. A cookie banner or a sticky header over the passage is not usable: close it with `agent-browser`, or pick another passage. Run `agent-browser --help` if a command does not do what you expect.
 5. Write the script, with the voice from `voice.md`. **The video explains the article; it does not show the article.** A wall of quoted paragraphs is boring and nobody reads small text in a video. So:
    - 90 seconds to two minutes, 10 to 18 scenes, four or five parts, one per sentence of the explanation. Being understood matters more than being short: if it does not fit, cut a side point, not a step of the explanation. It has to work as a vertical Short too, so keep code to short lines; a `split` scene is fine, the Short stacks its two columns.
    - **At most a quarter of the scenes are screenshots of the article**: the headline to open, and one or two passages that are worth seeing in the author's own words, a striking number or a sentence you could not say better. Those are the receipts. Never use a quote to carry a step of the explanation: the idea is a picture you build. Capture only the screenshots you use.

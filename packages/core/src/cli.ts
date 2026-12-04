@@ -1,5 +1,6 @@
-// pnpm video schema  |  pnpm video <name> [check|voice|build|stills|snapshot|render|publish|reference]
+// pnpm video schema  |  pnpm video <name> [check|voice|build|stills|snapshot|render|publish|reference|capture]
 import { advise } from "./advice.ts";
+import { capture } from "./capture.ts";
 import { describeCatalog } from "./catalog.ts";
 import { publish } from "./publish.ts";
 import { measureReference, readReference } from "./reference.ts";
@@ -32,6 +33,7 @@ const COMMANDS = [
   "thumbnail",
   "short",
   "reference",
+  "capture",
 ];
 const [name, command = "build", ...flags] = process.argv.slice(2);
 // The catalogue belongs to no video: it is what a script can contain.
@@ -52,6 +54,7 @@ if (!name || !COMMANDS.includes(command)) {
   render    build, then render videos/<name>/out/<name>.mp4
   publish   subtitles and chapters for YouTube, in videos/<name>/out/
   thumbnail videos/<name>/out/thumbnail.png at 1280 x 720, from "thumbnail" in the script
+  capture <url> <file> [--focus <css> | --text <words>]  a 1600 x 900 dark screenshot in videos/<name>/shots/, with the focus measured on the page
   reference <address>  measure a YouTube video the owner picked as the model: its pace and cuts go to reference.md and reference.json, its transcript and frames to reference/
   short     a vertical 9:16 video, laid out again for that shape, with captions; --part 2 makes only part 2, --stills only frames`);
   process.exit(1);
@@ -70,6 +73,37 @@ if (command === "reference") {
   ${reference.wordsPerMinute} words a minute, a hard cut every ${reference.secondsPerCut} s (${reference.hardCuts} in ${reference.seconds} s)
   videos/${name}/reference.md says what to do with it; the transcript and the frames are in videos/${name}/reference/`,
   );
+  process.exit(0);
+}
+
+// A screenshot is taken while the script is still being written.
+if (command === "capture") {
+  const [url, file] = flags;
+  const option = (flag: string) =>
+    flags.includes(flag) ? flags[flags.indexOf(flag) + 1] : undefined;
+  const selector = option("--focus");
+  const text = option("--text");
+  if (!url || !file || url.startsWith("--") || file.startsWith("--")) {
+    console.error(
+      "Usage: pnpm video <name> capture <url> <file> [--focus <css selector> | --text <exact words>]",
+    );
+    process.exit(1);
+  }
+  try {
+    const shot = capture(
+      dirOf(name),
+      url,
+      file,
+      selector ? { selector } : text ? { text } : undefined,
+    );
+    const image = `shots/${shot.file.split("/shots/")[1]}`;
+    console.log(`Screenshot: ${shot.file}
+Paste into the scene:
+  "image": "${image}"${shot.focus ? `,\n  "focus": ${JSON.stringify(shot.focus)}` : ""}`);
+  } catch (error) {
+    console.error(`\nNo screenshot:\n  - ${(error as Error).message.split("\n")[0]}\n`);
+    process.exit(1);
+  }
   process.exit(0);
 }
 

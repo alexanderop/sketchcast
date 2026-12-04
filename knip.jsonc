@@ -3,7 +3,7 @@
   // Exported types are part of our contracts even before they have consumers.
   "rules": { "types": "off", "nsTypes": "off" },
   // Installed on the machine, not from npm.
-  "ignoreBinaries": ["ffmpeg", "ffprobe", "uv", "uvx"],
+  "ignoreBinaries": ["agent-browser", "ffmpeg", "ffprobe", "uv", "uvx"],
   "workspaces": {
     "apps/web": {
       // `*.cases.ts` are the workbench's entries: the DevTools plugin loads them by glob.

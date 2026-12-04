@@ -131,9 +131,8 @@ In a Short the board keeps its wide shape and is shown as wide as the tall pictu
 About two thirds of a LearnVue video is real material: the release page, the docs, a tweet, a running demo. Typed cards are the minority. A script made only of `code`, `statement` and `keyword` scenes looks generated.
 
 - Every claim about the outside world gets a `shot` of its source: the release notes, the pull request, the docs page, the browser vendor's page.
-- Capture at 1600 x 900 into `videos/<name>/shots/`:
-  `agent-browser set viewport 1600 900 && agent-browser set media dark && agent-browser open <url> && agent-browser screenshot videos/<name>/shots/<file>.png`
-- Use `focus` to lift out the one line the sentence is about. Values are shares of the image: `{ "x": 0.11, "y": 0.2, "w": 0.63, "h": 0.13 }`. Look at the still and adjust until the region is exact.
+- Capture with `pnpm video <name> capture <url> <file> --text "<exact words>"` (or `--focus "<css selector>"`). It saves a 1600 x 900 dark screenshot to `videos/<name>/shots/<file>.png`, brings the element into the middle of the view, measures it on the page and prints the `image` and `focus` to paste into the scene. `shots/<file>.json` beside it keeps the address and the focus. Leave out `--text` and `--focus` for a plain screenshot of the top of the page.
+- `focus` lifts out the one line the sentence is about. Values are shares of the image: `{ "x": 0.11, "y": 0.2, "w": 0.63, "h": 0.13 }`. Take it from `capture`, not by guessing; set it by hand only on a picture you did not capture, and then look at the still.
 - Show the feature working with a `clip`: `agent-browser record start videos/<name>/clips/demo.webm <url>`, do the steps, `agent-browser record stop`. The frame takes the recording's own shape. `from` skips the first seconds.
 - A benchmark or a bundle size is a `chart` block with the measured numbers, and a `shot` of where they come from.
 - Never fake a screenshot or invent a page. If there is no source, say it in a `statement` instead.
@@ -271,7 +270,7 @@ The owner may be talking to you from the chat panel in the editor (`apps/server/
 - Footage of the owner can only be made by him: **Film yourself for this scene** in the editor records the camera and the microphone. You cannot film, so leave a filmed scene to him and say so.
 - The title and the description are written by you or the owner; chapters, subtitles and the thumbnail are generated.
 - A recording can be trimmed at its start (`from`). Cutting the middle out of one is done before it is added.
-- Zoom regions set by looking at the screenshot automatically. You set `focus` and check the still.
+- A `focus` for a screenshot that was not taken with `capture`. You set it by hand and check the still.
 
 ## Reference repositories
 
