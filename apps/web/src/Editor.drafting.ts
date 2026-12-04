@@ -36,6 +36,7 @@ export const draftingUpdate = {
   TypedIdea: EditorDef.update("TypedIdea", ($, { text }) => evolveDrafting($, { idea: text })),
   TypedName: EditorDef.update("TypedName", ($, { text }) => evolveDrafting($, { newName: text })),
   PickedStyle: EditorDef.update("PickedStyle", ($, { style }) => evolveDrafting($, { style })),
+  PickedFormat: EditorDef.update("PickedFormat", ($, { format }) => evolveDrafting($, { format })),
   ClickedFindReferences: EditorDef.update("ClickedFindReferences", ($) => findReferences($)),
   SucceededFindReferences: EditorDef.update("SucceededFindReferences", ($, { videos }) =>
     evolveDrafting($, { references: videos, finding: false }),

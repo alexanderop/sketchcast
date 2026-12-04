@@ -1,0 +1,355 @@
+/* The picture stands still until its card is under the pointer or the keyboard's focus. */
+.ui-look {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 6px;
+  background: var(--deep);
+  overflow: hidden;
+}
+.ui-look .t-a {
+  fill: var(--accent);
+}
+.ui-look .t-i {
+  fill: var(--ink);
+}
+.ui-look .t-d {
+  fill: var(--dim);
+  opacity: 0.6;
+}
+.ui-look .t-g {
+  fill: var(--good);
+}
+.ui-look .t-r {
+  fill: var(--rec);
+}
+.ui-look .t-w {
+  fill: var(--warn);
+}
+.ui-look-box {
+  fill: var(--panel);
+  stroke: var(--line);
+  stroke-width: 1.5;
+}
+.ui-look-box.focus {
+  fill: var(--ground);
+  stroke: var(--accent);
+}
+.ui-look-box.hand-box,
+.ui-look-shape {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.ui-look-shape.filled {
+  /* Opaque, so the lines that meet under it stay hidden. */
+  fill: color-mix(in srgb, var(--accent) 18%, var(--deep));
+  stroke: var(--accent);
+}
+.ui-look-rule {
+  stroke: var(--line);
+  stroke-width: 2;
+}
+.ui-look-rule.dash {
+  stroke-dasharray: 4 4;
+}
+.ui-look-pen {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ui-look-pen.bad {
+  stroke: var(--rec);
+}
+.ui-look-pen.accent {
+  stroke: var(--accent);
+}
+.ui-look-pen.good {
+  stroke: var(--good);
+}
+.ui-look-pen.dashed {
+  stroke-dasharray: 0.05 0.04;
+}
+.ui-look-play {
+  fill: var(--ink);
+}
+.ui-look-track {
+  stroke: var(--line);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.ui-look-progress {
+  stroke: var(--accent);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0.6;
+}
+.ui-look-cut.c1,
+.ui-look-cut.c2 {
+  opacity: 0;
+}
+.ui-look-person {
+  fill: var(--dim);
+}
+.ui-look-rec {
+  fill: var(--rec);
+}
+.ui-look-dot {
+  fill: var(--line);
+}
+.ui-look-caret {
+  fill: var(--good);
+}
+.ui-look-mark {
+  fill: var(--accent);
+  fill-opacity: 0.16;
+}
+.ui-look-node {
+  fill: var(--ground);
+  stroke: var(--dim);
+  stroke-width: 2;
+}
+.ui-look-node.accent {
+  stroke: var(--accent);
+  fill: var(--accent);
+}
+.ui-look-words {
+  fill: var(--ink);
+  font-size: 15px;
+}
+.ui-look-words.loud {
+  font: 900 17px var(--loud);
+  letter-spacing: 0.02em;
+}
+.ui-look-words.accent {
+  fill: var(--accent);
+}
+.ui-look-words.mono {
+  font: 600 18px var(--mono);
+}
+.ui-look-words.hand {
+  font: 16px var(--hand);
+}
+.ui-look-words.small {
+  font-size: 11px;
+}
+.ui-look-lift,
+.ui-look-col,
+.ui-look .grow,
+.ui-look .slide,
+.ui-look .type {
+  transform-box: fill-box;
+}
+.ui-look-words {
+  transform-box: fill-box;
+}
+.ui-look-lift,
+.ui-look-words {
+  transform-origin: center;
+}
+.ui-look-col {
+  transform-origin: bottom;
+}
+.ui-look .grow,
+.ui-look .type {
+  transform-origin: left;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(:hover, :focus-visible)
+    > .ui-look
+    :is(
+      .ui-look-lift,
+      .ui-look-progress,
+      .ui-look-cut,
+      .ui-look-pen,
+      .ui-look-col,
+      .grow,
+      .slide,
+      .type,
+      .out,
+      .ui-look-caret,
+      .ui-look-words
+    ) {
+    animation: 1.6s ease-out both;
+  }
+  :is(:hover, :focus-visible) > .ui-look .ui-look-lift {
+    animation-name: look-lift;
+  }
+  :is(:hover, :focus-visible) > .ui-look .ui-look-progress {
+    animation-name: look-progress;
+    animation-timing-function: linear;
+  }
+  :is(:hover, :focus-visible) > .ui-look .ui-look-cut {
+    animation-timing-function: steps(1, end);
+  }
+  :is(:hover, :focus-visible) > .ui-look .c1 {
+    animation-name: look-cut-1;
+  }
+  :is(:hover, :focus-visible) > .ui-look .c2 {
+    animation-name: look-cut-2;
+  }
+  :is(:hover, :focus-visible) > .ui-look .c3 {
+    animation-name: look-cut-3;
+  }
+  :is(:hover, :focus-visible) > .ui-look .ui-look-pen:not(.dashed) {
+    stroke-dasharray: 1;
+    animation-name: look-draw;
+  }
+  :is(:hover, :focus-visible) > .ui-look .ui-look-pen.dashed {
+    animation-name: look-show;
+  }
+  :is(:hover, :focus-visible) > .ui-look .late {
+    animation-delay: 0.4s;
+  }
+  :is(:hover, :focus-visible) > .ui-look .ui-look-col {
+    animation-name: look-grow-up;
+  }
+  :is(:hover, :focus-visible) > .ui-look :is(.grow, .type) {
+    animation-name: look-grow-right;
+  }
+  :is(:hover, :focus-visible) > .ui-look .type {
+    animation-timing-function: steps(8, end);
+  }
+  :is(:hover, :focus-visible) > .ui-look .slide {
+    animation-name: look-slide;
+  }
+  :is(:hover, :focus-visible) > .ui-look .out {
+    animation-name: look-show;
+    animation-delay: 1s;
+  }
+  :is(:hover, :focus-visible) > .ui-look .ui-look-caret {
+    animation: look-blink 0.8s steps(1, end) infinite;
+  }
+  :is(:hover, :focus-visible) > .ui-look[data-look="statement"] .ui-look-words {
+    animation-name: look-pop;
+  }
+  :is(:hover, :focus-visible) > .ui-look[data-look="statement"] .accent {
+    animation-delay: 0.35s;
+  }
+  :is(:hover, :focus-visible) > .ui-look[data-look="cuts"] .ui-look-words {
+    animation: none;
+  }
+  :is(:hover, :focus-visible) > .ui-look[data-look="sketch"] .ui-look-words,
+  :is(:hover, :focus-visible) > .ui-look[data-look="keyword"] .ui-look-words {
+    animation: none;
+  }
+}
+
+@keyframes look-lift {
+  0%,
+  20% {
+    transform: none;
+  }
+  60%,
+  100% {
+    transform: scale(1.22);
+  }
+}
+@keyframes look-progress {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes look-cut-1 {
+  0% {
+    opacity: 1;
+  }
+  33%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes look-cut-2 {
+  0% {
+    opacity: 0;
+  }
+  33% {
+    opacity: 1;
+  }
+  66%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes look-cut-3 {
+  0% {
+    opacity: 0;
+  }
+  66%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes look-draw {
+  0%,
+  10% {
+    stroke-dashoffset: 1;
+  }
+  70%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes look-show {
+  0%,
+  30% {
+    opacity: 0;
+  }
+  60%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes look-grow-up {
+  0%,
+  10% {
+    transform: scaleY(0);
+  }
+  70%,
+  100% {
+    transform: scaleY(1);
+  }
+}
+@keyframes look-grow-right {
+  0%,
+  15% {
+    transform: scaleX(0);
+  }
+  70%,
+  100% {
+    transform: scaleX(1);
+  }
+}
+@keyframes look-slide {
+  0%,
+  10% {
+    transform: translateY(-12px);
+  }
+  60%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes look-blink {
+  50% {
+    opacity: 0;
+  }
+}
+@keyframes look-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  50%,
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}

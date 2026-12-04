@@ -6,7 +6,10 @@ import { Popover } from "@effect/ui-kit";
 import { Html, HtmlSubscription } from "@effect/ui/html";
 import * as Schema from "effect/Schema";
 
+import { FORMATS } from "./aiRequests.ts";
 import { DraftVideo, setSetting } from "./domain/Draft.ts";
+import { MadeAs } from "./domain/Editor.ts";
+import { CAMERA_LOOKS, cameraOfChoice, choiceOfCamera } from "./Place.logic.ts";
 import { wordsIn } from "./scenes.ts";
 import { closeTip, Tip } from "./ui/Tip.ts";
 import { pronounceWith, thumbnailWith } from "./VideoSettings.logic.ts";
@@ -49,7 +52,10 @@ export const VideoSettingsMessage = UiSchema.TaggedEnum({
   RequestedCloseTip: { key: Schema.String },
   UpdatedTitle: { value: Schema.String },
   ToggledManual: { checked: Schema.Boolean },
+  PickedFormat: { value: Schema.String },
   ToggledSound: { checked: Schema.Boolean },
+  PickedCamera: { value: Schema.String },
+  ToggledCaptions: { checked: Schema.Boolean },
   ChoseMusicFiles: { files: Schema.Array(Schema.instanceOf(File)) },
   ClickedRemoveMusic: {},
   UpdatedMusicVolume: { value: Schema.String },
@@ -104,10 +110,36 @@ export const VideoSettings = Html.component({
           draft: setSetting($.props.draft, "manual", checked || undefined),
         }),
       ),
+    // "both" is the script without a format.
+    PickedFormat: ($, { value }) => {
+      const format = Schema.decodeUnknownOption(MadeAs)(value);
+      if (format._tag === "None") return $.model;
+      return $.emit(
+        VideoSettingsEvents.RequestedChange({
+          draft: setSetting(
+            $.props.draft,
+            "format",
+            format.value === "both" ? undefined : format.value,
+          ),
+        }),
+      );
+    },
     ToggledSound: ($, { checked }) =>
       $.emit(
         VideoSettingsEvents.RequestedChange({
           draft: setSetting($.props.draft, "sound", checked ? undefined : false),
+        }),
+      ),
+    PickedCamera: ($, { value }) =>
+      $.emit(
+        VideoSettingsEvents.RequestedChange({
+          draft: setSetting($.props.draft, "camera", cameraOfChoice($.props.draft.camera, value)),
+        }),
+      ),
+    ToggledCaptions: ($, { checked }) =>
+      $.emit(
+        VideoSettingsEvents.RequestedChange({
+          draft: setSetting($.props.draft, "captions", checked ? undefined : false),
         }),
       ),
     ChoseMusicFiles: ($, { files: [file] }) =>
@@ -189,6 +221,17 @@ export const VideoSettings = Html.component({
             .value(draft.title)
             .on("input", ({ value }) => VideoSettingsMessage.UpdatedTitle({ value })),
         ),
+        h.label.children(
+          h.span("Made as"),
+          h.select
+            .value(draft.format ?? "both")
+            .on("change", ({ value }) => VideoSettingsMessage.PickedFormat({ value }))
+            .children(
+              FORMATS.map((each) =>
+                h.option.key(each.value).attr("value", each.value).children(each.label),
+              ),
+            ),
+        ),
         h.label.class("check").children(
           h.input
             .attr("type", "checkbox")
@@ -203,6 +246,36 @@ export const VideoSettings = Html.component({
             .on("change", ({ checked }) => VideoSettingsMessage.ToggledSound({ checked })),
           " Sound effects when things move",
         ),
+      ),
+      // You on camera, on every scene that does not say otherwise, and the words of a Short.
+      h.section.children(
+        h.h2("Camera and captions"),
+        h.label.children(
+          h.span.children(
+            "Camera ",
+            h.em(
+              draft.format === "full"
+                ? "when a take was filmed"
+                : "in a Short, a bubble takes the lower half",
+            ),
+          ),
+          h.select
+            .value(choiceOfCamera(draft.camera) || "small circle")
+            .on("change", ({ value }) => VideoSettingsMessage.PickedCamera({ value }))
+            .children(
+              CAMERA_LOOKS.map(([value, label]) =>
+                h.option.key(value).attr("value", value).children(label),
+              ),
+            ),
+        ),
+        draft.format !== "full" &&
+          h.label.class("check").children(
+            h.input
+              .attr("type", "checkbox")
+              .checked(draft.captions !== false)
+              .on("change", ({ checked }) => VideoSettingsMessage.ToggledCaptions({ checked })),
+            " Captions in the Short (each sentence as text on the picture)",
+          ),
       ),
       h.section.children(
         h.h2("Music"),
@@ -274,7 +347,8 @@ export const VideoSettings = Html.component({
           ),
       ),
       h.section.children(
-        h.h2("Thumbnail and Short"),
+        // A video made in one shape has no Short to cut: a Short-only video exports as one.
+        h.h2(draft.format === undefined ? "Thumbnail and Short" : "Thumbnail"),
         h.label.children(
           h.span.children(
             "Thumbnail words ",
@@ -324,32 +398,34 @@ export const VideoSettings = Html.component({
               title: "Click to download",
             })
             .children(h.img.class("thumb").attrs({ src: media(thumbnail), alt: "The thumbnail" })),
-        h.label.children(
-          h.span.children("Vertical Short ", h.em("9:16, laid out again, with captions")),
-          h.select
-            .value(String(model.shortPart))
-            .on("change", ({ value }) => VideoSettingsMessage.PickedShortPart({ value }))
-            .children(
-              h.option.key("whole").attr("value", "0").children("the whole video"),
-              draft.parts.map((part, p) =>
-                h.option
-                  .key(`part-${p}`)
-                  .attr("value", String(p + 1))
-                  .children(`part ${p + 1}: ${part.name}`),
+        draft.format === undefined && [
+          h.label.children(
+            h.span.children("Vertical Short ", h.em("9:16, laid out again, with captions")),
+            h.select
+              .value(String(model.shortPart))
+              .on("change", ({ value }) => VideoSettingsMessage.PickedShortPart({ value }))
+              .children(
+                h.option.key("whole").attr("value", "0").children("the whole video"),
+                draft.parts.map((part, p) =>
+                  h.option
+                    .key(`part-${p}`)
+                    .attr("value", String(p + 1))
+                    .children(`part ${p + 1}: ${part.name}`),
+                ),
               ),
-            ),
-        ),
-        h.button
-          .attr("type", "button")
-          .class("btn")
-          .disabled(blocked)
-          .on("click", VideoSettingsMessage.ClickedMakeShort())
-          .children("Make Short"),
-        short !== "" &&
-          h.a
-            .class("link")
-            .attrs({ href: media(short), download: fileOf(short) })
-            .children(`Download ${fileOf(short)}`),
+          ),
+          h.button
+            .attr("type", "button")
+            .class("btn")
+            .disabled(blocked)
+            .on("click", VideoSettingsMessage.ClickedMakeShort())
+            .children("Make Short"),
+          short !== "" &&
+            h.a
+              .class("link")
+              .attrs({ href: media(short), download: fileOf(short) })
+              .children(`Download ${fileOf(short)}`),
+        ],
       ),
     ];
     return h.span.attr("data-c", "VideoSettings").children(

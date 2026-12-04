@@ -7,6 +7,8 @@ description: Turn an idea on any topic into a new sketchcast video the way Learn
 
 You turn an idea into a short video on a flat dark screen: real pages and real code, one thing per card, a new card every few seconds. A video is made in one of two styles, and the owner says which.
 
+The script may already say what is made of it: `"format": "short"` is a vertical Short only (the kind **Short** in `CLAUDE.md`: one part of 3 to 5 scenes, under a minute, every storyline you propose fits that), `"format": "full"` is the wide video only. Keep the `format` the script has. Left out, it is both.
+
 `CLAUDE.md` in this repo defines the script format and its limits. This skill is the part before that: deciding what the video says, what it shows and how it sounds. Read the references of the chosen style before you propose anything. The proposals and the script have to follow them.
 
 | Reference | What it gives you |

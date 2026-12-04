@@ -4,7 +4,7 @@ import { capture } from "./capture.ts";
 import { describeCatalog } from "./catalog.ts";
 import { publish } from "./publish.ts";
 import { measureReference, readReference } from "./reference.ts";
-import { makeShort, shortStills } from "./short.ts";
+import { makeShort, renderShortOnly, shortStills } from "./short.ts";
 import { makeThumbnail } from "./thumbnail.ts";
 import { paceOf } from "./theme.ts";
 import { plan } from "./timeline.ts";
@@ -133,6 +133,25 @@ if (command === "check") {
 
 if (command === "thumbnail") {
   console.log(`Thumbnail: ${await makeThumbnail(name, video)}`);
+  process.exit(0);
+}
+if (command === "short" && video.format === "full") {
+  fail("No Short:", ['This video is made only as a full video ("format": "full").']);
+}
+// A video made only as a Short has no wide picture: its stills and its render are the Short's.
+if (video.format === "short" && (command === "stills" || command === "render")) {
+  try {
+    if (command === "stills") {
+      console.log(
+        `Look at these before rendering:\n${(await shortStills(name, video)).map((f) => `  ${f}`).join("\n")}`,
+      );
+    } else {
+      const file = await renderShortOnly(name, video);
+      console.log(`\nRendered the Short, ${lengthOf(file).toFixed(1)} s: ${file}`);
+    }
+  } catch (error) {
+    fail("No Short:", [(error as Error).message]);
+  }
   process.exit(0);
 }
 if (command === "short") {

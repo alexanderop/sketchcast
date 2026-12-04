@@ -1,7 +1,7 @@
 // What working on the picture by hand does to a scene: dragging a block or an item of a canvas,
 // drawing a new item, giving something an entrance, and moving a move within its sentence. Each
 // is a pure function from the scene to the new scene.
-import { CAMERA_DEFAULT, type CameraLook } from "@sketchcast/contracts/video";
+import { CAMERA_DEFAULT, type Camera, type CameraLook } from "@sketchcast/contracts/video";
 import { LIMITS } from "@sketchcast/core/limits";
 import { lengthOf } from "@sketchcast/core/pace";
 import { fieldOf, setField, type SceneData } from "./domain/Draft.ts";
@@ -898,25 +898,44 @@ export const swapOf = (scene: SceneData, id: string): string | undefined => {
 export const setInto = (scene: SceneData, into: string): SceneData =>
   setField(scene, "into", into || undefined);
 
-// How the camera shows on a scene, from the inspector: "" follows the video, "off" hides it, and
+// The ways the camera can show, as the selects offer them.
+export const CAMERA_LOOKS: ReadonlyArray<readonly [value: string, label: string]> = [
+  ["off", "off"],
+  ["small circle", "a small circle"],
+  ["large circle", "a large circle"],
+  ["small round", "a small rectangle"],
+  ["large round", "a large rectangle"],
+  ["full", "the whole picture"],
+];
+
+// How the camera shows, from a select: "" follows what is above it, "off" hides it, and
 // otherwise "<size> <mask>" ("small circle", "full"). A place dragged before is kept.
-export const setCamera = (scene: SceneData, value: string): SceneData => {
-  if (value === "" || value === "off") return setField(scene, "camera", value || undefined);
-  const [size, mask] = value.split(" ") as [CameraLook["size"], CameraLook["mask"] | undefined];
-  const own = scene["camera"];
+export const cameraOfChoice = (own: unknown, value: string): Camera | undefined => {
+  if (value === "") return undefined;
+  if (value === "off") return "off";
+  const [size, mask] = value.split(" ") as [
+    NonNullable<CameraLook["size"]>,
+    CameraLook["mask"] | undefined,
+  ];
   const kept = typeof own === "object" && own !== null ? (own as CameraLook) : {};
-  return setField(scene, "camera", { ...kept, size, ...(mask ? { mask } : {}) });
+  return { ...kept, size, ...(mask ? { mask } : {}) };
 };
 
-// The inspector's value of a scene's camera, the reverse of `setCamera`.
-export const cameraChoice = (scene: SceneData): string => {
-  const own = scene["camera"];
+// The select's value of a camera, the reverse of `cameraOfChoice`.
+export const choiceOfCamera = (own: unknown): string => {
   if (own === "off") return "off";
   if (typeof own !== "object" || own === null) return "";
   const look = own as CameraLook;
   const size = look.size ?? CAMERA_DEFAULT.size;
   return size === "full" ? "full" : `${size} ${look.mask ?? CAMERA_DEFAULT.mask}`;
 };
+
+// How the camera shows on a scene, from the inspector. "" follows the video.
+export const setCamera = (scene: SceneData, value: string): SceneData =>
+  setField(scene, "camera", cameraOfChoice(scene["camera"], value));
+
+// The inspector's value of a scene's camera, the reverse of `setCamera`.
+export const cameraChoice = (scene: SceneData): string => choiceOfCamera(scene["camera"]);
 
 // How long a move's transition takes. The usual length of its kind drops the key.
 export const setMoveFor = (

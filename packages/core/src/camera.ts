@@ -23,6 +23,8 @@ export const cameraFileOf = (recorded: string): string | undefined => {
 
 /** How the camera looks on a scene, or nothing when it is off there. */
 export function cameraLookOf(video: Video, scene: Scene): Required<CameraLook> | undefined {
+  // A camera scene is nothing but you, whatever the video says about the camera elsewhere.
+  if (scene.type === "camera") return { ...CAMERA_DEFAULT, size: "full" };
   if (video.camera === "off" || scene.camera === "off") return undefined;
   return { ...CAMERA_DEFAULT, ...video.camera, ...scene.camera };
 }
@@ -96,17 +98,22 @@ export function cameraSpans(plan: ScenePlan): CameraSpan[] {
   });
 }
 
-/** The box and the stretches of a scene's camera, or nothing when it shows none. */
+/**
+ * The box and the stretches of a scene's camera, or nothing when it shows none. In a Short the
+ * camera takes the lower half and the scene the upper one (`split`), unless its size is "full":
+ * then you fill the whole tall picture, with the captions over you.
+ */
 export function cameraOf(
   video: Video,
   scene: Scene,
   plan: ScenePlan,
-  split: boolean,
-): { box: Box; spans: CameraSpan[]; mask: string } | undefined {
+  short: boolean,
+): { box: Box; spans: CameraSpan[]; mask: string; split: boolean } | undefined {
   const look = cameraLookOf(video, scene);
   const spans = cameraSpans(plan);
   if (!look || !spans.length) return undefined;
-  return { box: split ? splitBox() : cameraBox(look), spans, mask: look.mask };
+  const split = short && look.size !== "full";
+  return { box: split ? splitBox() : cameraBox(look), spans, mask: look.mask, split };
 }
 
 /** The CSS of a camera picture placed in `box`. */

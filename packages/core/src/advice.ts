@@ -29,7 +29,11 @@ export function advise(
 
   // About two thirds of a LearnVue video is real material. Below a third, a video looks generated.
   const real = scenes.filter(
-    (scene) => scene.type === "shot" || scene.type === "clip" || scene.type === "cuts",
+    (scene) =>
+      scene.type === "shot" ||
+      scene.type === "clip" ||
+      scene.type === "cuts" ||
+      scene.type === "camera",
   ).length;
   // An article has nothing to run: its proof is the passage on screen. But a recap explains the
   // article with pictures of its own; a row of quoted paragraphs is a slideshow of small text.
@@ -177,7 +181,12 @@ export function advise(
     (sum, say) => sum + (report ? words(say) / 3.3 + 0.3 : words(say) / 2.7 + 1),
     0,
   );
-  if (recap && seconds > 130) {
+  // A video made only as a Short renders as one, and a Short that holds is under a minute.
+  if (video.format === "short" && seconds > 60) {
+    advice.push(
+      `This runs about ${Math.round(seconds)} seconds. It is made only as a Short: keep the hook, the one thing and the result, under a minute. Past three minutes it does not render.`,
+    );
+  } else if (recap && seconds > 130) {
     advice.push(
       `This runs about ${Math.round(seconds)} seconds. A recap of an article is at most two minutes: keep every step of the explanation and cut the side points.`,
     );

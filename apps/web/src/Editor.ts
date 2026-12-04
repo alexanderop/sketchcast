@@ -80,6 +80,7 @@ export const initialModel = ({
     idea: "",
     newName: "",
     style: "explainer",
+    format: "both",
     startWith: "draft",
     stage: null,
     phase: DraftPhase.None(),

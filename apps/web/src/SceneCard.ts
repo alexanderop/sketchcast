@@ -261,6 +261,8 @@ const content = <M>(h: Html.H<M>, { name, scene }: SceneCardProps) => {
   }
   const statement = sceneAs(scene, "statement");
   if (statement) return [h.span.class("loud").children(String(statement.text ?? ""))];
+  if (scene.type === "camera")
+    return [h.span.class("word").children("on camera"), h.i.class("rec")];
   const keyword = sceneAs(scene, "keyword");
   if (keyword) return [h.span.class("word").children(String(keyword.text ?? ""))];
   const shot = sceneAs(scene, "shot");

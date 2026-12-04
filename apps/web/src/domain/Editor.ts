@@ -7,6 +7,11 @@ import { StepId } from "./Steps.ts";
 // What more than one component of the editor passes around, as Schemas. The plain interfaces of
 // the same shape in the `.logic.ts` files stay assignable to these.
 
+// What is made of a video, as the New video dialog and the settings offer it. "both" is the
+// script without a `format`: the wide video, and Shorts cut from it.
+export const MadeAs = Schema.Literals(["both", "full", "short"]);
+export type MadeAs = typeof MadeAs.Type;
+
 // A problem from the check blocks saving; a tip from the critic does not.
 export const Note = Schema.Struct({
   kind: Schema.Literals(["problem", "tip"]),

@@ -14,8 +14,9 @@ import { VideoState } from "./domain/State.ts";
 import { partMenu, sceneMenu } from "./menus.logic.ts";
 import { RightMenu, rightMenuOf } from "./RightMenu.ts";
 import { SceneCard } from "./SceneCard.ts";
-import { KINDS, labelOf, sentencesOf } from "./scenes.ts";
+import { KIND_GROUPS, KINDS, labelOf, sentencesOf } from "./scenes.ts";
 import { Empty } from "./ui/Empty.ts";
+import { KindLook } from "./ui/KindLook.ts";
 import { closeTip, Tip } from "./ui/Tip.ts";
 import "./Outline.css";
 
@@ -422,12 +423,33 @@ export const Outline = Html.component({
                 Empty(h, { description: "No scenes in this part yet", size: "small" }),
               adding &&
                 h.div.class("kinds").children(
-                  KINDS.map((kind, k) =>
-                    h.button
-                      .key(kind.label)
-                      .class("kind")
-                      .on("click", OutlineMessage.ClickedKind({ part: part.index, kind: k }))
-                      .children(h.strong(kind.label), h.span.class("meta").children(kind.hint)),
+                  KIND_GROUPS.map(({ group, title }) =>
+                    h.section
+                      .key(group)
+                      .class("kind-group")
+                      .attr("aria-label", title)
+                      .children(
+                        h.h4.class("kind-head").children(title),
+                        KINDS.flatMap((kind, k) =>
+                          kind.group === group
+                            ? [
+                                h.button
+                                  .key(kind.label)
+                                  .class("kind")
+                                  .attr("title", kind.hint)
+                                  .on(
+                                    "click",
+                                    OutlineMessage.ClickedKind({ part: part.index, kind: k }),
+                                  )
+                                  .children(
+                                    KindLook(h, kind.look),
+                                    h.strong(kind.label),
+                                    h.span.class("meta").children(kind.hint),
+                                  ),
+                              ]
+                            : [],
+                        ),
+                      ),
                   ),
                 ),
               h.footer.children(

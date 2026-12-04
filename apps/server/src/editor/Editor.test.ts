@@ -80,6 +80,16 @@ describe("Editor", () => {
     }).pipe(Effect.provide(editorWith(idleAgent))),
   );
 
+  it.effect("writes what is made of a new video into its script", () =>
+    Effect.gen(function* () {
+      const editor = yield* Editor.Editor;
+      const short = yield* editor.createVideo({ name: "a", title: "A", format: "short" });
+      assert.strictEqual(short.video.format, "short");
+      const both = yield* editor.createVideo({ name: "b", title: "B" });
+      assert.isUndefined(both.video.format);
+    }).pipe(Effect.provide(editorWith(idleAgent))),
+  );
+
   it.effect("a name that is not in the library never becomes a path", () =>
     Effect.gen(function* () {
       const editor = yield* Editor.Editor;

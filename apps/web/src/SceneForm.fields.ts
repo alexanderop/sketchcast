@@ -1,7 +1,7 @@
 // The text fields of SceneForm: the sentence, a keyword or a statement, and code.
 import { SceneFormDef, SceneFormMessage } from "./SceneForm.def.ts";
 import { codeLinesOf, focusLinesOf, LANGS, textOf, verdictOf } from "./SceneForm.logic.ts";
-import { cameraChoice } from "./Place.logic.ts";
+import { CAMERA_LOOKS, cameraChoice } from "./Place.logic.ts";
 import { LIMITS, wordsIn } from "./scenes.ts";
 
 // A count against its limit, red once it is over.
@@ -203,15 +203,7 @@ export const intoField = SceneFormDef.fragment((h) =>
   ),
 );
 
-const CAMERAS: ReadonlyArray<readonly [value: string, label: string]> = [
-  ["", "as the video shows it"],
-  ["off", "off"],
-  ["small circle", "a small circle"],
-  ["large circle", "a large circle"],
-  ["small round", "a small rectangle"],
-  ["large round", "a large rectangle"],
-  ["full", "the whole picture"],
-];
+const CAMERAS = [["", "as the video shows it"] as const, ...CAMERA_LOOKS];
 
 // You on camera over the scene, when the take was filmed. Every kind of scene has it.
 export const cameraField = SceneFormDef.fragment((h) =>

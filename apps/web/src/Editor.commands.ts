@@ -81,6 +81,7 @@ const perform = (
           name: job.name,
           title: job.title,
           ...(job.manual ? { manual: true } : {}),
+          ...(job.format ? { format: job.format } : {}),
         }),
         (created) => ({
           state: created,

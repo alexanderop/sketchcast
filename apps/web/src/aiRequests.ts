@@ -1,4 +1,5 @@
 import type { SceneData } from "./domain/Draft.ts";
+import type { MadeAs } from "./domain/Editor.ts";
 import type { RunLevel, VideoStyle } from "./domain/State.ts";
 
 // A request the app sends to the agent for you, as if you had typed it into the chat.
@@ -84,6 +85,29 @@ export const STYLES: ReadonlyArray<{
   },
 ];
 
+// What is made of the video. The owner picks one in the New video dialog and in the settings.
+export const FORMATS: ReadonlyArray<{
+  readonly value: MadeAs;
+  readonly label: string;
+  readonly hint: string;
+}> = [
+  {
+    value: "both",
+    label: "Video and Shorts",
+    hint: "The wide video, with Shorts cut from its parts",
+  },
+  { value: "full", label: "Full video only", hint: "16:9, no Shorts" },
+  { value: "short", label: "Short only", hint: "9:16, under a minute, no wide video" },
+];
+
+// Added to the first request of a new video that is not made both ways.
+export const formatNote = (format: MadeAs) =>
+  format === "short"
+    ? '\n\nThis video is made only as a vertical Short: keep "format": "short" in the script. Write one part of 3 to 5 scenes, under a minute: one hook sentence, the one thing, the result.'
+    : format === "full"
+      ? '\n\nThis video is made only as a full 16:9 video, never as a Short: keep "format": "full" in the script.'
+      : "";
+
 export const draftRequest = (idea: string, style: VideoStyle) =>
   `Draft a new video from this idea, in the ${style} style. Use the new-video skill in draft mode: pick the storyline you would recommend and write the whole script now, without stopping for my pick. Set "style": "${style}" at the top of the script.\n\n${idea}`;
 
@@ -114,4 +138,4 @@ export const articleBrainstormRequest = (url: string, note: string) =>
   `Let's brainstorm a short video that shares what this article teaches: ${url}\n\nIt is an article recap (section "From an article" decides its shape), so read the whole article first. ${brainstormTurn}${note ? `\n\nWhat I want from it: ${note}` : ""}`;
 
 export const draftFromBriefRequest = (style: VideoStyle) =>
-  `Go: draft the video from our brainstorm. Use the new-video skill, section "Draft from the brief": save the brief as brief.md in this video's folder, then write the whole script from it now. Set "style": "${style}" at the top of the script.`;
+  `Go: draft the video from our brainstorm. Use the new-video skill, section "Draft from the brief": save the brief as brief.md in this video's folder, then write the whole script from it now. Set "style": "${style}" at the top of the script, and keep its "format" if it has one.`;

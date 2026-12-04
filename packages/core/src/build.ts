@@ -1,6 +1,7 @@
 import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { blocksScene } from "./scenes/blocks.ts";
+import { cameraScene } from "./scenes/camera.ts";
 import { canvasScene } from "./scenes/canvas.ts";
 import { clipScene } from "./scenes/clip.ts";
 import { codeScene } from "./scenes/code.ts";
@@ -84,12 +85,14 @@ function compose(
       return blocksScene(scene, plan, sceneId, assets.url, cue);
     case "canvas":
       return canvasScene(scene, plan, sceneId, assets.url, cue);
+    case "camera":
+      return cameraScene(scene, plan, sceneId);
   }
 }
 
 /**
- * With the camera in the lower half of a Short, the title moves to the top edge, out of the
- * scene's way, and the captions sit low over the camera, below the face.
+ * With the camera in a Short (in its lower half, or filling it), the title moves to the top edge,
+ * out of the scene's way, and the captions sit low over the camera, below the face.
  */
 export const splitOverlay = () =>
   `#short-title { top: 44px !important; font-size: 44px !important; } .caption { top: ${Math.round(theme.height * 0.85)}px !important; }`;
@@ -127,17 +130,17 @@ export async function buildProject(
   const hosts: string[] = [];
   const audio: string[] = [];
   const cameras: string[] = [];
-  // A Short with the camera on puts the scene in the upper half and you in the lower one.
-  const splits = scenesOf(video).map(
-    (scene, index) => tall() && cameraOf(video, scene, plans[index]!, true) !== undefined,
-  );
+  // A Short with the camera on puts the scene in the upper half and you in the lower one, or you
+  // over the whole picture.
+  const cams = scenesOf(video).map((scene, index) => cameraOf(video, scene, plans[index]!, tall()));
   const sounds: PlacedSound[] = [];
   let whooshes = 0;
   const scenes = scenesOf(video);
   for (const [index, scene] of scenes.entries()) {
     const plan = plans[index]!;
     const sceneId = id(index);
-    const split = splits[index]!;
+    const camera = cams[index];
+    const split = camera?.split ?? false;
     const room = split ? splitBox().top : theme.height;
     writeFileSync(
       join(out, `compositions/${sceneId}.html`),
@@ -161,7 +164,6 @@ export async function buildProject(
     hosts.push(
       `      <div id="${sceneId}" data-composition-id="${sceneId}" data-composition-src="compositions/${sceneId}.html" data-start="${plan.start}" data-duration="${plan.duration}" data-track-index="1" data-track-kind="graphics" data-width="${theme.width}" data-height="${room}"></div>`,
     );
-    const camera = cameraOf(video, scene, plan, split);
     if (camera) {
       mkdirSync(join(out, "assets/camera"), { recursive: true });
       camera.spans.forEach((span, n) => {
@@ -220,15 +222,17 @@ export async function buildProject(
     over.push(
       `      <div id="short-title" class="clip" data-start="0" data-duration="${total}" data-track-index="20">${esc(overlay.title)}</div>`,
     );
-    if (splits.some(Boolean)) over.unshift(`      <style>${splitOverlay()}</style>`);
-    ends.forEach((start, n) => {
-      // A caption stays until the next sentence starts, so the screen is never without words.
-      const from = Math.max(0, start - 0.1);
-      const until = n + 1 < ends.length ? ends[n + 1]! - 0.1 : total;
-      over.push(
-        `      <div id="caption-${n + 1}" class="clip caption" data-start="${from.toFixed(2)}" data-duration="${Math.max(0.3, until - from).toFixed(2)}" data-track-index="21">${esc(lines[n]!.say)}</div>`,
-      );
-    });
+    if (cams.some(Boolean)) over.unshift(`      <style>${splitOverlay()}</style>`);
+    // Captions are on unless the script turns them off.
+    if (video.captions !== false)
+      ends.forEach((start, n) => {
+        // A caption stays until the next sentence starts, so the screen is never without words.
+        const from = Math.max(0, start - 0.1);
+        const until = n + 1 < ends.length ? ends[n + 1]! - 0.1 : total;
+        over.push(
+          `      <div id="caption-${n + 1}" class="clip caption" data-start="${from.toFixed(2)}" data-duration="${Math.max(0.3, until - from).toFixed(2)}" data-track-index="21">${esc(lines[n]!.say)}</div>`,
+        );
+      });
   }
   writeFileSync(
     join(out, "index.html"),

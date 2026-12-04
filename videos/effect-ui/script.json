@@ -1,0 +1,475 @@
+{
+  "title": "Effect UI for Vue Developers: One Click, Two Messages",
+  "thumbnail": {
+    "text": "One Click, Two Messages"
+  },
+  "pronounce": {
+    "Vitest": "Vite test",
+    "HtmlPlay": "HTML Play",
+    "DelayReset": "Delay Reset",
+    "Vue": "view"
+  },
+  "parts": [
+    {
+      "name": "Introducing Effect UI",
+      "scenes": [
+        {
+          "type": "shot",
+          "image": "shots/release.png",
+          "focus": {
+            "x": 0.326,
+            "y": 0.146,
+            "w": 0.395,
+            "h": 0.18
+          },
+          "say": "On November twenty-sixth, the Effect team introduced Effect UI, a frontend library for TypeScript, in public preview."
+        },
+        {
+          "type": "shot",
+          "image": "shots/release.png",
+          "focus": {
+            "x": 0.326,
+            "y": 0.365,
+            "w": 0.437,
+            "h": 0.183
+          },
+          "say": "It borrows Elm’s pattern for updating the screen. To see where Effect fits, watch what happens when a button has to wait."
+        }
+      ]
+    },
+    {
+      "name": "One click, two moments",
+      "scenes": [
+        {
+          "type": "clip",
+          "video": "clips/test-weak.webm",
+          "say": "This reset button should wait one second. I removed the delay in both versions. So why are both tests still green?"
+        },
+        {
+          "type": "code",
+          "lang": "ts",
+          "code": "vi.advanceTimersByTime(1000)\nawait nextTick()\nexpect(count.text()).toBe(\"0\")",
+          "say": "A second after the click, the counter reads zero. That assertion also passes if the reset happens immediately."
+        },
+        {
+          "type": "clip",
+          "video": "clips/compare.webm",
+          "say": "Here’s the behavior we actually want. Watch the number while the reset is pending, then watch it change."
+        },
+        {
+          "type": "statement",
+          "text": "Who owns the wait?",
+          "say": "Let’s trace that second in Vue and Effect UI, then make the tests catch my bug."
+        }
+      ]
+    },
+    {
+      "name": "From Vue to the Elm Architecture",
+      "scenes": [
+        {
+          "type": "code",
+          "lang": "ts",
+          "code": "const count = ref(0)\nconst resetting = ref(false)",
+          "say": "In Vue, two refs remember what we see: the count and whether a reset is pending."
+        },
+        {
+          "type": "code",
+          "lang": "ts",
+          "code": "timer = setTimeout(() => {\n  count.value = 0\n  resetting.value = false\n  timer = undefined\n}, 1000)",
+          "say": "The click starts a timer. Its callback changes both refs, and Vue renders the new values."
+        },
+        {
+          "type": "code",
+          "lang": "ts",
+          "code": "init: () => ({ count: 0, resetting: false })",
+          "say": "Effect UI calls the data a component remembers its model. These same two values now live together in one object."
+        },
+        {
+          "type": "code",
+          "lang": "ts",
+          "code": "h.button.on(\"click\",\n  CounterMessage.ClickedResetAfterDelay()\n)",
+          "say": "The view describes the button. Clicking it sends a message, a value that says which event just happened."
+        },
+        {
+          "type": "code",
+          "lang": "ts",
+          "code": "$.evolve({ resetting: true })\n  .run(DelayReset.make())",
+          "say": "Update receives the old model and the message. Here it marks the reset as pending and requests a Command."
+        }
+      ]
+    },
+    {
+      "name": "What makes an update pure",
+      "scenes": [
+        {
+          "type": "shot",
+          "image": "shots/counters.png",
+          "say": "The count is still three. All we changed was the flag that controls the button label."
+        },
+        {
+          "type": "sketch",
+          "rows": [
+            [
+              {
+                "id": "message",
+                "text": "Message"
+              },
+              {
+                "id": "update",
+                "text": "Update",
+                "box": true,
+                "accent": true
+              },
+              {
+                "id": "model",
+                "text": "New model"
+              },
+              {
+                "id": "view",
+                "text": "View"
+              }
+            ],
+            [
+              {
+                "id": "loop",
+                "text": "Next click"
+              }
+            ]
+          ],
+          "lines": [
+            {
+              "from": "message",
+              "to": "update",
+              "arrow": true
+            },
+            {
+              "from": "update",
+              "to": "model",
+              "arrow": true
+            },
+            {
+              "from": "model",
+              "to": "view",
+              "arrow": true
+            },
+            {
+              "from": "view",
+              "to": "loop",
+              "arrow": true
+            }
+          ],
+          "steps": [
+            {
+              "show": [
+                "message",
+                "update",
+                "message-update"
+              ],
+              "say": "For the same count and message, update calculates the same answer without changing anything outside the function."
+            },
+            {
+              "say": "That’s what pure means here.",
+              "show": [
+                "model",
+                "update-model"
+              ]
+            },
+            {
+              "show": [
+                "view",
+                "model-view"
+              ],
+              "say": "The runtime passes the new model to the view. That’s the Elm Architecture in three pieces: model, view, and update."
+            },
+            {
+              "say": "Each Effect UI component gets its own loop.",
+              "show": [
+                "loop",
+                "view-loop"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Where the waiting happens",
+      "scenes": [
+        {
+          "type": "clip",
+          "video": "clips/compare.webm",
+          "say": "We’ve seen why the button says Resetting. But if update just calculates the next model, what actually waits for the second to pass?"
+        },
+        {
+          "type": "code",
+          "lang": "ts",
+          "code": "ClickedResetAfterDelay: ($) => {\n  if ($.model.resetting) return $.model\n  return $.evolve({ resetting: true })\n    .run(DelayReset.make())\n}",
+          "say": "In Effect UI, the first message marks the reset as pending. It also asks the runtime to run DelayReset. The count stays where it is.",
+          "focus": [
+            3,
+            4
+          ]
+        },
+        {
+          "type": "code",
+          "lang": "ts",
+          "code": "Command.make(\"DelayReset\", {}, () =>\n  Effect.sleep(\"1 second\").pipe(\n    Effect.as(\n      CounterMessage.CompletedDelayReset())\n))",
+          "say": "The Command describes the work. Effect sleep describes waiting for a second, and Effect as supplies the message to return when the wait finishes."
+        }
+      ]
+    },
+    {
+      "name": "The completion message",
+      "scenes": [
+        {
+          "type": "shot",
+          "image": "shots/completion.png",
+          "say": "The runtime starts that timer. When it finishes, it sends the completion message back to the same update function.",
+          "focus": {
+            "x": 0.634,
+            "y": 0.42,
+            "w": 0.34,
+            "h": 0.47
+          }
+        },
+        {
+          "type": "code",
+          "lang": "ts",
+          "code": "CompletedDelayReset: () => ({\n  count: 0,\n  resetting: false,\n})",
+          "say": "Now the completion goes through update like any other message. This is where we actually reset the count."
+        },
+        {
+          "type": "shot",
+          "image": "shots/inspector.png",
+          "say": "We can point to one handler for starting the reset and another for finishing it.",
+          "focus": {
+            "x": 0.635,
+            "y": 0.48,
+            "w": 0.21,
+            "h": 0.25
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read the real timeline",
+      "scenes": [
+        {
+          "type": "clip",
+          "video": "clips/inspector.webm",
+          "say": "Can we see those two moments in a real click? Open the inspector and select the reset."
+        },
+        {
+          "type": "shot",
+          "image": "shots/inspector.png",
+          "say": "Select the click message and we can see the Command it issued.",
+          "focus": {
+            "x": 0.634,
+            "y": 0.43,
+            "w": 0.33,
+            "h": 0.31
+          }
+        },
+        {
+          "type": "shot",
+          "image": "shots/completion.png",
+          "say": "Then select the completion message. That’s the entry where the count changes to zero. We can check what the component did with a real interaction.",
+          "focus": {
+            "x": 0.634,
+            "y": 0.42,
+            "w": 0.34,
+            "h": 0.47
+          }
+        }
+      ]
+    },
+    {
+      "name": "Test the same behavior in Vue and Effect UI",
+      "scenes": [
+        {
+          "type": "sketch",
+          "rows": [
+            [
+              {
+                "id": "before",
+                "text": "999 ms",
+                "sub": "Count = 1",
+                "box": true
+              },
+              {
+                "id": "after",
+                "text": "1,000 ms",
+                "sub": "Count = 0",
+                "box": true,
+                "accent": true
+              }
+            ]
+          ],
+          "lines": [
+            {
+              "from": "before",
+              "to": "after",
+              "arrow": true,
+              "label": "+1 ms"
+            }
+          ],
+          "steps": [
+            {
+              "show": [
+                "before"
+              ],
+              "say": "Remember our green test? It only saw the final zero. Start at one and check the count a millisecond before the timer finishes."
+            },
+            {
+              "show": [
+                "after",
+                "before-after"
+              ],
+              "say": "One millisecond later it should be zero. Checking only zero at the end would let an immediate reset pass."
+            }
+          ]
+        },
+        {
+          "type": "code",
+          "lang": "ts",
+          "code": "vi.useFakeTimers()\nconst wrapper = mount(VueCounter)\nawait wrapper.get(\".increment\")\n  .trigger(\"click\")\nawait wrapper.get(\".reset\").trigger(\"click\")",
+          "say": "For Vue, we use Vitest fake timers and Vue Test Utils. We mount the real component and click the same two buttons."
+        },
+        {
+          "type": "code",
+          "lang": "ts",
+          "code": "vi.advanceTimersByTime(999)\nawait nextTick()\nexpect(count.text()).toBe(\"1\")",
+          "say": "Advance to nine hundred ninety-nine milliseconds, let Vue render, and check that the count is still one."
+        }
+      ]
+    },
+    {
+      "name": "Vue fake timers and Effect UI Play",
+      "scenes": [
+        {
+          "type": "code",
+          "lang": "ts",
+          "code": "vi.advanceTimersByTime(1)\nawait nextTick()\nexpect(count.text()).toBe(\"0\")",
+          "say": "Advance the final millisecond, wait for Vue to render, and check that the count is zero."
+        },
+        {
+          "type": "code",
+          "lang": "ts",
+          "code": "const play = yield* HtmlPlay.make(\n  EffectCounter, {}\n)\nyield* play.click(addOne)\nyield* play.click(reset)",
+          "say": "Effect UI’s Play test also starts with the real component and clicks through its view. Play renders an in-memory tree."
+        },
+        {
+          "type": "code",
+          "lang": "ts",
+          "code": "yield* TestClock.adjust(\"999 millis\")\nyield* play.expect(count).toHaveText(\"1\")\nyield* TestClock.adjust(\"1 millis\")\nyield* play.expect(count).toHaveText(\"0\")",
+          "say": "We make the same assertions using Effect’s test clock. The real DelayReset Command runs with that clock."
+        },
+        {
+          "type": "clip",
+          "video": "clips/test-red.webm",
+          "say": "With the immediate reset back in place, run both tests. Both timing checks fail: the count is already zero at the first assertion."
+        },
+        {
+          "type": "clip",
+          "video": "clips/test-green.webm",
+          "say": "Restore the one-second delay and run exactly the same tests. Both timing checks pass. Vue’s fake timers caught the same bug as Effect’s test clock."
+        }
+      ]
+    },
+    {
+      "name": "Test the decision separately",
+      "scenes": [
+        {
+          "type": "code",
+          "lang": "ts",
+          "code": "story.given({ count: 1, resetting: false })\n  .send(\n    CounterMessage.ClickedResetAfterDelay()\n  )\n  .expectExact(DelayReset)",
+          "say": "Look at the third result. It stayed green even with the broken timer. What exactly did that Story test check?"
+        },
+        {
+          "type": "code",
+          "lang": "ts",
+          "code": "story.given({ count: 1, resetting: false })\n  .send(\n    CounterMessage.ClickedResetAfterDelay()\n  )\n  .expectExact(DelayReset)",
+          "say": "I send the click message directly and check that update asked for the right Command.",
+          "focus": [
+            5
+          ]
+        },
+        {
+          "type": "code",
+          "lang": "ts",
+          "code": "story.resolve(DelayReset,\n  CounterMessage.CompletedDelayReset()\n)\nassert.deepStrictEqual(story.model,\n  { count: 0, resetting: false })",
+          "say": "Then I supply the completion message myself and check the model. In Vue, I could extract the decision into a function and test it separately, too."
+        },
+        {
+          "type": "shot",
+          "image": "shots/test-red.png",
+          "say": "Look back at the failed run. The Story stayed green because the component requested the right Command even when its timing was wrong."
+        },
+        {
+          "type": "shot",
+          "image": "shots/test-green.png",
+          "say": "That’s why I keep both tests. Play catches the timing bug. Story lets me test the decision to request work on its own."
+        }
+      ]
+    },
+    {
+      "name": "Why I’d write this now",
+      "scenes": [
+        {
+          "type": "shot",
+          "image": "shots/post.png",
+          "focus": {
+            "x": 0.012,
+            "y": 0.47,
+            "w": 0.973,
+            "h": 0.31
+          },
+          "say": "That separate test is handy, but we wrote two messages and a Command to get here. Michael Arnaldi’s post raises that same trade-off."
+        },
+        {
+          "type": "code",
+          "lang": "ts",
+          "code": "ClickedResetAfterDelay: {}\nCompletedDelayReset: {}",
+          "say": "Before coding agents, writing two message definitions and a Command for this tiny interaction would have felt expensive to me."
+        },
+        {
+          "type": "code",
+          "lang": "ts",
+          "code": "story.send(CounterMessage\n  .ClickedResetAfterDelay())\n  .expectExact(DelayReset)",
+          "say": "An agent can draft these message definitions and wire this test to the handler. I can review exactly which Command the click should request."
+        },
+        {
+          "type": "shot",
+          "image": "shots/test-red.png",
+          "say": "I still have to specify that the count stays at one until the full second passes. Otherwise the agent can hand me a green test."
+        },
+        {
+          "type": "statement",
+          "text": "What should happen next?",
+          "say": "For a simple counter, the Vue version is the one I’d reach for."
+        }
+      ]
+    },
+    {
+      "name": "What agents change",
+      "scenes": [
+        {
+          "type": "shot",
+          "image": "shots/inspector.png",
+          "say": "When async work gets harder to test and debug, I’m more willing to pay for that structure.",
+          "focus": {
+            "x": 0.634,
+            "y": 0.43,
+            "w": 0.33,
+            "h": 0.31
+          }
+        },
+        {
+          "type": "clip",
+          "video": "clips/test-green.webm",
+          "say": "Where would you want this in your own app? I’d start with the asynchronous flow whose tests keep passing when the behavior is wrong."
+        }
+      ]
+    }
+  ]
+}

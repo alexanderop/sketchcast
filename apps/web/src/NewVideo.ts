@@ -1,6 +1,6 @@
 // A new video starts with an idea. The dialog only shows what the editor's `drafting` holds and
 // sends what you do; Escape, a press outside and Cancel all close it the same way.
-import { STYLES } from "./aiRequests.ts";
+import { FORMATS, STYLES } from "./aiRequests.ts";
 import { EditorDef, EditorMessage, type DraftingModel } from "./Editor.def.ts";
 import { Modal } from "./ui/Modal.ts";
 import "./NewVideo.css";
@@ -122,6 +122,20 @@ export const NewVideo = EditorDef.fragment((h, drafting: DraftingModel, busy: bo
                   .attr("value", each.value)
                   .checked(drafting.style === each.value)
                   .on("change", EditorMessage.PickedStyle({ style: each.value })),
+                h.span.children(h.strong(each.label), h.span.class("meta").children(each.hint)),
+              ),
+            ),
+          ),
+          h.fieldset.class("new-video-styles").children(
+            h.legend.class("meta").children("Made as"),
+            FORMATS.map((each) =>
+              h.label.key(each.value).children(
+                h.input
+                  .attr("type", "radio")
+                  .attr("name", "format")
+                  .attr("value", each.value)
+                  .checked(drafting.format === each.value)
+                  .on("change", EditorMessage.PickedFormat({ format: each.value })),
                 h.span.children(h.strong(each.label), h.span.class("meta").children(each.hint)),
               ),
             ),

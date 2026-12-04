@@ -2,6 +2,8 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   // Exported types are part of our contracts even before they have consumers.
   "rules": { "types": "off", "nsTypes": "off" },
+  // A saved copy of a video's demo app, kept as it was.
+  "ignoreWorkspaces": ["videos/effect-ui-save/demo"],
   // Installed on the machine, not from npm.
   "ignoreBinaries": ["agent-browser", "ffmpeg", "ffprobe", "uv", "uvx"],
   "workspaces": {

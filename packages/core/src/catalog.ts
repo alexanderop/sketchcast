@@ -227,6 +227,11 @@ export const SCENES: Entry<Scene>[] = [
     use: "One identifier alone on screen, when the video names its topic.",
     example: { type: "keyword", text: "v-agent-tool", say: "It is called v agent tool." },
   },
+  {
+    name: "camera",
+    use: "The owner on camera, filling the picture: an opinion or a question said to the viewer. He films it in the editor; until then it shows that it waits for footage.",
+    example: { type: "camera", say: "Tell me in the comments which one you would pick." },
+  },
 ];
 
 export const BLOCKS: Entry<Block>[] = [
@@ -343,7 +348,7 @@ export function describeCatalog(): string {
     entries
       .map((entry) => `- ${entry.name}: ${entry.use}\n  ${JSON.stringify(entry.example)}`)
       .join("\n");
-  return `A script is { "title", "parts": [{ "name", "scenes": [...] }] }. Optional: "style": "tutorial" (a step by step tutorial) or "report" (a news story with a new picture every few seconds; left out, a fast explainer), "pronounce", "speed" (how fast the AI voice speaks, 0.8 to 1.5; a report uses 1.2), "sound": false, "music": { "file", "volume" }.
+  return `A script is { "title", "parts": [{ "name", "scenes": [...] }] }. Optional: "style": "tutorial" (a step by step tutorial) or "report" (a news story with a new picture every few seconds; left out, a fast explainer), "format": "full" (only the wide video, no Shorts) or "short" (only a vertical Short of the whole video, under a minute, which "render" makes in place of the wide video; left out, both), "pronounce", "speed" (how fast the AI voice speaks, 0.8 to 1.5; a report uses 1.2), "sound": false, "captions": false (no captions in a Short), "camera": { "size": "small" | "large" | "full" } (in a Short, "full" fills the tall picture with the owner on camera), "music": { "file", "volume" }.
 Any scene takes "into": "fade", "push", "rise", "wipe", "dissolve" or "zoom": the transition from the scene before it. Left out, it is a hard cut, which is the usual.
 Every scene has "say": one sentence the voice speaks. "sketch", "diagram", "blocks" and "canvas" scenes have "steps" instead, each with its own "say".
 

@@ -1,5 +1,5 @@
 import { expect, it } from "vite-plus/test";
-import { cameraBox, cameraLookOf, cameraSpans, splitBox } from "./camera.ts";
+import { cameraBox, cameraLookOf, cameraOf, cameraSpans, splitBox } from "./camera.ts";
 import { checkVideo } from "./rules.ts";
 import { withFormat } from "./theme.ts";
 import type { Scene, Video } from "./types.ts";
@@ -32,6 +32,24 @@ it("keeps the bubble inside the picture, and fills it at full size", () => {
 it("puts the camera in the lower half of a Short", async () => {
   const box = await withFormat("tall", async () => splitBox());
   expect(box).toMatchObject({ left: 0, top: 960, width: 1080, height: 960 });
+});
+
+it("fills the whole Short when its size is full, and splits it otherwise", async () => {
+  const scene = { type: "keyword" as const, text: "x", say: "Hi." };
+  const plan = {
+    start: 0,
+    duration: 3,
+    beats: [{ file: "a.mp3", camera: "a.mp4", length: 2, at: 0.3 }],
+  };
+  const video = (size: "small" | "full") => ({
+    title: "T",
+    camera: { size },
+    parts: [{ name: "P", scenes: [scene] }],
+  });
+  const full = await withFormat("tall", async () => cameraOf(video("full"), scene, plan, true));
+  expect(full).toMatchObject({ split: false, box: { left: 0, top: 0, width: 1080, height: 1920 } });
+  const small = await withFormat("tall", async () => cameraOf(video("small"), scene, plan, true));
+  expect(small).toMatchObject({ split: true, box: { top: 960, height: 960 } });
 });
 
 it("covers the pauses between sentences, so the bubble never blinks", () => {

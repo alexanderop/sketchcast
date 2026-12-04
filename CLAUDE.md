@@ -18,6 +18,8 @@ A video is an **explainer**, a **tutorial** or a **report**, and the owner says 
 | **Tutorial** (Matt Pocock) | One small example built step by step, three to five minutes: the problem, the plan, numbered steps where the code grows, the whole picture, the proof, a recap | `"style": "tutorial"` |
 | **Report** (Fireship) | A news story told fast, three to six minutes: two or three pictures under every sentence, cut hard, with a marker, loud words and name tags on top, almost no pause between sentences, and the AI voice a fifth faster | `"style": "report"` and `"speed": 1.2` |
 
+A video is also made as **both** (the wide video, with Shorts cut from its parts: the usual), as a **full video only** (`"format": "full"`: no Shorts, `short` refuses it) or as a **Short only** (`"format": "short"`: one part of 3 to 5 scenes under a minute, `stills` and `render` make the vertical Short of all of it at `out/<name>.mp4`, and the editor shows only the 9:16 picture). The owner picks it in the New video dialog or the video settings; keep the `format` a script has when you rewrite it.
+
 `.claude/skills/new-video/references/tutorial.md` is the guide to the tutorial style, and `references/report.md` is the guide to the report style. The critic judges each style by its own measure: a tutorial is not held to a third of real material and may run to about five minutes, but its code has to grow on screen.
 
 ## Make a video
@@ -76,6 +78,7 @@ For every kind: the first scene shows something real, the topic is named within 
 | `diagram` | A hand-drawn diagram of another kind, built up step by step: `sequence` (who sends what to whom), `timeline`, `gantt`, `pie`, `mindmap`, `quadrant`, `entities` (records and their links) and `c4` (the people, systems and containers of an architecture) |
 | `statement` | A claim in capitals. A full stop starts a new line. `kicker` adds a small line above, like "Tip 3" |
 | `keyword` | One identifier in the middle, underlined |
+| `camera` | Only the owner on camera, filling the picture. Just a `say`: he films it in the teleprompter with **Film me with the camera**, and until then it shows a dashed "On camera" frame with the sentence |
 
 A `diagram` scene holds `"diagram": { "kind": ... }` and steps like a sketch's. The camera starts close on what the first step shows and pulls back with every step, so order the steps so that each one adds neighbours of what is already there. Its title stays fixed at the top, and items are coloured by kind. `pnpm video schema` has a working example. Its layout is drawn by `packages/core/src/sketch/diagrams.ts` with the same pen. Reach for a `sketch` for boxes and arrows, and for a `diagram` when the sentence is about order in time (`sequence`, `timeline`, `gantt`), about shares (`pie`), about how an idea branches (`mindmap`), about two scales (`quadrant`) about data (`entities`) or about architecture (`c4`: one level of zoom per scene, first the context, then the containers of one system). In a `c4` diagram the nth element of every row stands in the same column, a `database` is drawn as a cylinder and a `queue` as a pipe, and `icon` puts a small drawn picture in a card's corner.
 
@@ -184,7 +187,8 @@ The owner can film himself while he records: **Film me with the camera** in the 
 
 - `"camera": { "size": "small" | "large" | "full", "x", "y", "mask": "circle" | "round" }` on the video sets how every scene shows it, and on a scene overrides it for that scene. `x` and `y` are its middle, as shares of the picture. `"camera": "off"` hides it. Left out, it is a small circle in the lower right, on every scene whose sentences were filmed.
 - He drags the bubble on the picture, and pulls a corner to make it large or small; the inspector's **Camera** field picks a size and a shape.
-- A Short with the camera puts the scene in the upper half and him in the lower half; the title moves to the top edge and the captions sit low over the camera. `packages/core/src/camera.ts` holds the layout.
+- A Short with the camera puts the scene in the upper half and him in the lower half; the title moves to the top edge and the captions sit low over the camera. With `"size": "full"` he fills the whole tall picture instead, with the captions over him: the talking-head Short. `packages/core/src/camera.ts` holds the layout.
+- A Short shows each sentence as a caption. `"captions": false` at the top of the script leaves them out. The video settings have both: **Camera** for every scene, and **Captions in the Short**.
 
 You cannot film. Leave the camera to him; you may set `camera` in a script when he asks for a place or a size.
 

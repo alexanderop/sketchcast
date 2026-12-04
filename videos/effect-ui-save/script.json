@@ -1,0 +1,234 @@
+{
+  "title": "Why Would a Vue Developer Use Effect UI?",
+  "thumbnail": {
+    "text": "Why Effect UI?"
+  },
+  "pronounce": {
+    "Vue": "view"
+  },
+  "speed": 1.12,
+  "parts": [
+    {
+      "name": "Why did this save fail?",
+      "scenes": [
+        {
+          "type": "code",
+          "lang": "ts",
+          "code": "await saveProfile(name.value)",
+          "say": "This line throws. Can you tell which click sent the request?"
+        },
+        {
+          "type": "shot",
+          "image": "shots/failed.png",
+          "say": "Here are two profile editors with exactly the same error."
+        },
+        {
+          "type": "shot",
+          "into": "fade",
+          "image": "shots/release.png",
+          "focus": {
+            "x": 0.33,
+            "y": 0.141,
+            "w": 0.387,
+            "h": 0.207
+          },
+          "say": "The second one uses Effect UI, a TypeScript frontend library built on Effect."
+        },
+        {
+          "type": "shot",
+          "image": "shots/command.png",
+          "say": "Look at this. Its inspector kept the click, the name Sam, and the result together. How?"
+        }
+      ]
+    },
+    {
+      "name": "The handler you already know",
+      "scenes": [
+        {
+          "type": "clip",
+          "video": "clips/comparison.webm",
+          "say": "First, the happy path. Edit the name, hit Save, and both forms show Saved."
+        },
+        {
+          "type": "blocks",
+          "blocks": [
+            {
+              "id": "snippet",
+              "block": "code",
+              "lang": "ts",
+              "code": "await saveProfile(name.value)\nstatus.value = \"Saved\""
+            }
+          ],
+          "steps": [
+            {
+              "say": "In Vue, this is pretty much the whole happy path."
+            },
+            {
+              "say": "Handle the rejection and you have the error state too. A React handler would look similar.",
+              "moves": [
+                {
+                  "on": "snippet",
+                  "do": "morph",
+                  "to": "try {\n  await saveProfile(name.value)\n  status.value = \"Saved\"\n} catch { status.value = \"Couldn’t save\" }"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "shot",
+          "image": "shots/failed.png",
+          "say": "Flip the server to unavailable. The user gets feedback. I’d ship that."
+        }
+      ]
+    },
+    {
+      "name": "Where the click goes",
+      "scenes": [
+        {
+          "type": "code",
+          "lang": "ts",
+          "code": ".on(\"click\", Message.ClickedSave())",
+          "say": "Now look at the Effect UI button. Clicking it sends a message to its component."
+        },
+        {
+          "type": "blocks",
+          "blocks": [
+            {
+              "id": "snippet",
+              "block": "code",
+              "lang": "ts",
+              "code": "$.evolve({ status: \"Saving…\" })"
+            }
+          ],
+          "steps": [
+            {
+              "say": "Its update handler changes what the form displays right away."
+            },
+            {
+              "say": "Then it hands the runtime a command describing the work. Watch where those two things happen.",
+              "moves": [
+                {
+                  "on": "snippet",
+                  "do": "morph",
+                  "to": "$.evolve({ status: \"Saving…\" })\n  .run(SaveProfile.make({\n    name: $.model.name\n  }))"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "sketch",
+          "rows": [
+            [
+              {
+                "id": "click",
+                "text": "ClickedSave",
+                "sub": "User presses Save",
+                "box": true
+              },
+              {
+                "id": "command",
+                "text": "SaveProfile",
+                "sub": "Request in flight",
+                "box": true
+              },
+              {
+                "id": "failure",
+                "text": "SaveFailed",
+                "sub": "Server returned 503",
+                "box": true
+              }
+            ]
+          ],
+          "lines": [
+            {
+              "from": "click",
+              "to": "command",
+              "arrow": true
+            },
+            {
+              "from": "command",
+              "to": "failure",
+              "arrow": true
+            }
+          ],
+          "steps": [
+            {
+              "show": [
+                "click"
+              ],
+              "say": "Pause on the click. At this point we know what Sam wants to do."
+            },
+            {
+              "show": [
+                "command",
+                "click-command"
+              ],
+              "say": "We can already show Saving. The request itself is still in flight."
+            },
+            {
+              "show": [
+                "failure",
+                "command-failure"
+              ],
+              "say": "Only once the server answers can we deliver the failure back to the form."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Read a real failure",
+      "scenes": [
+        {
+          "type": "clip",
+          "video": "clips/trace.webm",
+          "say": "Here’s that sequence in the real inspector. Follow the failed save."
+        },
+        {
+          "type": "shot",
+          "image": "shots/command.png",
+          "say": "Under Issued, there’s our command with Sam. Under Result, there’s Save Failed."
+        },
+        {
+          "type": "shot",
+          "image": "shots/result.png",
+          "say": "Select that message. See the crossed-out Saving? This is the exact update that put the error on screen."
+        },
+        {
+          "type": "code",
+          "lang": "ts",
+          "code": "SaveFailed: ($) =>\n  $.evolve({ status: \"Couldn’t save\" })",
+          "say": "And this is its handler. We just worked backwards from a visible bug to one line of code."
+        }
+      ]
+    },
+    {
+      "name": "Would I use it?",
+      "scenes": [
+        {
+          "type": "code",
+          "lang": "ts",
+          "code": "save: () =>\n  Effect.fail(new Error(\"Unavailable\"))",
+          "say": "That command boundary buys us something else. Give the test a service that always fails."
+        },
+        {
+          "type": "shot",
+          "image": "shots/test.png",
+          "say": "Click Save on the test host and check the visible error. The command still runs. Here’s the passing test."
+        },
+        {
+          "type": "shot",
+          "image": "shots/forms.png",
+          "say": "For this little form I’d keep Vue. The handler was easy to follow."
+        },
+        {
+          "type": "shot",
+          "image": "shots/command.png",
+          "say": "But when several interactions can kick off async work, this is the trace I’d want. That’s where I’d try Effect UI."
+        }
+      ]
+    }
+  ]
+}

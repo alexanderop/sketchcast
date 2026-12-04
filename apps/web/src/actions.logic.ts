@@ -17,6 +17,8 @@ export interface ActionState {
   readonly toFix: number;
   readonly tab: "edit" | "transitions" | "media" | "chat";
   readonly tall: boolean;
+  // The video is made in one shape only, so the picture cannot switch.
+  readonly oneShape?: boolean;
   readonly steps: ReadonlyArray<Step>;
   // The selected scene, and how many scenes the video has.
   readonly scene?: { readonly index: number; readonly total: number } | undefined;
@@ -148,7 +150,7 @@ export function actionsOf(state: ActionState): Action[] {
       id: "shape",
       label: state.tall ? "Show the 16:9 video" : "Show the 9:16 Short",
       group: "Video",
-      disabled: noVideo,
+      disabled: noVideo || !!state.oneShape,
     },
     step("voice"),
     step("record"),

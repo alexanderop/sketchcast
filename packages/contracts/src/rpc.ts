@@ -24,7 +24,7 @@ import {
   VoiceSource,
   VideoSummary,
 } from "./state.ts";
-import { Video } from "./video.ts";
+import { Video, VideoFormat } from "./video.ts";
 
 export const RPC_PATH = "/rpc";
 
@@ -50,6 +50,7 @@ export const CreateVideo = Rpc.make("createVideo", {
     name: Schema.String,
     title: Schema.String,
     manual: Schema.optionalKey(Schema.Boolean),
+    format: Schema.optionalKey(VideoFormat),
   },
   success: VideoState,
   error: Schema.Union([VideoNameRejected, ScriptUnreadable, VideoNotFound]),

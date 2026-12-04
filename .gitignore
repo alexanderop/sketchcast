@@ -21,3 +21,6 @@ scripts/scenarios/.output
 
 # The frames and transcript of a reference video are someone else's work: measured, not kept.
 videos/*/reference/
+
+# A demo app built inside a video folder.
+videos/*/demo/dist

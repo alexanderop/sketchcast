@@ -423,3 +423,15 @@ it("the critic judges a tutorial by its own measure", () => {
   expect(advise(video(40, "tutorial", [grows])).join(" ")).not.toMatch(/never grows/);
   expect(advise(video(70, "tutorial")).join(" ")).toMatch(/A tutorial is three to five/);
 });
+
+it("a video made only as a Short is held to under a minute", () => {
+  const scene = { type: "statement" as const, text: "Hi.", say: "One two three four five six." };
+  const video = (scenes: number): Video => ({
+    title: "Short",
+    format: "short",
+    parts: [{ name: "Part", scenes: Array.from({ length: scenes }, () => scene) }],
+  });
+
+  expect(advise(video(5)).join(" ")).not.toMatch(/made only as a Short/);
+  expect(advise(video(20)).join(" ")).toMatch(/made only as a Short/);
+});

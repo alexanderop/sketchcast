@@ -78,15 +78,16 @@ async function program(name: string, video: Video, short: boolean): Promise<Prog
   let whooshes = 0;
   let line = 0;
   const parts: string[] = [];
-  let splitAny = false;
+  let cameraAny = false;
   for (const [index, scene] of scenesOf(video).entries()) {
     const scenePlan = plans[index]!;
     const id = `scene-${String(index + 1).padStart(2, "0")}`;
-    // A Short with the camera on shows the scene in the upper half and you in the lower one.
-    const split = short && cameraOf(video, scene, scenePlan, true) !== undefined;
-    splitAny ||= split;
+    // A Short with the camera on shows the scene in the upper half and you in the lower one, or
+    // you over the whole picture.
+    const camera = cameraOf(video, scene, scenePlan, short);
+    const split = camera?.split ?? false;
+    cameraAny ||= short && camera !== undefined;
     const room = split ? splitBox().top : theme.height;
-    const camera = cameraOf(video, scene, scenePlan, split);
     const composition = await withHeight(room, () =>
       renderScene(
         scene,
@@ -137,9 +138,9 @@ async function program(name: string, video: Video, short: boolean): Promise<Prog
       .replace('url("assets/fonts/', 'url("/media/_fonts/')
       .replace("<script>", "<script>{")
       .replace("</script>", "}</script>");
-    // The camera is dragged like a block. In a Short its place is the lower half, so it stays put.
+    // The camera is dragged like a block. In a Short its place is fixed, so it stays put.
     const cameraHtml = camera
-      ? `<div class="camera" ${split ? "" : 'data-place="camera" '}style="position: absolute; left: ${camera.box.left}px; top: ${camera.box.top}px; width: ${camera.box.width}px; height: ${camera.box.height}px; z-index: 4;">${camera.spans
+      ? `<div class="camera" ${short ? "" : 'data-place="camera" '}style="position: absolute; left: ${camera.box.left}px; top: ${camera.box.top}px; width: ${camera.box.width}px; height: ${camera.box.height}px; z-index: 4;">${camera.spans
           .map(
             (span) =>
               `<video class="cam" src="${span.file}" muted playsinline preload="auto" data-start="${span.start}" data-duration="${span.duration}" data-media-start="${span.from}" style="${boxStyle({ ...camera.box, left: 0, top: 0 })}"></video>`,
@@ -174,7 +175,7 @@ async function program(name: string, video: Video, short: boolean): Promise<Prog
     scenePlan.beats.map((beat) => scenePlan.start + beat.at),
   );
   const overlay = short
-    ? `${splitAny ? `<style>${splitOverlay()}</style>` : ""}<div id="short-title">${esc(video.title)}</div>${starts.map((start, n) => `<div class="caption" data-from="${Math.max(0, start - 0.1).toFixed(2)}" data-until="${(n + 1 < starts.length ? starts[n + 1]! - 0.1 : total).toFixed(2)}">${esc(lines[n]!.say)}</div>`).join("")}`
+    ? `${cameraAny ? `<style>${splitOverlay()}</style>` : ""}<div id="short-title">${esc(video.title)}</div>${(video.captions === false ? [] : starts).map((start, n) => `<div class="caption" data-from="${Math.max(0, start - 0.1).toFixed(2)}" data-until="${(n + 1 < starts.length ? starts[n + 1]! - 0.1 : total).toFixed(2)}">${esc(lines[n]!.say)}</div>`).join("")}`
     : "";
 
   const html = `<!doctype html>

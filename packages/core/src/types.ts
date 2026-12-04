@@ -7,6 +7,7 @@ export type {
   CanvasScene,
   ClipScene,
   CodeScene,
+  CameraScene,
   Cut,
   CutsScene,
   Diagram,

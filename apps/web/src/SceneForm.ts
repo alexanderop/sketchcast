@@ -180,7 +180,13 @@ export const SceneForm = SceneFormDef.make({
       type === "diagram" && diagramFields(h),
       // Nothing comes before the first scene, so it has nothing to come in from.
       h.props.index > 0 && intoField(h),
-      cameraField(h),
+      type === "camera"
+        ? h.p
+            .class("meta")
+            .children(
+              "You fill the whole picture here. Film it in the teleprompter with Film me with the camera on; until then the scene shows a dashed frame.",
+            )
+        : cameraField(h),
     );
   },
 });

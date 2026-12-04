@@ -52,6 +52,7 @@ it("the catalogue has an example of every scene type", () => {
     diagram: true,
     statement: true,
     keyword: true,
+    camera: true,
   };
   expect(SCENES.map((entry) => entry.example.type).sort()).toEqual(Object.keys(known).sort());
 });

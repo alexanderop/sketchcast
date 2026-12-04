@@ -1,0 +1,28 @@
+{
+  "name": "@sketchcast/effect-ui-save-demo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vp dev",
+    "build": "vp build",
+    "test": "vp test run",
+    "typecheck": "vue-tsc --noEmit"
+  },
+  "dependencies": {
+    "@effect/ui": "catalog:",
+    "@effect/ui-devtools": "catalog:",
+    "effect": "catalog:",
+    "vue": "^3.5.0",
+    "@effect/ui-kit": "catalog:"
+  },
+  "devDependencies": {
+    "@effect/vitest": "catalog:",
+    "@vitejs/plugin-vue": "^6.0.0",
+    "@vue/test-utils": "^2.4.0",
+    "happy-dom": "^20.0.0",
+    "typescript": "^6.0.3",
+    "vite": "catalog:",
+    "vite-plus": "catalog:",
+    "vue-tsc": "^3.0.0"
+  }
+}

@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { captionOf } from "./align.ts";
 import { buildVideo, dirOf, loadVideo, renderVideo, snapshotVideo } from "./pipeline.ts";
 import { saveSentenceTake, cutTake, transcribe, type TakeResult } from "./record.ts";
+import { renderShortOnly } from "./short.ts";
 import { linesOf } from "./speech.ts";
 import { makeThumbnail } from "./thumbnail.ts";
 import { generateVoice, voiceClips } from "./voice.ts";
@@ -46,6 +47,11 @@ async function run(job: Job): Promise<JobResults[Job["op"]]> {
       return null;
     }
     case "render": {
+      const video = loadVideo(job.name);
+      if (video.format === "short") {
+        await renderShortOnly(job.name, video);
+        return { errors: [], warnings: [] };
+      }
       const built = await buildVideo(job.name);
       const errors = built.findings.filter((finding) => finding.severity === "error");
       if (errors.length === 0) {

@@ -19,4 +19,4 @@ export {
   ViewCommand,
   VoiceSource,
 } from "@sketchcast/contracts/state";
-export { VideoStyle } from "@sketchcast/contracts/video";
+export { VideoFormat, VideoStyle } from "@sketchcast/contracts/video";

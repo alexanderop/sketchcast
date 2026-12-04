@@ -1,7 +1,14 @@
 // The script while it is being edited. The forms may leave a scene half filled in, so a draft is
 // looser than the script's schema; it becomes a checked `Video` again when it is sent
 // (`checkDraft`). Every helper here returns a new value: a Model is never changed in place.
-import { Camera, Thumbnail, Video, VideoStyle, type Scene } from "@sketchcast/contracts/video";
+import {
+  Camera,
+  Thumbnail,
+  Video,
+  VideoFormat,
+  VideoStyle,
+  type Scene,
+} from "@sketchcast/contracts/video";
 import * as Schema from "effect/Schema";
 
 // A diagram step lists what it draws in `show`; a blocks step lists its `moves`.
@@ -28,11 +35,13 @@ export const DraftVideo = Schema.Struct({
   title: Schema.String,
   manual: Schema.optionalKey(Schema.Boolean),
   style: Schema.optionalKey(VideoStyle),
+  format: Schema.optionalKey(VideoFormat),
   source: Schema.optionalKey(Schema.String),
   thumbnail: Schema.optionalKey(Thumbnail),
   pronounce: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
   speed: Schema.optionalKey(Schema.Number),
   sound: Schema.optionalKey(Schema.Boolean),
+  captions: Schema.optionalKey(Schema.Boolean),
   music: Schema.optionalKey(
     Schema.Struct({ file: Schema.String, volume: Schema.optionalKey(Schema.Number) }),
   ),

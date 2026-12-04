@@ -19,12 +19,13 @@ import type {
 import type { EditorClient } from "./services/EditorClient.ts";
 import { PaletteRun } from "./Palette.logic.ts";
 import { DraftVideo, Picked, SceneData } from "./domain/Draft.ts";
-import { ActionId, MenuDo, Seed, ShownNotice, VoiceVersion } from "./domain/Editor.ts";
+import { ActionId, MadeAs, MenuDo, Seed, ShownNotice, VoiceVersion } from "./domain/Editor.ts";
 import {
   FoundVideo,
   Peaks,
   Program,
   UploadOutcome,
+  VideoFormat,
   VideoState,
   VideoStyle,
   ViewCommand,
@@ -48,6 +49,7 @@ export const Job = UiSchema.TaggedEnum({
   RemoveTake: { line: Schema.Number },
   Create: {
     manual: Schema.optionalKey(Schema.Boolean),
+    format: Schema.optionalKey(VideoFormat),
     name: Schema.String,
     title: Schema.String,
     idea: Schema.String,
@@ -109,6 +111,8 @@ export const DraftingModel = Schema.Struct({
   newName: Schema.String,
   // How the next video teaches. It stays as picked for the videos after it.
   style: VideoStyle,
+  // What is made of the next video: the wide video, a Short, or both.
+  format: MadeAs,
   startWith: Schema.Literals(["draft", "brainstorm", "manual"]),
   stage: Schema.NullOr(
     Schema.Struct({ stage: MakingStage, note: Schema.optionalKey(Schema.String) }),
@@ -258,6 +262,7 @@ export const EditorMessage = UiSchema.TaggedEnum({
   TypedIdea: { text: Schema.String },
   TypedName: { text: Schema.String },
   PickedStyle: { style: VideoStyle },
+  PickedFormat: { format: MadeAs },
   StartedBlank: {},
   SubmittedIdea: {},
   // Reference videos: found for the idea, played in the dialog, and one picked as the model.

@@ -1,5 +1,5 @@
 import { ScriptUnreadable, VideoNameRejected, VideoNotFound } from "@sketchcast/contracts/errors";
-import { Video } from "@sketchcast/contracts/video";
+import { Video, type VideoFormat } from "@sketchcast/contracts/video";
 import { checkVideo } from "@sketchcast/core/rules";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -39,6 +39,7 @@ export class VideoLibrary extends Context.Service<
       readonly name: string;
       readonly title: string;
       readonly manual?: boolean;
+      readonly format?: VideoFormat;
     }) => Effect.Effect<string, VideoNameRejected>;
     readonly version: (name: string) => Effect.Effect<number, VideoNotFound>;
   }
@@ -92,6 +93,7 @@ const make = Effect.gen(function* () {
     readonly name: string;
     readonly title: string;
     readonly manual?: boolean;
+    readonly format?: VideoFormat;
   }) {
     const slug = slugOf(input.name);
     if (!slug) return yield* new VideoNameRejected({ reason: "empty", video: input.name });
@@ -104,6 +106,7 @@ const make = Effect.gen(function* () {
     yield* write(path.join(dir, "script.json"), {
       title: input.title.trim() || slug,
       ...(input.manual ? { manual: true } : {}),
+      ...(input.format ? { format: input.format } : {}),
       parts: input.manual
         ? [{ name: "Part 1", scenes: [] }]
         : [

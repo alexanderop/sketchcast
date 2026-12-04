@@ -597,11 +597,16 @@ export const actionsOfModel = (model: EditorModel): ReadonlyArray<Action> => {
     canRedo: !!model.state?.history.redo,
     toFix: toFixOf(model).count,
     tab: model.tab,
-    tall: model.tallView,
+    tall: tallOf(model),
+    oneShape: model.draft?.format !== undefined,
     steps: model.state ? stepsOfModel(model) : [],
     scene: scene ? { index: model.selectedScene, total: scenesOf(model.draft).length } : undefined,
   });
 };
+
+/** The picture shows the Short: always for a video made only as one, never for a full-only one. */
+export const tallOf = (model: EditorModel) =>
+  model.draft?.format === undefined ? model.tallView : model.draft.format === "short";
 
 /** The sentence whose voice the inspector shows. */
 export const chosenLineOf = (model: EditorModel): LineState | undefined =>

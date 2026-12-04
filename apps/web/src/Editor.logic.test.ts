@@ -25,6 +25,7 @@ import {
   sceneIndexAt,
   stepTime,
   storedPhase,
+  tallOf,
   toggledFocus,
 } from "./Editor.logic.ts";
 import { actionsOfModel } from "./Editor.logic.ts";
@@ -328,5 +329,21 @@ describe("the keys", () => {
     // Deleting the scene is no key of the page: a key on the picture must never delete one.
     expect(rows.some((row) => row.id === "deleteScene")).toBe(false);
     expect(rows.some((row) => row.key === "Backspace" || row.key === "Delete")).toBe(false);
+  });
+});
+
+describe("the shape of the picture", () => {
+  const made = (format?: "full" | "short") => {
+    const state = stateOf();
+    const video = format === undefined ? state.video : { ...state.video, format };
+    return opened({ ...state, video }, { tallView: true });
+  };
+
+  it("follows the switch for a video made both ways, and is fixed for one made in one shape", () => {
+    expect(tallOf(made())).toBe(true);
+    expect(tallOf(made("full"))).toBe(false);
+    expect(tallOf(made("short"))).toBe(true);
+    const shape = actionsOfModel(made("short")).find((action) => action.id === "shape");
+    expect(shape?.disabled).toBe(true);
   });
 });

@@ -176,7 +176,7 @@
                   "on": "face",
                   "do": "enter",
                   "how": "draw",
-                  "after": 1.0,
+                  "after": 1,
                   "for": 0.62,
                   "ease": "even"
                 }
@@ -846,7 +846,7 @@
                     "y": 0.73,
                     "scale": 1
                   },
-                  "after": 1.0,
+                  "after": 1,
                   "for": 0.3,
                   "ease": "out"
                 }
@@ -1005,7 +1005,7 @@
                   "place": {
                     "scale": 0.8
                   },
-                  "after": 1.0,
+                  "after": 1,
                   "for": 0.1
                 },
                 {
@@ -1034,7 +1034,7 @@
                   "do": "swap",
                   "with": "precise",
                   "how": "shift",
-                  "for": 1.0,
+                  "for": 1,
                   "ease": "inOut"
                 },
                 {
@@ -1043,7 +1043,7 @@
                   "with": "inspector",
                   "how": "morph",
                   "after": 0.1,
-                  "for": 1.0,
+                  "for": 1,
                   "ease": "inOut"
                 },
                 {
@@ -1068,7 +1068,7 @@
                   "do": "swap",
                   "with": "feel",
                   "how": "shift",
-                  "for": 1.0,
+                  "for": 1,
                   "ease": "inOut"
                 },
                 {
@@ -1077,7 +1077,7 @@
                   "with": "whole",
                   "how": "morph",
                   "after": 0.1,
-                  "for": 1.0,
+                  "for": 1,
                   "ease": "inOut"
                 }
               ]
@@ -1323,6 +1323,43 @@
                   "ease": "even"
                 }
               ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "New part",
+      "scenes": [
+        {
+          "type": "blocks",
+          "blocks": [
+            {
+              "id": "title",
+              "block": "text",
+              "text": "bundle size",
+              "style": "hand"
+            },
+            {
+              "id": "chart",
+              "block": "chart",
+              "unit": " kB",
+              "best": "low",
+              "bars": [
+                {
+                  "label": "before",
+                  "value": 48
+                },
+                {
+                  "label": "after",
+                  "value": 12
+                }
+              ]
+            }
+          ],
+          "steps": [
+            {
+              "say": "Say what was measured and who wins."
             }
           ]
         }

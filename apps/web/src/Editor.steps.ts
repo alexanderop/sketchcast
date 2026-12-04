@@ -11,6 +11,7 @@ import {
   otherAngleRequest,
   reviewRequest,
   referenceNote,
+  formatNote,
 } from "./aiRequests.ts";
 import {
   CheckVersion,
@@ -528,11 +529,13 @@ const ask = (s: S, text: string, level: RunLevel, fresh?: boolean): S => {
 const create = (s: S, startWith: DraftingModel["startWith"]): S => {
   const idea = s.model.drafting.idea.trim();
   if (!idea) return s;
+  const { format } = s.model.drafting;
   return request(
     evolveDrafting(s, { startWith }),
     Job.Create({
       ...namesOfIdea(idea, s.model.drafting.newName),
       ...(startWith === "manual" ? { manual: true, title: idea } : {}),
+      ...(format === "both" ? {} : { format }),
       idea,
     }),
   );
@@ -561,19 +564,20 @@ const createdVideo = (s: S, idea: string, chatShown: boolean): S => {
     }),
     "chat",
   );
-  const { style, startWith } = shown.model.drafting;
+  const { style, startWith, format } = shown.model.drafting;
+  const notes = referenceNote(pickedReference(shown.model.drafting)) + formatNote(format);
   if (startWith === "brainstorm")
     // The whole brainstorm only looks, also what you type or pick in it.
     return seeded(
       enterPhase(shown, DraftPhase.Brainstorm({ style, answered: false })),
-      brainstormOfIdea(idea, style) + referenceNote(pickedReference(shown.model.drafting)),
+      brainstormOfIdea(idea, style) + notes,
       "look",
       true,
       true,
     );
   return seeded(
     evolveDrafting(shown, { stage: { stage: "draft" } }),
-    requestOfIdea(idea, style) + referenceNote(pickedReference(shown.model.drafting)),
+    requestOfIdea(idea, style) + notes,
     "edit",
   );
 };

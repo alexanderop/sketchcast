@@ -13,6 +13,7 @@ import {
   playingPartOf,
   scenesOf,
   selectedSceneOf,
+  tallOf,
   toFixOf,
   voiceSignature,
 } from "./Editor.logic.ts";
@@ -144,7 +145,7 @@ export const scriptPanel = EditorDef.fragment(
 const shapeTip = EditorDef.fragment(
   (h, model: EditorModel, tall: boolean, text: string, label: string) => {
     const key = tall ? "tall" : "wide";
-    const on = model.tallView === tall;
+    const on = tallOf(model) === tall;
     return Tip(
       h,
       h.button
@@ -173,20 +174,25 @@ export const picturePanel = EditorDef.fragment(
       .children(
         h.div.class("panel-title").children(
           "Program",
-          h.span
-            .class("shape")
-            .attr("role", "group")
-            .attr("aria-label", "Shape of the picture")
-            .children(
-              shapeTip(h, model, false, "The wide video, as it renders", "16:9"),
-              shapeTip(
-                h,
-                model,
-                true,
-                "The same scenes, laid out as a vertical Short with captions",
-                "9:16 Short",
-              ),
-            ),
+          // A video made in one shape only has nothing to switch to.
+          draft.format === undefined
+            ? h.span
+                .class("shape")
+                .attr("role", "group")
+                .attr("aria-label", "Shape of the picture")
+                .children(
+                  shapeTip(h, model, false, "The wide video, as it renders", "16:9"),
+                  shapeTip(
+                    h,
+                    model,
+                    true,
+                    "The same scenes, laid out as a vertical Short with captions",
+                    "9:16 Short",
+                  ),
+                )
+            : h.span
+                .class("meta")
+                .children(draft.format === "short" ? "9:16 Short only" : "16:9 only"),
           h.span.class("grow"),
           Shortcuts(h, {
             props: { actions: actionsOfModel(model), open: model.shortcutsOpen },
@@ -204,7 +210,7 @@ export const picturePanel = EditorDef.fragment(
             time: model.time,
             playing: model.playing,
             selectedScene: model.selectedScene,
-            tall: model.tallView,
+            tall: tallOf(model),
             voice: voiceSignature(state),
             ...(model.picked === null ? {} : { picked: model.picked }),
             keys: keysActive(model),

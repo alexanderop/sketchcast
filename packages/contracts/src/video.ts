@@ -28,7 +28,8 @@ const Into = Schema.optionalKey(SceneTransition);
 
 // You on camera, filmed with the voice in the teleprompter, over a scene. `size` is how much of
 // the picture the bubble takes ("full" is all of it), `x` and `y` are where its middle is, as
-// shares of the picture, and `mask` its shape. A Short puts the camera in its lower half instead.
+// shares of the picture, and `mask` its shape. A Short puts the camera in its lower half instead,
+// or over the whole tall picture when its size is "full".
 export const CameraSize = Schema.Literals(["small", "large", "full"]);
 export type CameraSize = typeof CameraSize.Type;
 export const CameraMask = Schema.Literals(["circle", "round"]);
@@ -705,6 +706,18 @@ export const CanvasScene = Schema.Struct({
 });
 export interface CanvasScene extends Schema.Schema.Type<typeof CanvasScene> {}
 
+// You on camera, filling the whole picture, and nothing else. The footage is the take filmed with
+// the voice in the teleprompter; until it is filmed, the scene shows that it is waiting for it.
+// Its `camera` field is kept for the shape (a circle or a rounded box) of a Short; the size is
+// always "full".
+export const CameraScene = Schema.Struct({
+  type: Schema.tag("camera"),
+  into: Into,
+  camera: OnCamera,
+  ...Spoken,
+});
+export interface CameraScene extends Schema.Schema.Type<typeof CameraScene> {}
+
 export const Scene = Schema.Union([
   KeywordScene,
   StatementScene,
@@ -716,6 +729,7 @@ export const Scene = Schema.Union([
   CutsScene,
   BlocksScene,
   CanvasScene,
+  CameraScene,
 ]);
 export type Scene = typeof Scene.Type;
 
@@ -734,11 +748,17 @@ export interface Thumbnail extends Schema.Schema.Type<typeof Thumbnail> {}
 export const VideoStyle = Schema.Literals(["explainer", "tutorial", "report"]);
 export type VideoStyle = typeof VideoStyle.Type;
 
+// What is made of a video. Left out, both: the wide video, and Shorts cut from it. "full" is only
+// the wide video; "short" is only the vertical Short of all of it, which renders in its place.
+export const VideoFormat = Schema.Literals(["full", "short"]);
+export type VideoFormat = typeof VideoFormat.Type;
+
 export const Video = Schema.Struct({
   title: Schema.String,
   // Left out, a video is an explainer. The critic judges each style by its own measure.
   manual: Schema.optionalKey(Schema.Boolean),
   style: Schema.optionalKey(VideoStyle),
+  format: Schema.optionalKey(VideoFormat),
   // An article recap retells one article: `source` is its address, the critic then expects
   // screenshots of it and a length that fits a Short.
   source: Schema.optionalKey(Schema.String),
@@ -749,6 +769,8 @@ export const Video = Schema.Struct({
   // is never changed.
   speed: Schema.optionalKey(Schema.Number),
   sound: Schema.optionalKey(Schema.Boolean),
+  // A Short shows each spoken sentence as a caption; false leaves them out.
+  captions: Schema.optionalKey(Schema.Boolean),
   music: Schema.optionalKey(
     Schema.Struct({ file: Schema.String, volume: Schema.optionalKey(Schema.Number) }),
   ),

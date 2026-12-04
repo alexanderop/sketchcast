@@ -18,7 +18,7 @@ import type {
   VideoSummary,
   ViewCommand,
 } from "@sketchcast/contracts/state";
-import type { Video } from "@sketchcast/contracts/video";
+import type { Video, VideoFormat } from "@sketchcast/contracts/video";
 import { findVideos } from "@sketchcast/core/reference";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -54,6 +54,7 @@ export class Editor extends Context.Service<
       readonly name: string;
       readonly title: string;
       readonly manual?: boolean;
+      readonly format?: VideoFormat;
     }) => Effect.Effect<VideoState, VideoNameRejected | LibraryError>;
     readonly getVideo: (name: string) => Effect.Effect<VideoState, LibraryError>;
     readonly saveScript: (
@@ -149,6 +150,7 @@ const make = Effect.gen(function* () {
     readonly name: string;
     readonly title: string;
     readonly manual?: boolean;
+    readonly format?: VideoFormat;
   }) {
     return yield* states.read(yield* library.create(input));
   });

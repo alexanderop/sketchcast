@@ -13,6 +13,7 @@ import {
   draftFromBriefRequest,
   draftRequest,
   firstVersionRequest,
+  formatNote,
   otherAngleRequest,
   reviewRequest,
   SCENE_ACTIONS,
@@ -138,6 +139,32 @@ describe("a new video", () => {
         assert.strictEqual(s.model.drafting.style, "tutorial");
         wrote(s);
       }),
+  );
+
+  it.effect("makes a Short only when that was picked, and tells the agent", () =>
+    Effect.gen(function* () {
+      const s = (yield* dialog({ idea: "Vapor mode", newName: "vapor" })).send(
+        EditorMessage.PickedFormat({ format: "short" }),
+      );
+      s.send(EditorMessage.SubmittedIdea()).expectExact(
+        RunJob.make({
+          name: "",
+          job: Job.Create({
+            name: "vapor",
+            title: "Vapor mode",
+            format: "short",
+            idea: "Vapor mode",
+          }),
+        }),
+      );
+      const done = s.resolve(RunJob, created());
+      assert.strictEqual(
+        done.model.drafting.seed?.text,
+        draftRequest("Vapor mode", "explainer") + formatNote("short"),
+      );
+      assert.strictEqual(done.model.drafting.format, "short");
+      wrote(done);
+    }),
   );
 
   it.effect("asks for a video about an article when the idea is a link", () =>

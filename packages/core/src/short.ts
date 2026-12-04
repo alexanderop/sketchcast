@@ -1,7 +1,7 @@
 // A vertical video for YouTube Shorts. It is not a crop of the wide video: the same scenes are
 // built again for a 9:16 picture, with the title on top and each sentence as a caption.
 // With a part number it is only that part, which is how one tip of a list video becomes a Short.
-import { copyFileSync, existsSync, mkdirSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildProject } from "./build.ts";
 import { dirOf, hyperframes, newest } from "./pipeline.ts";
@@ -54,6 +54,21 @@ export async function buildShort(
 /** Renders `out/<name>-short.mp4`, or `out/<name>-short-<part>.mp4` for one part. */
 export async function makeShort(name: string, video: Video, part?: number): Promise<string> {
   const { out } = await buildShort(name, video, part);
+  return copyRender(name, out, `${name}-short${part === undefined ? "" : `-${part}`}.mp4`);
+}
+
+/**
+ * A video made only as a Short has no wide picture: its render is the Short of all of it, at
+ * `out/<name>.mp4` where the wide render would be, with the scene starts beside it.
+ */
+export async function renderShortOnly(name: string, video: Video): Promise<string> {
+  const { out, plans } = await buildShort(name, video);
+  const final = copyRender(name, out, `${name}.mp4`);
+  writeFileSync(join(dirOf(name), "out", "plan.json"), JSON.stringify(plans.map((p) => p.start)));
+  return final;
+}
+
+function copyRender(name: string, out: string, file: string): string {
   const result = hyperframes(["render"], out);
   const renders = join(out, "renders");
   const mp4 = existsSync(renders) ? newest(renders, ".mp4") : undefined;
@@ -63,11 +78,7 @@ export async function makeShort(name: string, video: Video, part?: number): Prom
     );
   }
   mkdirSync(join(dirOf(name), "out"), { recursive: true });
-  const final = join(
-    dirOf(name),
-    "out",
-    `${name}-short${part === undefined ? "" : `-${part}`}.mp4`,
-  );
+  const final = join(dirOf(name), "out", file);
   copyFileSync(mp4, final);
   return final;
 }

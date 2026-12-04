@@ -1,18 +1,32 @@
 // What the editor knows about each kind of scene: its name, and what a new one starts as.
 import { LIMITS } from "@sketchcast/core/limits";
 import type { SceneData } from "./domain/Draft.ts";
+import type { Look } from "./ui/KindLook.ts";
 
 export { LIMITS };
+
+// The picker shows the kinds in these sections, in this order.
+export const KIND_GROUPS = [
+  { group: "real", title: "Real material" },
+  { group: "code", title: "Code" },
+  { group: "diagram", title: "Diagrams" },
+  { group: "text", title: "Text and numbers" },
+] as const;
+export type KindGroup = (typeof KIND_GROUPS)[number]["group"];
 
 export const KINDS: {
   type: string;
   label: string;
   hint: string;
+  group: KindGroup;
+  look: Look;
   blank: (firstShot?: string, firstClip?: string) => SceneData;
 }[] = [
   {
     type: "code",
     label: "Code",
+    group: "code",
+    look: "code",
     hint: "A few lines of floating code",
     blank: () => ({
       type: "code",
@@ -24,6 +38,8 @@ export const KINDS: {
   {
     type: "shot",
     label: "Screenshot",
+    group: "real",
+    look: "shot",
     hint: "A real page, with a zoom",
     blank: (shot) => ({
       type: "shot",
@@ -34,6 +50,8 @@ export const KINDS: {
   {
     type: "clip",
     label: "Recording",
+    group: "real",
+    look: "clip",
     hint: "A screen recording of it working",
     blank: (_, clip) => ({
       type: "clip",
@@ -44,6 +62,8 @@ export const KINDS: {
   {
     type: "cuts",
     label: "Fast cuts",
+    group: "real",
+    look: "cuts",
     hint: "Several pictures under one sentence",
     blank: (shot) => ({
       type: "cuts",
@@ -54,6 +74,8 @@ export const KINDS: {
   {
     type: "blocks",
     label: "Before and after",
+    group: "code",
+    look: "split",
     hint: "Two pieces of code, side by side",
     blank: () => ({
       type: "blocks",
@@ -79,6 +101,8 @@ export const KINDS: {
   {
     type: "blocks",
     label: "Code that changes",
+    group: "code",
+    look: "morph",
     hint: "Code morphs from one version to the next",
     blank: () => ({
       type: "blocks",
@@ -103,6 +127,8 @@ export const KINDS: {
   {
     type: "blocks",
     label: "Terminal",
+    group: "code",
+    look: "term",
     hint: "Commands typed out, with their output",
     blank: () => ({
       type: "blocks",
@@ -121,6 +147,8 @@ export const KINDS: {
   {
     type: "blocks",
     label: "Numbers",
+    group: "text",
+    look: "bars",
     hint: "A bar chart for a benchmark or a size",
     blank: () => ({
       type: "blocks",
@@ -143,6 +171,8 @@ export const KINDS: {
   {
     type: "blocks",
     label: "Files",
+    group: "code",
+    look: "tree",
     hint: "A file tree, with the file that matters",
     blank: () => ({
       type: "blocks",
@@ -164,6 +194,8 @@ export const KINDS: {
   {
     type: "statement",
     label: "Statement",
+    group: "text",
+    look: "statement",
     hint: "A claim in capitals",
     blank: () => ({
       type: "statement",
@@ -174,12 +206,16 @@ export const KINDS: {
   {
     type: "keyword",
     label: "Keyword",
+    group: "text",
+    look: "keyword",
     hint: "One word in the middle",
     blank: () => ({ type: "keyword", text: "keyword", say: "Name the thing." }),
   },
   {
     type: "sketch",
     label: "Diagram",
+    group: "diagram",
+    look: "sketch",
     hint: "Hand-drawn, built in steps",
     blank: () => ({
       type: "sketch",
@@ -196,6 +232,8 @@ export const KINDS: {
   {
     type: "canvas",
     label: "Whiteboard",
+    group: "diagram",
+    look: "canvas",
     hint: "Shapes, words and code you place by hand",
     blank: () => ({
       type: "canvas",
@@ -219,6 +257,8 @@ export const KINDS: {
   {
     type: "diagram",
     label: "Sequence",
+    group: "diagram",
+    look: "sequence",
     hint: "Who sends what to whom",
     blank: () => ({
       type: "diagram",
@@ -239,6 +279,8 @@ export const KINDS: {
   {
     type: "diagram",
     label: "Timeline",
+    group: "diagram",
+    look: "timeline",
     hint: "What happened when",
     blank: () => ({
       type: "diagram",
@@ -255,6 +297,8 @@ export const KINDS: {
   {
     type: "diagram",
     label: "Mind map",
+    group: "diagram",
+    look: "mindmap",
     hint: "An idea and its branches",
     blank: () => ({
       type: "diagram",
@@ -268,6 +312,14 @@ export const KINDS: {
       },
       steps: [{ show: ["one", "one-a", "two"], say: "Say how the idea branches." }],
     }),
+  },
+  {
+    type: "camera",
+    label: "On camera",
+    group: "real",
+    look: "camera",
+    hint: "Just you, filling the whole picture",
+    blank: () => ({ type: "camera", say: "Say it to the viewer." }),
   },
 ];
 

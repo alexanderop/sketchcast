@@ -69,6 +69,25 @@ describe("VideoSettings", () => {
     }),
   );
 
+  it.effect(
+    "sends the format, the camera and the captions, and hides the Short when there is none",
+    () =>
+      Effect.gen(function* () {
+        const s = yield* HtmlScene.make(VideoSettings, settingsOf());
+        s.change(HtmlLocator.role("combobox", { name: /Made as/ }), { value: "short" })
+          .emitted(changed({ ...draft, format: "short" }))
+          .change(HtmlLocator.role("combobox", { name: /Camera/ }), { value: "full" })
+          .emitted(changed({ ...draft, camera: { size: "full" } }))
+          .click(HtmlLocator.role("checkbox", { name: /Captions in the Short/ }))
+          .emitted(changed({ ...draft, captions: false }))
+          .props(settingsOf({ draft: { ...draft, format: "full" } }))
+          .expect(HtmlLocator.role("checkbox", { name: /Captions in the Short/ }))
+          .toBeAbsent()
+          .expect(HtmlLocator.role("combobox", { name: /Vertical Short/ }))
+          .toBeAbsent();
+      }),
+  );
+
   it.effect("adds a word the AI voice says wrong, then lets it be changed and removed", () =>
     Effect.gen(function* () {
       const s = yield* HtmlScene.make(VideoSettings, settingsOf());
