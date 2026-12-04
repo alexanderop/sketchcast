@@ -13,6 +13,7 @@ import { RightMenu, RightMenuEvents } from "./RightMenu.ts";
 import { Preference, writePreference } from "./services/Preferences.ts";
 import {
   FollowPlayhead,
+  HoverScene,
   TimelineEvents,
   TimelineMessage,
   TimelineNoDeps,
@@ -61,6 +62,7 @@ const started = (props: TimelineProps) =>
           scrubbing: false,
         }),
       )
+      .expectMount(HoverScene())
       .expectMount(TrackScrub()),
   );
 
@@ -69,7 +71,7 @@ const tracks = (props: TimelineTracksProps) =>
     s
       .expectMount(TakeTransition())
       .expectMount(TrackSceneDrag())
-      .expectMount(TrackMoveDrag({ scale: props.scale })),
+      .expectMount(TrackMoveDrag({ scale: props.scale, words: [] })),
   );
 
 const scene = (n: number) => HtmlLocator.role("button", { name: new RegExp(`^Scene ${n},`) });
@@ -138,12 +140,25 @@ describe("Timeline", () => {
   it.effect("fits the whole video into the measured scroller", () =>
     Effect.gen(function* () {
       const s = yield* started(propsOf(3));
-      // (500 - 40) / 12 seconds.
+      // (500 - 48) / 12 seconds. A fit is stored as 0, so it follows the next resize too.
       s.mounted(FollowPlayhead, TimelineMessage.ResizedScroller({ width: 500 }))
         .click(HtmlLocator.role("button", { name: "fit" }))
-        .expectExact(writePreference(Preference.zoom, 38))
-        .resolve(writePreference(Preference.zoom, 38), Component.noop)
-        .expectMount(FollowPlayhead({ time: 0, scale: 38, playing: false, scrubbing: false }));
+        .expectExact(writePreference(Preference.zoom, 0))
+        .resolve(writePreference(Preference.zoom, 0), Component.noop)
+        .expectMount(FollowPlayhead({ time: 0, scale: 37, playing: false, scrubbing: false }))
+        .mounted(FollowPlayhead, TimelineMessage.ResizedScroller({ width: 1000 }))
+        .expectMount(FollowPlayhead({ time: 0, scale: 79, playing: false, scrubbing: false }));
+    }),
+  );
+
+  it.effect("marks a scene with a problem on the ruler, and a click selects that scene", () =>
+    Effect.gen(function* () {
+      const notes = [[], [{ kind: "problem" as const, text: "Too long" }], []];
+      const s = yield* started(propsOf(3, { notes }));
+      s.expect(HtmlLocator.role("button", { name: "Scene 2: 1 problem" }))
+        .toHaveStyle({ left: `${4 * PX + 8}px` })
+        .click(HtmlLocator.role("button", { name: "Scene 2: 1 problem" }))
+        .emitted(TimelineEvents.RequestedSelectScene({ scene: 1 }));
     }),
   );
 
@@ -197,7 +212,7 @@ describe("Timeline's item bars", () => {
         s.expect(Locator.text("Items"))
           .toExist()
           .expect(Locator.attr("data-c", "Timeline"))
-          .toHaveStyle({ "--items": "minmax(clamp(20px, 100cqh - 186px, 54px), 54px)" })
+          .toHaveStyle({ "--items": "minmax(clamp(20px, 100cqh - 190px, 54px), 54px)" })
           .expect(fold)
           .toHaveAttribute("aria-expanded", "true");
 
@@ -456,7 +471,7 @@ describe("TimelineTracks", () => {
       const program = { ...props.program!, clips: [voiceClip(0, "")] };
       const s = yield* tracks({ ...props, program });
       s.childEmit(RightMenu, RightMenuEvents.RequestedOpen({ target: "line-0" }))
-        .expect(Locator.text("Sentence 1"))
+        .expect(HtmlLocator.role("menu"))
         .toBeAbsent()
         .check(nothingEmitted);
     }),

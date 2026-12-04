@@ -1,10 +1,10 @@
 @scope ([data-c="Timeline"]) to (:scope [data-c] > *) {
   :scope {
     /* Ruler, parts, scenes, moves, items, voice, sound. Scenes, items and voice give up height when
-       the timeline is dragged small, so every row stays usable at its smallest (208 px). The items
+       the timeline is dragged small, so every row stays usable at its smallest (212 px). The items
        row is set by the view: none, one folded row, or a row per thing of the selected scene that
        keeps four bars in sight while the timeline has the room. `itemsRow` adds up these minimums. */
-    --rows: 24px 20px minmax(44px, 76px) var(--moves, 40px) var(--items, 0px) minmax(34px, 52px)
+    --rows: 24px 24px minmax(44px, 76px) var(--moves, 40px) var(--items, 0px) minmax(34px, 52px)
       24px;
     min-height: 0;
     display: grid;
@@ -13,6 +13,13 @@
     grid-template-rows: minmax(0, 1fr);
     background: #0f1217;
     border-top: 1px solid var(--line);
+    /* One colour per meaning, shared by the tracks inside: what a move does, and a transition.
+       Pink stays the AI voice's. */
+    --k-enter: #6aa8ff;
+    --k-change: #57c2a0;
+    --k-swap: #c79bff;
+    --k-leave: #8f98a8;
+    --trans: #f0a35a;
     /* Its height is the dock's: the items row reads it (`itemsRow` in `Timeline.logic.ts`). */
     container-type: size;
   }
@@ -64,6 +71,15 @@
     margin-left: auto;
     padding: 1px 5px;
   }
+  .head .sum {
+    margin-left: auto;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--dim);
+  }
+  .head .sum.done {
+    color: var(--good);
+  }
   .head b {
     font-family: var(--mono);
     font-size: 11px;
@@ -94,11 +110,62 @@
     top: 0;
     height: 100%;
     padding: 5px 0 0 5px;
-    border-left: 1px solid var(--line);
+    border-left: 1px solid #2f3744;
     font-family: var(--mono);
-    font-size: 10px;
+    font-size: 11px;
     color: var(--dim);
     pointer-events: none;
+  }
+  .mtick {
+    position: absolute;
+    bottom: 0;
+    height: 5px;
+    border-left: 1px solid #2f3744;
+    pointer-events: none;
+  }
+  /* A problem or a tip of the scene that starts here. */
+  .note {
+    position: absolute;
+    top: 0;
+    width: 12px;
+    height: 10px;
+    margin-left: -6px;
+    padding: 0;
+    border: 0;
+    background: var(--warn);
+    clip-path: polygon(0 0, 100% 0, 50% 100%);
+    cursor: pointer;
+    z-index: 3;
+  }
+  .note.problem {
+    background: var(--rec);
+  }
+  .note:hover,
+  .note:focus-visible {
+    scale: 1.4;
+    translate: 0 1px;
+  }
+  /* The scenes as columns behind every row. They take no row of the grid. */
+  .columns {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .col {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    border-left: 1px solid rgba(255, 255, 255, 0.06);
+  }
+  .col.alt {
+    background: rgba(255, 255, 255, 0.018);
+  }
+  .col.on {
+    background: rgba(255, 107, 237, 0.06);
+    border-left-color: rgba(255, 107, 237, 0.3);
+  }
+  .col.hot {
+    background: rgba(255, 255, 255, 0.05);
   }
   .lane {
     position: relative;
@@ -123,7 +190,7 @@
     top: 3px;
     padding-left: 6px;
     font-family: var(--mono);
-    font-size: 9px;
+    font-size: 10px;
     line-height: 14px;
     color: var(--dim);
     white-space: nowrap;
@@ -144,19 +211,21 @@
   .key.ai {
     background: var(--accent);
   }
+  /* A sign for each sound effect, centred on the second it lands. */
   .sound {
     position: absolute;
-    top: 4px;
-    bottom: 4px;
-    padding: 0 4px;
-    border-radius: 4px;
-    background: #2b3340;
-    font-family: var(--mono);
-    font-size: 9px;
-    line-height: 16px;
+    top: 50%;
+    width: 16px;
+    height: 16px;
+    margin: -8px 0 0 -8px;
+    display: grid;
+    place-items: center;
+    border: 1px solid #2f3744;
+    border-radius: 50%;
+    background: #1a2029;
+    font-size: 10px;
+    line-height: 1;
     color: var(--dim);
-    overflow: hidden;
-    white-space: nowrap;
   }
   .playhead {
     position: absolute;
@@ -198,8 +267,10 @@
     overflow: hidden auto;
     scrollbar-width: thin;
   }
-  /* One chip per move, at the second it happens. It is dragged sideways inside its sentence. */
+  /* One chip per move, at the second it happens. It is dragged sideways inside its sentence. Its
+     colour says what it does to its thing (`moveKindOf`). */
   .move {
+    --k: var(--k-enter);
     position: absolute;
     /* Rows of chips: one that would cover another stands in the next row down. */
     height: 17px;
@@ -208,12 +279,12 @@
     max-width: 240px;
     padding: 0 8px 0 6px;
     border: 1px solid #39414d;
-    border-left: 3px solid var(--accent);
+    border-left: 3px solid var(--k);
     border-radius: 3px;
     /* The lighter part is how long the transition takes. */
     background: linear-gradient(to right, #27303d var(--len), #1b212b var(--len));
     font-family: var(--mono);
-    font-size: 9px;
+    font-size: 10px;
     line-height: 1;
     color: var(--dim);
     text-align: left;
@@ -239,19 +310,46 @@
     outline: 2px solid var(--accent);
     outline-offset: -2px;
   }
-  /* The transition a scene comes in with, at its left edge. */
-  .scene .into {
+  /* The transition a scene comes in with, over the cut and as long as it takes. */
+  .wedge {
     position: absolute;
-    left: 2px;
-    bottom: 2px;
-    padding: 1px 4px;
-    border-radius: 3px;
-    background: var(--accent);
-    font-family: var(--mono);
-    font-size: 8px;
-    line-height: 1.2;
-    color: #10131a;
+    top: 4px;
+    bottom: 4px;
+    translate: -50% 0;
+    z-index: 2;
     pointer-events: none;
+    border-radius: 4px;
+    /* A soft glow over the cut: the old scene fades into the new one. */
+    background: linear-gradient(
+      to right,
+      rgba(240, 163, 90, 0),
+      rgba(240, 163, 90, 0.28) 50%,
+      rgba(240, 163, 90, 0)
+    );
+  }
+  .wedge::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 3px;
+    bottom: 3px;
+    border-left: 1.5px dotted var(--trans);
+  }
+  .wedge i {
+    position: absolute;
+    left: 50%;
+    bottom: 2px;
+    translate: -50% 0;
+    padding: 1px 5px;
+    border-radius: 7px;
+    background: var(--trans);
+    font-family: var(--mono);
+    font-size: 9.5px;
+    font-style: normal;
+    font-weight: 600;
+    line-height: 1.2;
+    color: #1a1206;
+    white-space: nowrap;
   }
   .move b {
     color: var(--ink);
@@ -262,8 +360,62 @@
     border-color: var(--dim);
     z-index: 1;
   }
-  .move.move {
-    border-left-color: var(--good);
+  .move.k-change {
+    --k: var(--k-change);
+  }
+  .move.k-swap {
+    --k: var(--k-swap);
+  }
+  .move.k-leave {
+    --k: var(--k-leave);
+  }
+  /* Zoomed out, a move is a diamond at its second with a bar as long as its transition. */
+  .move.dot {
+    width: 12px;
+    height: 12px;
+    margin-left: -6px;
+    padding: 0;
+    border: 0;
+    background: none;
+    overflow: visible;
+  }
+  .move.dot::before {
+    content: "";
+    position: absolute;
+    inset: 1px;
+    rotate: 45deg;
+    border-radius: 2px;
+    background: var(--k);
+  }
+  .move.dot .ramp {
+    position: absolute;
+    left: 6px;
+    top: 4px;
+    width: var(--len);
+    height: 4px;
+    border-radius: 2px;
+    background: var(--k);
+    opacity: 0.4;
+  }
+  .move.dot:hover::before,
+  .move.dot.on::before {
+    outline: 1.5px solid var(--ink);
+    outline-offset: 1px;
+  }
+  /* The word a dragged move snaps to. */
+  .snap {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    padding: 0 5px;
+    border-left: 1.5px solid var(--accent);
+    font-family: var(--mono);
+    font-size: 11px;
+    line-height: 16px;
+    color: var(--accent);
+    white-space: nowrap;
+    pointer-events: none;
+    z-index: 3;
   }
   /* The chip that Delete would remove: a click gives it the focus. */
   .move:focus {
@@ -271,10 +423,7 @@
     outline-offset: 1px;
     z-index: 2;
   }
-  .move.leave,
-  .move.dim {
-    border-left-color: var(--dim);
-  }
+
   /* One block per part. The green fill grows with the sentences you have recorded. */
   .part {
     position: absolute;
@@ -288,8 +437,8 @@
     border: 1px solid #39414d;
     border-radius: 4px;
     background:
-      linear-gradient(rgba(87, 194, 106, 0.22), rgba(87, 194, 106, 0.22)) left / var(--recorded)
-        100% no-repeat,
+      linear-gradient(rgba(87, 194, 106, 0.3), rgba(87, 194, 106, 0.3)) left / var(--recorded) 100%
+        no-repeat,
       #161b23;
     font-size: 11px;
     line-height: 1;
@@ -317,7 +466,26 @@
     margin-left: auto;
     flex: none;
     font-family: var(--mono);
-    font-size: 9px;
+    font-size: 10px;
+  }
+  /* A mark per sentence along the bottom, green once recorded. */
+  .part .bits {
+    position: absolute;
+    left: 6px;
+    right: 6px;
+    bottom: 2px;
+    display: flex;
+    gap: 2px;
+    pointer-events: none;
+  }
+  .part .bits i {
+    flex: 1;
+    height: 2px;
+    border-radius: 1px;
+    background: #2f3744;
+  }
+  .part .bits i.done {
+    background: var(--good);
   }
   .part.done .count {
     color: var(--good);
@@ -326,12 +494,40 @@
     position: absolute;
     top: 4px;
     bottom: 4px;
-    padding: 0;
+    display: flex;
+    align-items: stretch;
+    gap: 7px;
+    padding: 6px calc(6px + var(--out, 0px)) 4px calc(4px + var(--in, 0px));
     border: 1.5px solid #39414d;
     border-radius: 5px;
     overflow: hidden;
     cursor: pointer;
-    background: var(--ground);
+    background: #161b23;
+    text-align: left;
+  }
+  /* The scene's picture keeps the shape of the video, however long the scene is. */
+  .scene .thumb {
+    flex: none;
+    height: 100%;
+    aspect-ratio: 16 / 9;
+    border-radius: 3px;
+    overflow: hidden;
+    box-shadow: 0 0 0 1px #2a313c;
+  }
+  .scene .say {
+    flex: 1;
+    min-width: 0;
+    align-self: center;
+    font-size: 11px;
+    line-height: 1.3;
+    color: var(--dim);
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+  }
+  .scene.on .say {
+    color: var(--ink);
   }
   /* A thin colored top edge tells the kinds of scene apart at a glance. */
   .scene::after {
@@ -393,13 +589,13 @@
   }
   .tag {
     position: absolute;
-    left: 3px;
-    top: 5px;
+    left: calc(6px + var(--in, 0px));
+    top: 8px;
     padding: 0 4px;
     border-radius: 4px;
     background: rgba(12, 15, 19, 0.85);
     font-family: var(--mono);
-    font-size: 9px;
+    font-size: 10px;
     color: var(--dim);
   }
   .mark {

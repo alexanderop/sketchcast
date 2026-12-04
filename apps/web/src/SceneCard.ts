@@ -6,6 +6,9 @@
 import type { Html } from "@effect/ui/html";
 import * as Schema from "effect/Schema";
 
+import { CANVAS_FONTS, colorValue } from "@sketchcast/core/canvasLook";
+import type { CanvasItem } from "@sketchcast/contracts/video";
+
 import { SceneData, sceneAs } from "./domain/Draft.ts";
 import "./SceneCard.css";
 
@@ -55,6 +58,197 @@ const Lines = <M>(
   );
 
 const percent = (share: number) => `${share * 100}%`;
+
+interface LooseMove {
+  readonly on?: string;
+  readonly do?: string;
+  readonly with?: string;
+}
+
+// The items on a canvas when its last sentence ends: what left or was swapped out is gone, and
+// what was swapped in is there. That picture stands for the scene.
+const lastPicture = (
+  items: ReadonlyArray<CanvasItem>,
+  steps: ReadonlyArray<{ readonly moves?: ReadonlyArray<LooseMove> | undefined }>,
+): ReadonlyArray<CanvasItem> => {
+  const gone = new Set<string>();
+  for (const step of steps)
+    for (const move of step.moves ?? []) {
+      if (move.on === undefined) continue;
+      if (move.do === "enter" || move.do === "pop") gone.delete(move.on);
+      if (move.do === "leave") gone.add(move.on);
+      if (move.do === "swap") {
+        gone.add(move.on);
+        if (move.with !== undefined) gone.delete(move.with);
+      }
+    }
+  return items.filter((item) => !gone.has(item.id));
+};
+
+// The board in small, in the units of a 16:9 picture.
+const BW = 160;
+const BH = 90;
+
+const fontOf = (item: CanvasItem) =>
+  item.is === "code" ? CANVAS_FONTS.mono.family : CANVAS_FONTS[item.font ?? "hand"].family;
+
+// A font size that keeps `text` on one line inside `width`, at most `most`.
+const fitted = (text: string, width: number, most: number, letter = 0.56) =>
+  Math.max(1.6, Math.min(most, width / Math.max(1, text.length * letter)));
+
+const Board = <M>(h: Html.H<M>, name: string, items: ReadonlyArray<CanvasItem>) =>
+  h.svg
+    .class("board")
+    .attrs({ viewBox: `0 0 ${BW} ${BH}`, "aria-hidden": "true" })
+    .children(items.slice(0, 12).map((item) => Item(h, name, item)));
+
+const Item = <M>(h: Html.H<M>, name: string, item: CanvasItem) => {
+  const color = colorValue(item.color);
+  const x = Math.min(item.x, item.x + item.w) * BW;
+  const y = Math.min(item.y, item.y + item.h) * BH;
+  const w = Math.abs(item.w) * BW;
+  const ht = Math.abs(item.h) * BH;
+  const stroke = {
+    stroke: color,
+    "stroke-width": item.stroke === "bold" ? "1.3" : item.stroke === "thin" ? "0.5" : "0.8",
+    "stroke-dasharray": item.dash ? "2.5 1.5" : undefined,
+    "stroke-linecap": "round",
+  };
+  const fill = item.fill === "solid" ? color : item.fill === true ? color : "none";
+  const shade = { fill, "fill-opacity": item.fill === true ? "0.18" : "1" };
+  const look = { opacity: item.opacity === undefined ? undefined : String(item.opacity) };
+  const words = (text: string | undefined) => {
+    const first = text?.split("\n")[0] ?? "";
+    if (first === "") return undefined;
+    return h.svgText
+      .attrs({
+        x: String(x + w / 2),
+        y: String(y + ht / 2),
+        "text-anchor": "middle",
+        "dominant-baseline": "central",
+        "font-size": String(fitted(first, w * 0.9, ht * 0.45)),
+        "font-family": fontOf(item),
+        fill: item.fill === "solid" ? "#13171d" : color,
+      })
+      .children(first);
+  };
+  const group = h.g.key(item.id).attrs(look);
+  if (item.is === "rect") {
+    const round = item.corner === "pill" ? ht / 2 : item.corner === "round" ? 3 : 0.6;
+    return group.children(
+      h.rect.attrs({
+        x: String(x),
+        y: String(y),
+        width: String(w),
+        height: String(ht),
+        rx: String(round),
+        ...stroke,
+        ...shade,
+      }),
+      words(item.text),
+    );
+  }
+  if (item.is === "ellipse")
+    return group.children(
+      h.ellipse.attrs({
+        cx: String(x + w / 2),
+        cy: String(y + ht / 2),
+        rx: String(w / 2),
+        ry: String(ht / 2),
+        ...stroke,
+        ...shade,
+      }),
+      words(item.text),
+    );
+  if (item.is === "line" || item.is === "arrow") {
+    const x1 = item.x * BW;
+    const y1 = item.y * BH;
+    const x2 = (item.x + item.w) * BW;
+    const y2 = (item.y + item.h) * BH;
+    const angle = Math.atan2(y2 - y1, x2 - x1);
+    const head = (turn: number) =>
+      `${x2 - 4 * Math.cos(angle + turn)},${y2 - 4 * Math.sin(angle + turn)}`;
+    return group.children(
+      h.line.attrs({
+        x1: String(x1),
+        y1: String(y1),
+        x2: String(x2),
+        y2: String(y2),
+        ...stroke,
+      }),
+      item.is === "arrow" &&
+        h.polyline.attrs({
+          points: `${head(0.5)} ${x2},${y2} ${head(-0.5)}`,
+          fill: "none",
+          ...stroke,
+          "stroke-dasharray": undefined,
+        }),
+    );
+  }
+  if (item.is === "pen") {
+    const points = item.points ?? [];
+    const pairs: string[] = [];
+    for (let i = 0; i + 1 < points.length; i += 2)
+      pairs.push(`${x + (points[i] ?? 0) * w},${y + (points[i + 1] ?? 0) * ht}`);
+    return group.children(
+      h.polyline.attrs({
+        points: pairs.join(" "),
+        "stroke-linejoin": "round",
+        ...stroke,
+        fill: item.fill === "solid" ? color : "none",
+      }),
+    );
+  }
+  if (item.is === "image")
+    return group.children(
+      item.image
+        ? h.image.attrs({
+            href: `/media/${name}/file/${item.image}`,
+            x: String(x),
+            y: String(y),
+            width: String(w),
+            height: String(ht),
+            preserveAspectRatio: "xMidYMid slice",
+          })
+        : h.rect.attrs({
+            x: String(x),
+            y: String(y),
+            width: String(w),
+            height: String(ht),
+            fill: "#2c3034",
+          }),
+    );
+  // A text or code: its lines, each as large as fits the item's height and width.
+  const lines = (item.text ?? "").split("\n").slice(0, 5);
+  const code = item.is === "code";
+  const step = ht / Math.max(1, lines.length);
+  const longest = lines.reduce((a, b) => (b.length > a.length ? b : a), "");
+  const size = fitted(longest, w, step * (code ? 0.7 : 0.85), code ? 0.6 : 0.56);
+  const anchor = item.align === "center" ? "middle" : item.align === "right" ? "end" : "start";
+  const at = anchor === "middle" ? x + w / 2 : anchor === "end" ? x + w : x;
+  return group.children(
+    h.svgText
+      .attrs({
+        "font-size": String(size),
+        "font-family": fontOf(item),
+        "font-weight": item.weight === "bold" ? "700" : undefined,
+        "text-anchor": anchor,
+        fill: code ? "#c9b8ff" : color,
+      })
+      .children(
+        lines.map((text, i) =>
+          h.tspan
+            .key(String(i))
+            .attrs({
+              x: String(at),
+              y: String(y + step * (i + 0.5)),
+              "dominant-baseline": "central",
+            })
+            .children(text || " "),
+        ),
+      ),
+  );
+};
 
 const content = <M>(h: Html.H<M>, { name, scene }: SceneCardProps) => {
   const code = sceneAs(scene, "code");
@@ -126,24 +320,7 @@ const content = <M>(h: Html.H<M>, { name, scene }: SceneCardProps) => {
     ];
   }
   const canvas = sceneAs(scene, "canvas");
-  if (canvas) {
-    // A canvas is shown as its items where they are placed, as plain marks.
-    return [
-      h.div.class("board").children(
-        (canvas.items ?? []).slice(0, 12).map((item) =>
-          h.i
-            .key(item.id)
-            .class(item.is)
-            .style({
-              left: `${Math.min(item.x, item.x + item.w) * 100}%`,
-              top: `${Math.min(item.y, item.y + item.h) * 100}%`,
-              width: `${Math.max(0.02, Math.abs(item.w)) * 100}%`,
-              height: `${Math.max(0.02, Math.abs(item.h)) * 100}%`,
-            }),
-        ),
-      ),
-    ];
-  }
+  if (canvas) return [Board(h, name, lastPicture(canvas.items ?? [], canvas.steps ?? []))];
   const diagram = sceneAs(scene, "diagram");
   if (diagram) {
     // Named by its kind and its title, as its picture is drawn only when the video is built.

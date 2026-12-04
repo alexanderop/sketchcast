@@ -6,8 +6,16 @@ import { partViews } from "./Editor.logic.ts";
 import {
   dropBefore,
   dropSecond,
+  FIT,
   fittedScale,
   followScroll,
+  minorTicksOf,
+  moveKindOf,
+  sceneAt,
+  scaleOf,
+  snapOf,
+  soundIconOf,
+  spokenOf,
   itemsRow,
   movesScene,
   partBlocks,
@@ -147,9 +155,59 @@ describe("zoom", () => {
   });
 
   it("fits the whole video into the scroller, with a margin", () => {
-    expect(fittedScale(500, 12)).toBe(38);
+    expect(fittedScale(500, 12)).toBe(37);
     expect(fittedScale(900, 0)).toBe(80);
     expect(fittedScale(300, 600)).toBe(6);
+  });
+
+  it("follows the scroller while the zoom is fit, and keeps any other zoom", () => {
+    expect(scaleOf(FIT, 500, 12)).toBe(37);
+    expect(scaleOf(FIT, 1000, 12)).toBe(79);
+    expect(scaleOf(30, 1000, 12)).toBe(30);
+  });
+});
+
+describe("the moves row", () => {
+  it("colours a move by what it does to its thing", () => {
+    expect(moveKindOf("enter")).toBe("enter");
+    expect(moveKindOf("pop")).toBe("enter");
+    expect(moveKindOf("morph")).toBe("change");
+    expect(moveKindOf("move")).toBe("change");
+    expect(moveKindOf("swap")).toBe("swap");
+    expect(moveKindOf("dim")).toBe("leave");
+  });
+
+  const program = {
+    clips: [
+      { kind: "voice" as const, src: "a.mp3", start: 2, length: 1, volume: 1, rate: 1, line: 0 },
+      { kind: "voice" as const, src: "b.mp3", start: 5, length: 1, volume: 1, rate: 2, line: 1 },
+      { kind: "sound" as const, src: "pop.mp3", start: 5, length: 1, volume: 1, rate: 1 },
+    ],
+  };
+  const lines = [
+    {
+      words: [
+        { word: "One", at: 0 },
+        { word: "two", at: 0.5 },
+      ],
+    },
+    { words: [{ word: "Three", at: 1 }] },
+  ];
+
+  it("places every heard word at its second in the video, sooner in a faster clip", () => {
+    expect(spokenOf(program, lines)).toEqual([
+      { word: "One", at: 2 },
+      { word: "two", at: 2.5 },
+      { word: "Three", at: 5.5 },
+    ]);
+    expect(spokenOf(undefined, lines)).toEqual([]);
+  });
+
+  it("snaps to the nearest word in reach that the move may go to", () => {
+    const words = spokenOf(program, lines);
+    expect(snapOf(words, 2.4, { from: 0, until: 9, reach: 0.2 })?.word).toBe("two");
+    expect(snapOf(words, 3.4, { from: 0, until: 9, reach: 0.2 })).toBeUndefined();
+    expect(snapOf(words, 5.4, { from: 0, until: 5, reach: 0.2 })).toBeUndefined();
   });
 });
 
@@ -165,8 +223,27 @@ describe("the ruler", () => {
     expect(stampOf(75.4)).toBe("1:15");
   });
 
-  it("names a sound effect by its file", () => {
+  it("names a sound effect by its file, and draws a sign for it", () => {
     expect(soundNameOf("sounds/key-tick.mp3")).toBe("key tick");
+    expect(soundIconOf("sounds/key-press.mp3")).toBe("⌨");
+    expect(soundIconOf("sounds/whoosh.mp3")).toBe("≋");
+    expect(soundIconOf("sounds/pop.mp3")).toBe("●");
+  });
+
+  it("marks the seconds between the labels, unless they would crowd", () => {
+    expect(minorTicksOf(22, 6)).toEqual([1, 2, 3, 4, 6]);
+    expect(minorTicksOf(60, 1)).toEqual([0.5]);
+    expect(minorTicksOf(5, 20)).toEqual([]);
+  });
+
+  it("finds the scene a second belongs to", () => {
+    const scenes = [
+      { start: 0, duration: 4 },
+      { start: 4, duration: 3 },
+    ];
+    expect(sceneAt(scenes, 3.9)).toBe(0);
+    expect(sceneAt(scenes, 4)).toBe(1);
+    expect(sceneAt(scenes, 9)).toBe(1);
   });
 });
 
@@ -213,7 +290,7 @@ describe("itemsRow", () => {
   });
 
   it("keeps every bar in sight up to four, and grows to all of them", () => {
-    expect(itemsRow(3, true, 16)).toBe("minmax(clamp(20px, 100cqh - 186px, 54px), 54px)");
-    expect(itemsRow(6, true, 16)).toBe("minmax(clamp(20px, 100cqh - 186px, 70px), 102px)");
+    expect(itemsRow(3, true, 16)).toBe("minmax(clamp(20px, 100cqh - 190px, 54px), 54px)");
+    expect(itemsRow(6, true, 16)).toBe("minmax(clamp(20px, 100cqh - 190px, 70px), 102px)");
   });
 });

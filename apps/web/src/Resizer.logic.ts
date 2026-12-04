@@ -10,7 +10,7 @@ export interface Limits {
 export const SCENE_LIST: Limits = { min: 300, max: 520, initial: 340 };
 export const INSPECTOR: Limits = { min: 340, max: 600, initial: 380 };
 // The timeline holds a row of item bars for a canvas or a blocks scene: a bar per thing.
-export const TIMELINE: Limits = { min: 208, max: 520, initial: 300 };
+export const TIMELINE: Limits = { min: 212, max: 520, initial: 300 };
 export const MONITOR_MIN = 440;
 
 export const clampSize = (limits: Limits, size: number) =>

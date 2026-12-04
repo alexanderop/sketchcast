@@ -5,6 +5,9 @@ import { Video, VideoStyle } from "./video.ts";
 export const VoiceSource = Schema.Literals(["recorded", "ai", "none"]);
 export type VoiceSource = typeof VoiceSource.Type;
 
+export const SpokenWord = Schema.Struct({ word: Schema.String, at: Schema.Number });
+export interface SpokenWord extends Schema.Schema.Type<typeof SpokenWord> {}
+
 export const LineState = Schema.Struct({
   index: Schema.Number,
   part: Schema.Number,
@@ -17,6 +20,9 @@ export const LineState = Schema.Struct({
   hasAi: Schema.Boolean,
   hasRecorded: Schema.Boolean,
   recordedText: Schema.optionalKey(Schema.String),
+  // When each word of the clip that plays is spoken, in seconds from the start of the clip.
+  // Missing until Whisper has heard the clip.
+  words: Schema.optionalKey(Schema.Array(SpokenWord)),
 });
 export interface LineState extends Schema.Schema.Type<typeof LineState> {}
 

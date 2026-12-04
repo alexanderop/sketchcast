@@ -16,7 +16,8 @@ describe("Preferences", () => {
     Effect.gen(function* () {
       const initial = yield* readInitialPreferences;
       assert.strictEqual(initial.tab, "chat");
-      assert.strictEqual(initial.zoom, 22);
+      // No zoom that makes sense: the timeline fits the video to its width.
+      assert.strictEqual(initial.zoom, 0);
       assert.strictEqual(initial.sceneListWidth, 280);
       assert.strictEqual(initial.inspectorWidth, null);
       assert.strictEqual(initial.tourSeen, true);

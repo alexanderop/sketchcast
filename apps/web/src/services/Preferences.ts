@@ -133,7 +133,8 @@ export const Preference = {
   sceneListWidth: decimal("sketchcast-scene-list", null),
   inspectorWidth: decimal("sketchcast-inspector", null),
   timelineHeight: decimal("sketchcast-timeline", null),
-  zoom: decimal("sketchcast-zoom", 22),
+  // Pixels per second in the timeline, or 0 to fit the whole video to its width.
+  zoom: decimal("sketchcast-zoom", 0),
   teleprompterSize: decimal("sketchcast-size", 1),
   mic: text("sketchcast-mic", ""),
   chatModel: oneOf("sketchcast-model", ChatModel, "opus"),

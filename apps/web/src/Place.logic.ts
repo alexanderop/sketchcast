@@ -1011,12 +1011,14 @@ export const placedChips = (
   scenes: ReadonlyArray<SceneData>,
   /** Pixels per second in the timeline: a chip needs room to be read however short it is. */
   scale = 100,
+  /** How many pixels a chip takes at the least: a full chip, or a diamond when zoomed out. */
+  width = CHIP_WIDTH,
 ): ReadonlyArray<PlacedChip> => {
   if (program === undefined) return [];
   // Chips in the order they stand, each in the first row that is free at its second.
   const free: number[] = [];
   const laned = (chip: Omit<PlacedChip, "lane">): PlacedChip => {
-    const room = Math.max(chip.length, CHIP_WIDTH / scale);
+    const room = Math.max(chip.length, width / scale);
     let lane = free.findIndex((end) => end <= chip.at + 0.001);
     // Every row taken: a new one while there may be more, else the one that frees up first.
     if (lane < 0) lane = free.length < LANES ? free.length : free.indexOf(Math.min(...free));

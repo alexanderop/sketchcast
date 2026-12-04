@@ -75,6 +75,11 @@ const make = Effect.gen(function* () {
     const beats = plans.flatMap((scene) =>
       scene.beats.map((beat) => roundTo(scene.start + beat.at, 2)),
     );
+    const spoken = yield* Effect.forEach(
+      voices,
+      (voice) => (voice.source === "none" ? Effect.succeed([]) : probe.words(voice.file)),
+      { concurrency: "unbounded" },
+    );
     const lines = script.map((line, index) => ({
       index,
       part: line.part,
@@ -89,6 +94,7 @@ const make = Effect.gen(function* () {
       voices[index]?.recorded === path.join(dir, "recorded", line.previousTake.hash + ".mp3")
         ? { recordedText: line.previousTake.text }
         : {}),
+      ...(spoken[index]?.length ? { words: spoken[index] } : {}),
     }));
     const scenes = scenesOf(video).map((scene, index) => ({
       type: scene.type,

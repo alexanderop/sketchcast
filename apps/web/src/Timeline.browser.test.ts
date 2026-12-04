@@ -169,8 +169,12 @@ describe("Timeline in Chromium", () => {
 
     await screen.getByRole("button", { name: "fit" }).click();
 
-    await expect.poll(() => scroller.scrollWidth).toBeLessThanOrEqual(scroller.clientWidth + 120);
-    expect(screen.model()?.scale).toBe(Math.floor((scroller.clientWidth - 40) / 120));
+    // A fit is stored as 0 and drawn at the largest zoom that fits, though never below 6 px a
+    // second: two minutes in this narrow dock still scroll a little.
+    const fitted = Math.max(6, Math.floor((scroller.clientWidth - 48) / 120));
+    const lanes = screen.container.querySelector<HTMLElement>(".lanes")!;
+    await expect.poll(() => lanes.offsetWidth).toBe(fitted * 120 + 48);
+    expect(screen.model()?.scale).toBe(0);
   });
 
   it("names a zoom button's tooltip on hover", async () => {
@@ -215,7 +219,7 @@ describe("Timeline in Chromium", () => {
     scenes[1] = stage;
     const container = dock();
     // The timeline at its smallest.
-    container.style.height = "208px";
+    container.style.height = "212px";
     await using screen = await render(TimelineNoDeps, {
       props: { ...props, scenes, selectedScene: 1 },
       layer,

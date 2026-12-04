@@ -10,6 +10,8 @@ import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
+import { intoLength } from "@sketchcast/core/pace";
+
 import { deletesFocusedScene, isDeleteKey } from "./actions.logic.ts";
 import { markOf } from "./App.logic";
 import { ItemBars, ROW } from "./ItemBars.ts";
@@ -27,16 +29,26 @@ import {
   writePreference,
 } from "./services/Preferences.ts";
 import {
+  DOT_WIDTH,
+  DOTS_BELOW,
   dropBefore,
   dropSecond,
-  fittedScale,
+  FIT,
   followScroll,
   itemsRow,
+  minorTicksOf,
+  moveKindOf,
   movesScene,
   partBlocks,
   partOfScene,
+  sceneAt,
+  scaleOf,
+  snapOf,
+  soundIconOf,
   soundNameOf,
+  spokenOf,
   stampOf,
+  TAIL,
   targetKey,
   targetOf,
   ticksOf,
@@ -44,6 +56,7 @@ import {
   zoomedIn,
   zoomedOut,
   type PartBlock,
+  type TimedWord,
 } from "./Timeline.logic";
 import { INTO } from "./Transitions.logic.ts";
 import { closeTip, Tip } from "./ui/Tip.ts";
@@ -78,7 +91,8 @@ export const TimelineProps = Schema.Struct({
   // Seconds into the video where the playhead is. The owner moves it, on a seek request too.
   time: Schema.Number,
   playing: Schema.Boolean,
-  // Pixels per second, as last stored (`Preference.zoom`). Read once; the Model owns it after.
+  // Pixels per second, as last stored (`Preference.zoom`), or 0 to fit the video to the
+  // timeline's width. Read once; the Model owns it after.
   initialZoom: Schema.Number,
   // What is selected in the selected scene, as the field it names, such as `item:box`.
   picked: Schema.optional(Schema.String),
@@ -88,6 +102,7 @@ export const TimelineProps = Schema.Struct({
 export type TimelineProps = typeof TimelineProps.Type;
 
 const TimelineModel = Schema.Struct({
+  // Pixels per second, or 0 (`FIT`) to follow the scroller's width.
   scale: Schema.Number,
   tip: Schema.NullOr(Schema.String),
   // The scroller's width in pixels, once measured: "fit" zooms to it.
@@ -142,6 +157,8 @@ export const TimelineMessage = UiSchema.TaggedEnum({
   ClickedZoomOut: {},
   ClickedZoomIn: {},
   ClickedFit: {},
+  // A problem or tip marker on the ruler: select the scene it is about.
+  ClickedNote: { scene: Schema.Number },
   RequestedOpenTip: { key: Schema.String },
   RequestedCloseTip: { key: Schema.String },
   ResizedScroller: { width: Schema.Number },
@@ -233,6 +250,8 @@ export const TrackScrub = Mount.makeStream("TrackScrub", {}, (node: HTMLElement)
         let pressed = false;
         const xOf = (event: PointerEvent) => event.clientX - node.getBoundingClientRect().left;
         const down = (event: PointerEvent) => {
+          // A marker on the ruler is a button of its own: it selects, it does not seek.
+          if (event.target instanceof Element && event.target.closest("[data-note]")) return;
           event.preventDefault();
           pressed = true;
           node.setPointerCapture(event.pointerId);
@@ -318,15 +337,32 @@ export const TakeTransition = Mount.makeStream("TakeTransition", {}, (node: HTML
   ),
 );
 
+const TimedWordSchema = Schema.Struct({ word: Schema.String, at: Schema.Number });
+
+// How close a dragged move comes to a spoken word, in pixels, before it snaps to it.
+const SNAP_REACH = 10;
+
 // Pointer work on the moves row: a chip follows the pointer inside its own sentence, and says
 // where it was let go. The chip is moved here and not by the view, so a drag redraws nothing.
+// Near a spoken word it snaps to the second the word starts, with a guide naming the word; Alt
+// held drags freely.
 export const TrackMoveDrag = Mount.makeStream(
   "TrackMoveDrag",
-  { args: { scale: Schema.Number } },
+  { args: { scale: Schema.Number, words: Schema.Array(TimedWordSchema) } },
   (node: HTMLElement, args, changes) =>
     Stream.callback<TimelineTracksMessage>((queue) =>
       Effect.gen(function* () {
         let scale = args.scale;
+        let words: ReadonlyArray<TimedWord> = args.words;
+        const guide = node.ownerDocument.createElement("span");
+        guide.className = "snap";
+        guide.setAttribute("aria-hidden", "true");
+        const showGuide = (word: TimedWord | undefined) => {
+          if (word === undefined) return guide.remove();
+          guide.style.left = `${word.at * scale}px`;
+          guide.textContent = `“${word.word}”`;
+          if (!guide.isConnected) node.append(guide);
+        };
         // `grip` is set while the right edge is dragged: the chip then grows and stays in place.
         let held: { chip: HTMLElement; x: number; dx: number; grip: boolean } | undefined;
         // A transition takes a tenth of a second to three seconds.
@@ -354,13 +390,24 @@ export const TrackMoveDrag = Mount.makeStream(
             held.chip.style.setProperty("--len", `${lengthAt(held.chip, held.dx) * scale}px`);
             return;
           }
-          held.dx = within(held.chip, event.clientX - held.x);
+          const dx = within(held.chip, event.clientX - held.x);
+          const at = number(held.chip, "at");
+          const snap = event.altKey
+            ? undefined
+            : snapOf(words, at + dx / scale, {
+                from: number(held.chip, "from"),
+                until: number(held.chip, "until"),
+                reach: SNAP_REACH / scale,
+              });
+          held.dx = snap === undefined ? dx : (snap.at - at) * scale;
+          showGuide(snap);
           held.chip.style.translate = `${held.dx}px 0`;
         };
         const up = () => {
           if (!held) return;
           const { chip, dx, grip } = held;
           held = undefined;
+          showGuide(undefined);
           chip.style.translate = "";
           const place = { scene: number(chip, "scene") };
           const move = { ...place, step: number(chip, "step"), index: number(chip, "index") };
@@ -396,10 +443,44 @@ export const TrackMoveDrag = Mount.makeStream(
         yield* Stream.runForEach(changes, (next) =>
           Effect.sync(() => {
             scale = next.scale;
+            words = next.words;
           }),
         ).pipe(Effect.forkScoped);
       }),
     ),
+);
+
+// Whatever the pointer is over that belongs to a scene (its card, a move, a voice clip, a sound)
+// lights up that scene's column through every row. It only changes a class, so nothing redraws.
+export const HoverScene = Mount.makeStream("HoverScene", {}, (node: HTMLElement) =>
+  Stream.callback<TimelineMessage>(() =>
+    Effect.acquireRelease(
+      Effect.sync(() => {
+        let hot: string | undefined;
+        const light = (scene: string | undefined) => {
+          if (scene === hot) return;
+          node.querySelector(".col.hot")?.classList.remove("hot");
+          if (scene !== undefined)
+            node.querySelector(`.col[data-col="${scene}"]`)?.classList.add("hot");
+          hot = scene;
+        };
+        const over = (event: PointerEvent) =>
+          light(
+            event.target instanceof Element
+              ? event.target.closest<HTMLElement>("[data-scene]")?.dataset["scene"]
+              : undefined,
+          );
+        const leave = () => light(undefined);
+        node.addEventListener("pointerover", over);
+        node.addEventListener("pointerleave", leave);
+        return () => {
+          node.removeEventListener("pointerover", over);
+          node.removeEventListener("pointerleave", leave);
+        };
+      }),
+      (remove) => Effect.sync(remove),
+    ),
+  ),
 );
 
 // Pointer work on the scene track: a press on a scene card with the main button starts what is a
@@ -525,8 +606,27 @@ const chipsOf = (program: Program | undefined, scenes: ReadonlyArray<SceneData>,
     lastChips.scenes !== scenes ||
     lastChips.scale !== scale
   )
-    lastChips = { program, scenes, scale, chips: placedChips(program, scenes, scale) };
+    lastChips = {
+      program,
+      scenes,
+      scale,
+      chips: placedChips(program, scenes, scale, scale < DOTS_BELOW ? DOT_WIDTH : undefined),
+    };
   return lastChips.chips;
+};
+
+// Every spoken word at its second, worked out once per program and lines, for snapping.
+let lastWords:
+  | {
+      program: Program | undefined;
+      lines: VideoState["lines"];
+      words: ReadonlyArray<TimedWord>;
+    }
+  | undefined;
+const wordsOf = (program: Program | undefined, lines: VideoState["lines"]) => {
+  if (lastWords === undefined || lastWords.program !== program || lastWords.lines !== lines)
+    lastWords = { program, lines, words: spokenOf(program, lines) };
+  return lastWords.words;
 };
 
 // The height of the moves row: a row of chips each, as many as stand over each other. It gives
@@ -652,6 +752,8 @@ export const TimelineTracks = Html.component({
     const drag = model.drag;
     const dropAt = drag?.moved ? dropSecond(list, drag.before) : undefined;
     const voices = (props.program?.clips ?? []).filter((clip) => clip.kind === "voice");
+    // Zoomed out, a move is a diamond: a chip would be too narrow to read.
+    const dots = scale < DOTS_BELOW;
     const lineOf = (index?: number) => (index === undefined ? undefined : props.state.lines[index]);
     return h.div
       .attr("data-c", "TimelineTracks")
@@ -697,6 +799,15 @@ export const TimelineTracks = Html.component({
                         h.span
                           .class("count")
                           .children(done ? "✓" : `${block.recorded}/${block.total}`),
+                        // One mark per sentence, green once recorded.
+                        h.span
+                          .class("bits")
+                          .attr("aria-hidden", "true")
+                          .children(
+                            Array.from({ length: block.total }, (_, k) =>
+                              h.i.key(String(k)).class(k < block.recorded && "done"),
+                            ),
+                          ),
                       ),
                   );
                 }),
@@ -729,6 +840,18 @@ export const TimelineTracks = Html.component({
                               left: px(scene.start * scale),
                               width: px(scene.duration * scale - 2),
                               translate: dragged ? `${drag.dx}px 0` : undefined,
+                              // Half of the transition over its left edge, which its insides keep clear of.
+                              "--in":
+                                i > 0 && typeof data?.["into"] === "string"
+                                  ? px(Math.max(16, intoLength(data["into"]) * scale) / 2)
+                                  : undefined,
+                              // And of the next scene's transition over its right edge.
+                              "--out": (() => {
+                                const next = props.scenes[i + 1]?.["into"];
+                                return typeof next === "string"
+                                  ? px(Math.max(40, intoLength(next) * scale) / 2)
+                                  : undefined;
+                              })(),
                             })
                             .attr(
                               "aria-label",
@@ -750,12 +873,17 @@ export const TimelineTracks = Html.component({
                                 : undefined,
                             )
                             .children(
-                              data && SceneCard(h, { name: props.state.name, scene: data }),
-                              typeof data?.["into"] === "string" &&
-                                h.span
-                                  .class("into")
-                                  .attr("title", `Comes in with a ${data["into"]}`)
-                                  .children(`◀ ${data["into"]}`),
+                              // A 16:9 picture of the scene, then its first sentence in the room left.
+                              h.span
+                                .class("thumb")
+                                .children(
+                                  data && SceneCard(h, { name: props.state.name, scene: data }),
+                                ),
+                              h.span
+                                .class("say")
+                                .children(
+                                  props.state.lines.find((line) => line.scene === i)?.say ?? "",
+                                ),
                               h.span
                                 .class("tag")
                                 .children(
@@ -770,17 +898,40 @@ export const TimelineTracks = Html.component({
                         )
                     );
                   }),
+                  // A transition stands over the cut it eases, as long as it takes.
+                  list.map((scene, i) => {
+                    const into = props.scenes[i]?.["into"];
+                    return (
+                      i > 0 &&
+                      typeof into === "string" &&
+                      h.span
+                        .key(`into-${i}`)
+                        .class("wedge")
+                        .style({
+                          left: px(scene.start * scale),
+                          width: px(Math.max(16, intoLength(into) * scale)),
+                        })
+                        .attr("title", `Scene ${i + 1} comes in with a ${into}`)
+                        .children(h.i(into))
+                    );
+                  }),
                   dropAt !== undefined && h.span.class("drop").style({ left: px(dropAt * scale) }),
                 ),
               h.div
-                .class("lane", "m")
-                .onMount(TrackMoveDrag({ scale }))
+                .class("lane", "m", dots && "dots")
+                .onMount(TrackMoveDrag({ scale, words: wordsOf(props.program, props.state.lines) }))
                 .children(
                   chipsOf(props.program, props.scenes, scale).map((chip) =>
                     h.button
                       .key(`${chip.scene}-${chip.step}-${chip.index}`)
                       .attr("type", "button")
-                      .class("move", chip.does, props.selectedScene === chip.scene && "on")
+                      .class(
+                        "move",
+                        chip.does,
+                        `k-${moveKindOf(chip.does)}`,
+                        dots && "dot",
+                        props.selectedScene === chip.scene && "on",
+                      )
                       .style({
                         left: px(chip.at * scale),
                         top: px(2 + chip.lane * 18),
@@ -811,9 +962,13 @@ export const TimelineTracks = Html.component({
                       )
                       .attr("aria-label", `Move of ${chip.on}: ${chip.does}`)
                       .children(
-                        h.b(chip.does),
-                        ` ${chip.on}`,
-                        chip.paced && h.i.class("grip").attr("data-grip", ""),
+                        dots
+                          ? h.i.class("ramp")
+                          : [
+                              h.b(chip.does),
+                              ` ${chip.on}`,
+                              chip.paced && h.i.class("grip").attr("data-grip", ""),
+                            ],
                       ),
                   ),
                 ),
@@ -853,6 +1008,7 @@ export const TimelineTracks = Html.component({
                     )
                     .attr("aria-pressed", String(on))
                     .attr("data-line", clip.line === undefined ? undefined : String(clip.line))
+                    .attr("data-scene", line === undefined ? undefined : String(line.scene))
                     .on("click", () =>
                       clip.line === undefined
                         ? undefined
@@ -891,20 +1047,70 @@ export const TimelineTracks = Html.component({
   },
 });
 
-// Built again only when one of its arguments changes (`h.lazy`): the ruler and the sound row do
-// not depend on the time. `h.lazy` tells calls apart by their first argument, so each takes its
-// own name first.
-const Ruler = (h: H, _row: "ruler", total: number, scale: number) =>
+// The ruler, columns and sound row do not depend on the time, so they are `h.lazy`, each named by
+// its first argument. The ruler has a tick per second between labels, and a marker where the
+// check or the critic has something to say about a scene: a marker selects that scene.
+const Ruler = (
+  h: H,
+  _row: "ruler",
+  total: number,
+  scale: number,
+  program: Program | undefined,
+  notes: ReadonlyArray<ReadonlyArray<Note>> | undefined,
+) =>
   h.div
     .class("ruler")
     .onMount(TrackScrub())
     .children(
+      minorTicksOf(scale, total).map((tick) =>
+        h.span
+          .key(`m${tick}`)
+          .class("mtick")
+          .style({ left: px(tick * scale) }),
+      ),
       ticksOf(scale, total).map((tick) =>
         h.span
           .key(String(tick))
           .class("tick")
           .style({ left: px(tick * scale) })
           .children(stampOf(tick)),
+      ),
+      (program?.scenes ?? []).map((scene, i) => {
+        const mark = markOf(notes?.[i]);
+        return (
+          mark &&
+          h.button
+            .key(`note-${i}`)
+            .attr("type", "button")
+            .class("note", mark.kind)
+            .attr("data-note", "")
+            .attr("data-scene", String(i))
+            .style({ left: px(scene.start * scale + 8) })
+            .attr("title", `Scene ${i + 1}: ${mark.label}`)
+            .attr("aria-label", `Scene ${i + 1}: ${mark.label}`)
+            .on("click", TimelineMessage.ClickedNote({ scene: i }))
+        );
+      }),
+    );
+
+// The scenes as columns behind every row: every other one a shade lighter, the selected one lit.
+const Columns = (
+  h: H,
+  _row: "columns",
+  program: Program | undefined,
+  scale: number,
+  selected: number | undefined,
+) =>
+  h.div
+    .class("columns")
+    .attr("aria-hidden", "true")
+    .children(
+      (program?.scenes ?? []).map((scene, i) =>
+        h.span
+          .key(String(i))
+          .class("col", i % 2 === 1 && "alt", selected === i && "on")
+          .attr("data-col", String(i))
+          .style({ left: px(scene.start * scale), width: px(scene.duration * scale) }),
       ),
     );
 
@@ -916,9 +1122,10 @@ const SoundLane = (h: H, _row: "sound", program: Program | undefined, scale: num
         h.span
           .key(String(i))
           .class("sound")
-          .style({ left: px(clip.start * scale), width: px(Math.max(4, clip.length * scale)) })
+          .style({ left: px(clip.start * scale) })
+          .attr("data-scene", String(sceneAt(program?.scenes ?? [], clip.start)))
           .attr("title", soundNameOf(clip.src))
-          .children(soundNameOf(clip.src)),
+          .children(soundIconOf(clip.src)),
       ),
   );
 
@@ -932,7 +1139,12 @@ const itemsOf = (props: TimelineProps) => {
   return count === 0 || timing === undefined ? undefined : { index, scene, count, timing };
 };
 
-const Heads = (h: H, tip: string | null, items: { count: number; open: boolean } | undefined) => {
+const Heads = (
+  h: H,
+  tip: string | null,
+  items: { count: number; open: boolean } | undefined,
+  recorded: { done: number; total: number },
+) => {
   const zoom = (key: string, text: string, label: string | undefined, message: TimelineMessage) =>
     Tip(
       h,
@@ -961,7 +1173,15 @@ const Heads = (h: H, tip: string | null, items: { count: number; open: boolean }
           zoom("fit", "Show the whole video", undefined, TimelineMessage.ClickedFit()),
           zoom("zoomIn", "Zoom in", "Zoom in", TimelineMessage.ClickedZoomIn()),
         ),
-      h.div.class("head", "p").children(h.b("P"), " Parts"),
+      h.div.class("head", "p").children(
+        h.b("P"),
+        " Parts",
+        recorded.total > 0 &&
+          h.span
+            .class("sum", recorded.done === recorded.total && "done")
+            .attr("title", `${recorded.done} of ${recorded.total} sentences recorded`)
+            .children(`${recorded.done}/${recorded.total}`),
+      ),
       h.div.class("head", "v").children(h.b("V1"), " Scenes"),
       h.div.class("head", "m").children(h.b("M"), " Moves"),
       // Always there, so every head keeps its row; without things it has no height.
@@ -1023,10 +1243,13 @@ export const TimelineNoDeps = Html.component({
       scale === $.model.scale
         ? $.model
         : $.evolve({ scale }).run(writePreference(Preference.zoom, scale));
+    // The zoom the timeline is drawn at: a fit follows the scroller's width.
+    const shown = scaleOf($.model.scale, $.model.room, $.props.program?.total ?? 0);
     return TimelineMessage.match(message, {
-      ClickedZoomOut: () => zoomTo(zoomedOut($.model.scale)),
-      ClickedZoomIn: () => zoomTo(zoomedIn($.model.scale)),
-      ClickedFit: () => zoomTo(fittedScale($.model.room ?? 900, $.props.program?.total ?? 0)),
+      ClickedZoomOut: () => zoomTo(zoomedOut(shown)),
+      ClickedZoomIn: () => zoomTo(zoomedIn(shown)),
+      ClickedFit: () => zoomTo(FIT),
+      ClickedNote: ({ scene }) => $.emit(TimelineEvents.RequestedSelectScene({ scene })),
       RequestedOpenTip: ({ key }) => $.evolve({ tip: key }),
       RequestedCloseTip: ({ key }) => $.evolve({ tip: (tip) => closeTip(tip, key) }),
       ResizedScroller: ({ width }) => $.evolve({ room: width }),
@@ -1039,11 +1262,11 @@ export const TimelineNoDeps = Html.component({
         $.emit(TimelineEvents.RequestedChangeScene({ scene, data })),
       PressedRuler: ({ x }) =>
         $.evolve({ scrubbing: true }).emit(
-          TimelineEvents.RequestedSeek({ seconds: secondsAt($.model.scale, $.props, x) }),
+          TimelineEvents.RequestedSeek({ seconds: secondsAt(shown, $.props, x) }),
         ),
       DraggedRuler: ({ x }) =>
         $.model.scrubbing
-          ? $.emit(TimelineEvents.RequestedSeek({ seconds: secondsAt($.model.scale, $.props, x) }))
+          ? $.emit(TimelineEvents.RequestedSeek({ seconds: secondsAt(shown, $.props, x) }))
           : $.model,
       ReleasedRuler: () => $.evolve({ scrubbing: false }),
       RequestedSelectSceneTracks: ({ scene }) =>
@@ -1065,8 +1288,12 @@ export const TimelineNoDeps = Html.component({
   view: (h, model) => {
     const props = h.props;
     const total = props.program?.total ?? 0;
-    const scale = model.scale;
+    const scale = scaleOf(model.scale, model.room, total);
     const items = itemsOf(props);
+    const recorded = {
+      done: (props.parts ?? []).reduce((sum, part) => sum + part.recorded, 0),
+      total: props.state.lines.length,
+    };
     const open = model.itemsOpen;
     return h.section
       .attr("data-c", "Timeline")
@@ -1076,7 +1303,7 @@ export const TimelineNoDeps = Html.component({
         "--moves": movesRow(chipsOf(props.program, props.scenes, scale)),
       })
       .children(
-        Heads(h, model.tip, items && { count: items.count, open }),
+        Heads(h, model.tip, items && { count: items.count, open }, recorded),
         h.div
           .class("scroller")
           .onMount(
@@ -1090,9 +1317,11 @@ export const TimelineNoDeps = Html.component({
           .children(
             h.div
               .class("lanes")
-              .style({ width: px(Math.max(1, total) * scale + 120) })
+              .style({ width: px(Math.max(1, total) * scale + TAIL) })
+              .onMount(HoverScene())
               .children(
-                h.lazy(Ruler, "ruler", total, scale),
+                h.lazy(Columns, "columns", props.program, scale, props.selectedScene),
+                h.lazy(Ruler, "ruler", total, scale, props.program, props.notes),
                 TimelineTracks(h, {
                   props: {
                     state: props.state,

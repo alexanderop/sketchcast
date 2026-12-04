@@ -66,13 +66,22 @@ const ZOOM_STEP = 1.35;
 export const zoomedIn = (scale: number) => Math.min(MAX_SCALE, Math.round(scale * ZOOM_STEP));
 export const zoomedOut = (scale: number) => Math.max(MIN_SCALE, Math.round(scale / ZOOM_STEP));
 
-// The zoom that shows the whole video in a scroller `room` pixels wide, with a margin.
+// The room after the end of the video, so its last scene never sits under the scroller's edge.
+export const TAIL = 48;
+
+// The zoom that shows the whole video in a scroller `room` pixels wide, tail included.
 export const fittedScale = (room: number, total: number) =>
-  Math.min(MAX_SCALE, Math.max(MIN_SCALE, Math.floor((room - 40) / Math.max(1, total))));
+  Math.min(MAX_SCALE, Math.max(MIN_SCALE, Math.floor((room - TAIL) / Math.max(1, total))));
+
+// A stored zoom of 0 follows the scroller: the whole video fits, also after a resize or a new
+// build. Any other zoom stays as it is.
+export const FIT = 0;
+export const scaleOf = (zoom: number, room: number | null, total: number) =>
+  zoom === FIT ? fittedScale(room ?? 900, total) : zoom;
 
 // The smallest heights of the other rows in `Timeline.css` (ruler, parts, scenes, moves, voice and
 // sound), added up: what the timeline has left over them is what the item bars may claim.
-const OTHER_ROWS = 24 + 20 + 44 + 40 + 34 + 24;
+const OTHER_ROWS = 24 + 24 + 44 + 40 + 34 + 24;
 // The item bars an open row keeps in sight before the moves, the scenes and the voice grow.
 const ITEMS_IN_SIGHT = 4;
 
@@ -92,12 +101,98 @@ export const ticksOf = (scale: number, total: number): number[] => {
   return Array.from({ length: Math.floor(total / step) + 1 }, (_, i) => i * step);
 };
 
+// The unlabelled ticks between the labelled ones: every second, or every half second when a
+// second is wide. None when they would stand closer than 6 pixels.
+export const minorTicksOf = (scale: number, total: number): number[] => {
+  const step = scale >= 60 ? 0.5 : 1;
+  if (step * scale < 6) return [];
+  const major = new Set(ticksOf(scale, total));
+  return Array.from({ length: Math.floor(total / step) + 1 }, (_, i) => i * step).filter(
+    (tick) => !major.has(tick),
+  );
+};
+
 export const stampOf = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 
 // "sounds/key-tick.mp3" reads "key tick".
 export const soundNameOf = (src: string) =>
   (src.split("/").pop() ?? src).replace(".mp3", "").replace("-", " ");
+
+// A drawn sign for each sound effect, so the sound row reads at any zoom.
+export const soundIconOf = (src: string) => {
+  const name = soundNameOf(src);
+  return name.startsWith("key")
+    ? "⌨"
+    : name.startsWith("pop")
+      ? "●"
+      : name.startsWith("whoosh")
+        ? "≋"
+        : name.startsWith("click")
+          ? "◦"
+          : "♪";
+};
+
+// Below this zoom a move is a diamond at its second, not a chip with its name.
+export const DOTS_BELOW = 50;
+export const DOT_WIDTH = 14;
+
+// The four colours of a move in the timeline: it brings a thing in, changes it, swaps it for
+// another, or takes it away.
+export type MoveKind = "enter" | "change" | "swap" | "leave";
+export const moveKindOf = (does: string): MoveKind =>
+  does === "swap"
+    ? "swap"
+    : does === "leave" || does === "dim"
+      ? "leave"
+      : does === "move" || does === "morph" || does === "highlight"
+        ? "change"
+        : "enter";
+
+export interface TimedWord {
+  readonly word: string;
+  // Seconds into the video.
+  readonly at: number;
+}
+
+// Every word of the video at the second it is spoken, from the clips that play and what Whisper
+// heard in them. A clip played faster says its words sooner.
+export const spokenOf = (
+  program: Pick<Program, "clips"> | undefined,
+  lines: ReadonlyArray<Pick<LineState, "words">>,
+): ReadonlyArray<TimedWord> =>
+  (program?.clips ?? []).flatMap((clip) =>
+    clip.kind !== "voice" || clip.line === undefined
+      ? []
+      : (lines[clip.line]?.words ?? []).map((word) => ({
+          word: word.word,
+          at: Math.round((clip.start + word.at / (clip.rate || 1)) * 100) / 100,
+        })),
+  );
+
+// The word a dragged move snaps to: the nearest one within `reach` seconds that it may move to.
+export const snapOf = (
+  words: ReadonlyArray<TimedWord>,
+  at: number,
+  bounds: { readonly from: number; readonly until: number; readonly reach: number },
+): TimedWord | undefined => {
+  let best: TimedWord | undefined;
+  for (const word of words) {
+    if (word.at < bounds.from || word.at > bounds.until) continue;
+    if (Math.abs(word.at - at) > bounds.reach) continue;
+    if (best === undefined || Math.abs(word.at - at) < Math.abs(best.at - at)) best = word;
+  }
+  return best;
+};
+
+// The scene a second of the video belongs to.
+export const sceneAt = (
+  scenes: ReadonlyArray<{ readonly start: number; readonly duration: number }>,
+  at: number,
+) => {
+  const found = scenes.findIndex((scene) => at < scene.start + scene.duration);
+  return found < 0 ? scenes.length - 1 : found;
+};
 
 // Where a dragged scene lands: before the first scene whose middle is right of `at` seconds, or
 // after the last one.
