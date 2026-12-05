@@ -4,7 +4,7 @@
 import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildProject } from "./build.ts";
-import { dirOf, hyperframes, newest } from "./pipeline.ts";
+import { dirOf, hyperframes, newest, RENDER } from "./pipeline.ts";
 import { linesOf } from "./speech.ts";
 import { paceOf, withFormat } from "./theme.ts";
 import { plan, type ScenePlan } from "./timeline.ts";
@@ -69,7 +69,7 @@ export async function renderShortOnly(name: string, video: Video): Promise<strin
 }
 
 function copyRender(name: string, out: string, file: string): string {
-  const result = hyperframes(["render"], out);
+  const result = hyperframes(RENDER, out);
   const renders = join(out, "renders");
   const mp4 = existsSync(renders) ? newest(renders, ".mp4") : undefined;
   if (!mp4) {

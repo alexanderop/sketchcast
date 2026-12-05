@@ -3,6 +3,8 @@ node_modules
 videos/*/build
 videos/*/voice
 videos/*/out
+# Each scene of the last render, kept so an unchanged scene is not rendered again.
+videos/*/segments
 videos/*/takes
 videos/*/recorded
 videos/*/.history

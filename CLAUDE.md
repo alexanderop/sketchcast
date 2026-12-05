@@ -225,6 +225,7 @@ Music is one file under the whole video: `"music": { "file": "music/bed.mp3", "v
 | `packages/core/src/align.ts`, `packages/core/src/record.ts` | Cutting a recorded take into sentences, and finding the second a word is spoken at |
 | `packages/core/src/facts.ts` | The length and the word times of a voice clip, kept in a file beside it |
 | `packages/core/src/pipeline.ts` | The steps from script to video, shared by the command line and the editor |
+| `packages/core/src/segments.ts` | The render: one segment per scene, kept in `videos/<name>/segments/` by the hash of its page and files, so only changed scenes render again; the sound is mixed by ffmpeg the way HyperFrames mixes it |
 | `apps/web/` | The editor in the browser, written with Effect UI: the `Editor` root (`src/Editor*.ts`) and its children, the outline, program monitor, inspector forms (`SceneForm.ts`, `BlocksForm.ts`), the transitions and media panels (`Transitions.ts`, `Media.ts`), timeline, teleprompter and chat. `README.md` there is the guide to its code |
 | `apps/web/src/services/` | The editor's only way to the server (`EditorClient.ts`) and to localStorage (`Preferences.ts`) |
 | `apps/server/` | The editor's server, written in Effect: one service per domain folder (`video/`, `history/`, `voice/`, `render/`, `chat/`, `media/`), the `Editor` service that every transport calls, thin RPC handlers in `rpc.ts`, and HTTP routes for media and uploads in `http.ts` |

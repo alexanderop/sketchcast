@@ -78,8 +78,9 @@ it("a report leaves almost no pause between sentences", () => {
   const report = video([cuts([{ image: "a.png" }]), cuts([{ image: "a.png" }])], "report");
   const clips = linesOf(report).map(() => ({ file: "", length: 2 }));
   const [first, second] = plan(linesOf(report), clips, paceOf(report));
-  expect(first).toMatchObject({ start: 0, duration: 2.32 });
-  expect(second!.start).toBe(2.32);
+  // 2.32 s, rounded up to whole frames.
+  expect(first).toMatchObject({ start: 0, duration: 70 / 30 });
+  expect(second!.start).toBe(70 / 30);
   expect(plan(linesOf(report), clips)[0]!.duration).toBe(3);
 });
 

@@ -1,5 +1,5 @@
 // The steps from a script to a video. The command line and the editor both use these.
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFile, execFileSync, spawnSync } from "node:child_process";
 import {
   copyFileSync,
   existsSync,
@@ -10,7 +10,9 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
+import { availableParallelism } from "node:os";
 import { join } from "node:path";
+import { promisify } from "node:util";
 import { normalize } from "./align.ts";
 import { buildProject } from "./build.ts";
 import { factsOf } from "./facts.ts";
@@ -20,6 +22,7 @@ import { cutTimes } from "./scenes/cuts.ts";
 import { linesOf, type Line } from "./speech.ts";
 import { paceOf, withFormat } from "./theme.ts";
 import { plan, type ScenePlan } from "./timeline.ts";
+import { renderSegments } from "./segments.ts";
 import { scenesOf, type Video } from "./types.ts";
 import { voiceClips, voiceOf } from "./voice.ts";
 
@@ -61,25 +64,56 @@ export const newest = (dir: string, ending = "") =>
     .map((f) => join(dir, f))
     .sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs)[0];
 
+export interface Finding {
+  severity: string;
+  text: string;
+}
+
 export interface Built {
   total: number;
   plans: ScenePlan[];
-  findings: { severity: string; text: string }[];
+  /** HyperFrames' check of the project. It runs while the caller goes on, for example to render. */
+  findings: Promise<Finding[]>;
 }
+
+export const hasErrors = (findings: Finding[]) =>
+  findings.some((finding) => finding.severity === "error");
 
 /**
  * Writes the HyperFrames project and runs HyperFrames' own checks on it.
  * It makes the missing AI voice first, unless `draft` is set: then missing sentences stay silent, which is enough to look at the picture.
  */
-export async function buildVideo(name: string, draft = false): Promise<Built> {
+export async function buildVideo(
+  name: string,
+  options: { draft?: boolean; forRender?: boolean } = {},
+): Promise<Built> {
   const video = loadVideo(name);
   const lines = linesOf(video);
-  const plans = plan(lines, voiceClips(video, dirOf(name), lines, draft), paceOf(video));
+  const plans = plan(lines, voiceClips(video, dirOf(name), lines, options.draft), paceOf(video));
   const out = join(dirOf(name), "build");
   const total = await withFormat("wide", () => buildProject(name, video, plans, dirOf(name), out));
 
-  hyperframes(["check", "--json"], out);
-  const findings: Built["findings"] = [];
+  return { total, plans, findings: checkProject(out, options.forRender) };
+}
+
+// Before a render, the craft and contrast passes are advice nobody reads: without them the check takes half as long.
+async function checkProject(out: string, forRender = false): Promise<Finding[]> {
+  // It exits with an error when it finds one; the findings are in its report either way.
+  await promisify(execFile)(
+    "npx",
+    [
+      "--yes",
+      `hyperframes@${version()}`,
+      "check",
+      "--json",
+      ...(forRender ? ["--no-craft", "--no-contrast"] : []),
+    ],
+    {
+      cwd: out,
+      maxBuffer: 64 * 1024 * 1024,
+    },
+  ).catch(() => undefined);
+  const findings: Finding[] = [];
   (function collect(node: unknown) {
     if (Array.isArray(node)) {
       node.forEach(collect);
@@ -96,75 +130,113 @@ export async function buildVideo(name: string, draft = false): Promise<Built> {
   })(
     JSON.parse(readFileSync(newest(join(out, ".hyperframes/artifacts/checks"), ".json")!, "utf8")),
   );
-  return { total, plans, findings };
+  return findings;
 }
 
-/** One frame from the end of each scene, where everything is on screen. Returns the image files in scene order. */
-export function snapshotVideo(name: string, plans: ScenePlan[]): string[] {
-  const out = join(dirOf(name), "build");
-  // A scene of several pictures is judged picture by picture: each one just before it is cut away.
+interface Still {
+  at: number;
+  file: string;
+}
+
+/** One frame from the end of each scene, where everything is on screen, then one before each cut of a `cuts` scene. */
+function stillsOf(name: string, plans: ScenePlan[]): Still[] {
+  const stills = join(dirOf(name), "out", "stills");
+  const cuts = join(stills, "cuts");
+  mkdirSync(stills, { recursive: true });
+  rmSync(cuts, { recursive: true, force: true });
   const scenes = scenesOf(loadVideo(name));
+  const pad = (n: number) => String(n).padStart(2, "0");
+  // A scene of several pictures is judged picture by picture: each one just before it is cut away.
   const earlier = plans.flatMap((p, index) => {
     const scene = scenes[index];
     if (scene?.type !== "cuts" || !p.beats[0]) return [];
     return cutTimes(scene, p.beats[0])
       .slice(1)
-      .map((time, n) => ({ scene: index, cut: n, at: p.start + time - 0.1 }));
+      .map((time, n) => ({
+        at: p.start + time - 0.1,
+        file: join(cuts, `${pad(index + 1)}-${n + 1}.png`),
+      }));
   });
-  hyperframes(
-    [
-      "snapshot",
-      "--at",
-      [...plans.map((p) => p.start + p.duration - 0.25), ...earlier.map((frame) => frame.at)]
-        .map((time) => time.toFixed(2))
-        .join(","),
-    ],
-    out,
-  );
-  const dir = newest(join(out, ".hyperframes/artifacts/snapshots"))!;
-  const frames = readdirSync(dir)
-    .filter((f) => f.endsWith(".png"))
-    .sort()
-    .slice(0, plans.length);
-  const stills = join(dirOf(name), "out", "stills");
-  mkdirSync(stills, { recursive: true });
-  const cuts = join(stills, "cuts");
-  rmSync(cuts, { recursive: true, force: true });
-  const all = readdirSync(dir)
-    .filter((f) => f.endsWith(".png"))
-    .sort();
-  const extra = earlier.flatMap((frame, i) => {
-    const source = all[plans.length + i];
-    if (!source) return [];
-    mkdirSync(cuts, { recursive: true });
-    const file = join(cuts, `${String(frame.scene + 1).padStart(2, "0")}-${frame.cut + 1}.png`);
-    copyFileSync(join(dir, source), file);
-    return [file];
-  });
+  if (earlier.length) mkdirSync(cuts, { recursive: true });
   return [
-    ...frames.map((frame, i) => {
-      const file = join(stills, `${String(i + 1).padStart(2, "0")}.png`);
-      copyFileSync(join(dir, frame), file);
-      return file;
-    }),
-    ...extra,
+    ...plans.map((p, i) => ({
+      at: p.start + p.duration - 0.25,
+      file: join(stills, `${pad(i + 1)}.png`),
+    })),
+    ...earlier,
   ];
 }
 
-/** Renders the built project to `videos/<name>/out/<name>.mp4`, and notes where each scene starts in it. */
-export function renderVideo(name: string, plans: ScenePlan[]): string {
+/** Takes the stills with HyperFrames from the built project. Returns the image files in scene order. */
+export function snapshotVideo(name: string, plans: ScenePlan[]): string[] {
   const out = join(dirOf(name), "build");
-  const result = hyperframes(["render"], out);
-  const renders = join(out, "renders");
-  const mp4 = existsSync(renders) ? newest(renders, ".mp4") : undefined;
-  if (!mp4) {
-    throw new Error(
-      `The render produced no file.\n${result.stdout.slice(-600)}\n${result.stderr.slice(-600)}`,
-    );
-  }
+  const stills = stillsOf(name, plans);
+  hyperframes(["snapshot", "--at", stills.map((still) => still.at.toFixed(2)).join(",")], out);
+  const dir = newest(join(out, ".hyperframes/artifacts/snapshots"))!;
+  const frames = readdirSync(dir)
+    .filter((f) => f.endsWith(".png"))
+    .sort();
+  return stills.flatMap((still, i) => {
+    const frame = frames[i];
+    if (!frame) return [];
+    copyFileSync(join(dir, frame), still.file);
+    return [still.file];
+  });
+}
+
+/** Cuts the stills out of a rendered video: the frames are already there, so no browser starts again. */
+async function stillsFromRender(name: string, plans: ScenePlan[], mp4: string): Promise<void> {
+  await Promise.all(
+    stillsOf(name, plans).map((still) =>
+      promisify(execFile)("ffmpeg", [
+        "-y",
+        "-loglevel",
+        "error",
+        "-ss",
+        still.at.toFixed(2),
+        "-i",
+        mp4,
+        "-frames:v",
+        "1",
+        still.file,
+      ]),
+    ),
+  );
+}
+
+// HyperFrames picks 3 workers by itself. On 12 cores, 6 renders the showcase in 12.4 s instead of 14.4 s;
+// more than that starves the audio mix that runs beside the capture.
+export const RENDER = [
+  "render",
+  "--workers",
+  String(Math.max(1, Math.floor(availableParallelism() / 2))),
+];
+
+/**
+ * Renders the built project to `videos/<name>/out/<name>.mp4`, and notes where each scene starts in it.
+ * Only the scenes that changed since the last render are rendered again.
+ * With `stills`, it also cuts one still per scene out of the render, as `snapshotVideo` would take them.
+ */
+export async function renderVideo(
+  name: string,
+  plans: ScenePlan[],
+  options: { stills?: boolean; findings?: Promise<Finding[]> } = {},
+): Promise<string | undefined> {
   mkdirSync(join(dirOf(name), "out"), { recursive: true });
   const final = join(dirOf(name), "out", `${name}.mp4`);
-  copyFileSync(mp4, final);
+  const last = plans.at(-1)!;
+  const joined = await renderSegments({
+    build: join(dirOf(name), "build"),
+    cache: join(dirOf(name), "segments"),
+    final,
+    scenes: plans.length,
+    total: last.start + last.duration,
+    hyperframes: ["--yes", `hyperframes@${version()}`],
+    // The scenes render while HyperFrames checks the project; the video is only replaced when the check passes.
+    ready: options.findings?.then((findings) => !hasErrors(findings)) ?? Promise.resolve(true),
+  });
+  if (!joined) return undefined;
+  if (options.stills) await stillsFromRender(name, plans, final);
   writeFileSync(join(dirOf(name), "out", "plan.json"), JSON.stringify(plans.map((p) => p.start)));
   // The full timing of this render. The vertical cut and its captions are made from it.
   writeFileSync(join(dirOf(name), "out", "plans.json"), JSON.stringify(plans));

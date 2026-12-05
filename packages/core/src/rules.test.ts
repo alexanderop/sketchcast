@@ -117,7 +117,8 @@ it("scenes follow the voice: lead, clip, gap, clip, tail", () => {
   expect(first).toEqual({ start: 0, duration: 2, beats: [{ file: "0.mp3", at: 0.3, length: 1 }] });
   expect(second!.start).toBe(2);
   expect(second!.beats.map((b) => b.at)).toEqual([0.3, 2.65]);
-  expect(second!.duration).toBe(6.35);
+  // 6.35 s, rounded up to whole frames so a scene starts on a frame.
+  expect(second!.duration).toBe(191 / 30);
 });
 
 it("a sound starts early enough that its peak lands one frame after the picture", () => {

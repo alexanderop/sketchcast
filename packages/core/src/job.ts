@@ -3,7 +3,7 @@
 // free to answer the browser. The result is the last line of output, after RESULT_MARK.
 import { join } from "node:path";
 import { captionOf } from "./align.ts";
-import { buildVideo, dirOf, loadVideo, renderVideo, snapshotVideo } from "./pipeline.ts";
+import { buildVideo, dirOf, loadVideo, renderVideo } from "./pipeline.ts";
 import { saveSentenceTake, cutTake, transcribe, type TakeResult } from "./record.ts";
 import { renderShortOnly } from "./short.ts";
 import { linesOf } from "./speech.ts";
@@ -52,15 +52,12 @@ async function run(job: Job): Promise<JobResults[Job["op"]]> {
         await renderShortOnly(job.name, video);
         return { errors: [], warnings: [] };
       }
-      const built = await buildVideo(job.name);
-      const errors = built.findings.filter((finding) => finding.severity === "error");
-      if (errors.length === 0) {
-        snapshotVideo(job.name, built.plans);
-        renderVideo(job.name, built.plans);
-      }
+      const built = await buildVideo(job.name, { forRender: true });
+      await renderVideo(job.name, built.plans, { stills: true, findings: built.findings });
+      const findings = await built.findings;
       return {
-        errors: errors.map((finding) => finding.text),
-        warnings: built.findings.map((finding) => finding.text),
+        errors: findings.filter((finding) => finding.severity === "error").map((f) => f.text),
+        warnings: findings.map((finding) => finding.text),
       };
     }
     case "thumbnail":

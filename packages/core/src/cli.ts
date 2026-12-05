@@ -200,7 +200,10 @@ if (command === "voice") {
 }
 
 // 3. Write the HyperFrames project and let HyperFrames check it.
-const built = await buildVideo(name, command === "stills");
+const built = await buildVideo(name, {
+  draft: command === "stills",
+  forRender: command === "render",
+});
 console.log(`\nBuilt ${built.total} s of video in videos/${name}/build`);
 scenesOf(video).forEach((scene, i) => {
   const plan = built.plans[i]!;
@@ -208,17 +211,22 @@ scenesOf(video).forEach((scene, i) => {
     `  ${String(i + 1).padStart(2)}  ${plan.start.toFixed(2).padStart(6)} s  ${plan.duration.toFixed(2).padStart(5)} s  ${scene.type}`,
   );
 });
-for (const finding of built.findings) {
+// A render starts at once and runs while HyperFrames checks the project.
+const rendering =
+  command === "render" ? renderVideo(name, built.plans, { findings: built.findings }) : undefined;
+const findings = await built.findings;
+for (const finding of findings) {
   console.log(`  ${finding.severity}: ${finding.text.slice(0, 260)}`);
 }
-const errors = built.findings.filter((f) => f.severity === "error");
+const errors = findings.filter((f) => f.severity === "error");
 if (errors.length) {
+  await rendering;
   fail(
     "HyperFrames found errors:",
     errors.map((e) => e.text),
   );
 }
-console.log(`HyperFrames check: 0 errors, ${built.findings.length} warning(s).`);
+console.log(`HyperFrames check: 0 errors, ${findings.length} warning(s).`);
 
 if (command === "snapshot" || command === "stills") {
   console.log(
@@ -228,6 +236,6 @@ if (command === "snapshot" || command === "stills") {
   );
 }
 if (command === "render") {
-  const file = renderVideo(name, built.plans);
+  const file = (await rendering)!;
   console.log(`\nRendered ${lengthOf(file).toFixed(1)} s: ${file}`);
 }
