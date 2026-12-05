@@ -28,7 +28,7 @@
     "vite-plus": "catalog:"
   },
   "config": {
-    "hyperframes": "0.9.94"
+    "hyperframes": "0.10.15"
   },
   "engines": {
     "node": ">=26"

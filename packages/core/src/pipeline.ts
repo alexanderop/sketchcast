@@ -98,8 +98,8 @@ export async function buildVideo(
 
 // Before a render, the craft and contrast passes are advice nobody reads: without them the check takes half as long.
 async function checkProject(out: string, forRender = false): Promise<Finding[]> {
-  // It exits with an error when it finds one; the findings are in its report either way.
-  await promisify(execFile)(
+  // It exits with an error when it finds one; its report is on stdout either way.
+  const stdout = await promisify(execFile)(
     "npx",
     [
       "--yes",
@@ -112,7 +112,16 @@ async function checkProject(out: string, forRender = false): Promise<Finding[]> 
       cwd: out,
       maxBuffer: 64 * 1024 * 1024,
     },
-  ).catch(() => undefined);
+  ).then(
+    (result) => result.stdout,
+    (error: { stdout?: string; message: string }) => error.stdout || "",
+  );
+  const report = JSON.parse(stdout || "{}") as Record<string, unknown>;
+  // A check that crashed has no findings, only the reason: that is one error of its own.
+  const failure = report.error as { code?: string; message?: string } | undefined;
+  if (report.ok === false && failure) {
+    return [{ severity: "error", text: `${failure.code ?? "check"}: ${failure.message ?? ""}` }];
+  }
   const findings: Finding[] = [];
   (function collect(node: unknown) {
     if (Array.isArray(node)) {
@@ -127,9 +136,7 @@ async function checkProject(out: string, forRender = false): Promise<Finding[]> 
       }
       Object.entries(record).forEach(([key, value]) => key !== "findings" && collect(value));
     }
-  })(
-    JSON.parse(readFileSync(newest(join(out, ".hyperframes/artifacts/checks"), ".json")!, "utf8")),
-  );
+  })(report);
   return findings;
 }
 
@@ -171,15 +178,26 @@ function stillsOf(name: string, plans: ScenePlan[]): Still[] {
 export function snapshotVideo(name: string, plans: ScenePlan[]): string[] {
   const out = join(dirOf(name), "build");
   const stills = stillsOf(name, plans);
-  hyperframes(["snapshot", "--at", stills.map((still) => still.at.toFixed(2)).join(",")], out);
-  const dir = newest(join(out, ".hyperframes/artifacts/snapshots"))!;
-  const frames = readdirSync(dir)
-    .filter((f) => f.endsWith(".png"))
-    .sort();
+  const run = hyperframes(
+    ["snapshot", "--json", "--at", stills.map((still) => still.at.toFixed(2)).join(",")],
+    out,
+  );
+  // One frame per `--at` time, in that order; HyperFrames may add the last frame after them.
+  const result = JSON.parse(run.stdout || "{}") as {
+    ok?: boolean;
+    frames?: { path: string; time: number }[];
+    error?: { message?: string };
+  };
+  if (!result.ok || !result.frames) {
+    throw new Error(
+      `HyperFrames could not take the stills: ${result.error?.message ?? run.stderr}`,
+    );
+  }
+  const frames = result.frames;
   return stills.flatMap((still, i) => {
     const frame = frames[i];
     if (!frame) return [];
-    copyFileSync(join(dir, frame), still.file);
+    copyFileSync(frame.path, still.file);
     return [still.file];
   });
 }
@@ -231,7 +249,7 @@ export async function renderVideo(
     final,
     scenes: plans.length,
     total: last.start + last.duration,
-    hyperframes: ["--yes", `hyperframes@${version()}`],
+    version: version(),
     // The scenes render while HyperFrames checks the project; the video is only replaced when the check passes.
     ready: options.findings?.then((findings) => !hasErrors(findings)) ?? Promise.resolve(true),
   });

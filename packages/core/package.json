@@ -13,6 +13,9 @@
     "test": "vp test run --config ../../vite.config.ts --dir ."
   },
   "dependencies": {
+    "@hyperframes/core": "0.10.15",
+    "@hyperframes/engine": "0.10.15",
+    "@hyperframes/producer": "0.10.15",
     "@sketchcast/contracts": "workspace:*",
     "shiki": "^4.6.0"
   },
