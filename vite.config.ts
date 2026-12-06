@@ -41,7 +41,7 @@ const BOUNDARIES = {
   vueInWeb: {
     group: ["vue", "vue/*", "@vue/*", "@nuxt/*", "@effect/atom-vue", "tailwindcss", "*.vue"],
     message:
-      "The editor is written with Effect UI (@effect/ui, @effect/ui-kit). See apps/web/README.md.",
+      "The editor is written with Effect UI (@effect/ui, @effect/ui-kit). Copy the shape of an existing component such as apps/web/src/Chat.ts.",
   },
 };
 
@@ -105,7 +105,11 @@ export default defineConfig({
     overrides: [
       {
         files: ["apps/**/src/**", "packages/**/src/**"],
-        rules: { "sketchcast/no-dom-test-environment": "error" },
+        rules: {
+          "sketchcast/no-dom-test-environment": "error",
+          // The owner and the agent read this copy; the em dash reads as generated text.
+          "sketchcast/no-em-dash-copy": "error",
+        },
       },
       {
         // Code written in Effect: the server, the contracts and the lint plugin.

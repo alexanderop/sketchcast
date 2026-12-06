@@ -177,6 +177,7 @@ export function advise(
       );
     }
   }
+  advice.push(...craft(video, scenes, sentences, report));
   const seconds = sentences.reduce(
     (sum, say) => sum + (report ? words(say) / 3.3 + 0.3 : words(say) / 2.7 + 1),
     0,
@@ -229,6 +230,76 @@ export function advise(
         `Your reference changes the picture every ${reference.secondsPerCut} seconds, and this draft every ${hold.toFixed(1)}. Give the long sentences a second picture: a "cuts" scene, or another step in a "blocks" scene.`,
       );
     }
+  }
+  return advice;
+}
+
+// Words a viewer hears as an ad. A claim earns its place with the thing shown, not an adjective.
+const HYPE =
+  /\b(game[- ]?changer|revolutionary|revolutioni[sz]e|blazing(ly)?|insane(ly)?|crazy|mind[- ]?blowing|supercharge[sd]?|seamless(ly)?|effortless(ly)?|unleash|magical)\b/i;
+const OPENER = /^(hey\b|hi\b|hello\b|welcome\b|in this video\b|today we\b)/i;
+// A sentence that starts on one of these carries the last one on, the way a person talks.
+const CONNECTOR = /^(so|and|but|now|then|that|which|because|here|this)\b/i;
+
+// The habits the owner's guide asks for that a script can be measured on.
+function craft(
+  video: Video,
+  scenes: ReadonlyArray<Scene>,
+  sentences: ReadonlyArray<string>,
+  report: boolean,
+): string[] {
+  const advice: string[] = [];
+  const hype = sentences.find((say) => HYPE.test(say));
+  if (hype)
+    advice.push(
+      `"${hype.match(HYPE)![0]}" sounds like an ad. State the claim flat and let the picture prove it.`,
+    );
+  if (OPENER.test(sentences[0] ?? ""))
+    advice.push(
+      "The first sentence greets or announces. Open on the thing itself: the result, the bug or the question.",
+    );
+  for (let i = 0; i + 1 < scenes.length; i++) {
+    if (scenes[i]!.type === "code" && scenes[i + 1]!.type === "code") {
+      advice.push(
+        `Scenes ${i + 1} and ${i + 2} are two code cards in a row. Make them one blocks scene and morph the code, so the lines that stay keep their place.`,
+      );
+      break;
+    }
+  }
+  scenes.forEach((scene, i) => {
+    if (scene.type === "code" && /^\s*(\$ |pnpm |npm |npx |yarn )/m.test(scene.code))
+      advice.push(
+        `Scene ${i + 1}: a command shown as code. Put it in a terminal block, where it is typed out.`,
+      );
+  });
+  const unfocused = scenes.flatMap((scene, i) =>
+    scene.type === "shot" && !scene.focus ? [i + 1] : [],
+  );
+  if (unfocused.length)
+    advice.push(
+      `Scene ${unfocused.join(", ")}: a screenshot with no focus makes the viewer read a whole page. Capture it with --text to lift out the line the sentence is about.`,
+    );
+  video.parts.forEach((part) => {
+    if (video.parts.length > 1 && part.scenes.length < 2)
+      advice.push(
+        `The part "${part.name}" has one scene. A part is one take and one thought of 2 to 5 scenes: join it to its neighbour.`,
+      );
+  });
+  if (video.format === "short" && (video.parts.length !== 1 || scenes.length < 3))
+    advice.push("A Short is one part of 3 to 5 scenes: the hook, the one thing and the result.");
+  const into = scenes.filter((scene) => scene.into !== undefined).length;
+  if (report && into > 0)
+    advice.push("A report cuts hard. Take the into transitions off its scenes.");
+  else if (scenes.length >= 6 && into > scenes.length / 2)
+    advice.push(
+      `${into} of ${scenes.length} scenes have a transition. Keep them for where the topic changes; a hard cut is the usual.`,
+    );
+  if (sentences.length >= 8) {
+    const carried = sentences.filter((say) => CONNECTOR.test(say.trim())).length;
+    if (carried / sentences.length < 1 / 6)
+      advice.push(
+        `Only ${carried} of ${sentences.length} sentences start with a word that carries the last one on (so, but, now, then). The voice reads as a list; join a few.`,
+      );
   }
   return advice;
 }

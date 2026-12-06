@@ -116,19 +116,15 @@ The production handbook that leaked from MrBeast's company in 2024 is reported, 
 
 ## What this means for a draft
 
-Do these in order. The first three happen before any sentence is written.
+Step 5 of `SKILL.md` turns this into the order of work: the example, its reason, the beats joined by "but" or "therefore", one text, then the cut. On top of that:
 
-1. **The example first.** Write the code, or find the real page and the demo, before the hook. It has to run or exist. If you cannot make the example, you do not understand the topic well enough to draft it: say so and stop.
-2. **Give the example a reason.** One sentence on why someone would have this code: a production need, a test, a deadline. An example with no reason is `foo` and `bar`.
-3. **Write the beats and join them.** One line per part. Between every two lines write "but" or "therefore". Where only "and then" fits, a beat is missing or two are in the wrong order. Fix that before writing sentences.
-4. **Show it going wrong before the fix.** The broken result, and what it costs, comes before the solution in every tip and every step.
-5. **Write each sentence about what is on the screen.** Talk the example through once as one text, top to bottom, so it sounds like one person. Then, for each sentence, decide the picture and rewrite the sentence so it points at it: "this question mark", "the second line". A sentence that would read the same over a black screen is narration, and the scene is decoration.
-6. **Change the picture every sentence.** Fireship holds a graphic for 1 to 5 seconds. In this format that means: a `blocks` scene with a move on every step (a morph, a highlight, a reveal), or a new scene. A code scene that sits still for two sentences is two scenes or two steps.
-7. **Name the line.** A `focus`, a `highlight` or a verdict tells the viewer which line the sentence is about.
-8. **One picture for the core idea.** A metaphor that is said and drawn ("the docker file is like dna"), at most one per video.
-9. **Assume a working developer.** Cut every sentence that explains what the viewer already knows. If a term needs explaining, it gets one sentence, once.
-10. **End a part on a rule of thumb in the first person**, with the trade-off said plainly before it.
-11. **Then cut.** Read only the `say` lines, as the viewer, after the draft is done. Delete every sentence that does not answer a question the one before it raised.
+- **Show it going wrong before the fix.** The broken result, and what it costs, comes before the solution in every tip and every step.
+- **Write each sentence about what is on the screen**: "this question mark", "the second line". A sentence that would read the same over a black screen is narration, and the scene is decoration.
+- **Change the picture every sentence.** A code scene that sits still for two sentences is two scenes, or a `blocks` scene with a move on every step.
+- **Name the line** with a `focus`, a `highlight` or a verdict.
+- **One picture for the core idea.** A metaphor that is said and drawn ("the docker file is like dna"), at most one per video.
+- **Assume a working developer.** Cut every sentence that explains what the viewer already knows. A term that needs explaining gets one sentence, once.
+- **End a part on a rule of thumb in the first person**, with the trade-off said plainly before it.
 
 ## Numbers to hold a draft to
 
@@ -138,5 +134,4 @@ Do these in order. The first three happen before any sentence is written.
 | A fast explainer of one thing | 450 to 520 words | Fireship "100 Seconds", measured |
 | Picture change | every 1 to 5 seconds | Fireship, own words |
 | Topic named | in the first sentence, or the second | Fireship and Matt Pocock, measured |
-| Greeting, "in this video I will" | none | all three |
 | Where the video is going | one sentence of two or three questions, in the first 20 seconds | LearnVue, 8 of 10 videos in `how-it-works.md` |

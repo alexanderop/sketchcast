@@ -72,10 +72,6 @@ After the catch comes a rule with a condition in it, or a decision tree:
 
 Then the question back to the viewer, and the sign-off.
 
-## Write it as one voice, then cut
-
-His videos are one person talking for three minutes without a gap. A script written card by card comes out as cards. So write the narration first as plain text, one paragraph per part, 450 to 600 words in all, and read it top to bottom. Only then cut it into scenes at "so", "and" and "but", and give every sentence its picture. A sentence that gets no picture is cut.
-
 ## A worked example
 
 The topic is T3 Code, an app that controls coding agents. It is not about Vue, to show the shape carries over.

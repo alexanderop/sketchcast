@@ -25,9 +25,6 @@ A tutorial teaches one pattern by building one small example, step by step, the 
 | Opens on | the result or the news | the code with the problem in it |
 | The name of the idea | within 15 seconds | after the problem, before the steps |
 | Proof | a recording of the feature | the test passing, and the same pattern in a real app |
-| Set in the script | nothing (the default) | `"style": "tutorial"` |
-
-The limits of the format are the same for both: one sentence per scene, five lines of code, 26 words.
 
 ## The order of a tutorial
 
@@ -73,15 +70,6 @@ The sentence rules of `voice.md` still hold: short words, contractions, connecto
 
 Do not imitate his phrases or his jokes. Copy the order of the thoughts.
 
-## What the critic does with it
-
-With `"style": "tutorial"` at the top of the script, the critic (`packages/core/src/advice.ts`):
-
-- does not ask for a third of the scenes to be real material
-- still asks for something shown running: a tutorial needs its `clip`
-- asks for code that grows, when no `blocks` scene has a `morph`
-- accepts up to about five and a half minutes, and says so above that
-
 ## Before you hand it over
 
 - [ ] The first scene is the code with the problem in it.
@@ -91,4 +79,3 @@ With `"style": "tutorial"` at the top of the script, the critic (`packages/core/
 - [ ] One example, from the first scene to the test.
 - [ ] The example exists in the repo as a test, and the terminal card shows its real output.
 - [ ] The recap names each step in one line.
-- [ ] `"style": "tutorial"` is set.

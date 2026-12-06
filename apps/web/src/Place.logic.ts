@@ -2,6 +2,7 @@
 // drawing a new item, giving something an entrance, and moving a move within its sentence. Each
 // is a pure function from the scene to the new scene.
 import { CAMERA_DEFAULT, type Camera, type CameraLook } from "@sketchcast/contracts/video";
+import { traitsOf } from "@sketchcast/core/blockKinds";
 import { LIMITS } from "@sketchcast/core/limits";
 import { lengthOf } from "@sketchcast/core/pace";
 import { fieldOf, setField, type SceneData } from "./domain/Draft.ts";
@@ -697,9 +698,7 @@ export const removeThings = (scene: SceneData, ids: ReadonlyArray<string>): Scen
 export const entrancesFor = (scene: SceneData, id: string): ReadonlyArray<string> => {
   const kind = kindOf(scene, id);
   const typed =
-    scene.type === "canvas"
-      ? kind === "text" || kind === "code"
-      : ["text", "code", "verdict"].includes(kind);
+    scene.type === "canvas" ? kind === "text" || kind === "code" : traitsOf(kind)?.typed === true;
   return ENTRANCES.filter(
     (how) =>
       (how !== "draw" || (scene.type === "canvas" && DRAWN.includes(kind))) &&

@@ -9,15 +9,11 @@ A script that passes the check can still look wrong: text too small to read, a z
 
 ## 1. Make the stills
 
-```bash
-pnpm video <name> stills
-```
-
-It needs no voice and takes a few seconds. It writes one frame per scene to `videos/<name>/out/stills/01.png`, `02.png` and so on, each taken at the end of its scene, where everything is on screen. It also prints the critic's advice.
+Run `pnpm video <name> stills`. Each still is taken at the end of its scene, where everything is on screen.
 
 ## 2. Look at every still
 
-Open each one with the Read tool. Do not skip any, and do not judge from the script. For each still, ask:
+Open each one with the Read tool, including `out/stills/cuts/`. Do not skip any, and do not judge from the script. For each still, ask:
 
 - **Can I read it at a glance?** Text that needs a second look on a phone is too small. Shorten the text or split the scene.
 - **Is anything cut off or overlapping?** A line of code running out of the frame, a label on top of the thing it names.
@@ -25,8 +21,10 @@ Open each one with the Read tool. Do not skip any, and do not judge from the scr
 - **Is the screenshot usable?** A cookie banner, a login wall, a blank page: capture it again.
 - **Is the frame mostly empty?** One short line in a corner means the scene has too little to show. Merge it with its neighbour.
 - **Does the picture match the sentence?** If the voice says "three tools" and the screen shows two, one of them is wrong.
+- **Does a marker, a note or a caption miss its line, or cover the words it is about?**
+- **Does a white page glare** where the frames around it are dark?
 
-Then look at the stills in order, as a strip: does the kind of scene change often enough, and does real material show up within the first few?
+Then look at the stills in order, as a strip: do three frames in a row look the same?
 
 ## 3. Fix the script, not the tool
 

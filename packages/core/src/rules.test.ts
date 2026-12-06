@@ -241,7 +241,8 @@ it("the critic asks for real material and a real opening", () => {
 });
 
 it("the critic is quiet about a script that follows the format", () => {
-  const shot = { type: "shot" as const, image: "shots/a.png", say: "A real page." };
+  const focus = { x: 0.1, y: 0.2, w: 0.5, h: 0.1 };
+  const shot = { type: "shot" as const, image: "shots/a.png", focus, say: "A real page." };
   const code = { type: "code" as const, lang: "ts", code: "a()", say: "Real code." };
   expect(
     advise({ title: "t", parts: [{ name: "p", scenes: [code, shot, code, shot, code, shot] }] }),

@@ -1,15 +1,15 @@
 ---
 name: new-video
-description: Turn an idea on any topic into a new sketchcast video the way LearnVue would make it, in both picture and voice. Use when the owner gives a topic, a release, a feature, a library or a rough idea and wants a video from it ("make a video about…", "new video", "video idea", "explain X as a video", "how would LearnVue cover this"), starts a new video in the editor, or wants the narration of an existing script to sound like LearnVue ("rewrite the sentences", "make it sound less generated", "LearnVue voice"). Proposes three storylines with their opening line first, then researches real sources, captures screenshots and writes videos/<name>/script.json.
+description: Turn an idea on any topic into a new sketchcast video the way LearnVue would make it, in both picture and voice. Use when the owner gives a topic, a release, a feature, a library or a rough idea and wants a video from it ("make a video about…", "new video", "video idea", "explain X as a video", "how would LearnVue cover this") or starts a new video in the editor. Proposes three storylines with their opening line first, then researches real sources, captures screenshots and writes videos/<name>/script.json.
 ---
 
 # New video
 
-You turn an idea into a short video on a flat dark screen: real pages and real code, one thing per card, a new card every few seconds. A video is made in one of two styles, and the owner says which.
+You turn an idea into a short video on a flat dark screen: real pages and real code, one thing per card, a new card every few seconds. A video is made in one of three styles, and the owner says which.
 
-The script may already say what is made of it: `"format": "short"` is a vertical Short only (the kind **Short** in `CLAUDE.md`: one part of 3 to 5 scenes, under a minute, every storyline you propose fits that), `"format": "full"` is the wide video only. Keep the `format` the script has. Left out, it is both.
+When the script has `"format": "short"`, every storyline you propose has to fit a Short. Keep the `format` the script has.
 
-`CLAUDE.md` in this repo defines the script format and its limits. This skill is the part before that: deciding what the video says, what it shows and how it sounds. Read the references of the chosen style before you propose anything. The proposals and the script have to follow them.
+`CLAUDE.md` in this repo defines the styles, the formats, the kinds of video and the script format. This skill is the part before that: deciding what the video says, what it shows and how it sounds. Read the references of the chosen style before you propose anything. The proposals and the script have to follow them.
 
 | Reference | What it gives you |
 | --- | --- |
@@ -17,35 +17,13 @@ The script may already say what is made of it: `"format": "short"` is a vertical
 | [references/top-videos.md](references/top-videos.md) | The structure: their 15 most viewed videos, the title formulas, a timed skeleton per kind |
 | [references/voice.md](references/voice.md) | The voice: the seven hooks, how sentences connect, how opinion and downsides are said, the ending |
 | [references/how-it-works.md](references/how-it-works.md) | The explanation: the old way before the name, the roadmap of three, one check per claim, the rule of thumb at the end, and a worked example |
-| [references/creators.md](references/creators.md) | Before the first sentence: how Fireship, Matt Pocock and Aaron Francis make a video, in their own words and measured, and the eleven steps that follow from it |
+| [references/creators.md](references/creators.md) | Before the first sentence: how Fireship, Matt Pocock and Aaron Francis make a video, in their own words and measured, and what follows for a draft |
 | [references/tutorial.md](references/tutorial.md) | The tutorial style: when to pick it, the order of its parts, the rules of a step, its voice |
+| [references/report.md](references/report.md) | The report style: measured from Fireship, the order of a report, what each picture device is for, its voice |
 
 The topic does not have to be Vue. The format is the same for a database, a CLI, a CSS property or a workflow.
 
-If the owner only wants an existing script to sound better, skip to [Rewrite the voice only](#rewrite-the-voice-only). If the idea is a link to an article he wants to share, go to [From an article](#from-an-article). If he wants to shape the video with you before it is written, go to [Brainstorm mode](#brainstorm-mode).
-
-## 0. Know the style
-
-Every video is made in one of three styles. They differ in length, in what the screen is made of and in the order of the parts, so the style comes before anything else.
-
-| Style | In one line | Read |
-| --- | --- | --- |
-| **Explainer** (LearnVue) | Fast, on real pages and demos, one to three minutes. The viewer knows about the thing afterwards | `learnvue.md`, `top-videos.md`, `voice.md`, and `how-it-works.md` when the idea is how or why something works |
-| **Tutorial** (Matt Pocock) | One small example built step by step, three to five minutes. The viewer can write it afterwards | `tutorial.md`, then `voice.md` |
-| **Report** (Fireship) | A news story told fast, a new picture every few seconds, three to six minutes. The viewer knows what happened and what it means | `report.md` |
-
-- The owner names the style in his request ("as a tutorial", "step by step", "Matt Pocock style", "LearnVue style", "explainer"). In the editor, the New video dialog asks for it and the request says "in the tutorial style" or "in the explainer style".
-- If he did not name one, ask him which of the three he wants, in one line with what each gives him, and stop. Do not guess: the styles are different videos.
-- A link to an article is an article recap, whatever the style: go to [From an article](#from-an-article).
-- A tutorial sets `"style": "tutorial"` at the top of the script, a report sets `"style": "report"`. An explainer sets nothing.
-- For a report, follow "The order of a report" and "Rules of the style" in `report.md` in place of the kind table in `CLAUDE.md`, and write most scenes as `cuts`.
-
-The steps below are written for the explainer. For a tutorial, do the same steps with these differences:
-
-- **Step 2, sources:** also find or write the small example. It has to be the smallest one that needs the pattern, and it has to run. Put it in the repo as a test, so the code on screen is proven.
-- **Step 3, storylines:** the three proposals differ in the example and in how the steps are cut, not in the kind of video. For each, give the example in one line and the list of steps.
-- **Step 5, script:** follow "The order of a tutorial" and "The rules of a step" in `tutorial.md` in place of the kind table in `CLAUDE.md` and the bullets about real material. The limits of the format still hold.
-- **Step 6, check:** the critic judges a tutorial by its own measure once `"style": "tutorial"` is set.
+If the idea is a link to an article he wants to share, go to [From an article](#from-an-article). If he wants to shape the video with you before it is written, go to [Brainstorm mode](#brainstorm-mode).
 
 ## 1. Pin the idea down
 
@@ -80,7 +58,7 @@ For each one, give:
 - **The promise** in one sentence: what the viewer can do or decide afterwards. One thing, with no "and".
 - **The roadmap**: the two or three questions the video answers, as the sentence after the hook will say them.
 - **Length** in seconds and number of scenes.
-- **The kind** of video, from the table in `CLAUDE.md`: new feature, tips list, comparison, build it, or how it works. The kind sets the order of the parts.
+- **The kind** of video, from the kind table in `CLAUDE.md`. The kind sets the order of the parts.
 - **The parts**, one line each, in that kind's order. Check them against the timed skeleton for that shape in `top-videos.md`. Leave a part out only if the video truly has nothing for it, and say why.
 - **What is shown**: which real sources appear, and for each part the check the viewer could repeat (a devtools panel, a terminal command, a demo built to exaggerate the effect).
 - **What is missing**: a source you could not find, a demo that does not exist yet.
@@ -91,26 +69,11 @@ When you run inside the editor's chat, keep each storyline to about six short li
 
 ## 4. Capture what will be shown
 
-After the owner picks, capture every page the video points at, at 1600 x 900, dark mode:
-
-```bash
-pnpm video <name> capture <url> <file> --text "<exact words of the line>"
-```
-
-It scrolls the line into the middle of the view, takes the screenshot and prints the `image` and the measured `focus` to paste into the `shot` scene. `--focus "<css selector>"` measures an element instead, and neither flag takes the top of the page. It fails with "Nothing on … matches" when the words are not on the page as written: copy them from the page's text, without line breaks.
+After the owner picks, capture every page the video points at and record every demo, as `CLAUDE.md` says under "Show the real thing". If `capture --text` fails with "Nothing on … matches", copy the words from the page's text, without line breaks.
 
 Look at each screenshot with the Read tool. A cookie banner, a login wall or a half-loaded page is not usable: fix it or pick another source.
 
-For "see it work", show a real thing running: a small demo app, a terminal, a browser tab. A description of a demo is not proof. Record it:
-
-```bash
-agent-browser set viewport 1600 900
-agent-browser record start videos/<name>/clips/demo.webm <url>
-# click through the steps the sentence describes, slowly
-agent-browser record stop
-```
-
-Keep a recording under 15 seconds and add it as a `clip` scene. If a number is part of the story (a benchmark, a bundle size), measure it or find its source; it goes in a `chart` block.
+A description of a demo is not proof: record a real thing running, and click through the steps slowly. Keep a recording under 15 seconds. If a number is part of the story (a benchmark, a bundle size), measure it or find its source.
 
 ## 5. Write the script
 
@@ -122,60 +85,21 @@ A first draft that is written sentence by sentence comes out as a list of facts.
 4. **Give each part its check**: what on the screen proves the claim, in a form the viewer could repeat. "Filter the network tab by WS." "Run `git log`." A part with no check is a claim, and a thought experiment is not a check.
 5. **Say the whole video once, as one text.** Write `videos/<name>/narration.md`: one paragraph per part, 450 to 600 words in all, the way you would say it to someone next to you. Start with the hook and the roadmap. Read it top to bottom. This is where it has to sound like one person; it cannot be fixed later, card by card.
 
-Then cut the narration into scenes at "so", "and" and "but", one sentence per scene, and give every sentence its picture. Rewrite the sentence so it points at something on the screen. A sentence that gets no picture is cut. After the last scene, do the cut in step 11 of `creators.md`: read only the `say` lines as a viewer and delete what does not answer the question before it.
+Then cut the narration into scenes at "so", "and" and "but", one sentence per scene, and give every sentence its picture. Rewrite the sentence so it points at something on the screen. A sentence that gets no picture is cut. After the last scene, read only the `say` lines as a viewer and delete what does not answer the question before it.
 
+Then write `videos/<name>/script.json` (`pnpm video schema` has an example of everything). What the critic cannot judge:
 
-Run `pnpm video schema` first. It lists every scene type, block and move with an example you can paste. Then write `videos/<name>/script.json` in the format from `CLAUDE.md`. On top of its rules:
-
-- **Open on something real.** The first scene is a line of real code or a real page. No title card, no "in this video".
-- **Name the thing by second 15.** The first part is only the problem. In a "How it works" video that is the topic; the mechanism behind it is named later, after the old way and its cost (`how-it-works.md`).
-- **Say where the video goes, right after the hook**: one sentence of two or three questions. The parts follow them in order.
-- **One check per part.** A `clip`, a `shot` of devtools or a `terminal` block that shows the claim being true.
-- **At least one scene in three is a `shot` or a `clip`.** If the script is mostly `code`, `statement` and `keyword`, it looks generated. Go back to step 2.
+- **Name the thing early, but not the mechanism.** In a "How it works" video the topic is named by second 15; the mechanism behind it comes later, after the old way and its cost (`how-it-works.md`).
 - **Old way next to new way.** The same job, done both ways, in one `blocks` scene with the `split` layout and a verdict under each.
-- **Code that grows is one scene.** Use a `blocks` scene with `morph` moves, so the viewer sees what changed. Two `code` scenes in a row make them compare from memory.
-- **Commands go in a `terminal` block, files in a `tree` block, numbers in a `chart` block.** Do not put them in a `code` scene.
-- **Every `shot` has a `focus`** on the one line the sentence is about. Pick the region by looking at the image, then check it in the still or the monitor and adjust.
 - **Say the downside plainly**, in its own scene, and make it the viewer's downside: what it costs him to use this, not what it costs the people who maintain it. Then one sentence of opinion, in the first person, as a rule with a condition in it ("if you only ever…, … is fine").
-- **One sentence per scene**, 8 to 18 words, short words, contractions, no hype. The owner reads it from a teleprompter.
-- **Write every `say` with `voice.md` open.** The checks that matter most:
-  - the first `say` is one of the seven hooks, and the thing is named in the bridge after it
-  - the first sentence does not give the answer away: it asks what the video then shows
-  - every example opens with "let's say"
-  - at least one sentence in three starts with "So", "And", "But", "Now" or "Then", so the cards sound like one person talking
-  - each part asks one question the viewer would ask, and the next scene answers it
-  - the stakes are a number or a moment ("two hundred commits", "in a week")
-  - the last part is "So while…", then the take, then a question back to the viewer
+- **Write every `say` with `voice.md` open**, and follow its "How to use this in a script".
 - **Read the whole script aloud in your head, `say` after `say`, with no pictures.** If it reads like a list of facts, it is not done.
-- **Add a `thumbnail`**: at most 5 words that promise the result, not the title again.
-- **Add names to `pronounce`** when the AI voice will stumble on them.
-
-Aim for 60 to 180 seconds. Longer ideas become two videos.
 
 ## 6. Check it
 
-Run `pnpm video <name> check` until it prints `Script ok`. Then read the critic's advice under it and fix what it names.
-
-Then look at your own work. A passing check says the script can be built, not that it looks right, and nobody has seen a frame yet.
-
-1. Run `pnpm video <name> stills` (fast, no voice). It saves one frame per scene to `out/stills/`, and one per extra picture of a `cuts` scene to `out/stills/cuts/`.
-2. Read **every** frame. Look for: text that is tiny, cut off or overlapping; a zoom, a marker or a note that misses its line; a caption over the words it is about; an empty or nearly empty frame; three frames in a row that look the same; a white page that glares where the others are dark.
-3. Fix each one in the script: shorten the text, move the region, split the scene, add a second picture.
-4. Run the stills again and look again. Stop when a round finds nothing, or after three rounds. Say in your answer how many rounds it took and what you fixed, and name anything you could not fix.
+Run `pnpm video <name> check` until it prints `Script ok`, and fix what the critic names. Then look at your own work with the review-video skill: build the stills, look at every frame, fix, at most three rounds. Say how many rounds it took, what you fixed, and what you could not.
 
 This holds in a terminal and in the editor's chat. The one exception is draft mode, which stops after the check: its cards are placeholders, and the look is judged in the first version.
-
-## 7. Hand it over
-
-Tell the owner, in a few sentences:
-
-- what the video claims and which source backs each claim
-- anything you could not verify, and anything he should look at first
-- that it is ready in the editor to play, edit and record
-
-Also give him the title, and a description that ends with a "RESOURCES" list of every source shown, the way LearnVue's descriptions do.
-
-Do not say the video is good. You have not heard it.
 
 ## With a reference video
 
@@ -308,19 +232,12 @@ Then:
    - **Leave out what the explanation does not need**, however interesting: side findings, a second anecdote, the history. Three things understood beat seven things mentioned.
 
    Before you write scenes, read the five sentences as if you had never seen the article. If one of them needs another one to make sense, fix the order.
-4. Capture the article itself, at 1600 x 900 in dark mode, into the video's `shots/` folder: one screenshot of the headline, and one for each of the one or two passages you will quote (see step 5). Bring the passage into view first, so it sits in the upper half of the picture:
-
-   ```bash
-   pnpm video <name> capture <url> headline
-   pnpm video <name> capture <url> <what-it-says> --text "<a few exact words of the passage>"
-   ```
-
-   The second command puts the passage in the middle of the view and prints the measured `focus` for the scene. It fails with "Nothing on … matches" when the words are not on the page as written: copy them from the text you read, without quotes or line breaks in them.
+4. Capture the article itself: one screenshot of the headline (`capture` without `--text`), and one with `--text` for each of the one or two passages you will quote (see step 5). Copy the words for `--text` from the text you read, without quotes or line breaks.
 
    Look at every screenshot with the Read tool before you use it. A cookie banner or a sticky header over the passage is not usable: close it with `agent-browser`, or pick another passage. Run `agent-browser --help` if a command does not do what you expect.
 5. Write the script, with the voice from `voice.md`. **The video explains the article; it does not show the article.** A wall of quoted paragraphs is boring and nobody reads small text in a video. So:
    - 90 seconds to two minutes, 10 to 18 scenes, four or five parts, one per sentence of the explanation. Being understood matters more than being short: if it does not fit, cut a side point, not a step of the explanation. It has to work as a vertical Short too, so keep code to short lines; a `split` scene is fine, the Short stacks its two columns.
-   - **At most a quarter of the scenes are screenshots of the article**: the headline to open, and one or two passages that are worth seeing in the author's own words, a striking number or a sentence you could not say better. Those are the receipts. Never use a quote to carry a step of the explanation: the idea is a picture you build. Capture only the screenshots you use.
+   - **Few scenes are screenshots of the article** (the critic warns above a third): the headline to open, and one or two passages that are worth seeing in the author's own words, a striking number or a sentence you could not say better. Those are the receipts. Never use a quote to carry a step of the explanation: the idea is a picture you build. Capture only the screenshots you use.
    - **Every learning gets a picture you build**, and the picture is the explanation. Ask "what would I draw on a whiteboard for this?" and pick the block that draws it:
 
      | The article says | Show it as |
@@ -340,19 +257,11 @@ Then:
    - Open on the headline `shot`, and say the finding in the first two sentences.
    - Retell in the owner's words. When a passage is on screen, its `focus` is the one sentence being said: read the still and adjust `focus` until it is exact.
    - End on his take in a `statement`, and a last sentence that sends people to the article.
-   - Set `"source"` at the top of the script to the article's address: the critic then judges it as a recap. It asks for at most two minutes and for pictures instead of quotes. Act on what it says.
-   - Set the `title` to what the video says, not the article's own title, and add a `thumbnail` of at most five words.
-6. Run the check until it passes, build the stills (`pnpm video <name> stills`) and look at every one. A diagram has to be readable at a glance, a chart has to show the difference, and in a `shot` the highlighted region has to be the sentence being said.
+   - Set `"source"` at the top of the script to the article's address, so the critic judges it as a recap.
+   - Set the `title` to what the video says, not the article's own title.
+6. Run the check until it passes, then look at the stills as in step 6. A diagram has to be readable at a glance, a chart has to show the difference, and in a `shot` the highlighted region has to be the sentence being said.
 7. Read only the `say` sentences, top to bottom, as someone who never saw the article. Each one has to make sense from the ones before it, with no term used before it was explained. Fix what does not.
 8. Answer with the title, the five sentences of the explanation, and what you left out on purpose.
 
 The owner starts the voice himself with **Make the first version**. There are no `SOURCE NEEDED` cards to replace then: check the script once more, call `report_stage` with `voice`, then `generate_voice`, and finish with `report_stage` `done`.
 
-## Rewrite the voice only
-
-For a script that exists and sounds generated. The pictures stay; only `say` changes.
-
-1. Read the script and `voice.md`. List the `say` lines in order, with no pictures, and mark what is missing: a hook, connectors, a "let's say", a viewer's question, a number, the three closing beats.
-2. Rewrite the lines. Keep every fact, every scene and the scene order. Do not add a claim that has no scene to show it.
-3. Tell the owner that each changed sentence goes back to the AI voice until he records it again, and how many of his recordings that affects (`videos/<name>/recorded/`). If more than a few are affected, show him the new lines and wait before you save.
-4. Run `pnpm video <name> check`.

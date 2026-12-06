@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { layoutSketch } from "./sketch/diagramLayout.ts";
 import { idsOf } from "./sketch/diagrams.ts";
+import { traitsOf } from "./blockKinds.ts";
 import { LIMITS } from "./limits.ts";
 import {
   scenesOf,
@@ -571,16 +572,13 @@ export function checkVideo(video: Video, dir?: string, allowEmpty = false): stri
           problems.push(`${at}: a move is on "${move.on}", which is not a block in this scene.`);
         } else if (move.do === "morph" && !codeOf.has(move.on)) {
           problems.push(`${at}: "morph" only works on a code block, and "${move.on}" is not one.`);
-        } else if (move.do === "highlight" && !["code", "tree"].includes(kindOf.get(move.on)!)) {
+        } else if (move.do === "highlight" && !traitsOf(kindOf.get(move.on))?.highlighted) {
           problems.push(
             `${at}: "highlight" works on a code block or a file tree, and "${move.on}" is neither.`,
           );
         } else if (move.do === "highlight" && !move.lines?.length) {
           problems.push(`${at}: a highlight on "${move.on}" needs "lines", counted from 1.`);
-        } else if (
-          move.do === "reveal" &&
-          !["list", "terminal", "chart"].includes(kindOf.get(move.on)!)
-        ) {
+        } else if (move.do === "reveal" && !traitsOf(kindOf.get(move.on))?.revealed) {
           problems.push(
             `${at}: "reveal" works on a list, a terminal or a chart, and "${move.on}" is none of them.`,
           );

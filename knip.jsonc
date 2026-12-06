@@ -7,6 +7,10 @@
   // Installed on the machine, not from npm.
   "ignoreBinaries": ["agent-browser", "ffmpeg", "ffprobe", "uv", "uvx"],
   "workspaces": {
+    ".": {
+      // Claude Code hooks, run by .claude/settings.json.
+      "entry": [".claude/hooks/*.mjs"],
+    },
     "apps/web": {
       // `*.cases.ts` are the workbench's entries: the DevTools plugin loads them by glob.
       "entry": ["index.html", "src/**/*.cases.ts"],

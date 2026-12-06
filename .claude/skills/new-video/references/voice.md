@@ -41,13 +41,7 @@ One sentence takes the viewer from the hook to the topic, and it names the thing
 - "I did the deep dive on the code so you don't have to."
 - "Honestly, I can't believe I didn't learn about this sooner, so let's take a look."
 
-The bridge also says where the video is going, in one sentence of two or three parts. He does this in most videos, at any length, as questions or as "let's look at", never as "in this video I will":
-
-- "But how exactly does it work, what benefits will this give us, and what's the current state of development?"
-- "So in this video, let's look at how it works, how we can make it better, and then see some realistic use cases."
-- "So I split them into three categories: things I view as essential, modules that help me build with best practices, and then just things I like."
-
-The parts of the video are those questions, in that order.
+The bridge also says where the video is going, in one sentence of two or three questions. `how-it-works.md` has his lines under "The roadmap is allowed, and expected". The parts of the video are those questions, in that order.
 
 ## 3. Inside the video
 
@@ -109,13 +103,12 @@ Then a sign-off of one line. That one is the owner's to choose; do not write "li
 
 ## How to use this in a script
 
-- One sentence is one scene. Where he would run on, cut at "and", "so" or "but", and **start the next `say` with that word**.
-- Write the hook first and pick it from the table. If none of the seven fits, the idea is not sharp yet.
-- The sentence after the hook names two or three questions. They become the parts.
-- Every example opens with "let's say", and every part holds one question the viewer would ask.
-- At least one sentence in three starts with "So", "And", "But", "Now" or "Then". Not every one.
-- The last part ends with the three beats above. `CLAUDE.md` asks for an opinion at the end: that is beat 2.
-- Keep `CLAUDE.md`'s rule on hype. He says "pretty sick", "insane", "crazy helpful"; the owner does not. Write the plain version of the same feeling: "I like this", "this surprised me", "this is the part I use most".
+- One sentence is one scene. Where he would run on, cut at "and", "so" or "but", and **start the next `say` with that word**. Not every one.
+- Write the hook first and pick it from the table. If none of the seven fits, the idea is not sharp yet. The thing is named in the bridge after it.
+- Every example opens with "let's say", and every part holds one question the viewer would ask, which the next scene answers.
+- The stakes are a number or a moment ("two hundred commits", "in a week").
+- The last part ends with the three beats above.
+- Where he says "pretty sick" or "insane", write the plain version of the same feeling: "I like this", "this surprised me", "this is the part I use most".
 - Do not copy his sponsor lines, his sign-off or his jokes.
 
 ## Before and after

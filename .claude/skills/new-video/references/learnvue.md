@@ -56,14 +56,10 @@ Two thirds is real material. Typed cards are the minority.
 
 ## The look
 
-- One flat dark background in every scene, `#13171d`. No gradients, no face camera.
+- One flat dark background in every scene, `#13171d`. No gradients. LearnVue shows no face camera; that describes them, not a rule here (sketchcast has a `camera` scene and bubble).
 - Code floats on the background with no editor window: three to five lines, very large, pastel colors.
 - A heavy rounded white font with a black outline for verdicts and statements.
 - Hand-drawn diagrams in white, with one accent color.
-
-## Screen recordings
-
-LearnVue spends a quarter of a video on screen recordings. In sketchcast that is the `clip` scene. Use it for the proof, and build the demo so the effect is easy to see (they once made an endpoint wait 3 seconds to show blocked navigation).
 
 ## What they publish, and which kind covers it
 
