@@ -23,7 +23,7 @@ primitives:
   - id: script-check
     name: Script rules, limits, advice and catalog
     group: script
-    summary: rules.ts decides whether a script can be built, limits.ts holds the numbers, advice.ts is the critic that never blocks. catalog.ts is the one working example of every scene, block and move behind `pnpm video schema`, so a new kind needs an entry there.
+    summary: rules.ts decides whether a script can be built, limits.ts holds the numbers and the word counter they are measured with, advice.ts is the critic that never blocks. catalog.ts is the one working example of every scene, block and move behind `pnpm video schema`, so a new kind needs an entry there.
     code:
       [
         packages/core/src/rules.ts,

@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { layoutSketch } from "./sketch/diagramLayout.ts";
 import { idsOf } from "./sketch/diagrams.ts";
 import { traitsOf } from "./blockKinds.ts";
-import { LIMITS } from "./limits.ts";
+import { LIMITS, words } from "./limits.ts";
 import {
   scenesOf,
   type CanvasItem,
@@ -14,8 +14,6 @@ import {
 } from "./types.ts";
 
 export { LIMITS };
-
-const words = (text: string) => text.trim().split(/\s+/).filter(Boolean).length;
 
 // A colour of a canvas item is a name of the palette or one of its own as "#rrggbb".
 const badColor = (color: string | undefined) =>

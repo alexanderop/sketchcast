@@ -60,3 +60,14 @@ it("a voice with no connectors reads as a list", () => {
   const carried = flat.map((scene, i) => (i % 2 ? card("So it follows.") : scene));
   expect(has(video(carried), "reads as a list")).toBe(false);
 });
+
+it("a long sentence on one picture is flagged with its word count", () => {
+  const sentence = (count: number) => `${Array(count).fill("word").join(" ")}.`;
+  expect(
+    has(
+      video([card(sentence(19))]),
+      "a sentence of 19 words holds the picture still for too long.",
+    ),
+  ).toBe(true);
+  expect(has(video([card(sentence(18))]), "holds the picture still")).toBe(false);
+});

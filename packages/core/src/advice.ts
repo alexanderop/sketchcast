@@ -1,9 +1,8 @@
 // A built-in critic. The rules in rules.ts decide whether a script can be
 // built. This looks at whether it will make a good video, measured against how
 // LearnVue builds theirs. Advice never blocks a build.
+import { words } from "./limits.ts";
 import { scenesOf, type Scene, type Video } from "./types.ts";
-
-const words = (text: string) => text.trim().split(/\s+/).filter(Boolean).length;
 
 /** What would make this script a better video. An empty list means the critic has nothing to add. */
 export function advise(

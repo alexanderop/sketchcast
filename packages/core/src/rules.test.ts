@@ -1,5 +1,6 @@
 import { expect, it } from "vite-plus/test";
 import { advise } from "./advice.ts";
+import { words } from "./limits.ts";
 import { checkVideo } from "./rules.ts";
 import { linesOf, toSpeech } from "./speech.ts";
 import { placeSound, SOUNDS } from "./sound.ts";
@@ -436,4 +437,36 @@ it("a video made only as a Short is held to under a minute", () => {
 
   expect(advise(video(5)).join(" ")).not.toMatch(/made only as a Short/);
   expect(advise(video(20)).join(" ")).toMatch(/made only as a Short/);
+});
+
+it("a statement over the word limit is refused with its word count", () => {
+  const withStatement = (text: string): Video => ({
+    title: "T",
+    parts: [{ name: "p", scenes: [{ type: "statement", text, say: "Read this." }] }],
+  });
+  const long = checkVideo(withStatement("  one two  three\nfour five six seven eight nine "));
+  expect(
+    long.some((problem) => problem.endsWith("the statement has 9 words. Use at most 8.")),
+  ).toBe(true);
+  const fits = checkVideo(withStatement("  one two  three\nfour five six seven eight "));
+  expect(fits.some((problem) => problem.includes("the statement"))).toBe(false);
+});
+
+it("a say over the word limit is refused with its word count", () => {
+  const say = Array(27).fill("word").join(" ");
+  const problems = checkVideo({
+    title: "T",
+    parts: [{ name: "p", scenes: [{ type: "keyword", text: "ref", say }] }],
+  });
+  expect(problems.join(" ")).toMatch(
+    /has 27 words\. Keep a "say" to 26 words or split the scene\./,
+  );
+});
+
+it("a text has as many words as runs of non-space characters", () => {
+  expect(words("")).toBe(0);
+  expect(words("   ")).toBe(0);
+  expect(words("  a  b ")).toBe(2);
+  expect(words("one two\nthree")).toBe(3);
+  expect(words("a\tb")).toBe(2);
 });
