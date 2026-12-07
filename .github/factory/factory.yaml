@@ -73,10 +73,12 @@ stages:
     doing: writing the change and its tests
     worker: builder
     output: .factory/build.md
+    # The `title` of this station's result becomes the pull request title.
+    names_pull_request: true
     prompt: |
       Read `.factory/spec.md` and `.factory/plan.md`. Make the change and its tests.
       Run `pnpm check` and fix what it reports until it passes.
-      The outcome is `pass`. `title` is the pull request title: one line, conventional commit style, at most 70 characters. `document` is the pull request description: what changed and why, at most 15 lines, no heading above level 3.
+      The outcome is `pass`. `title` is the pull request title: one line, conventional commit style, at most 70 characters. `document` is the pull request description: what changed and why, at most 15 lines, with no headings.
       If the plan cannot be built, change nothing, and end with the outcome `blocked` and the reason in `problems`.
     to:
       - when: pass

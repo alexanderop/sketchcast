@@ -297,7 +297,9 @@ function execAgent(config, stage, round, totals) {
     );
   }
   if (result.document) writeFileSync(stage.output, `${result.document.trim()}\n`);
-  if (result.title) writeFileSync(`${WORK}/pr-title.txt`, `${result.title.trim()}\n`);
+  if (stage.names_pull_request && result.title) {
+    writeFileSync(`${WORK}/pr-title.txt`, `${result.title.trim()}\n`);
+  }
   if (result.outcome !== "pass") return result;
   for (const command of stage.after ?? []) {
     const ran = shell(command, 10);
