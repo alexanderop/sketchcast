@@ -34,7 +34,7 @@
   code {
     font-family: var(--mono);
     font-size: 11px;
-    color: #c6ccd6;
+    color: var(--soft);
   }
   input,
   textarea,
@@ -310,7 +310,7 @@
     outline: none;
   }
   .ease-item[data-highlighted] {
-    background: rgba(255, 255, 255, 0.08);
+    background: rgb(var(--wash) / 0.08);
   }
   .ease-item[data-selected] {
     color: var(--accent);

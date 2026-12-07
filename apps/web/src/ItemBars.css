@@ -36,22 +36,22 @@
     position: absolute;
     top: 0;
     bottom: 0;
-    background: rgba(255, 255, 255, 0.025);
+    background: rgb(var(--wash) / 0.025);
     pointer-events: none;
   }
   .sentence {
     position: absolute;
     top: 0;
     bottom: 0;
-    border-left: 1px dashed #2c3440;
+    border-left: 1px dashed var(--edge);
     pointer-events: none;
   }
   /* A bar runs while the thing is on the picture. Its slanted ends are its ways in and out, as
      long as their transitions take. */
   .bar {
-    --fill: #2a3240;
-    --plate: #2a3240;
-    --cap: #465163;
+    --fill: var(--hover);
+    --plate: var(--hover);
+    --cap: var(--edge);
     position: absolute;
     height: 14px;
     width: max(4px, calc(var(--w) + var(--dw, 0px)));

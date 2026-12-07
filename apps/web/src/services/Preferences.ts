@@ -1,5 +1,5 @@
-// View settings remembered in this browser: the tab, panel sizes, zoom, the item bars, microphone,
-// the agent's model and level, the last video, the tour, a draft's phase. The entry module reads them all once
+// View settings remembered in this browser: the theme, the tab, panel sizes, zoom, the item bars,
+// microphone, the agent's model and level, the last video, the tour, a draft's phase. The entry module reads them all once
 // (`readInitialPreferences`) and passes them down as `initial*` seed props; a component that
 // changes one keeps it in its Model and runs `writePreference(...)`, a silent Command.
 import { Command } from "@effect/ui";
@@ -126,9 +126,14 @@ const decimal = <A extends number | null>(key: string, fallback: A): Preference<
 
 const Tab = Schema.Literals(["edit", "transitions", "media", "chat"]);
 
+// The editor's own colours. The videos and the picture in the monitor keep their look.
+export const Theme = Schema.Literals(["dark", "light"]);
+export type Theme = typeof Theme.Type;
+
 // Every key the editor stores. The names never change, so nothing a person set is lost.
 export const Preference = {
   tab: oneOf("sketchcast-tab", Tab, "edit"),
+  theme: oneOf("sketchcast-theme", Theme, "dark"),
   // `null`: never resized; the panel uses its own default and limits.
   sceneListWidth: decimal("sketchcast-scene-list", null),
   inspectorWidth: decimal("sketchcast-inspector", null),
@@ -176,6 +181,7 @@ const DRAFT_PREFIX = "sketchcast-draft-";
 // Everything the editor remembers, as the seed props of its root.
 export const InitialPreferences = Schema.Struct({
   tab: Tab,
+  theme: Theme,
   sceneListWidth: Schema.NullOr(Schema.Number),
   inspectorWidth: Schema.NullOr(Schema.Number),
   timelineHeight: Schema.NullOr(Schema.Number),
@@ -213,6 +219,7 @@ export const readInitialPreferences: Effect.Effect<InitialPreferences, never, Pr
     }
     return {
       tab: yield* readPreference(Preference.tab),
+      theme: yield* readPreference(Preference.theme),
       sceneListWidth: yield* readPreference(Preference.sceneListWidth),
       inspectorWidth: yield* readPreference(Preference.inspectorWidth),
       timelineHeight: yield* readPreference(Preference.timelineHeight),

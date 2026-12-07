@@ -11,7 +11,7 @@
     grid-template-columns: auto 1fr;
     /* One row as tall as the dock, so the tracks inside shrink with it rather than overflow. */
     grid-template-rows: minmax(0, 1fr);
-    background: #0f1217;
+    background: var(--sunk);
     border-top: 1px solid var(--line);
     /* One colour per meaning, shared by the tracks inside: what a move does, and a transition.
        Pink stays the AI voice's. */
@@ -27,7 +27,7 @@
     display: grid;
     grid-template-rows: var(--rows);
     border-right: 1px solid var(--line);
-    background: #131820;
+    background: var(--sunk);
   }
   .corner {
     display: flex;
@@ -110,7 +110,7 @@
     top: 0;
     height: 100%;
     padding: 5px 0 0 5px;
-    border-left: 1px solid #2f3744;
+    border-left: 1px solid var(--edge);
     font-family: var(--mono);
     font-size: 11px;
     color: var(--dim);
@@ -120,7 +120,7 @@
     position: absolute;
     bottom: 0;
     height: 5px;
-    border-left: 1px solid #2f3744;
+    border-left: 1px solid var(--edge);
     pointer-events: none;
   }
   /* A problem or a tip of the scene that starts here. */
@@ -155,17 +155,17 @@
     position: absolute;
     top: 0;
     bottom: 0;
-    border-left: 1px solid rgba(255, 255, 255, 0.06);
+    border-left: 1px solid rgb(var(--wash) / 0.06);
   }
   .col.alt {
-    background: rgba(255, 255, 255, 0.018);
+    background: rgb(var(--wash) / 0.018);
   }
   .col.on {
     background: rgba(255, 107, 237, 0.06);
     border-left-color: rgba(255, 107, 237, 0.3);
   }
   .col.hot {
-    background: rgba(255, 255, 255, 0.05);
+    background: rgb(var(--wash) / 0.05);
   }
   .lane {
     position: relative;
@@ -220,9 +220,9 @@
     margin: -8px 0 0 -8px;
     display: grid;
     place-items: center;
-    border: 1px solid #2f3744;
+    border: 1px solid var(--edge);
     border-radius: 50%;
-    background: #1a2029;
+    background: var(--raised);
     font-size: 10px;
     line-height: 1;
     color: var(--dim);
@@ -278,11 +278,11 @@
     width: max(var(--len), 52px);
     max-width: 240px;
     padding: 0 8px 0 6px;
-    border: 1px solid #39414d;
+    border: 1px solid var(--edge);
     border-left: 3px solid var(--k);
     border-radius: 3px;
     /* The lighter part is how long the transition takes. */
-    background: linear-gradient(to right, #27303d var(--len), #1b212b var(--len));
+    background: linear-gradient(to right, var(--hover) var(--len), var(--raised) var(--len));
     font-family: var(--mono);
     font-size: 10px;
     line-height: 1;
@@ -434,12 +434,12 @@
     gap: 6px;
     min-width: 0;
     padding: 0 6px;
-    border: 1px solid #39414d;
+    border: 1px solid var(--edge);
     border-radius: 4px;
     background:
       linear-gradient(rgba(87, 194, 106, 0.3), rgba(87, 194, 106, 0.3)) left / var(--recorded) 100%
         no-repeat,
-      #161b23;
+      var(--raised);
     font-size: 11px;
     line-height: 1;
     color: var(--dim);
@@ -482,7 +482,7 @@
     flex: 1;
     height: 2px;
     border-radius: 1px;
-    background: #2f3744;
+    background: var(--edge);
   }
   .part .bits i.done {
     background: var(--good);
@@ -498,11 +498,11 @@
     align-items: stretch;
     gap: 7px;
     padding: 6px calc(6px + var(--out, 0px)) 4px calc(4px + var(--in, 0px));
-    border: 1.5px solid #39414d;
+    border: 1.5px solid var(--edge);
     border-radius: 5px;
     overflow: hidden;
     cursor: pointer;
-    background: #161b23;
+    background: var(--raised);
     text-align: left;
   }
   /* The scene's picture keeps the shape of the video, however long the scene is. */
@@ -512,7 +512,7 @@
     aspect-ratio: 16 / 9;
     border-radius: 3px;
     overflow: hidden;
-    box-shadow: 0 0 0 1px #2a313c;
+    box-shadow: 0 0 0 1px var(--edge);
   }
   .scene .say {
     flex: 1;
@@ -593,7 +593,7 @@
     top: 8px;
     padding: 0 4px;
     border-radius: 4px;
-    background: rgba(12, 15, 19, 0.85);
+    background: color-mix(in srgb, var(--deep) 85%, transparent);
     font-family: var(--mono);
     font-size: 10px;
     color: var(--dim);
@@ -640,7 +640,7 @@
     fill: var(--good);
   }
   .clip.none {
-    background: repeating-linear-gradient(45deg, #232a35 0 6px, #1b2028 6px 12px);
+    background: repeating-linear-gradient(45deg, var(--hover) 0 6px, var(--raised) 6px 12px);
     border-color: var(--line);
   }
   .novoice {

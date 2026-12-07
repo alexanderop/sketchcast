@@ -156,6 +156,19 @@ const header = EditorDef.fragment((h, model: EditorModel) => {
         .children("Review"),
       { describes: true },
     ),
+    headerTip(
+      h,
+      model,
+      "theme",
+      "Light theme",
+      h.button
+        .class("btn", "ghost")
+        .attr("role", "switch")
+        .attr("aria-checked", model.theme === "light" ? "true" : "false")
+        .attr("aria-label", "Light theme")
+        .on("click", EditorMessage.ClickedTheme())
+        .children(model.theme === "light" ? "☀" : "☾"),
+    ),
     // In a box of its own, so the tour can point at it.
     state !== null &&
       h.div
@@ -276,6 +289,7 @@ export const editorView = EditorDef.view((h, model) => {
     h.div
       .attr("data-c", "Editor")
       .class("app")
+      .attr("data-theme", model.theme)
       .style({
         "--tl": `${model.timelineHeight}px`,
         "--left": `${model.sceneListWidth}px`,

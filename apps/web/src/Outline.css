@@ -68,7 +68,7 @@
     scroll-margin-top: 40px;
   }
   .scene:hover {
-    background: rgba(255, 255, 255, 0.03);
+    background: rgb(var(--wash) / 0.03);
   }
   .scene.on {
     border-color: var(--accent);
@@ -87,7 +87,7 @@
     margin: 2px 0 0;
     font-size: 13.5px;
     line-height: 1.35;
-    color: #d6dae1;
+    color: var(--soft);
   }
   .src {
     display: inline-block;

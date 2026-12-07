@@ -41,7 +41,7 @@
     margin-top: 1px;
   }
   li:hover {
-    background: #1e2530;
+    background: var(--hover);
   }
   li.on {
     background: rgba(255, 107, 237, 0.14);

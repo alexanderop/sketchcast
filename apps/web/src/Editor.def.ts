@@ -33,7 +33,7 @@ import {
 import { StepId } from "./domain/Steps.ts";
 import { ListSummaries, ListVideos, type RefreshVideos } from "./queries/ListVideos.ts";
 import { AppRoute } from "./routes.ts";
-import { InitialPreferences, type WritePreference } from "./services/Preferences.ts";
+import { InitialPreferences, Theme, type WritePreference } from "./services/Preferences.ts";
 
 // The slow jobs, each one request to the server. Part 0 of a Short is the whole video.
 export const Job = UiSchema.TaggedEnum({
@@ -177,6 +177,7 @@ export const EditorModel = Schema.Struct({
   selectedLine: Schema.NullOr(Schema.Number),
   picked: Schema.NullOr(Picked),
   tab: Tab,
+  theme: Theme,
   // Playback, owned here: the monitor shows `time` and plays while `playing`.
   time: Schema.Number,
   playing: Schema.Boolean,
@@ -238,6 +239,7 @@ export const EditorMessage = UiSchema.TaggedEnum({
   // The header.
   ChangedVideoSelect: { name: Schema.String },
   ClickedPaletteButton: {},
+  ClickedTheme: {},
   ClickedUndo: {},
   ClickedRedo: {},
   ClickedWide: {},

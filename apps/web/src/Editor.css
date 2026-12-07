@@ -6,7 +6,7 @@
     display: grid;
     grid-template-rows: auto auto minmax(0, 1fr);
     overflow: auto hidden;
-    background: #0c0f13;
+    background: var(--deep);
   }
   :scope > header {
     min-width: 0;
@@ -14,7 +14,7 @@
     align-items: center;
     gap: 8px;
     padding: 7px 14px;
-    background: #10141a;
+    background: var(--sunk);
     border-bottom: 1px solid var(--line);
   }
   :scope > header .btn {
@@ -108,8 +108,8 @@
     font-size: 14px;
   }
   .banner.bad {
-    background: #331a20;
-    color: #ffb3bd;
+    background: var(--bad-bg);
+    color: var(--bad-ink);
   }
 
   /* Three panels over a docked timeline, like a video editor. */
@@ -138,7 +138,7 @@
     grid-template-columns: minmax(0, 1fr);
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
-    background: #12161c;
+    background: var(--sunk);
   }
   .left {
     border-right: 1px solid var(--line);
@@ -149,7 +149,7 @@
   }
   .middle {
     position: relative;
-    background: #0a0c10;
+    background: var(--sunk);
   }
   .panel-title {
     display: flex;
@@ -303,7 +303,7 @@
     gap: 6px;
     margin: -8px -10px 0;
     padding: 8px 10px;
-    background: #12161c;
+    background: var(--sunk);
   }
   /* Open, the tips take the whole width and scroll away with the list. */
   .advice-row:has(.advice[open]) {
@@ -316,11 +316,11 @@
     flex: 1;
     min-width: 0;
     padding: 2px 10px;
-    border: 1px solid #5a4a1e;
+    border: 1px solid var(--note-line);
     border-radius: 8px;
-    background: #2a2412;
+    background: var(--note-bg);
     font-size: 12px;
-    color: #f0dca0;
+    color: var(--note-ink);
   }
   .advice summary {
     cursor: pointer;
@@ -333,20 +333,20 @@
     flex: none;
     margin-left: auto;
     padding: 2px 10px;
-    border: 1px solid #5a4a1e;
+    border: 1px solid var(--note-line);
     border-radius: 8px;
-    background: #2a2412;
+    background: var(--note-bg);
     font: inherit;
     font-size: 12px;
     font-weight: 700;
     line-height: 18px;
-    color: #f0dca0;
+    color: var(--note-ink);
     cursor: pointer;
   }
   .to-fix.problem {
-    border-color: #5c2530;
-    background: #331a20;
-    color: #ffb3bd;
+    border-color: var(--bad-line);
+    background: var(--bad-bg);
+    color: var(--bad-ink);
   }
   .to-fix:hover {
     filter: brightness(1.2);
@@ -387,7 +387,7 @@
   }
   .tab.on {
     border-color: var(--line);
-    background: #0c0f13;
+    background: var(--deep);
     color: var(--ink);
   }
   .dot {
@@ -432,7 +432,7 @@
     gap: 6px;
     padding: 8px 12px;
     border-bottom: 1px solid var(--line);
-    background: #3a2540;
+    background: var(--pick-bg);
   }
   .stage {
     padding: 2px 10px;
@@ -459,8 +459,8 @@
     margin: 0 0 12px;
     padding: 10px 12px;
     border-radius: 10px;
-    background: #3a2540;
-    color: #ffc9f8;
+    background: var(--pick-bg);
+    color: var(--pick-ink);
     font-size: 13px;
   }
 
@@ -600,7 +600,7 @@
   }
   .ask-chip:hover:not(:disabled) {
     border-color: var(--dim);
-    background: rgba(255, 255, 255, 0.04);
+    background: rgb(var(--wash) / 0.04);
   }
   .ask-chip:focus-visible {
     outline: 2px solid var(--accent);
@@ -612,14 +612,14 @@
   }
   .ask-chip.problem {
     border-color: var(--rec);
-    color: #ffb3bd;
+    color: var(--bad-ink);
   }
   .ask-chip.problem:hover:not(:disabled) {
     background: rgba(255, 77, 94, 0.12);
   }
   .ask-chip.tip {
     border-color: var(--warn);
-    color: #f0dca0;
+    color: var(--note-ink);
   }
   .ask-chip.tip:hover:not(:disabled) {
     background: rgba(232, 193, 90, 0.12);

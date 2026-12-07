@@ -53,7 +53,7 @@
     padding: 0;
     border: 1px solid var(--line);
     border-radius: 8px;
-    background: #161b23;
+    background: var(--raised);
     color: var(--ink);
     text-align: left;
     overflow: hidden;
@@ -65,7 +65,7 @@
   .card:hover,
   .card:focus-visible {
     border-color: var(--dim);
-    background: #1e2530;
+    background: var(--hover);
   }
   .card.used {
     border-color: var(--accent);
@@ -88,9 +88,14 @@
     overflow: hidden;
     border-bottom: 1px solid var(--line);
     background:
-      conic-gradient(#ffffff0a 25%, transparent 0 50%, #ffffff0a 0 75%, transparent 0) 0 0 / 16px
-        16px,
-      #10141a;
+      conic-gradient(
+          rgb(var(--wash) / 0.04) 25%,
+          transparent 0 50%,
+          rgb(var(--wash) / 0.04) 0 75%,
+          transparent 0
+        )
+        0 0 / 16px 16px,
+      var(--sunk);
   }
   .stage > :is(img, video) {
     width: 100%;

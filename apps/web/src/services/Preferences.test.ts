@@ -16,6 +16,7 @@ describe("Preferences", () => {
     Effect.gen(function* () {
       const initial = yield* readInitialPreferences;
       assert.strictEqual(initial.tab, "chat");
+      assert.strictEqual(initial.theme, "light");
       // No zoom that makes sense: the timeline fits the video to its width.
       assert.strictEqual(initial.zoom, 0);
       assert.strictEqual(initial.sceneListWidth, 280);
@@ -28,6 +29,7 @@ describe("Preferences", () => {
       Effect.provide(
         Preferences.layerMemory({
           "sketchcast-tab": "chat",
+          "sketchcast-theme": "light",
           "sketchcast-zoom": "wide",
           "sketchcast-scene-list": "280",
           "sketchcast-tour": "1",
@@ -38,6 +40,12 @@ describe("Preferences", () => {
         }),
       ),
     ),
+  );
+
+  it.effect("starts dark when no theme or an unknown one is stored", () =>
+    Effect.gen(function* () {
+      assert.strictEqual((yield* readInitialPreferences).theme, "dark");
+    }).pipe(Effect.provide(Preferences.layerMemory({ "sketchcast-theme": "sepia" }))),
   );
 
   it.effect("writes an encoded value, and removes the key for a cleared flag", () =>

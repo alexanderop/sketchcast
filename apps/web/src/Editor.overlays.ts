@@ -1,10 +1,14 @@
-// The keys, the palette, the shortcuts sheet, the tour and the panel sizes.
+// The theme, the keys, the palette, the shortcuts sheet, the tour and the panel sizes.
 import { EditorDef } from "./Editor.def.ts";
 import { closeTip } from "./ui/Tip.ts";
 import { ranPaletteItem, runAction } from "./Editor.steps.ts";
 import { Preference, writePreference } from "./services/Preferences.ts";
 
 export const overlaysUpdate = {
+  ClickedTheme: EditorDef.update("ClickedTheme", ($) => {
+    const theme = $.model.theme === "dark" ? "light" : "dark";
+    return $.evolve({ theme }).run(writePreference(Preference.theme, theme));
+  }),
   PressedShortcut: EditorDef.update("PressedShortcut", ($, { id }) => runAction($, id)),
   ClickedPaletteButton: EditorDef.update("ClickedPaletteButton", ($) =>
     $.evolve({ paletteOpen: true }),

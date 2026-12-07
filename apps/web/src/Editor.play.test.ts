@@ -191,6 +191,25 @@ describe("an open video", () => {
       }),
     );
 
+    it.effect("switches to the light theme from the header, remembers it and switches back", () =>
+      Effect.gen(function* () {
+        const play = yield* open;
+        const theme = HtmlLocator.role("switch", { name: "Light theme" });
+        yield* play.expect(Locator.attr("data-theme", "dark")).toExist();
+        yield* play.expect(theme).toHaveAttribute("aria-checked", "false");
+
+        yield* play.click(theme);
+        yield* play.expect(Locator.attr("data-theme", "light")).toExist();
+        yield* play.expect(theme).toHaveAttribute("aria-checked", "true");
+        const preferences = yield* Preferences;
+        assert.deepStrictEqual(yield* preferences.read(Preference.theme.key), Option.some("light"));
+
+        yield* play.click(theme);
+        yield* play.expect(Locator.attr("data-theme", "dark")).toExist();
+        assert.deepStrictEqual(yield* preferences.read(Preference.theme.key), Option.some("dark"));
+      }),
+    );
+
     it.effect("plays, pauses and walks the scenes from the keyboard", () =>
       Effect.gen(function* () {
         const play = yield* open;

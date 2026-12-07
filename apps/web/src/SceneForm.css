@@ -17,12 +17,12 @@
     font-size: 13px;
   }
   .note.problem {
-    background: #331a20;
-    color: #ffb3bd;
+    background: var(--bad-bg);
+    color: var(--bad-ink);
   }
   .note.tip {
-    background: #2a2412;
-    color: #f0dca0;
+    background: var(--note-bg);
+    color: var(--note-ink);
   }
   .cut {
     display: flex;
@@ -99,7 +99,7 @@
   code {
     font-family: var(--mono);
     font-size: 11px;
-    color: #c6ccd6;
+    color: var(--soft);
   }
   .inline {
     display: flex;

@@ -6,7 +6,7 @@
     grid-template-rows: auto minmax(0, 1fr) auto;
     /* No row may widen the monitor: the tools row scrolls instead. */
     grid-template-columns: minmax(0, 1fr);
-    background: #0a0c10;
+    background: var(--sunk);
     /* The tools row asks how wide the monitor is, and grows smaller in steps (see below). */
     container: monitor / inline-size;
   }
@@ -67,7 +67,7 @@
     gap: 10px;
     padding: 5px 6px 5px 12px;
     border-radius: 999px;
-    background: rgba(12, 15, 19, 0.9);
+    background: color-mix(in srgb, var(--deep) 90%, transparent);
     font-size: 13px;
     white-space: nowrap;
   }
@@ -88,7 +88,7 @@
     font-family: inherit;
     border: 2px solid var(--accent);
     border-radius: 10px;
-    background: #0c0f13;
+    background: var(--deep);
     color: var(--ink);
     font-weight: 700;
     text-align: center;
@@ -133,7 +133,7 @@
     border: 0;
     border-radius: 6px;
     background: transparent;
-    color: #c6ccd6;
+    color: var(--soft);
     font-size: 15px;
     cursor: pointer;
   }
@@ -330,7 +330,7 @@
   }
   .tool:disabled:hover {
     background: transparent;
-    color: #c6ccd6;
+    color: var(--soft);
   }
   /* The zoom of the picture, under it on the right, as small as the transport's keys. */
   .zoom-keys {
@@ -392,7 +392,7 @@
     border: 0;
     border-radius: 6px;
     background: transparent;
-    color: #c6ccd6;
+    color: var(--soft);
     font-size: 13px;
     cursor: pointer;
   }

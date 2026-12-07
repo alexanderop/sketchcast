@@ -114,19 +114,74 @@
 }
 
 :root {
+  --hand: "Excalifont", "Comic Sans MS", cursive;
+  --loud: "Nunito", ui-rounded, system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+/* The editor's colours. A thumbnail of a scene and the teleprompter keep the dark look of the
+   videos in either theme. */
+:root,
+[data-theme="dark"],
+[data-c="SceneCard"],
+[data-c="Teleprompter"] {
+  color-scheme: dark;
+  color: var(--ink);
   --ground: #13171d;
   --deep: #0c0f13;
+  --sunk: #12161c;
   --panel: #181d25;
+  --raised: #161b23;
+  --hover: #1e2530;
   --line: #2a303a;
+  --edge: #2f3744;
   --ink: #f4f5f7;
+  --soft: #c6ccd6;
   --dim: #8b93a1;
+  /* Hover tints and stripes: white over dark, black over light. */
+  --wash: 255 255 255;
+  --bubble: rgba(30, 41, 59, 0.55);
   --accent: #ff6bed;
   --good: #57c26a;
   --warn: #e8c15a;
   --rec: #ff4d5e;
-  --hand: "Excalifont", "Comic Sans MS", cursive;
-  --loud: "Nunito", ui-rounded, system-ui, sans-serif;
-  --mono: "JetBrains Mono", ui-monospace, monospace;
+  --bad-bg: #331a20;
+  --bad-ink: #ffb3bd;
+  --bad-line: #5c2530;
+  --note-bg: #2a2412;
+  --note-ink: #f0dca0;
+  --note-line: #5a4a1e;
+  --pick-bg: #3a2540;
+  --pick-ink: #ffc9f8;
+}
+[data-theme="light"] {
+  color-scheme: light;
+  color: var(--ink);
+  --ground: #f4f5f7;
+  --deep: #e9ecf0;
+  --sunk: #eef0f3;
+  --panel: #ffffff;
+  --raised: #ffffff;
+  --hover: #e2e6ec;
+  --line: #d4d8df;
+  --edge: #c3c9d2;
+  --ink: #161a21;
+  --soft: #353b46;
+  --dim: #5d6574;
+  --wash: 0 0 0;
+  --bubble: #e6eaf0;
+  --accent: #d932c2;
+  --good: #2e9b45;
+  --warn: #b8860b;
+  --rec: #e0304a;
+  --bad-bg: #fde4e7;
+  --bad-ink: #a3162a;
+  --bad-line: #f1b3bd;
+  --note-bg: #fbf1d4;
+  --note-ink: #6b5208;
+  --note-line: #e3cc86;
+  --pick-bg: #fbe0f7;
+  --pick-ink: #8a1a7c;
 }
 
 * {
