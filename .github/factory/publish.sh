@@ -69,6 +69,7 @@ body="$(mktemp)"
   echo "### How it was made"
   echo
   section "Spec: what done means" spec.md
+  section "Reproduction: the bug in the real app" repro.md
   section "Plan" plan.md
   section "Review" review.md
   section "Rework: what was sent back to the builder" rework-history.md

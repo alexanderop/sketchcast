@@ -1,0 +1,1 @@
+**Fix root causes.** Trace a wrong result back to the first place the state is wrong and fix it there. A guard, a retry or a special case further down hides the cause and leaves it for the next person. A guard is a fix only when the state it handles is legitimate.

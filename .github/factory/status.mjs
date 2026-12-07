@@ -44,6 +44,9 @@ function stationLine(station) {
 
 export function render(state) {
   const out = ["<!-- factory-status -->", "### 🏭 Factory run", ""];
+  if (state.playbook) {
+    out.push(`Playbook: **${state.playbook.name}** · ${clip(state.playbook.description, 160)}`, "");
+  }
   out.push(...state.stations.map(stationLine), "");
 
   for (const rework of state.reworks) {

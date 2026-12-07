@@ -1,0 +1,1 @@
+**Test behavior.** A test asserts what a user or a caller can observe. It fails when that behavior breaks and keeps passing when only the inside changes. Do not test private helpers, call counts or the shape of internal state.

@@ -1,0 +1,62 @@
+# Refactoring: the structure changes, the behavior does not.
+# Pin the behavior with a test first, move in small steps, and prove nothing changed for the user.
+
+description: The structure of the code changes and its behavior does not. Cleanups, renames, moving or splitting code, removing dead code.
+
+start: plan
+
+stages:
+  plan:
+    use: plan
+    add: |
+      This is a refactoring. Add two sections to the plan:
+      - "Behavior that must not change": what a user or a caller can observe today, and the tests that pin it. When no test pins it, the first step of the plan is to write that test before any structure moves.
+      - "Target shape": the files, types and calls as they should be afterwards, and what gets deleted.
+      Plan deletions before additions. If the request needs new behavior or hides a bug fix, the outcome is `blocked`: that is a different playbook.
+    to:
+      - when: pass
+        stage: build
+      - when: blocked
+        stage: blocked
+
+  build:
+    use: build
+    add: |
+      This is a refactoring. Behavior must not change. Write the pinning test first when the plan asks for one, and keep it passing after every step.
+      Move every caller to the new shape and delete the old one in the same change. Leave no second path and no compatibility layer.
+      When you find a bug, do not fix it here. Describe it in your `document`.
+    to:
+      - when: pass
+        stage: checks
+      - when: blocked
+        stage: blocked
+
+  checks:
+    use: checks
+    to:
+      - when: pass
+        stage: review
+      - when: rework
+        stage: build
+
+  review:
+    use: review
+    add: |
+      This is a refactoring. Send it back when behavior changed, when an old path or a compatibility layer is left, when a test was weakened or deleted to make the change pass, or when the code is not easier to read than before.
+    to:
+      - when: pass
+        stage: verify
+      - when: rework
+        stage: build
+
+  verify:
+    use: verify
+    add: |
+      This is a refactoring. There is no new behavior to show. Drive the journeys in the skill's feature map that run through the changed code, and show each one behaves as the map says. The acceptance criteria you report on are those journeys.
+    to:
+      - when: pass
+        stage: ship
+      - when: rework
+        stage: build
+      - when: blocked
+        stage: blocked

@@ -1,0 +1,1 @@
+**Prove it works.** Done means you saw it work in the real app, on the same surface a user touches. Passing tests and a clean build are not that proof. "Could not check" is a failure to report, never a pass.

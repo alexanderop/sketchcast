@@ -1,0 +1,1 @@
+**Reuse before adding.** Before new code, look for what the project already has: `docs/primitives.yaml` lists the primitives and the decisions behind them. Read a primitive's `adrs` before you change it. Add no dependency when a small implementation in the repo works.

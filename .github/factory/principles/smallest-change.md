@@ -1,0 +1,1 @@
+**Smallest change.** Ship the least code that meets every acceptance criterion. Delete before you add. A new layer, option or helper needs a second caller today, not one you imagine for later. When two designs both work, take the one with less to read.

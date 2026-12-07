@@ -2,7 +2,7 @@ name: Factory
 
 # An issue becomes a pull request with a proof video.
 # It starts only when the repository owner adds the factory:go label.
-# The stations of the line and their routes are in .github/factory/factory.yaml.
+# The config is in .github/factory: factory.yaml, playbooks/, workers/ and principles/.
 
 on:
   issues:

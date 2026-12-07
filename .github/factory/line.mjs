@@ -3,6 +3,7 @@ import {
   appendFileSync,
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -27,19 +28,74 @@ function readWorker(dir, name) {
   return { ...parseYaml(match[1]), instructions: match[2].trim() };
 }
 
-export function loadConfig(dir = HERE) {
-  const config = parseYaml(readFileSync(path.join(dir, "factory.yaml"), "utf8"));
-  const workers = {};
-  for (const stage of Object.values(config.stages ?? {})) {
-    if (stage.worker) workers[stage.worker] = readWorker(dir, stage.worker);
-  }
-  return { ...config, workers };
+function resolveStage(stage, stations) {
+  if (!stage.use) return stage;
+  const { use, add, ...own } = stage;
+  const base = stations[use];
+  if (!base) return { ...own, unknownStation: use };
+  return { ...base, ...own, prompt: [base.prompt, add].filter(Boolean).join("\n") };
 }
 
-function stageErrors(key, stage, config) {
+function readFolder(dir, extension) {
+  const folder = path.join(dir);
+  if (!existsSync(folder)) return [];
+  return readdirSync(folder)
+    .filter((file) => file.endsWith(extension))
+    .sort()
+    .map((file) => [path.basename(file, extension), readFileSync(path.join(folder, file), "utf8")]);
+}
+
+export function loadConfig(dir = HERE) {
+  const config = parseYaml(readFileSync(path.join(dir, "factory.yaml"), "utf8"));
+  const playbooks = {};
+  for (const [name, text] of readFolder(path.join(dir, "playbooks"), ".yaml")) {
+    const playbook = parseYaml(text);
+    const stages = Object.fromEntries(
+      Object.entries(playbook.stages ?? {}).map(([key, stage]) => [
+        key,
+        resolveStage(stage, config.stations ?? {}),
+      ]),
+    );
+    playbooks[name] = { ...playbook, stages };
+  }
+  const intake = {
+    ...config.intake,
+    picks_playbook: Object.keys(playbooks),
+    to: [
+      { when: "pass", stage: "ship" },
+      { when: "blocked", stage: "blocked" },
+    ],
+  };
+  const stages = [intake, ...Object.values(playbooks).flatMap((p) => Object.values(p.stages))];
+  const workers = {};
+  for (const stage of stages) {
+    if (stage.worker) workers[stage.worker] ??= readWorker(dir, stage.worker);
+  }
+  const principles = Object.fromEntries(
+    readFolder(path.join(dir, "principles"), ".md").map(([name, text]) => [name, text.trim()]),
+  );
+  return { ...config, intake, playbooks, workers, principles };
+}
+
+export const intakeLine = (config) => ({
+  ...config,
+  start: "intake",
+  stages: { intake: config.intake },
+});
+
+export const lineOf = (config, name) => ({
+  ...config,
+  start: config.playbooks[name].start,
+  stages: config.playbooks[name].stages,
+});
+
+function stageErrors(key, stage, config, label) {
   const errors = [];
-  const at = `stages.${key}`;
+  const at = `${label}: stages.${key}`;
   const names = Object.keys(config.stages);
+  if (stage.unknownStation) {
+    return [`${at}: uses "${stage.unknownStation}", which is no station in factory.yaml`];
+  }
   if (ENDS.has(key)) errors.push(`${at}: "${key}" is the name of an end, pick another`);
   if (!stage.title) errors.push(`${at}: needs a title`);
   if (!stage.doing) errors.push(`${at}: needs "doing", the words the status comment shows`);
@@ -52,6 +108,12 @@ function stageErrors(key, stage, config) {
       errors.push(`${at}: workers/${stage.worker}/worker.md is missing or has no frontmatter`);
     } else if (worker.may_edit !== "all" && !Array.isArray(worker.may_edit)) {
       errors.push(`workers/${stage.worker}: may_edit is "all" or a list of path prefixes`);
+    } else {
+      for (const name of worker.principles ?? []) {
+        if (!config.principles[name]) {
+          errors.push(`workers/${stage.worker}: principles/${name}.md is missing`);
+        }
+      }
     }
     if (!stage.prompt) errors.push(`${at}: an agent stage needs a prompt`);
     if (!stage.output?.startsWith(`${WORK}/`)) errors.push(`${at}: output is a file in ${WORK}/`);
@@ -87,24 +149,41 @@ function reachable(config) {
   return seen;
 }
 
-export function configErrors(config) {
-  if (!config.stages || !config.stages[config.start]) {
-    return [`start: "${config.start}" is not a stage`];
+function lineErrors(line, label) {
+  if (!line.stages || !line.stages[line.start]) {
+    return [`${label}: start "${line.start}" is not a stage`];
   }
-  const errors = Object.entries(config.stages).flatMap(([key, stage]) =>
-    stageErrors(key, stage, config),
+  const errors = Object.entries(line.stages).flatMap(([key, stage]) =>
+    stageErrors(key, stage, line, label),
   );
-  if (!Number.isInteger(config.limits?.rework_rounds) || config.limits.rework_rounds < 0) {
-    errors.push("limits.rework_rounds: a whole number, 0 or more");
-  }
-  if (!config.defaults?.model) errors.push("defaults.model: needed");
   if (errors.length > 0) return errors;
-  const seen = reachable(config);
-  for (const key of Object.keys(config.stages)) {
-    if (!seen.has(key)) errors.push(`stages.${key}: no route leads here`);
+  const seen = reachable(line);
+  for (const key of Object.keys(line.stages)) {
+    if (!seen.has(key)) errors.push(`${label}: stages.${key}: no route leads here`);
   }
-  if (!seen.has("ship")) errors.push('no route leads to "ship", so no pull request can open');
+  if (!seen.has("ship")) {
+    errors.push(`${label}: no route leads to "ship", so no pull request can open`);
+  }
   return errors;
+}
+
+export function configErrors(config) {
+  const errors = [];
+  if (!Number.isInteger(config.limits?.rework_rounds) || config.limits.rework_rounds < 0) {
+    errors.push("factory.yaml: limits.rework_rounds is a whole number, 0 or more");
+  }
+  if (!config.defaults?.model) errors.push("factory.yaml: defaults.model is needed");
+  errors.push(...lineErrors(intakeLine(config), "factory.yaml"));
+  const names = Object.keys(config.playbooks);
+  if (names.length === 0) errors.push("playbooks/: needs at least one playbook");
+  for (const name of names) {
+    const label = `playbooks/${name}.yaml`;
+    if (!config.playbooks[name].description) {
+      errors.push(`${label}: needs a description, intake picks the playbook by it`);
+    }
+    errors.push(...lineErrors(lineOf(config, name), label));
+  }
+  return [...new Set(errors)];
 }
 
 export function runLine(config, io) {
@@ -193,9 +272,10 @@ function resultSchema(stage) {
   return {
     type: "object",
     additionalProperties: false,
-    required: ["outcome", "document", "problems"],
+    required: ["outcome", "document", "problems", ...(stage.picks_playbook ? ["playbook"] : [])],
     properties: {
       outcome: { type: "string", enum: stage.to.map((route) => route.when) },
+      ...(stage.picks_playbook ? { playbook: { type: "string", enum: stage.picks_playbook } } : {}),
       document: text,
       title: text,
       problems: {
@@ -214,11 +294,21 @@ function resultSchema(stage) {
 export function promptFor(config, stage, round) {
   const worker = config.workers[stage.worker];
   const outcomes = stage.to.map((route) => `\`${route.when}\``).join(", ");
-  const parts = [
-    worker.instructions,
+  const parts = [worker.instructions];
+  const principles = (worker.principles ?? []).map((name) => config.principles[name]);
+  if (principles.length > 0) parts.push(`## Principles you work by\n\n${principles.join("\n\n")}`);
+  parts.push(
     `## Rules for every station\n\n${config.rules.trim()}`,
     `## Your stage: ${stage.title}\n\n${stage.prompt.trim()}`,
-  ];
+  );
+  if (stage.picks_playbook) {
+    const list = stage.picks_playbook
+      .map((name) => `- \`${name}\`: ${config.playbooks[name].description.trim()}`)
+      .join("\n");
+    parts.push(
+      `## Pick the playbook\n\n\`playbook\` names the line this request runs on. Pick the one that fits best:\n\n${list}`,
+    );
+  }
   if (round > 1) {
     parts.push(
       `## This is round ${round}\n\nA station sent the work back after the last round. \`${WORK}/rework.md\` lists the problems it found. The change from the earlier round is still in the working tree.`,
@@ -341,20 +431,25 @@ function writeRework(from, round, problems) {
   );
 }
 
-function newState(config) {
-  const stations = Object.entries(config.stages).map(([key, stage]) => ({
+const stationsOf = (stages) =>
+  Object.entries(stages).map(([key, stage]) => ({
     key,
     title: stage.title,
     doing: stage.doing,
     status: "todo",
   }));
-  stations.unshift({ key: "setup", title: "Setup", doing: "", status: "done" });
-  stations.push({
-    key: "ship",
-    title: "Pull request",
-    doing: "opening the pull request with the video",
-    status: "todo",
-  });
+
+function newState(config) {
+  const stations = [
+    { key: "setup", title: "Setup", doing: "", status: "done" },
+    ...stationsOf(intakeLine(config).stages),
+    {
+      key: "ship",
+      title: "Pull request",
+      doing: "opening the pull request with the video",
+      status: "todo",
+    },
+  ];
   return {
     repo: process.env.GH_REPO,
     issue: process.env.ISSUE,
@@ -372,6 +467,7 @@ function runFactory(config) {
   const state = newState(config);
   const station = (key) => state.stations.find((s) => s.key === key);
   const started = {};
+  let last;
   const save = () => {
     publish(state);
     writeFileSync(`${WORK}/state.json`, JSON.stringify(state, null, 2));
@@ -389,6 +485,7 @@ function runFactory(config) {
         : execAgent(config, stage, round, state.totals);
       console.log(`outcome: ${result.outcome}, problems: ${result.problems.length}`);
       for (const problem of result.problems) console.log(`- ${problem.title}: ${problem.detail}`);
+      last = result;
       return result;
     },
     done(key) {
@@ -407,7 +504,14 @@ function runFactory(config) {
       state.blocked = { reason, problems };
     },
   };
-  const end = runLine(config, io);
+  let end = runLine(intakeLine(config), io);
+  if (end === "ship") {
+    const name = last.playbook;
+    state.playbook = { name, description: config.playbooks[name].description.trim() };
+    state.stations.splice(-1, 0, ...stationsOf(config.playbooks[name].stages));
+    console.log(`\nPlaybook: ${name}`);
+    end = runLine(lineOf(config, name), io);
+  }
   save();
   if (process.env.GITHUB_STEP_SUMMARY)
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, render(state));
@@ -418,12 +522,17 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const config = loadConfig();
   const errors = configErrors(config);
   if (errors.length > 0) {
-    console.error(`factory.yaml has ${errors.length} problem(s):\n- ${errors.join("\n- ")}`);
+    console.error(`The factory config has ${errors.length} problem(s):\n- ${errors.join("\n- ")}`);
     process.exit(2);
   }
   const command = process.argv[2];
   if (command === "check") {
-    console.log(`factory.yaml is fine: ${Object.keys(config.stages).join(" → ")} → ship`);
+    console.log(
+      "The factory config is fine. Every request goes through intake, then one playbook:",
+    );
+    for (const [name, playbook] of Object.entries(config.playbooks)) {
+      console.log(`- ${name}: ${Object.keys(playbook.stages).join(" → ")} → ship`);
+    }
   } else if (command === "run") {
     process.exit(runFactory(config) === "ship" ? 0 : 1);
   } else {

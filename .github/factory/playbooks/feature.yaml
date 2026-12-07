@@ -1,0 +1,48 @@
+# Feature: plan it, build it, review it, prove it.
+
+description: A new capability, or a visible change to how something looks or behaves.
+
+start: plan
+
+stages:
+  plan:
+    use: plan
+    to:
+      - when: pass
+        stage: build
+      - when: blocked
+        stage: blocked
+
+  build:
+    use: build
+    to:
+      - when: pass
+        stage: checks
+      - when: blocked
+        stage: blocked
+
+  checks:
+    use: checks
+    to:
+      - when: pass
+        stage: review
+      - when: rework
+        stage: build
+
+  review:
+    use: review
+    to:
+      - when: pass
+        stage: verify
+      - when: rework
+        stage: build
+
+  verify:
+    use: verify
+    to:
+      - when: pass
+        stage: ship
+      - when: rework
+        stage: build
+      - when: blocked
+        stage: blocked
