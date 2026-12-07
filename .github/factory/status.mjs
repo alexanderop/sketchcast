@@ -1,0 +1,197 @@
+import { spawnSync } from "node:child_process";
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import process from "node:process";
+import { pathToFileURL } from "node:url";
+
+const MARK = { todo: "⬜", doing: "🔄", done: "✅", failed: "❌" };
+const LABELS = ["factory:go", "factory:running", "factory:review", "factory:blocked"];
+const SHOWN_PROBLEMS = 5;
+
+const clip = (text, max) => {
+  const flat = String(text ?? "")
+    .replaceAll(/\s+/g, " ")
+    .trim();
+  return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
+};
+
+const minutes = (ms) => {
+  const m = ms / 60000;
+  return m < 1 ? "under 1 min" : `${Math.round(m)} min`;
+};
+
+function problemLines(problems) {
+  const lines = problems.slice(0, SHOWN_PROBLEMS).map((p, i) => {
+    const where = p.where ? ` (\`${clip(p.where, 80)}\`)` : "";
+    const detail = p.detail ? `: ${clip(p.detail, 400)}` : "";
+    return `${i + 1}. **${clip(p.title, 120)}**${where}${detail}`;
+  });
+  if (problems.length > SHOWN_PROBLEMS) {
+    lines.push(`…and ${problems.length - SHOWN_PROBLEMS} more in the run log.`);
+  }
+  return lines;
+}
+
+function stationLine(station) {
+  const mark = MARK[station.status];
+  if (station.status === "doing") {
+    const round = station.round > 1 ? `round ${station.round} of ${station.rounds} · ` : "";
+    return `- ${mark} **${station.title}** · ${round}${station.doing}`;
+  }
+  if (station.status === "failed") return `- ${mark} **${station.title}** · stopped here`;
+  const note = station.status === "done" && station.note ? ` · ${station.note}` : "";
+  return `- ${mark} ${station.title}${note}`;
+}
+
+export function render(state) {
+  const out = ["<!-- factory-status -->", "### 🏭 Factory run", ""];
+  out.push(...state.stations.map(stationLine), "");
+
+  for (const rework of state.reworks) {
+    out.push(
+      `↩︎ Round ${rework.round}: **${rework.from}** sent ${rework.problems.length} problem(s) back to **${rework.to}**`,
+      "",
+      "<details><summary>What was sent back</summary>",
+      "",
+      ...problemLines(rework.problems),
+      "",
+      "</details>",
+      "",
+    );
+  }
+
+  if (state.blocked) {
+    out.push(`**Stopped. ${state.blocked.reason}**`, "", ...problemLines(state.blocked.problems));
+    out.push(
+      "",
+      "To try again: change the issue text if needed, then remove and add the `factory:go` label.",
+      "",
+    );
+  }
+  if (state.prUrl) out.push(`**Ready for review:** ${state.prUrl}`, "");
+
+  if (state.totals.agents > 0) {
+    out.push(
+      `${state.totals.agents} agent run(s) · ${minutes(state.totals.ms)} of agent time · about $${state.totals.usd.toFixed(2)} at API prices, paid by the subscription`,
+      "",
+    );
+  }
+  out.push(`[Open the run log](${state.runUrl})`, "");
+  return out.join("\n");
+}
+
+function gh(args) {
+  const done = spawnSync("gh", args, { encoding: "utf8" });
+  if (done.status !== 0) throw new Error(`gh ${args.slice(0, 3).join(" ")}: ${done.stderr}`);
+  return done.stdout.trim();
+}
+
+function relabel(state, label) {
+  if (state.label === label) return;
+  for (const other of LABELS) {
+    if (other !== label) {
+      spawnSync("gh", ["issue", "edit", String(state.issue), "--remove-label", other]);
+    }
+  }
+  gh(["issue", "edit", String(state.issue), "--add-label", label]);
+  state.label = label;
+}
+
+const wantedLabel = (state) => {
+  if (state.blocked) return "factory:blocked";
+  return state.prUrl ? "factory:review" : "factory:running";
+};
+
+export function publish(state) {
+  const body = render(state);
+  if (process.env.FACTORY_DRY) {
+    console.log(`--- status (${wantedLabel(state)}) ---\n${body}`);
+    return;
+  }
+  if (state.commentId) {
+    gh([
+      "api",
+      "-X",
+      "PATCH",
+      `repos/${state.repo}/issues/comments/${state.commentId}`,
+      "-f",
+      `body=${body}`,
+    ]);
+  } else {
+    state.commentId = gh([
+      "api",
+      "-X",
+      "POST",
+      `repos/${state.repo}/issues/${state.issue}/comments`,
+      "-f",
+      `body=${body}`,
+      "--jq",
+      ".id",
+    ]);
+  }
+  relabel(state, wantedLabel(state));
+}
+
+function firstState() {
+  return {
+    repo: process.env.GH_REPO,
+    issue: process.env.ISSUE,
+    runUrl: process.env.RUN_URL,
+    stations: [
+      {
+        key: "setup",
+        title: "Setup",
+        doing: "installing the project and the browser",
+        status: "doing",
+      },
+    ],
+    reworks: [],
+    totals: { agents: 0, usd: 0, ms: 0 },
+  };
+}
+
+const STEPS = {
+  setup(state) {
+    return state;
+  },
+  crashed(state) {
+    const broken = state.stations.find((s) => s.status !== "done") ?? state.stations.at(-1);
+    broken.status = "failed";
+    state.blocked ??= {
+      reason: "The run broke before the line finished.",
+      problems: [
+        { title: `${broken.title} did not finish`, detail: "The run log has the reason." },
+      ],
+    };
+    return state;
+  },
+  shipping(state) {
+    state.stations.at(-1).status = "doing";
+    return state;
+  },
+  shipped(state) {
+    state.stations.at(-1).status = "done";
+    state.prUrl = process.env.PR_URL;
+    return state;
+  },
+};
+
+function step(name, file) {
+  const state = STEPS[name](
+    existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : firstState(),
+  );
+  state.commentId ??= process.env.COMMENT_ID || undefined;
+  publish(state);
+  writeFileSync(file, JSON.stringify(state, null, 2));
+  if (name === "setup" && process.env.GITHUB_OUTPUT) {
+    appendFileSync(process.env.GITHUB_OUTPUT, `comment_id=${state.commentId}\n`);
+  }
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+  const [name, file] = process.argv.slice(2);
+  if (!Object.hasOwn(STEPS, name) || !file) {
+    console.error(`usage: node status.mjs <${Object.keys(STEPS).join("|")}> <state.json>`);
+    process.exit(2);
+  }
+  step(name, file);
+}

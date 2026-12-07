@@ -29,3 +29,6 @@ videos/*/demo/dist
 
 # Evidence from the verify-sketchcast skill: proof video, screenshots, report.
 .verify/
+
+# Work orders of a factory run: spec, plan, review, state. Written by .github/factory/line.mjs.
+.factory/

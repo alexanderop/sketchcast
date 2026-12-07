@@ -3,6 +3,8 @@
   // Exported types are part of our contracts even before they have consumers.
   "rules": { "types": "off", "nsTypes": "off" },
   // A saved copy of a video's demo app, kept as it was.
+  // The factory line has its own package.json and lockfile: the workflow installs it with npm.
+  "ignore": [".github/factory/**"],
   "ignoreWorkspaces": ["videos/effect-ui-save/demo"],
   // Installed on the machine, not from npm.
   "ignoreBinaries": ["agent-browser", "ffmpeg", "ffprobe", "uv", "uvx"],

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Turns the build job's output into a branch, a proof video on the factory-media branch and a pull request.
-# usage: publish.sh <dir with change.patch, proof.gif, proof.webm, report.md, pr-title.txt, pr-body.md, shots/>
+# usage: publish.sh <dir with change.patch, proof.gif, proof.webm, shots/, pr-title.txt and the work orders of the line>
 # env: GH_TOKEN GH_REPO ISSUE RUN_ID RUN_URL
 set -euo pipefail
 
@@ -42,6 +42,16 @@ git -C "$media" add -A
 git -C "$media" commit -q -m "proof for issue #$ISSUE, run $RUN_ID"
 git -C "$media" push -q origin "$MEDIA_BRANCH"
 
+section() {
+  [ -s "$OUT/$2" ] || return 0
+  echo "<details><summary>$1</summary>"
+  echo
+  head -c "${3:-12000}" "$OUT/$2"
+  echo
+  echo "</details>"
+  echo
+}
+
 body="$(mktemp)"
 {
   echo "Closes #$ISSUE"
@@ -54,15 +64,16 @@ body="$(mktemp)"
   echo
   echo "### What changed"
   echo
-  head -c 4000 "$OUT/pr-body.md" 2>/dev/null || echo "The agent wrote no description."
+  head -c 4000 "$OUT/build.md" 2>/dev/null || echo "The builder wrote no description."
   echo
-  echo "<details><summary>Verify report</summary>"
+  echo "### How it was made"
   echo
-  head -c 12000 "$OUT/report.md"
-  echo
-  echo "</details>"
-  echo
-  echo "Built and verified by the factory. \`pnpm check\` passed in the run. A person has not read this code yet."
+  section "Spec: what done means" spec.md
+  section "Plan" plan.md
+  section "Review" review.md
+  section "Rework: what was sent back to the builder" rework-history.md
+  section "Verify report" report.md
+  echo "Built, reviewed and verified by the factory line in \`.github/factory/factory.yaml\`. A person has not read this code yet."
 } >"$body"
 
 PR_URL="$(gh pr list --head "$BRANCH" --state open --json url --jq '.[0].url // empty')"

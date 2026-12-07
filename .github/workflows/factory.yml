@@ -2,6 +2,7 @@ name: Factory
 
 # An issue becomes a pull request with a proof video.
 # It starts only when the repository owner adds the factory:go label.
+# The stations of the line and their routes are in .github/factory/factory.yaml.
 
 on:
   issues:
@@ -21,24 +22,20 @@ env:
   BASE_BRANCH: ${{ github.event.repository.default_branch }}
 
 jobs:
-  build:
-    name: Build and verify
+  line:
+    name: Run the line
     if: >-
       github.event.label.name == 'factory:go' &&
       github.event.sender.login == github.repository_owner &&
       github.repository_owner == 'alexanderop'
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 240
     environment: factory
     permissions:
       contents: read # check out the code
       issues: write # the status comment and the factory labels
     outputs:
       comment_id: ${{ steps.start.outputs.comment_id }}
-    env:
-      FACTORY_MODEL: opus
-      PSTACK_REPO: https://github.com/alexanderop/pstack-claude.git
-      PSTACK_SHA: 84a747277b2c3cea93e151dd285d1ae972af3660
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -50,8 +47,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          .github/factory/status.sh setup
-          echo "STAGE=setup" >>"$GITHUB_ENV"
+          mkdir -p .factory
+          node .github/factory/status.mjs setup .factory/state.json
 
       - name: Install pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -69,103 +66,48 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q ffmpeg
-          npm ci --prefix .github/factory/tools
-          echo "$PWD/.github/factory/tools/node_modules/.bin" >>"$GITHUB_PATH"
-          export PATH="$PWD/.github/factory/tools/node_modules/.bin:$PATH"
+          npm ci --prefix .github/factory
+          echo "$PWD/.github/factory/node_modules/.bin" >>"$GITHUB_PATH"
+          export PATH="$PWD/.github/factory/node_modules/.bin:$PATH"
           agent-browser install --with-deps
           npx --yes "hyperframes@$(node -p "require('./package.json').config.hyperframes")" browser ensure
 
-      - name: Fetch pstack
+      - name: Check the factory config
         run: |
-          git init -q "$RUNNER_TEMP/pstack"
-          git -C "$RUNNER_TEMP/pstack" fetch -q --depth 1 "$PSTACK_REPO" "$PSTACK_SHA"
-          git -C "$RUNNER_TEMP/pstack" checkout -q FETCH_HEAD
+          node .github/factory/line.mjs check
+          node --test .github/factory/
 
       - name: Write the request to a file
         env:
           ISSUE_TITLE: ${{ github.event.issue.title }}
           ISSUE_BODY: ${{ github.event.issue.body }}
-        run: |
-          mkdir -p .verify
-          printf '# %s\n\n%s\n' "$ISSUE_TITLE" "$ISSUE_BODY" >.verify/issue.md
+        run: printf '# %s\n\n%s\n' "$ISSUE_TITLE" "$ISSUE_BODY" >.factory/issue.md
 
-      - name: "Status: build"
+      - name: Run the line
         env:
           GH_TOKEN: ${{ github.token }}
           COMMENT_ID: ${{ steps.start.outputs.comment_id }}
-        run: |
-          .github/factory/status.sh build
-          echo "STAGE=build" >>"$GITHUB_ENV"
-
-      - name: Build the change
-        timeout-minutes: 50
-        env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-        run: |
-          claude -p "$(cat .github/factory/build.prompt.md)" \
-            --plugin-dir "$RUNNER_TEMP/pstack" \
-            --model "$FACTORY_MODEL" \
-            --dangerously-skip-permissions
-          if [ -s .verify/blocked.md ]; then
-            echo "The agent stopped. See the status comment." >&2
-            exit 1
-          fi
+        run: node .github/factory/line.mjs run
 
-      - name: "Status: check"
-        env:
-          GH_TOKEN: ${{ github.token }}
-          COMMENT_ID: ${{ steps.start.outputs.comment_id }}
-        run: |
-          .github/factory/status.sh check
-          echo "STAGE=check" >>"$GITHUB_ENV"
-
-      - name: Run pnpm check
-        run: pnpm check
-
-      - name: "Status: verify"
-        env:
-          GH_TOKEN: ${{ github.token }}
-          COMMENT_ID: ${{ steps.start.outputs.comment_id }}
-        run: |
-          .github/factory/status.sh verify
-          echo "STAGE=verify" >>"$GITHUB_ENV"
-
-      - name: Verify in the real app and record the proof
-        timeout-minutes: 40
-        env:
-          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-        run: |
-          claude -p "$(cat .github/factory/verify.prompt.md)" \
-            --model "$FACTORY_MODEL" \
-            --dangerously-skip-permissions
-
-      - name: Check the proof
-        run: |
-          .claude/skills/verify-sketchcast/scripts/cleanup.sh
-          .claude/skills/verify-sketchcast/scripts/check-evidence.sh
-          if grep -q '| *FAIL *|' .verify/report.md; then
-            echo "The verify report has a failed check." >&2
-            exit 1
-          fi
-
-      - name: Collect the change and the proof
+      - name: Collect the change, the work orders and the proof
         run: |
           out="$RUNNER_TEMP/out"
           mkdir -p "$out/shots"
           git add -A
           git diff --cached --binary HEAD >"$out/change.patch"
           if [ ! -s "$out/change.patch" ]; then
-            echo "The agent changed no file." >.verify/blocked.md
+            echo "The line shipped, but no file changed." >&2
             exit 1
           fi
+          cp .factory/*.md .factory/*.txt .factory/state.json "$out/"
           cp .verify/proof.webm .verify/report.md "$out/"
           cp .verify/shots/*.png "$out/shots/"
-          cp .verify/pr-title.txt .verify/pr-body.md "$out/" 2>/dev/null || true
           ffmpeg -loglevel error -y -t 90 -i .verify/proof.webm \
             -vf "fps=8,scale=960:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128[p];[b][p]paletteuse" \
             "$out/proof.gif"
 
-      - name: Upload the change and the proof
+      - name: Upload the change, the work orders and the proof
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: factory-out
@@ -173,21 +115,19 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: "Status: stopped"
+      - name: "Status: the run broke"
         if: failure() || cancelled()
         env:
           GH_TOKEN: ${{ github.token }}
           COMMENT_ID: ${{ steps.start.outputs.comment_id }}
         run: |
-          note=""
-          for file in .verify/blocked.md .verify/report.md; do
-            if [ -s "$file" ]; then note="$file"; break; fi
-          done
-          NOTE_FILE="$note" .github/factory/status.sh "${STAGE:-setup}" failed
+          if ! grep -q '"blocked"' .factory/state.json 2>/dev/null; then
+            node .github/factory/status.mjs crashed .factory/state.json
+          fi
 
-  publish:
+  ship:
     name: Open the pull request
-    needs: build
+    needs: line
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -195,23 +135,23 @@ jobs:
       pull-requests: write # open the pull request
       issues: write # the status comment and the factory labels
     env:
-      COMMENT_ID: ${{ needs.build.outputs.comment_id }}
+      COMMENT_ID: ${{ needs.line.outputs.comment_id }}
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: "Status: pull request"
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: .github/factory/status.sh pr
-
-      - name: Download the change and the proof
+      - name: Download the change, the work orders and the proof
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: factory-out
           path: ${{ runner.temp }}/out
+
+      - name: "Status: pull request"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/factory/status.mjs shipping "$RUNNER_TEMP/out/state.json"
 
       - name: Push the branch and the video, open the pull request
         id: pr
@@ -223,10 +163,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR_URL: ${{ steps.pr.outputs.pr_url }}
-        run: .github/factory/status.sh done
+        run: node .github/factory/status.mjs shipped "$RUNNER_TEMP/out/state.json"
 
-      - name: "Status: stopped"
+      - name: "Status: the run broke"
         if: failure() || cancelled()
         env:
           GH_TOKEN: ${{ github.token }}
-        run: .github/factory/status.sh pr failed
+        run: node .github/factory/status.mjs crashed "$RUNNER_TEMP/out/state.json"

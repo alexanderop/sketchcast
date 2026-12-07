@@ -1,0 +1,11 @@
+{
+  "name": "sketchcast-factory",
+  "private": true,
+  "description": "What the factory workflow installs: the two command line tools and the YAML reader of line.mjs, pinned by the lockfile next to this file.",
+  "type": "module",
+  "dependencies": {
+    "@anthropic-ai/claude-code": "2.1.337",
+    "agent-browser": "0.38.2",
+    "yaml": "2.9.1"
+  }
+}
