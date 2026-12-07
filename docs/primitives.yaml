@@ -24,7 +24,13 @@ primitives:
     name: Script rules, limits, advice and catalog
     group: script
     summary: rules.ts decides whether a script can be built, limits.ts holds the numbers, advice.ts is the critic that never blocks. catalog.ts is the one working example of every scene, block and move behind `pnpm video schema`, so a new kind needs an entry there.
-    code: [packages/core/src/rules.ts, packages/core/src/limits.ts, packages/core/src/advice.ts, packages/core/src/catalog.ts]
+    code:
+      [
+        packages/core/src/rules.ts,
+        packages/core/src/limits.ts,
+        packages/core/src/advice.ts,
+        packages/core/src/catalog.ts,
+      ]
     docs: [.claude/skills/new-video/SKILL.md]
     adrs: []
   - id: sources
@@ -38,7 +44,8 @@ primitives:
     name: Scene types
     group: picture
     summary: One file per scene type turns a scene of the script into HTML with a GSAP timeline. Moves, text shift, shape morph, notes and graphics are shared by the scenes (moves.ts, shift.ts, morph.ts, notes.ts, graphics.ts, shared.ts). blockKinds.ts is the single table of what each block kind can do and canvasLook.ts is how canvas items look, read by the renderer and the editor alike.
-    code: [packages/core/src/scenes, packages/core/src/blockKinds.ts, packages/core/src/canvasLook.ts]
+    code:
+      [packages/core/src/scenes, packages/core/src/blockKinds.ts, packages/core/src/canvasLook.ts]
     docs: []
     adrs: []
   - id: sketch
@@ -52,14 +59,32 @@ primitives:
     name: Look, motion and frame geometry
     group: picture
     summary: theme.ts owns sizes, colours, formats and pacing constants. ease.ts maps each ease name to a GSAP ease and its curve, pace.ts says how long a move takes. shortZones.ts holds the Short's title and caption zones and the safe boxes, snap.logic.ts the snapping of a dragged selection. Renderer and editor both read these, so never hard-code a colour, duration or safe area elsewhere.
-    code: [packages/core/src/theme.ts, packages/core/src/ease.ts, packages/core/src/pace.ts, packages/core/src/shortZones.ts, packages/core/src/snap.logic.ts]
+    code:
+      [
+        packages/core/src/theme.ts,
+        packages/core/src/ease.ts,
+        packages/core/src/pace.ts,
+        packages/core/src/shortZones.ts,
+        packages/core/src/snap.logic.ts,
+      ]
     docs: []
     adrs: []
   - id: voice
     name: Voice, recording and timing
     group: audio
     summary: speech.ts splits a script into lines and hashes each one to name its clip. voice.ts picks the recorded or the AI clip per line, facts.ts caches clip length and word times next to the clip. record.ts and align.ts cut one take into a clip per sentence with Whisper, follow.ts follows the speaker in the teleprompter, camera.ts is the on-camera picture filmed with a sentence. timeline.ts makes every scene as long as its sentence. The picture always follows the voice.
-    code: [packages/core/src/speech.ts, packages/core/src/voice.ts, packages/core/src/facts.ts, packages/core/src/record.ts, packages/core/src/align.ts, packages/core/src/follow.ts, packages/core/src/camera.ts, packages/core/src/timeline.ts, voice]
+    code:
+      [
+        packages/core/src/speech.ts,
+        packages/core/src/voice.ts,
+        packages/core/src/facts.ts,
+        packages/core/src/record.ts,
+        packages/core/src/align.ts,
+        packages/core/src/follow.ts,
+        packages/core/src/camera.ts,
+        packages/core/src/timeline.ts,
+        voice,
+      ]
     docs: [voice/README.md]
     adrs: []
   - id: sound
@@ -73,7 +98,15 @@ primitives:
     name: Build and render pipeline
     group: pipeline
     summary: pipeline.ts holds the steps from a script to a video, used by the command line (cli.ts) and the editor. build.ts writes the HyperFrames page of each scene, segments.ts renders one cached segment per scene by content hash, job.ts runs one slow step as its own process. program.ts is the live program monitor, the whole video as one page the browser plays without rendering.
-    code: [packages/core/src/pipeline.ts, packages/core/src/build.ts, packages/core/src/segments.ts, packages/core/src/job.ts, packages/core/src/program.ts, packages/core/src/cli.ts]
+    code:
+      [
+        packages/core/src/pipeline.ts,
+        packages/core/src/build.ts,
+        packages/core/src/segments.ts,
+        packages/core/src/job.ts,
+        packages/core/src/program.ts,
+        packages/core/src/cli.ts,
+      ]
     docs: [README.md, .claude/skills/review-video/SKILL.md]
     adrs: []
   - id: deliverables
@@ -101,7 +134,12 @@ primitives:
     name: Custom lint rules
     group: tooling
     summary: The repo's own oxlint plugin. A convention that should hold everywhere becomes a rule here with a test next to it, registered in index.ts, instead of a sentence in a doc.
-    code: [oxlint-plugin-sketchcast/index.ts, oxlint-plugin-sketchcast/rules, oxlint-plugin-sketchcast/utils.ts]
+    code:
+      [
+        oxlint-plugin-sketchcast/index.ts,
+        oxlint-plugin-sketchcast/rules,
+        oxlint-plugin-sketchcast/utils.ts,
+      ]
     docs: []
     adrs: []
   - id: browser-scenarios
