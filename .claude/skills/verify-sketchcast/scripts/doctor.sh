@@ -68,7 +68,7 @@ case "$LIBRARY" in
 esac
 
 if agent-browser session list 2>/dev/null | grep -q "$SESSION"; then ok "browser session $SESSION is open"; else bad "browser session $SESSION is not open"; fi
-if ffmpeg -hide_banner -encoders 2>/dev/null | grep -q libvpx; then ok "ffmpeg can encode webm (libvpx)"; else bad "ffmpeg is missing or has no libvpx encoder: agent-browser record will fail"; fi
+if ffmpeg -hide_banner -encoders 2>/dev/null | grep libvpx >/dev/null; then ok "ffmpeg can encode webm (libvpx)"; else bad "ffmpeg is missing or has no libvpx encoder: agent-browser record will fail"; fi
 
 [ "$FAILED" = 0 ] && echo "DOCTOR OK" || echo "DOCTOR FAILED"
 exit "$FAILED"

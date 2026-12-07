@@ -39,3 +39,6 @@ export const LIMITS = {
   // The shortest and the longest a transition may take, in seconds.
   moveFor: [0.1, 3],
 };
+
+/** How many words a text has. Every word limit is counted this way. */
+export const words = (text: string) => text.trim().split(/\s+/).filter(Boolean).length;
