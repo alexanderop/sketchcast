@@ -1,0 +1,33 @@
+name: Request for the factory
+description: Describe a change. When the owner adds the factory:go label, an agent builds it and opens a pull request with a proof video.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Anyone can file this. Nothing runs until the owner has read it and added the `factory:go` label.
+  - type: textarea
+    id: what
+    attributes:
+      label: What should happen?
+      description: One change per issue. Say what a user does and what they see.
+      placeholder: When I rename a part and press Undo, the old name comes back.
+    validations:
+      required: true
+  - type: textarea
+    id: proof
+    attributes:
+      label: How would you see that it works?
+      description: The steps the proof video should show.
+      placeholder: Open a video, rename part 1, press Undo. The name is the old one again.
+    validations:
+      required: true
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Where is it?
+      options:
+        - Editor (web app)
+        - CLI (pnpm video)
+        - Both or not sure
+    validations:
+      required: true

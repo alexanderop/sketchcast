@@ -26,3 +26,6 @@ videos/*/reference/
 
 # A demo app built inside a video folder.
 videos/*/demo/dist
+
+# Evidence from the verify-sketchcast skill: proof video, screenshots, report.
+.verify/

@@ -1,0 +1,9 @@
+{
+  "name": "sketchcast-factory-tools",
+  "private": true,
+  "description": "The two command line tools the factory workflow installs, pinned by the lockfile next to this file.",
+  "dependencies": {
+    "@anthropic-ai/claude-code": "2.1.337",
+    "agent-browser": "0.38.2"
+  }
+}
