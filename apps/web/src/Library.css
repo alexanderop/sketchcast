@@ -192,8 +192,8 @@
     position: absolute;
     padding: 2px 8px;
     border-radius: 6px;
-    background: rgba(0, 0, 0, 0.78);
-    color: #fff;
+    background: color-mix(in srgb, var(--black) 78%, transparent);
+    color: var(--on-picture);
     font-size: 11px;
   }
   .kind {

@@ -30,11 +30,11 @@
   }
   .num.some {
     background: var(--warn);
-    color: #201a05;
+    color: var(--on-accent);
   }
   .num.done {
     background: var(--good);
-    color: #06200c;
+    color: var(--on-accent);
   }
   .name {
     flex: 1;
@@ -68,11 +68,11 @@
     scroll-margin-top: 40px;
   }
   .scene:hover {
-    background: rgba(255, 255, 255, 0.03);
+    background: color-mix(in srgb, var(--ink) 3%, transparent);
   }
   .scene.on {
     border-color: var(--accent);
-    background: rgba(255, 107, 237, 0.06);
+    background: color-mix(in srgb, var(--accent) 6%, transparent);
   }
   .thumb {
     aspect-ratio: 16 / 9;
@@ -87,7 +87,7 @@
     margin: 2px 0 0;
     font-size: 13.5px;
     line-height: 1.35;
-    color: #d6dae1;
+    color: var(--soft);
   }
   .src {
     display: inline-block;

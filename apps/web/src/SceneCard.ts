@@ -347,4 +347,9 @@ const content = <M>(h: Html.H<M>, { name, scene }: SceneCardProps) => {
 };
 
 export const SceneCard = <M>(h: Html.H<M>, props: SceneCardProps) =>
-  h.div.attr("data-c", "SceneCard").class("card", props.scene.type).children(content(h, props));
+  h.div
+    .attr("data-c", "SceneCard")
+    // A thumbnail is the picture, so it keeps the picture's look in either theme.
+    .attr("data-theme", "dark")
+    .class("card", props.scene.type)
+    .children(content(h, props));

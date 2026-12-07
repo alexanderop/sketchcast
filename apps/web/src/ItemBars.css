@@ -27,7 +27,7 @@
     font-family: var(--mono);
     font-size: 9px;
     line-height: 14px;
-    color: #10131a;
+    color: var(--on-accent);
     pointer-events: none;
     z-index: 4;
   }
@@ -36,22 +36,22 @@
     position: absolute;
     top: 0;
     bottom: 0;
-    background: rgba(255, 255, 255, 0.025);
+    background: color-mix(in srgb, var(--ink) 2.5%, transparent);
     pointer-events: none;
   }
   .sentence {
     position: absolute;
     top: 0;
     bottom: 0;
-    border-left: 1px dashed #2c3440;
+    border-left: 1px dashed var(--line);
     pointer-events: none;
   }
   /* A bar runs while the thing is on the picture. Its slanted ends are its ways in and out, as
      long as their transitions take. */
   .bar {
-    --fill: #2a3240;
-    --plate: #2a3240;
-    --cap: #465163;
+    --fill: var(--raised);
+    --plate: var(--raised);
+    --cap: var(--line-strong);
     position: absolute;
     height: 14px;
     width: max(4px, calc(var(--w) + var(--dw, 0px)));
@@ -64,9 +64,9 @@
         max(0px, calc(100% - var(--in) - var(--out))) 100% no-repeat;
   }
   .bar.on {
-    --fill: rgba(255, 107, 237, 0.3);
-    --plate: #5a305a;
-    --cap: rgba(255, 107, 237, 0.55);
+    --fill: color-mix(in srgb, var(--accent) 30%, transparent);
+    --plate: color-mix(in srgb, var(--accent) 30%, var(--raised));
+    --cap: color-mix(in srgb, var(--accent) 55%, transparent);
   }
   .bar.held {
     z-index: 1;
@@ -162,7 +162,7 @@
     background: transparent;
   }
   .bar:hover .grip::after {
-    background: #6c7686;
+    background: var(--hue-grey);
   }
   .grip:hover::after,
   .bar.held .grip::after {
@@ -186,7 +186,7 @@
     font-family: var(--mono);
     font-size: 9px;
     line-height: 14px;
-    color: #10131a;
+    color: var(--deep);
     white-space: nowrap;
     pointer-events: none;
   }

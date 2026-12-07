@@ -107,6 +107,7 @@ export const initialModel = ({
   showRendered: false,
   touring: false,
   tourSeen: remembered.tourSeen,
+  theme: remembered.theme,
   shortcutsOpen: false,
   settingsOpen: false,
   tip: null,

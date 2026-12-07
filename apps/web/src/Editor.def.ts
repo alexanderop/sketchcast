@@ -33,7 +33,7 @@ import {
 import { StepId } from "./domain/Steps.ts";
 import { ListSummaries, ListVideos, type RefreshVideos } from "./queries/ListVideos.ts";
 import { AppRoute } from "./routes.ts";
-import { InitialPreferences, type WritePreference } from "./services/Preferences.ts";
+import { InitialPreferences, Theme, type WritePreference } from "./services/Preferences.ts";
 
 // The slow jobs, each one request to the server. Part 0 of a Short is the whole video.
 export const Job = UiSchema.TaggedEnum({
@@ -188,6 +188,8 @@ export const EditorModel = Schema.Struct({
   showRendered: Schema.Boolean,
   touring: Schema.Boolean,
   tourSeen: Schema.Boolean,
+  // The editor's own look. The picture keeps its own.
+  theme: Theme,
   shortcutsOpen: Schema.Boolean,
   settingsOpen: Schema.Boolean,
   // Which of the header's tooltips shows, by key.
@@ -240,6 +242,7 @@ export const EditorMessage = UiSchema.TaggedEnum({
   ClickedPaletteButton: {},
   ClickedUndo: {},
   ClickedRedo: {},
+  ClickedTheme: {},
   ClickedWide: {},
   ClickedTall: {},
   ClickedEditTab: {},

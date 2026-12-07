@@ -41,10 +41,10 @@
     margin-top: 1px;
   }
   li:hover {
-    background: #1e2530;
+    background: var(--raised);
   }
   li.on {
-    background: rgba(255, 107, 237, 0.14);
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
   }
   button {
     border: 0;

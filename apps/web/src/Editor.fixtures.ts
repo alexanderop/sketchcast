@@ -27,6 +27,7 @@ export const props: EditorProps = {
     // The tour is seen, so it does not start in every test.
     tourSeen: true,
     itemsOpen: true,
+    theme: "dark",
     chatLevels: {},
     draftPhases: {},
   },

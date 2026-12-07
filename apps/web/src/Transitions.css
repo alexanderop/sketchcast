@@ -34,7 +34,7 @@
     padding: 0;
     border: 1px solid var(--line);
     border-radius: 8px;
-    background: #161b23;
+    background: var(--field);
     color: var(--ink);
     text-align: left;
     overflow: hidden;
@@ -43,7 +43,7 @@
   .card:hover,
   .card:focus-visible {
     border-color: var(--dim);
-    background: #1e2530;
+    background: var(--raised);
   }
   .card.on {
     border-color: var(--accent);
@@ -67,9 +67,14 @@
     overflow: hidden;
     border-bottom: 1px solid var(--line);
     background:
-      conic-gradient(#ffffff0a 25%, transparent 0 50%, #ffffff0a 0 75%, transparent 0) 0 0 / 16px
-        16px,
-      #10141a;
+      conic-gradient(
+          color-mix(in srgb, var(--ink) 4%, transparent) 25%,
+          transparent 0 50%,
+          color-mix(in srgb, var(--ink) 4%, transparent) 0 75%,
+          transparent 0
+        )
+        0 0 / 16px 16px,
+      var(--bar);
   }
   .name {
     display: flex;
@@ -95,10 +100,12 @@
     background: var(--accent);
     font: 700 13px var(--mono);
     font-style: normal;
-    color: #10131a;
+    color: var(--on-accent);
   }
+  /* Paper is the same in both themes, so its letter keeps a colour that is dark in both. */
   .tile.b {
-    background: #f4f1ea;
+    background: var(--paper);
+    color: var(--on-hue);
   }
   /* At rest a pair shows what it ends on. */
   .tile.a:has(+ .tile.b) {

@@ -41,3 +41,21 @@ it("the blocks form has a branch for every kind of block", () => {
   const form = readFileSync(join(SRC, "BlocksForm.ts"), "utf8");
   expect(Object.keys(BLOCK_KINDS).filter((kind) => !form.includes(`case "${kind}":`))).toEqual([]);
 });
+
+// The theme lives in style.css, so a component names its colours there and never spells one out:
+// a colour spelled out would stay the same when the editor turns light.
+it("a component's colours come from the theme in style.css", () => {
+  const colour = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(/i;
+  const spelled = all
+    .filter((file) => file.endsWith(".css") && basename(file) !== "style.css")
+    .filter((file) => !file.includes(`${join(SRC, "finish")}/`))
+    .flatMap((file) => {
+      const lines = readFileSync(file, "utf8")
+        .replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, " "))
+        .split("\n");
+      return lines.flatMap((line, at) =>
+        colour.test(line) ? [`${file.slice(SRC.length + 1)}:${at + 1}`] : [],
+      );
+    });
+  expect(spelled).toEqual([]);
+});

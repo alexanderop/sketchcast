@@ -6,7 +6,8 @@
     height: 100%;
     overflow: hidden;
     border-radius: inherit;
-    background: #13171d;
+    background: var(--picture);
+    color: var(--ink);
     display: grid;
     place-items: center;
     container-type: size;
@@ -19,7 +20,7 @@
     font-family: var(--mono);
     font-size: clamp(5px, 9cqh, 11px);
     line-height: 1.5;
-    color: #c9b8ff;
+    color: var(--hue-lilac);
     overflow: hidden;
   }
   pre span {
@@ -50,10 +51,10 @@
     text-transform: uppercase;
     font-size: clamp(6px, 15cqh, 15px);
     line-height: 1.1;
-    color: #fff;
+    color: var(--on-picture);
     text-shadow:
-      0 0 2px #000,
-      0 0 2px #000;
+      0 0 2px var(--black),
+      0 0 2px var(--black);
     overflow: hidden;
     display: -webkit-box;
     -webkit-line-clamp: 3;
@@ -108,7 +109,7 @@
     position: absolute;
     border: 1.5px solid var(--accent);
     border-radius: 2px;
-    box-shadow: 0 0 0 100vmax rgba(12, 15, 19, 0.45);
+    box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--scrim) 45%, transparent);
   }
   .nodes {
     display: flex;

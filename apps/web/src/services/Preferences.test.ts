@@ -21,6 +21,7 @@ describe("Preferences", () => {
       assert.strictEqual(initial.sceneListWidth, 280);
       assert.strictEqual(initial.inspectorWidth, null);
       assert.strictEqual(initial.tourSeen, true);
+      assert.strictEqual(initial.theme, "light");
       assert.strictEqual(initial.chatModel, "opus");
       assert.deepStrictEqual(initial.chatLevels, { intro: "spend" });
       assert.deepStrictEqual(initial.draftPhases, { vapor: "1" });
@@ -31,6 +32,7 @@ describe("Preferences", () => {
           "sketchcast-zoom": "wide",
           "sketchcast-scene-list": "280",
           "sketchcast-tour": "1",
+          "sketchcast-theme": "light",
           "sketchcast-model": "gpt",
           "sketchcast-level-intro": "spend",
           "sketchcast-level-vapor": "everything",
@@ -40,6 +42,21 @@ describe("Preferences", () => {
     ),
   );
 
+  it.effect("the editor is dark when no theme is stored, or one that makes no sense", () =>
+    Effect.gen(function* () {
+      assert.strictEqual(
+        (yield* readInitialPreferences.pipe(Effect.provide(Preferences.layerMemory()))).theme,
+        "dark",
+      );
+      assert.strictEqual(
+        (yield* readInitialPreferences.pipe(
+          Effect.provide(Preferences.layerMemory({ "sketchcast-theme": "sepia" })),
+        )).theme,
+        "dark",
+      );
+    }),
+  );
+
   it.effect("writes an encoded value, and removes the key for a cleared flag", () =>
     Effect.gen(function* () {
       const preferences = yield* Preferences;
@@ -47,6 +64,8 @@ describe("Preferences", () => {
       assert.deepStrictEqual(yield* preferences.read("sketchcast-zoom"), Option.some("30"));
       yield* writePreference(Preference.tourSeen, false).effect;
       assert.deepStrictEqual(yield* preferences.read("sketchcast-tour"), Option.none());
+      yield* writePreference(Preference.theme, "light").effect;
+      assert.deepStrictEqual(yield* preferences.read("sketchcast-theme"), Option.some("light"));
     }).pipe(
       Effect.provide(
         WritePreference.layer.pipe(

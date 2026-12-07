@@ -32,8 +32,8 @@
     background: var(--panel);
     box-shadow:
       0 0 0 1px var(--line),
-      0 20px 25px -5px rgb(0 0 0 / 0.1),
-      0 8px 10px -6px rgb(0 0 0 / 0.1);
+      0 20px 25px -5px color-mix(in srgb, var(--black) 10%, transparent),
+      0 8px 10px -6px color-mix(in srgb, var(--black) 10%, transparent);
     animation: notices-in 200ms ease-out;
   }
   .note.failed {

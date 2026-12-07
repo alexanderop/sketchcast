@@ -5,7 +5,7 @@
     z-index: 10;
     display: grid;
     grid-template: "head head" auto "side main" 1fr "foot foot" auto / 280px 1fr;
-    background: radial-gradient(1200px 600px at 70% -10%, #1b2230 0%, var(--deep) 60%);
+    background: radial-gradient(1200px 600px at 70% -10%, var(--raised) 0%, var(--deep) 60%);
     box-shadow: inset 0 3px 0 transparent;
     transition: box-shadow 200ms;
   }
@@ -15,7 +15,7 @@
   :scope.recording {
     box-shadow:
       inset 0 4px 0 var(--rec),
-      inset 0 0 120px rgba(255, 77, 94, 0.14);
+      inset 0 0 120px color-mix(in srgb, var(--rec) 14%, transparent);
   }
 
   header {
@@ -57,11 +57,11 @@
   }
   .tab.some .num {
     background: var(--warn);
-    color: #201a05;
+    color: var(--on-accent);
   }
   .tab.done .num {
     background: var(--good);
-    color: #06200c;
+    color: var(--on-accent);
   }
   .tab.on {
     border-color: var(--accent);
@@ -146,7 +146,7 @@
     margin-bottom: 10px;
     border-radius: 10px;
     object-fit: cover;
-    background: #000;
+    background: var(--black);
     transform: scaleX(-1);
   }
   .vu {
@@ -155,13 +155,18 @@
     margin-top: 12px;
     border-radius: 5px;
     overflow: hidden;
-    background: linear-gradient(90deg, #232a35 0 35%, #1f3326 35% 88%, #3a1f24 88% 100%);
+    background: linear-gradient(
+      90deg,
+      var(--raised) 0 35%,
+      color-mix(in srgb, var(--good) 20%, var(--surface)) 35% 88%,
+      color-mix(in srgb, var(--rec) 20%, var(--surface)) 88% 100%
+    );
   }
   .vu .fill {
     position: absolute;
     width: 0;
     inset: 0 auto 0 0;
-    background: linear-gradient(90deg, #6f7785 0 35%, var(--good) 35% 88%, var(--rec) 88%);
+    background: linear-gradient(90deg, var(--dim) 0 35%, var(--good) 35% 88%, var(--rec) 88%);
     background-size: 240px 100%;
     transition: width 50ms linear;
   }
@@ -189,7 +194,7 @@
     font-family: var(--hand);
     font-size: 16px;
     line-height: 1.35;
-    color: #c6ccd6;
+    color: var(--soft);
   }
   .tips li {
     margin-bottom: 6px;
@@ -276,7 +281,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    color: #c6ccd6;
+    color: var(--soft);
   }
   .status.bad {
     color: var(--rec);
@@ -314,7 +319,7 @@
     font-family: var(--hand);
     font-size: 38vh;
     color: var(--accent);
-    background: rgba(12, 15, 19, 0.72);
+    background: color-mix(in srgb, var(--base) 72%, transparent);
     pointer-events: none;
   }
 }

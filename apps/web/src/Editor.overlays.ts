@@ -1,4 +1,4 @@
-// The keys, the palette, the shortcuts sheet, the tour and the panel sizes.
+// The keys, the palette, the shortcuts sheet, the tour, the theme and the panel sizes.
 import { EditorDef } from "./Editor.def.ts";
 import { closeTip } from "./ui/Tip.ts";
 import { ranPaletteItem, runAction } from "./Editor.steps.ts";
@@ -34,6 +34,11 @@ export const overlaysUpdate = {
   EndedTour: EditorDef.update("EndedTour", ($) =>
     $.evolve({ touring: false, tourSeen: true }).run(writePreference(Preference.tourSeen, true)),
   ),
+  // The header's switch: light and dark, remembered in this browser.
+  ClickedTheme: EditorDef.update("ClickedTheme", ($) => {
+    const theme = $.model.theme === "light" ? "dark" : "light";
+    return $.evolve({ theme }).run(writePreference(Preference.theme, theme));
+  }),
   // The edge stores the size itself; the editor lays the panels out with it.
   RequestedSizeSceneList: EditorDef.update("RequestedSizeSceneList", ($, { size }) =>
     $.evolve({ sceneListWidth: size }),

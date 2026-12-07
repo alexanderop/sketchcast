@@ -34,7 +34,7 @@
   code {
     font-family: var(--mono);
     font-size: 11px;
-    color: #c6ccd6;
+    color: var(--soft);
   }
   input,
   textarea,
@@ -157,17 +157,17 @@
   }
   .chip.on {
     border-color: var(--accent);
-    background: rgba(255, 107, 237, 0.14);
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
     color: var(--accent);
   }
   .chip.good.on {
     border-color: var(--good);
-    background: rgba(87, 194, 106, 0.14);
+    background: color-mix(in srgb, var(--good) 14%, transparent);
     color: var(--good);
   }
   .chip.bad.on {
     border-color: var(--rec);
-    background: rgba(255, 77, 94, 0.14);
+    background: color-mix(in srgb, var(--rec) 14%, transparent);
     color: var(--rec);
   }
   .check {
@@ -296,7 +296,7 @@
     color: var(--ink);
     box-shadow:
       0 0 0 1px var(--line),
-      0 18px 50px rgba(0, 0, 0, 0.55);
+      0 18px 50px var(--shadow);
     outline: none;
   }
   .ease-item {
@@ -310,7 +310,7 @@
     outline: none;
   }
   .ease-item[data-highlighted] {
-    background: rgba(255, 255, 255, 0.08);
+    background: color-mix(in srgb, var(--ink) 8%, transparent);
   }
   .ease-item[data-selected] {
     color: var(--accent);
