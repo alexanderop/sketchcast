@@ -1,0 +1,11 @@
+{
+  "title": "bla",
+  "manual": true,
+  "format": "short",
+  "parts": [
+    {
+      "name": "Part 1",
+      "scenes": []
+    }
+  ]
+}

@@ -1,0 +1,113 @@
+{
+  "title": "bla",
+  "manual": true,
+  "format": "short",
+  "parts": [
+    {
+      "name": "Part 1",
+      "scenes": [
+        {
+          "type": "code",
+          "lang": "ts",
+          "code": "const answer = 42",
+          "say": "Say what this code shows. more AEDIT",
+          "recordingText": "Say what this code shows."
+        },
+        {
+          "type": "blocks",
+          "blocks": [
+            {
+              "id": "term",
+              "block": "terminal",
+              "lines": [
+                "$ pnpm add vue@latest",
+                "+ vue 3.6.0"
+              ]
+            }
+          ],
+          "steps": [
+            {
+              "say": "Say what you install or run.",
+              "moves": [
+                {
+                  "on": "term",
+                  "do": "reveal"
+                },
+                {
+                  "on": "term",
+                  "do": "reveal"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "keyword",
+          "text": "keyword",
+          "say": "Name the thing."
+        },
+        {
+          "type": "canvas",
+          "items": [
+            {
+              "id": "left",
+              "is": "rect",
+              "x": 0.14,
+              "y": 0.36,
+              "w": 0.24,
+              "h": 0.26,
+              "text": "This",
+              "fill": true
+            },
+            {
+              "id": "right",
+              "is": "ellipse",
+              "x": 0.62,
+              "y": 0.36,
+              "w": 0.24,
+              "h": 0.26,
+              "text": "That"
+            },
+            {
+              "id": "arrow",
+              "is": "arrow",
+              "x": 0.4,
+              "y": 0.49,
+              "w": 0.2,
+              "h": 0
+            }
+          ],
+          "steps": [
+            {
+              "say": "Say what the first thing is."
+            },
+            {
+              "say": "Say how it gets to the second.",
+              "moves": [
+                {
+                  "on": "arrow",
+                  "do": "enter",
+                  "how": "draw"
+                },
+                {
+                  "on": "right",
+                  "do": "enter",
+                  "after": 0.4
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "New part",
+      "scenes": [
+        {
+          "type": "camera",
+          "say": "Say it to the viewer."
+        }
+      ]
+    }
+  ]
+}

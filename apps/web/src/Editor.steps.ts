@@ -151,9 +151,16 @@ const rearrangedDraft = (s: S, edit: (draft: DraftVideo) => Edited): S => {
   return rearranged(s.evolve({ draft, selectedScene: selected }));
 };
 
-// The job that waited for the save starts now, whatever the save answered.
+// The job that waited for the save starts now, whatever the save answered. An undo that waited
+// for an edit that could not be saved drops that edit instead.
 const startQueued = (s: S): S => {
   const { activity } = s.model;
+  if (
+    activity._tag === "Queued" &&
+    activity.job._tag === "Undo" &&
+    s.model.saving._tag === "Unsaved"
+  )
+    return dropEdits(s.evolve({ activity: Activity.Idle() }));
   return activity._tag === "Queued"
     ? s
         .evolve({ activity: Activity.Running({ job: activity.job, waited: activity.waited }) })
@@ -287,6 +294,35 @@ const start = (s: S, job: Job): S =>
 
 export const request = (s: S, job: Job): S =>
   s.model.activity._tag === "Idle" ? start(s, job) : s;
+
+// The draft goes back to what is on disk. The undo of an edit that was never saved.
+const dropEdits = (s: S): S => (s.model.state === null ? s : adopt(s, s.model.state, false));
+
+/**
+ * Undo goes back one saved step. An edit still waiting is saved first, so it is the step undone;
+ * an edit that cannot be saved is dropped from the draft and the saved steps are left alone.
+ */
+export const undo = (s: S): S => {
+  if (s.model.activity._tag !== "Idle") return s;
+  switch (s.model.saving._tag) {
+    case "Saved":
+      return start(s, Job.Undo());
+    case "Unsaved":
+      return dropEdits(s);
+    default:
+      return hasDraft(s.model)
+        ? runSave(
+            s.evolve({
+              saving: SavePhase.Saving(),
+              activity: Activity.Queued({ job: Job.Undo(), waited: 0 }),
+            }),
+          )
+        : s;
+  }
+};
+
+// An edit not saved yet starts a new branch: once saved there is nothing left to redo.
+export const redo = (s: S): S => (s.model.saving._tag === "Saved" ? request(s, Job.Redo()) : s);
 
 export const tickedJob = (s: S): S => {
   const { activity } = s.model;
@@ -915,9 +951,9 @@ export const runAction = (s: S, id: ActionId): S => {
     case "moveSceneDown":
       return moveScene(s, selectedScene, 1);
     case "undo":
-      return request(s, Job.Undo());
+      return undo(s);
     case "redo":
-      return request(s, Job.Redo());
+      return redo(s);
     case "switchPanel":
       return withTab(s, s.model.tab === "chat" ? "edit" : "chat");
     case "newVideo":

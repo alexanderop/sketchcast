@@ -1,0 +1,51 @@
+{
+  "title": "bla",
+  "manual": true,
+  "format": "short",
+  "parts": [
+    {
+      "name": "Part 1",
+      "scenes": [
+        {
+          "type": "code",
+          "lang": "ts",
+          "code": "const answer = 42",
+          "say": "Say what this code shows."
+        },
+        {
+          "type": "blocks",
+          "blocks": [
+            {
+              "id": "term",
+              "block": "terminal",
+              "lines": [
+                "$ pnpm add vue@latest",
+                "+ vue 3.6.0"
+              ]
+            }
+          ],
+          "steps": [
+            {
+              "say": "Say what you install or run.",
+              "moves": [
+                {
+                  "on": "term",
+                  "do": "reveal"
+                },
+                {
+                  "on": "term",
+                  "do": "reveal"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "keyword",
+          "text": "keyword",
+          "say": "Name the thing."
+        }
+      ]
+    }
+  ]
+}

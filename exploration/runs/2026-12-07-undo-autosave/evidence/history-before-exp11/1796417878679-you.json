@@ -1,0 +1,18 @@
+{
+  "title": "bla",
+  "manual": true,
+  "format": "short",
+  "parts": [
+    {
+      "name": "Part 1",
+      "scenes": [
+        {
+          "type": "code",
+          "lang": "ts",
+          "code": "const answer = 42",
+          "say": "Say what this code shows."
+        }
+      ]
+    }
+  ]
+}

@@ -716,3 +716,111 @@ describe("the notes on screen", () => {
     }),
   );
 });
+
+// Found by exploring: an Undo or Redo pressed before the header said "saved" lost the edit for
+// good and undid the step before it. See exploration/runs/2026-12-07-undo-autosave/report.md.
+describe("undo and redo with an edit not saved yet", () => {
+  const redo = Job.Redo();
+  const asSaved = opened().draft;
+
+  it.effect("saves an edit waiting for the pause, then undoes it", () =>
+    Effect.gen(function* () {
+      const s = (yield* start()).send(edit).send(EditorMessage.ClickedUndo());
+      assert.strictEqual(s.model.activity._tag, "Queued");
+      s.expectExact(SaveScript);
+      s.resolve(SaveScript, saved()).expectExact(runJob(undo));
+      s.resolve(RunJob, EditorMessage.FailedRunJob({ message: "late" }));
+    }),
+  );
+
+  it.effect("waits for a save that is going before it undoes", () =>
+    Effect.gen(function* () {
+      const s = (yield* start())
+        .send(edit)
+        .subscription(pause(1), waited)
+        .send(EditorMessage.ClickedUndo());
+      assert.strictEqual(s.model.activity._tag, "Queued");
+      s.expectExact(SaveScript);
+      s.resolve(SaveScript, saved()).expectExact(runJob(undo));
+      s.resolve(RunJob, EditorMessage.FailedRunJob({ message: "late" }));
+    }),
+  );
+
+  it.effect("drops an edit that cannot be saved instead of undoing a saved step", () =>
+    Effect.gen(function* () {
+      const s = (yield* start())
+        .send(edit)
+        .subscription(pause(1), waited)
+        .resolve(SaveScript, saved(["Say is empty"]));
+      assert.strictEqual(s.model.saving._tag, "Unsaved");
+      s.send(EditorMessage.ClickedUndo());
+      s.expectNone();
+      assert.deepStrictEqual(s.model.draft, asSaved);
+      assert.strictEqual(s.model.saving._tag, "Saved");
+      assert.deepStrictEqual(s.model.problems, []);
+    }),
+  );
+
+  it.effect("drops the edit when the save before an undo finds a problem", () =>
+    Effect.gen(function* () {
+      const s = (yield* start())
+        .send(edit)
+        .send(EditorMessage.ClickedUndo())
+        .resolve(SaveScript, saved(["Say is empty"]));
+      s.expectNone();
+      assert.deepStrictEqual(s.model.activity, { _tag: "Idle" });
+      assert.deepStrictEqual(s.model.draft, asSaved);
+      assert.strictEqual(s.model.saving._tag, "Saved");
+    }),
+  );
+
+  it.effect("drops the edit when the save before an undo fails", () =>
+    Effect.gen(function* () {
+      const s = (yield* start())
+        .send(edit)
+        .send(EditorMessage.ClickedUndo())
+        .resolve(SaveScript, EditorMessage.FailedSaveScript({ message: "offline" }));
+      s.expectNone();
+      assert.deepStrictEqual(s.model.activity, { _tag: "Idle" });
+      assert.deepStrictEqual(s.model.draft, asSaved);
+    }),
+  );
+
+  it.effect("keeps a new edit and does not redo over it", () =>
+    Effect.gen(function* () {
+      const s = (yield* start()).send(edit);
+      const mine = s.model.draft;
+      s.send(EditorMessage.ClickedRedo());
+      s.expectNone();
+      assert.deepStrictEqual(s.model.activity, { _tag: "Idle" });
+      assert.strictEqual(s.model.draft, mine);
+      assert.strictEqual(s.model.saving._tag, "Changed");
+    }),
+  );
+
+  it.effect("saves first when undo comes from the keyboard", () =>
+    Effect.gen(function* () {
+      const s = (yield* start()).send(edit).send(EditorMessage.PressedShortcut({ id: "undo" }));
+      assert.strictEqual(s.model.activity._tag, "Queued");
+      s.expectExact(SaveScript);
+      s.resolve(SaveScript, saved()).expectExact(runJob(undo));
+      s.resolve(RunJob, EditorMessage.FailedRunJob({ message: "late" }));
+    }),
+  );
+
+  it.effect("does not redo over a new edit from the keyboard", () =>
+    Effect.gen(function* () {
+      const s = (yield* start()).send(edit).send(EditorMessage.PressedShortcut({ id: "redo" }));
+      s.expectNone();
+      assert.strictEqual(s.model.saving._tag, "Changed");
+    }),
+  );
+
+  it.effect("still redoes at once when everything is saved", () =>
+    Effect.gen(function* () {
+      const s = (yield* start()).send(EditorMessage.ClickedRedo());
+      s.expectExact(runJob(redo));
+      s.resolve(RunJob, EditorMessage.FailedRunJob({ message: "late" }));
+    }),
+  );
+});

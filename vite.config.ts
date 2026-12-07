@@ -7,6 +7,8 @@ const IGNORED = [
   "pnpm-lock.yaml",
   "patches/**",
   "videos/**",
+  // Raw records of exploratory sessions: kept as captured.
+  "exploration/**",
   "voice/**",
   "assets/**",
 ];

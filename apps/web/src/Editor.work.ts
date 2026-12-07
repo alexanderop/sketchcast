@@ -13,11 +13,13 @@ import {
   failedUpload,
   finishedJob,
   pickedFile,
+  redo,
   rejectedFile,
   removedMusic,
   request,
   savedScript,
   tickedJob,
+  undo,
   uploaded,
   waitedLongEnough,
 } from "./Editor.steps.ts";
@@ -45,8 +47,8 @@ export const workUpdate = {
   ChangedVideoSelect: EditorDef.update("ChangedVideoSelect", ($, { name }) =>
     request($, Job.Load({ name })),
   ),
-  ClickedUndo: EditorDef.update("ClickedUndo", ($) => request($, Job.Undo())),
-  ClickedRedo: EditorDef.update("ClickedRedo", ($) => request($, Job.Redo())),
+  ClickedUndo: EditorDef.update("ClickedUndo", ($) => undo($)),
+  ClickedRedo: EditorDef.update("ClickedRedo", ($) => redo($)),
   ChoseStep: EditorDef.update("ChoseStep", ($, { id }) => choose($, id)),
   ClickedExport: EditorDef.update("ClickedExport", ($) => exportVideo($)),
   ClickedRenderAgain: EditorDef.update("ClickedRenderAgain", ($) =>
