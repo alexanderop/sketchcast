@@ -147,6 +147,21 @@ const header = EditorDef.fragment((h, model: EditorModel) => {
     headerTip(
       h,
       model,
+      "theme",
+      "Switch the editor between light and dark",
+      h.button
+        .attr("type", "button")
+        .class("btn", "ghost", "theme")
+        .attr("role", "switch")
+        .attr("aria-checked", model.theme === "light" ? "true" : "false")
+        .attr("aria-label", "Light theme")
+        .on("click", EditorMessage.ClickedTheme())
+        .children("☀", h.span.class("word").children(" Light")),
+      { describes: true },
+    ),
+    headerTip(
+      h,
+      model,
       "review",
       "Claude looks at every scene and fixes what looks wrong",
       h.button
@@ -275,6 +290,7 @@ export const editorView = EditorDef.view((h, model) => {
     h,
     h.div
       .attr("data-c", "Editor")
+      .attr("data-theme", model.theme)
       .class("app")
       .style({
         "--tl": `${model.timelineHeight}px`,

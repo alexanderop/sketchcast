@@ -12,7 +12,7 @@
     width: 100%;
     max-height: 300px;
     border-radius: 8px;
-    background: #000;
+    background: var(--black);
     object-fit: contain;
     transform: scaleX(-1);
   }
@@ -27,14 +27,14 @@
   }
   .go.on {
     background: var(--rec);
-    color: #fff;
+    color: var(--on-accent);
   }
   .problem {
     margin: 0;
     padding: 8px 10px;
     border-radius: 8px;
-    background: #331a20;
-    color: #ffb3bd;
+    background: var(--bad-bg);
+    color: var(--bad-ink);
     font-size: 13px;
   }
   small {

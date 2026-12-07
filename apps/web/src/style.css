@@ -113,7 +113,40 @@
   font-display: swap;
 }
 
+/* Every colour of the editor lives here, and the component styles only name these tokens.
+   The editor has two themes: dark is the default, and `data-theme="light"` on the editor's root
+   switches its own look to light. The tokens below stay the same in both themes on purpose: they
+   are the colours of the picture and of what is drawn on it, which keep their own look. */
 :root {
+  --picture: #13171d;
+  --scrim: #0c0f13;
+  --black: #000000;
+  --on-picture: #ffffff;
+  --on-hue: #10131a;
+  --paper: #f4f1ea;
+  --k-enter: #6aa8ff;
+  --k-change: #57c2a0;
+  --k-swap: #c79bff;
+  --k-leave: #8f98a8;
+  --trans: #f0a35a;
+  --hue-blue: #7aa2ff;
+  --hue-teal: #57c2a0;
+  --hue-orange: #f0a35a;
+  --hue-yellow: #e8c15a;
+  --hue-violet: #b08cff;
+  --hue-lilac: #c9b8ff;
+  --hue-grey: #6c7686;
+  --hue-wheel: #f0556a, #f2c14e, #57c26a, #6cb6ff, #c79bff, #f0556a;
+  --hand: "Excalifont", "Comic Sans MS", cursive;
+  --loud: "Nunito", ui-rounded, system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+/* The dark theme. The picture always carries `data-theme="dark"`, so it looks the same whichever
+   theme the editor around it has. */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
   --ground: #13171d;
   --deep: #0c0f13;
   --panel: #181d25;
@@ -124,9 +157,51 @@
   --good: #57c26a;
   --warn: #e8c15a;
   --rec: #ff4d5e;
-  --hand: "Excalifont", "Comic Sans MS", cursive;
-  --loud: "Nunito", ui-rounded, system-ui, sans-serif;
-  --mono: "JetBrains Mono", ui-monospace, monospace;
+  --base: #0c0f13;
+  --bar: #10141a;
+  --surface: #12161c;
+  --field: #161b23;
+  --raised: #1e2530;
+  --line-strong: #39414d;
+  --soft: #c6ccd6;
+  --bad-bg: #331a20;
+  --bad-ink: #ffb3bd;
+  --bad-line: #5c2530;
+  --warn-bg: #2a2412;
+  --warn-ink: #f0dca0;
+  --warn-line: #5a4a1e;
+  --on-accent: #10131a;
+  --shadow: rgb(0 0 0 / 0.55);
+}
+
+/* The light theme: only the tokens that change. */
+[data-theme="light"] {
+  color-scheme: light;
+  --ground: #f4f5f7;
+  --deep: #ffffff;
+  --panel: #ffffff;
+  --line: #d5d9e0;
+  --ink: #1b1f27;
+  --dim: #59616e;
+  --accent: #b4179c;
+  --good: #2b7a3a;
+  --warn: #8a6200;
+  --rec: #c62637;
+  --base: #e9ecf0;
+  --bar: #ffffff;
+  --surface: #f7f8fa;
+  --field: #ffffff;
+  --raised: #e8ebef;
+  --line-strong: #b9c0ca;
+  --soft: #3a3f48;
+  --bad-bg: #fde8ea;
+  --bad-ink: #8f1d2c;
+  --bad-line: #f2b8c0;
+  --warn-bg: #fbf1d6;
+  --warn-ink: #6b4e00;
+  --warn-line: #e6cf8a;
+  --on-accent: #ffffff;
+  --shadow: rgb(15 20 30 / 0.18);
 }
 
 * {
@@ -176,17 +251,17 @@ body {
   color: var(--accent);
 }
 .btn.accent:hover:not(:disabled) {
-  background: rgba(255, 107, 237, 0.12);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
   border-color: var(--accent);
 }
 .btn.solid {
   border-color: var(--accent);
   background: var(--accent);
-  color: #1a0518;
+  color: var(--on-accent);
 }
 .btn.solid:hover:not(:disabled) {
-  background: #ff8cf1;
-  border-color: #ff8cf1;
+  background: color-mix(in srgb, var(--accent) 80%, var(--ink));
+  border-color: color-mix(in srgb, var(--accent) 80%, var(--ink));
 }
 .btn.ghost {
   border-color: transparent;

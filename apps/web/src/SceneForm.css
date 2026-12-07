@@ -17,12 +17,12 @@
     font-size: 13px;
   }
   .note.problem {
-    background: #331a20;
-    color: #ffb3bd;
+    background: var(--bad-bg);
+    color: var(--bad-ink);
   }
   .note.tip {
-    background: #2a2412;
-    color: #f0dca0;
+    background: var(--warn-bg);
+    color: var(--warn-ink);
   }
   .cut {
     display: flex;
@@ -30,7 +30,7 @@
     gap: 8px;
     min-width: 0;
     padding: 10px;
-    border: 1px solid var(--ui-border, #2c3034);
+    border: 1px solid var(--line);
     border-radius: 8px;
   }
   .cut legend {
@@ -99,7 +99,7 @@
   code {
     font-family: var(--mono);
     font-size: 11px;
-    color: #c6ccd6;
+    color: var(--soft);
   }
   .inline {
     display: flex;
@@ -146,17 +146,17 @@
   }
   .chip.on {
     border-color: var(--accent);
-    background: rgba(255, 107, 237, 0.14);
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
     color: var(--accent);
   }
   .chip.good.on {
     border-color: var(--good);
-    background: rgba(87, 194, 106, 0.14);
+    background: color-mix(in srgb, var(--good) 14%, transparent);
     color: var(--good);
   }
   .chip.bad.on {
     border-color: var(--rec);
-    background: rgba(255, 77, 94, 0.14);
+    background: color-mix(in srgb, var(--rec) 14%, transparent);
     color: var(--rec);
   }
   .trim {
@@ -164,7 +164,7 @@
     width: 100%;
     border-radius: 9px;
     border: 1.5px solid var(--line);
-    background: #000;
+    background: var(--black);
   }
   input[type="range"] {
     padding: 0;
@@ -191,7 +191,7 @@
     position: absolute;
     border: 2px solid var(--accent);
     border-radius: 3px;
-    box-shadow: 0 0 0 100vmax rgba(12, 15, 19, 0.5);
+    box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--scrim) 50%, transparent);
     pointer-events: none;
   }
   .row,

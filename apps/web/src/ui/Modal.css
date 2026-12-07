@@ -4,12 +4,12 @@
 .ui-modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(6, 8, 11, 0.8);
+  background: color-mix(in srgb, var(--scrim) 80%, transparent);
   backdrop-filter: blur(4px);
   transition: opacity 150ms ease-out;
 }
 .ui-modal-backdrop.ui-modal-dim {
-  background: rgba(0, 0, 0, 0.55);
+  background: color-mix(in srgb, var(--black) 55%, transparent);
   backdrop-filter: none;
 }
 .ui-modal-viewport {
@@ -36,7 +36,7 @@
   color: var(--ink);
   box-shadow:
     0 0 0 1px var(--line),
-    0 18px 50px rgba(0, 0, 0, 0.55);
+    0 18px 50px var(--shadow);
   outline: none;
   transition:
     opacity 150ms ease-out,

@@ -191,6 +191,41 @@ describe("an open video", () => {
       }),
     );
 
+    it.effect("switches the editor to light and back, and remembers it", () =>
+      Effect.gen(function* () {
+        const play = yield* open;
+        const toggle = HtmlLocator.role("switch", { name: "Light theme" });
+        const editor = Locator.attr("data-c", "Editor");
+        const stored = Effect.flatMap(Effect.service(Preferences), (preferences) =>
+          preferences.read(Preference.theme.key),
+        );
+        yield* play.expect(toggle).toBeChecked(false);
+        yield* play.expect(editor).toHaveAttribute("data-theme", "dark");
+
+        yield* play.click(toggle);
+        yield* play.expect(toggle).toBeChecked(true);
+        yield* play.expect(editor).toHaveAttribute("data-theme", "light");
+        assert.deepStrictEqual(yield* stored, Option.some("light"));
+
+        yield* play.click(toggle);
+        yield* play.expect(toggle).toBeChecked(false);
+        yield* play.expect(editor).toHaveAttribute("data-theme", "dark");
+        assert.deepStrictEqual(yield* stored, Option.some("dark"));
+      }),
+    );
+
+    it.effect("opens light after a reload when light was chosen", () =>
+      Effect.gen(function* () {
+        const play = yield* HtmlPlay.make(EditorTest, {
+          ...remembered,
+          initialPreferences: { ...remembered.initialPreferences, theme: "light" },
+        });
+        yield* play.expect(Locator.tag("h1")).toHaveText("Video vapor");
+        yield* play.expect(Locator.attr("data-c", "Editor")).toHaveAttribute("data-theme", "light");
+        yield* play.expect(HtmlLocator.role("switch", { name: "Light theme" })).toBeChecked(true);
+      }),
+    );
+
     it.effect("plays, pauses and walks the scenes from the keyboard", () =>
       Effect.gen(function* () {
         const play = yield* open;

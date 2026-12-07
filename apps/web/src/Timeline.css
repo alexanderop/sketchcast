@@ -11,15 +11,10 @@
     grid-template-columns: auto 1fr;
     /* One row as tall as the dock, so the tracks inside shrink with it rather than overflow. */
     grid-template-rows: minmax(0, 1fr);
-    background: #0f1217;
+    background: var(--base);
     border-top: 1px solid var(--line);
-    /* One colour per meaning, shared by the tracks inside: what a move does, and a transition.
-       Pink stays the AI voice's. */
-    --k-enter: #6aa8ff;
-    --k-change: #57c2a0;
-    --k-swap: #c79bff;
-    --k-leave: #8f98a8;
-    --trans: #f0a35a;
+    /* One colour per meaning (what a move does, and a transition) comes from `--k-*` and
+       `--trans` in style.css. Pink stays the AI voice's. */
     /* Its height is the dock's: the items row reads it (`itemsRow` in `Timeline.logic.ts`). */
     container-type: size;
   }
@@ -27,7 +22,7 @@
     display: grid;
     grid-template-rows: var(--rows);
     border-right: 1px solid var(--line);
-    background: #131820;
+    background: var(--bar);
   }
   .corner {
     display: flex;
@@ -110,7 +105,7 @@
     top: 0;
     height: 100%;
     padding: 5px 0 0 5px;
-    border-left: 1px solid #2f3744;
+    border-left: 1px solid var(--line);
     font-family: var(--mono);
     font-size: 11px;
     color: var(--dim);
@@ -120,7 +115,7 @@
     position: absolute;
     bottom: 0;
     height: 5px;
-    border-left: 1px solid #2f3744;
+    border-left: 1px solid var(--line);
     pointer-events: none;
   }
   /* A problem or a tip of the scene that starts here. */
@@ -155,17 +150,17 @@
     position: absolute;
     top: 0;
     bottom: 0;
-    border-left: 1px solid rgba(255, 255, 255, 0.06);
+    border-left: 1px solid color-mix(in srgb, var(--ink) 6%, transparent);
   }
   .col.alt {
-    background: rgba(255, 255, 255, 0.018);
+    background: color-mix(in srgb, var(--ink) 1.8%, transparent);
   }
   .col.on {
-    background: rgba(255, 107, 237, 0.06);
-    border-left-color: rgba(255, 107, 237, 0.3);
+    background: color-mix(in srgb, var(--accent) 6%, transparent);
+    border-left-color: color-mix(in srgb, var(--accent) 30%, transparent);
   }
   .col.hot {
-    background: rgba(255, 255, 255, 0.05);
+    background: color-mix(in srgb, var(--ink) 5%, transparent);
   }
   .lane {
     position: relative;
@@ -220,9 +215,9 @@
     margin: -8px 0 0 -8px;
     display: grid;
     place-items: center;
-    border: 1px solid #2f3744;
+    border: 1px solid var(--line);
     border-radius: 50%;
-    background: #1a2029;
+    background: var(--field);
     font-size: 10px;
     line-height: 1;
     color: var(--dim);
@@ -233,7 +228,7 @@
     bottom: 0;
     width: 1.5px;
     margin-left: -0.75px;
-    background: #ff4d5e;
+    background: var(--rec);
     pointer-events: none;
     z-index: 2;
   }
@@ -244,7 +239,7 @@
     left: -5.5px;
     width: 12.5px;
     height: 12px;
-    background: #ff4d5e;
+    background: var(--rec);
     clip-path: polygon(0 0, 100% 0, 100% 55%, 50% 100%, 0 55%);
   }
 }
@@ -278,11 +273,11 @@
     width: max(var(--len), 52px);
     max-width: 240px;
     padding: 0 8px 0 6px;
-    border: 1px solid #39414d;
+    border: 1px solid var(--line-strong);
     border-left: 3px solid var(--k);
     border-radius: 3px;
     /* The lighter part is how long the transition takes. */
-    background: linear-gradient(to right, #27303d var(--len), #1b212b var(--len));
+    background: linear-gradient(to right, var(--raised) var(--len), var(--field) var(--len));
     font-family: var(--mono);
     font-size: 10px;
     line-height: 1;
@@ -299,7 +294,7 @@
     position: absolute;
     inset: 0 0 0 auto;
     width: 6px;
-    border-right: 2px solid #55606f;
+    border-right: 2px solid var(--line-strong);
     cursor: ew-resize;
   }
   .move:hover .grip {
@@ -322,9 +317,9 @@
     /* A soft glow over the cut: the old scene fades into the new one. */
     background: linear-gradient(
       to right,
-      rgba(240, 163, 90, 0),
-      rgba(240, 163, 90, 0.28) 50%,
-      rgba(240, 163, 90, 0)
+      transparent,
+      color-mix(in srgb, var(--trans) 28%, transparent) 50%,
+      transparent
     );
   }
   .wedge::before {
@@ -348,7 +343,7 @@
     font-style: normal;
     font-weight: 600;
     line-height: 1.2;
-    color: #1a1206;
+    color: var(--on-hue);
     white-space: nowrap;
   }
   .move b {
@@ -434,12 +429,15 @@
     gap: 6px;
     min-width: 0;
     padding: 0 6px;
-    border: 1px solid #39414d;
+    border: 1px solid var(--line-strong);
     border-radius: 4px;
     background:
-      linear-gradient(rgba(87, 194, 106, 0.3), rgba(87, 194, 106, 0.3)) left / var(--recorded) 100%
-        no-repeat,
-      #161b23;
+      linear-gradient(
+          color-mix(in srgb, var(--good) 30%, transparent),
+          color-mix(in srgb, var(--good) 30%, transparent)
+        )
+        left / var(--recorded) 100% no-repeat,
+      var(--field);
     font-size: 11px;
     line-height: 1;
     color: var(--dim);
@@ -482,7 +480,7 @@
     flex: 1;
     height: 2px;
     border-radius: 1px;
-    background: #2f3744;
+    background: var(--line);
   }
   .part .bits i.done {
     background: var(--good);
@@ -498,11 +496,11 @@
     align-items: stretch;
     gap: 7px;
     padding: 6px calc(6px + var(--out, 0px)) 4px calc(4px + var(--in, 0px));
-    border: 1.5px solid #39414d;
+    border: 1.5px solid var(--line-strong);
     border-radius: 5px;
     overflow: hidden;
     cursor: pointer;
-    background: #161b23;
+    background: var(--field);
     text-align: left;
   }
   /* The scene's picture keeps the shape of the video, however long the scene is. */
@@ -512,7 +510,7 @@
     aspect-ratio: 16 / 9;
     border-radius: 3px;
     overflow: hidden;
-    box-shadow: 0 0 0 1px #2a313c;
+    box-shadow: 0 0 0 1px var(--line);
   }
   .scene .say {
     flex: 1;
@@ -537,19 +535,19 @@
     right: 0;
     top: 0;
     height: 3px;
-    background: #6c7686;
+    background: var(--hue-grey);
   }
   .scene.code::after {
-    background: #7aa2ff;
+    background: var(--hue-blue);
   }
   .scene.shot::after {
-    background: #57c2a0;
+    background: var(--hue-teal);
   }
   .scene.statement::after {
-    background: #f0a35a;
+    background: var(--hue-orange);
   }
   .scene.keyword::after {
-    background: #e8c15a;
+    background: var(--hue-yellow);
   }
   .scene.sketch::after {
     background: var(--accent);
@@ -558,7 +556,7 @@
     background: var(--rec);
   }
   .scene.blocks::after {
-    background: #b08cff;
+    background: var(--hue-violet);
   }
   .scene:hover {
     border-color: var(--dim);
@@ -570,7 +568,7 @@
     z-index: 3;
     opacity: 0.85;
     cursor: grabbing;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+    box-shadow: 0 10px 30px var(--shadow);
   }
   .drop {
     position: absolute;
@@ -593,7 +591,7 @@
     top: 8px;
     padding: 0 4px;
     border-radius: 4px;
-    background: rgba(12, 15, 19, 0.85);
+    background: color-mix(in srgb, var(--base) 85%, transparent);
     font-family: var(--mono);
     font-size: 10px;
     color: var(--dim);
@@ -628,19 +626,19 @@
     height: 100%;
   }
   .clip.ai {
-    background: rgba(255, 107, 237, 0.16);
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
   }
   .clip.ai rect {
     fill: var(--accent);
   }
   .clip.recorded {
-    background: rgba(87, 194, 106, 0.18);
+    background: color-mix(in srgb, var(--good) 18%, transparent);
   }
   .clip.recorded rect {
     fill: var(--good);
   }
   .clip.none {
-    background: repeating-linear-gradient(45deg, #232a35 0 6px, #1b2028 6px 12px);
+    background: repeating-linear-gradient(45deg, var(--raised) 0 6px, var(--field) 6px 12px);
     border-color: var(--line);
   }
   .novoice {

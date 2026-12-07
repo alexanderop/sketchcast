@@ -22,7 +22,7 @@
   background: var(--deep);
   box-shadow:
     0 0 0 1px var(--line),
-    0 8px 24px rgba(0, 0, 0, 0.5);
+    0 8px 24px var(--shadow);
   color: var(--ink);
   font-family: var(--loud);
   font-size: 12px;

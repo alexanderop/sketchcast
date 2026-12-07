@@ -1,5 +1,5 @@
 // The root's own edits: scenes and parts on an immutable draft, the selection, the playhead the
-// monitor shows, the keys, the palette, the tour and the panels.
+// monitor shows, the keys, the palette, the tour, the theme and the panels.
 import { Component } from "@effect/ui";
 import { Story } from "@effect/ui/testing";
 import { assert, describe, it } from "@effect/vitest";
@@ -527,6 +527,23 @@ describe("the palette", () => {
       s.resolve(RunJob, EditorMessage.FailedRunJob({ message: "x" }));
       s.send(EditorMessage.RequestedClosePalette());
       assert.isFalse(s.model.paletteOpen);
+    }),
+  );
+});
+
+describe("the theme", () => {
+  it.effect("turns light and dark again, and remembers each", () =>
+    Effect.gen(function* () {
+      const s = yield* start();
+      assert.strictEqual(s.model.theme, "dark");
+      s.send(EditorMessage.ClickedTheme());
+      assert.strictEqual(s.model.theme, "light");
+      s.expectExact(writePreference(Preference.theme, "light"));
+      wrote(s);
+      s.send(EditorMessage.ClickedTheme());
+      assert.strictEqual(s.model.theme, "dark");
+      s.expectExact(writePreference(Preference.theme, "dark"));
+      wrote(s);
     }),
   );
 });

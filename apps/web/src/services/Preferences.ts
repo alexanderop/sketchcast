@@ -1,5 +1,5 @@
 // View settings remembered in this browser: the tab, panel sizes, zoom, the item bars, microphone,
-// the agent's model and level, the last video, the tour, a draft's phase. The entry module reads them all once
+// the agent's model and level, the last video, the tour, a draft's phase, the editor's theme. The entry module reads them all once
 // (`readInitialPreferences`) and passes them down as `initial*` seed props; a component that
 // changes one keeps it in its Model and runs `writePreference(...)`, a silent Command.
 import { Command } from "@effect/ui";
@@ -125,6 +125,8 @@ const decimal = <A extends number | null>(key: string, fallback: A): Preference<
 });
 
 const Tab = Schema.Literals(["edit", "transitions", "media", "chat"]);
+export const Theme = Schema.Literals(["dark", "light"]);
+export type Theme = typeof Theme.Type;
 
 // Every key the editor stores. The names never change, so nothing a person set is lost.
 export const Preference = {
@@ -164,6 +166,8 @@ export const Preference = {
     encode: (open) => (open ? null : "0"),
     fallback: true,
   } satisfies Preference<boolean>,
+  // The editor's own look: dark unless light was chosen.
+  theme: oneOf("sketchcast-theme", Theme, "dark"),
   // Per video: the agent's level, and the phase of a draft the agent is writing (as text;
   // `Editor.logic.ts` has `phaseOfStored`).
   chatLevel: (video: string) => oneOf(`sketchcast-level-${video}`, RunLevel, "edit"),
@@ -187,6 +191,7 @@ export const InitialPreferences = Schema.Struct({
   lastVideo: Schema.NullOr(Schema.String),
   tourSeen: Schema.Boolean,
   itemsOpen: Schema.Boolean,
+  theme: Theme,
   // By video name. A video with nothing stored is missing.
   chatLevels: Schema.Record(Schema.String, RunLevel),
   draftPhases: Schema.Record(Schema.String, Schema.String),
@@ -224,6 +229,7 @@ export const readInitialPreferences: Effect.Effect<InitialPreferences, never, Pr
       lastVideo: yield* readPreference(Preference.lastVideo),
       tourSeen: yield* readPreference(Preference.tourSeen),
       itemsOpen: yield* readPreference(Preference.itemsOpen),
+      theme: yield* readPreference(Preference.theme),
       chatLevels,
       draftPhases: yield* preferences.readPrefix(DRAFT_PREFIX),
     };

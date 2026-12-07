@@ -1817,6 +1817,8 @@ export const MonitorNoDeps = MonitorDef.make({
           h.div.class("fit").children(
             h.div
               .class("screen", props.tall && "tall")
+              // The picture keeps its own look, whichever theme the editor has.
+              .attr("data-theme", "dark")
               .onMount(
                 DriveFrames({
                   front: model.front,

@@ -126,7 +126,7 @@ primitives:
   - id: editor-web
     name: Editor web app
     group: editor
-    summary: Effect UI components, one per panel, each split into `Name.ts`, `Name.logic.ts` (pure), `Name.css` and `Name.cases.ts`. Editor.def.ts holds the root Model and messages. services/EditorClient.ts is the only connection to the server, services/Preferences.ts the only browser storage, domain/ the shared Schemas and the draft, ui/ the small shared widgets (Modal, Tip, Kbd, Empty). actions.logic.ts is the one list of keyboard actions. test/render.ts mounts a component in a browser test.
+    summary: Effect UI components, one per panel, each split into `Name.ts`, `Name.logic.ts` (pure), `Name.css` and `Name.cases.ts`. Editor.def.ts holds the root Model and messages. services/EditorClient.ts is the only connection to the server, services/Preferences.ts the only browser storage, domain/ the shared Schemas and the draft, ui/ the small shared widgets (Modal, Tip, Kbd, Empty). actions.logic.ts is the one list of keyboard actions. style.css holds every colour as a token, in a dark and a light theme; a component names tokens and never spells out a colour. test/render.ts mounts a component in a browser test.
     code: [apps/web/src, apps/web/test]
     docs: []
     adrs: []
