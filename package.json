@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "video": "node packages/core/src/cli.ts",
+    "factory": "node .github/factory/local.mjs",
     "editor": "vp run --filter @sketchcast/server --filter @sketchcast/web dev",
     "test": "vp run -r test",
     "typecheck": "vp run -r typecheck",

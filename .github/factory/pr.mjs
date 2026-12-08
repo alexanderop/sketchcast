@@ -1,0 +1,66 @@
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import process from "node:process";
+import { pathToFileURL } from "node:url";
+
+const ORDERS = [
+  ["Spec: what done means", "spec.md"],
+  ["Reproduction: the bug in the real app", "repro.md"],
+  ["Plan", "plan.md"],
+  ["Your review: what you sent back", "owner-review.md"],
+  ["Review: what two adversaries could and could not break", "review.md"],
+  ["Rework: what was sent back to the builder", "rework-history.md"],
+  ["Verify report", "report.md"],
+];
+
+export function prBody({ out, issue, mediaUrl, runUrl }) {
+  const read = (file, max) => {
+    const full = path.join(out, file);
+    return existsSync(full) ? readFileSync(full, "utf8").slice(0, max).trim() : "";
+  };
+  const lines = [];
+  if (/^\d+$/.test(String(issue))) lines.push(`Closes #${issue}`, "");
+  lines.push(read("build.md", 4000) || "## Why\n\nThe builder wrote no description.", "");
+
+  lines.push("## Verification", "");
+  if (mediaUrl) {
+    lines.push(
+      `![The change driven in the real editor](${mediaUrl}/proof.gif?raw=true)`,
+      "",
+      `[Full recording](${mediaUrl}/proof.webm?raw=true)${runUrl ? ` · [Run log](${runUrl})` : ""}`,
+      "",
+    );
+  }
+  lines.push(
+    "- The verify station drove the change in the real editor and recorded it. Its report is below.",
+    "- `pnpm check` passed on the line.",
+    "- Two reviewers on different models tried to break the change. Every finding that a run proved was fixed.",
+    "",
+    "## How it was made",
+    "",
+  );
+  for (const [title, file] of ORDERS) {
+    const text = read(file, 12000);
+    if (text) lines.push(`<details><summary>${title}</summary>`, "", text, "", "</details>", "");
+  }
+  lines.push(
+    "Built, reviewed and verified by the factory line in `.github/factory/factory.yaml`. A person has not read this code yet.",
+  );
+  return `${lines.join("\n")}\n`;
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+  const out = process.argv[2];
+  if (!out) {
+    console.error("usage: node pr.mjs <dir with the work orders>   env: ISSUE MEDIA_URL RUN_URL");
+    process.exit(2);
+  }
+  process.stdout.write(
+    prBody({
+      out,
+      issue: process.env.ISSUE,
+      mediaUrl: process.env.MEDIA_URL,
+      runUrl: process.env.RUN_URL,
+    }),
+  );
+}

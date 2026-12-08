@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Turns the build job's output into a branch, a proof video on the factory-media branch and a pull request.
 # usage: publish.sh <dir with change.patch, proof.gif, proof.webm, shots/, pr-title.txt and the work orders of the line>
+# The pull request text comes from pr.mjs, the same code a local run previews it with.
 # env: GH_TOKEN GH_REPO ISSUE RUN_ID RUN_URL
 set -euo pipefail
 
@@ -45,41 +46,8 @@ git -C "$media" add -A
 git -C "$media" commit -q -m "proof for issue #$ISSUE, run $RUN_ID"
 git -C "$media" push -q origin "$MEDIA_BRANCH"
 
-section() {
-  [ -s "$OUT/$2" ] || return 0
-  echo "<details><summary>$1</summary>"
-  echo
-  head -c "${3:-12000}" "$OUT/$2"
-  echo
-  echo "</details>"
-  echo
-}
-
 body="$(mktemp)"
-{
-  echo "Closes #$ISSUE"
-  echo
-  echo "### Proof"
-  echo
-  echo "![The change driven in the real editor]($MEDIA_URL/proof.gif?raw=true)"
-  echo
-  echo "[Full recording]($MEDIA_URL/proof.webm?raw=true) · [Run log]($RUN_URL)"
-  echo
-  echo "### What changed"
-  echo
-  head -c 4000 "$OUT/build.md" 2>/dev/null || echo "The builder wrote no description."
-  echo
-  echo "### How it was made"
-  echo
-  section "Spec: what done means" spec.md
-  section "Reproduction: the bug in the real app" repro.md
-  section "Plan" plan.md
-  section "Your review: what you sent back" owner-review.md
-  section "Review" review.md
-  section "Rework: what was sent back to the builder" rework-history.md
-  section "Verify report" report.md
-  echo "Built, reviewed and verified by the factory line in \`.github/factory/factory.yaml\`. A person has not read this code yet."
-} >"$body"
+MEDIA_URL="$MEDIA_URL" node "$(dirname "$0")/pr.mjs" "$OUT" >"$body"
 
 PR_URL="$(gh pr list --head "$BRANCH" --state open --json url --jq '.[0].url // empty')"
 if [ -n "$PR_URL" ]; then

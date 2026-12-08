@@ -53,6 +53,7 @@ jobs:
 
       - name: Check the factory
         run: |
+          node .github/factory/line.mjs pstack
           node .github/factory/line.mjs check
           node --test .github/factory/
 

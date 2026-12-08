@@ -4,6 +4,7 @@ model: opus
 effort: medium
 may_edit:
   - .claude/skills/verify-sketchcast/
+deny_tools: [WebFetch, WebSearch]
 principles:
   - prove-it-works
 ---

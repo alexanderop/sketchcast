@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
 
@@ -115,7 +115,8 @@ const wantedLabel = (state) => {
 export function publish(state) {
   const body = render(state);
   if (process.env.FACTORY_DRY) {
-    console.log(`--- status (${wantedLabel(state)}) ---\n${body}`);
+    mkdirSync(".factory", { recursive: true });
+    writeFileSync(".factory/status.md", `Label: ${wantedLabel(state)}\n\n${body}`);
     return;
   }
   if (state.commentId) {

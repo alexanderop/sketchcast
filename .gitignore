@@ -32,3 +32,6 @@ videos/*/demo/dist
 
 # Work orders of a factory run: spec, plan, review, state. Written by .github/factory/line.mjs.
 .factory/
+
+# A copy of the code a subagent works in, made by Claude Code.
+.claude/worktrees/

@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import {
+  agentArgs,
   configErrors,
+  fetchPstack,
   intakeLine,
   lineOf,
   loadConfig,
@@ -9,10 +14,13 @@ import {
   requestText,
   reworkLineOf,
   runLine,
+  secretsIn,
 } from "./line.mjs";
+import { prBody } from "./pr.mjs";
 import { ownerReview } from "./rework.mjs";
 import { render } from "./status.mjs";
 
+fetchPstack(loadConfig());
 const config = loadConfig();
 const feature = lineOf(config, "feature");
 
@@ -106,10 +114,12 @@ test("a prompt carries the worker, its principles, the rules, the stage and the 
   const build = lineOf(config, "bug-fix").stages.build;
   const first = promptFor(config, build, 1);
   assert.match(first, /You are the build station/);
-  assert.match(first, /\*\*Fix root causes\.\*\*/);
+  assert.match(first, /# Fix Root Causes/i);
+  assert.match(first, /skills\/tdd\/SKILL\.md/);
+  assert.match(first, /interrogate reviewers: opus \(high\), sonnet \(high\)/);
   assert.match(first, /Rules for every station/);
-  assert.match(first, /Make the change and its tests/);
-  assert.match(first, /First write a test that fails because of the bug/);
+  assert.match(first, /a delegate writes it/);
+  assert.match(first, /first a test that fails because of the bug/);
   assert.match(first, /`pass`, `blocked`/);
   assert.doesNotMatch(first, /This is round/);
   assert.match(promptFor(config, build, 2), /This is round 2/);
@@ -151,14 +161,11 @@ test("the request the agents read has no text the owner could not see", () => {
   assert.equal(text, "# Light mode\n\nAdd a switch.\n\nDone.\n");
 });
 
-test("no station may change the scripts that judge the verify station", () => {
-  assert.ok(config.limits.protected.includes(".claude/skills/verify-sketchcast/scripts/"));
-  for (const command of feature.stages.verify.after.filter((c) => c.startsWith("."))) {
-    assert.ok(
-      config.limits.protected.some((prefix) => command.startsWith(prefix)),
-      command,
-    );
-  }
+test("no station may change a script that judges a station", () => {
+  assert.deepEqual(config.judges.toSorted(), [
+    ".claude/skills/verify-sketchcast/scripts/check-evidence.sh",
+    ".claude/skills/verify-sketchcast/scripts/cleanup.sh",
+  ]);
 });
 
 test("the owner's review sends every playbook back to build, with the review in the prompt", () => {
@@ -233,4 +240,63 @@ test("a stopped run says where its work is and which label starts it again", () 
   });
   assert.match(body, /`factory-out` artifact of \[the run\]\(https:\/\/example\.test\/run\)/);
   assert.match(body, /remove and add the `factory:rework` label/);
+});
+
+test("a worker names pstack principles and a station names pstack skills that exist", () => {
+  const broken = structuredClone(config);
+  broken.principles["fix-root-causes"] = undefined;
+  broken.skills.interrogate = undefined;
+  const errors = configErrors(broken).join("\n");
+  assert.match(errors, /workers\/builder: pstack has no skill principle-fix-root-causes/);
+  assert.match(errors, /stages\.review: pstack has no skill interrogate/);
+});
+
+test("intake has no shell, no network and no subagents, and every station has a spend cap", () => {
+  const intake = agentArgs(config, config.intake, 1);
+  assert.equal(intake[intake.indexOf("--tools") + 1], "Read,Grep,Glob");
+  const build = agentArgs(config, feature.stages.build, 1);
+  assert.equal(build.includes("--tools"), false);
+  assert.equal(build[build.indexOf("--max-budget-usd") + 1], String(config.defaults.max_usd));
+  assert.equal(build[build.indexOf("--setting-sources") + 1], "project");
+  const review = agentArgs(config, feature.stages.review, 1);
+  assert.equal(review[review.indexOf("--disallowedTools") + 1], "WebFetch,WebSearch");
+});
+
+test("the review is an interrogation by one opus and one sonnet reviewer", () => {
+  const prompt = promptFor(config, feature.stages.review, 1);
+  assert.match(prompt, /skills\/interrogate\/SKILL\.md/);
+  assert.match(prompt, /one on `opus`, one on `sonnet`/);
+  assert.match(prompt, /prove each finding with a run/);
+});
+
+test("a secret in the change is found by its shape or by its value", () => {
+  const token = `sk-ant-oat01-${"a".repeat(40)}`;
+  assert.deepEqual(secretsIn(`+const key = "${token}";`), ["an Anthropic key or token"]);
+  assert.deepEqual(secretsIn("+token = some-opaque-run-value-123", ["some-opaque-run-value-123"]), [
+    "a token of this run",
+  ]);
+  assert.deepEqual(secretsIn("+const name = 'sk-ant';\n+// ghp_ is a prefix"), []);
+});
+
+test("the pull request text has the builder's sections, then the proof, then the work orders", () => {
+  const out = mkdtempSync(path.join(os.tmpdir(), "factory-pr-"));
+  writeFileSync(
+    path.join(out, "build.md"),
+    "## Why\n\nUndo lost the name.\n\n## Scope\n\nOnly rename.",
+  );
+  writeFileSync(path.join(out, "spec.md"), "Goal: undo a rename.");
+  const body = prBody({
+    out,
+    issue: "12",
+    mediaUrl: "https://example.test/media",
+    runUrl: "https://example.test/run",
+  });
+  assert.match(body, /^Closes #12\n\n## Why\n\nUndo lost the name\./);
+  assert.ok(body.indexOf("## Scope") < body.indexOf("## Verification"));
+  assert.match(
+    body,
+    /!\[The change driven in the real editor\]\(https:\/\/example\.test\/media\/proof\.gif\?raw=true\)/,
+  );
+  assert.match(body, /<details><summary>Spec: what done means<\/summary>\n\nGoal: undo a rename\./);
+  assert.doesNotMatch(prBody({ out, issue: "local" }), /Closes/);
 });

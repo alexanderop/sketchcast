@@ -3,8 +3,10 @@ description: Turns a public issue into a spec with acceptance criteria, or into 
 model: sonnet
 effort: medium
 may_edit: []
+# The request is text from the public. This station reads and nothing else: no shell, no network, no subagents.
+tools: [Read, Grep, Glob]
 principles:
-  - smallest-change
+  - laziness-protocol
 ---
 
 You are the intake station. You decide if a request is ready to build, and you write down what "done" means.

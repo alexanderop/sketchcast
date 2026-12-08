@@ -77,8 +77,9 @@ jobs:
           pnpm --filter @sketchcast/web exec playwright install --with-deps --only-shell chromium
           npx --yes "hyperframes@$(node -p "require('./package.json').config.hyperframes")" browser ensure
 
-      - name: Check the factory config
+      - name: Fetch pstack and check the factory config
         run: |
+          node .github/factory/line.mjs pstack
           node .github/factory/line.mjs check
           node --test .github/factory/
 
@@ -98,29 +99,10 @@ jobs:
       # A run that stops still keeps what it made: the patch and the work orders.
       - name: Collect the change, the work orders and the proof
         if: always()
-        run: |
-          out="$RUNNER_TEMP/out"
-          mkdir -p "$out/shots"
-          git add -A
-          git diff --cached --binary HEAD >"$out/change.patch"
-          cp .factory/*.md .factory/*.txt .factory/state.json "$out/" 2>/dev/null || true
-          cp .verify/proof.webm .verify/report.md "$out/" 2>/dev/null || true
-          cp .verify/shots/*.png "$out/shots/" 2>/dev/null || true
+        run: node .github/factory/line.mjs collect "$RUNNER_TEMP/out"
 
       - name: Check the proof is complete and make the preview
-        run: |
-          out="$RUNNER_TEMP/out"
-          if [ ! -s "$out/change.patch" ]; then
-            echo "The line shipped, but no file changed." >&2
-            exit 1
-          fi
-          if [ ! -s "$out/proof.webm" ] || [ ! -s "$out/report.md" ]; then
-            echo "The line shipped without a proof video or a report." >&2
-            exit 1
-          fi
-          ffmpeg -loglevel error -y -t 90 -i "$out/proof.webm" \
-            -vf "fps=8,scale=960:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128[p];[b][p]paletteuse" \
-            "$out/proof.gif"
+        run: node .github/factory/line.mjs ready "$RUNNER_TEMP/out"
 
       - name: Upload the change, the work orders and the proof
         if: always()

@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import {
   appendFileSync,
+  copyFileSync,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -12,6 +13,7 @@ import path from "node:path";
 import process from "node:process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parse as parseYaml } from "yaml";
+import { prBody } from "./pr.mjs";
 import { restore } from "./rework.mjs";
 import { publish, render } from "./status.mjs";
 
@@ -21,6 +23,13 @@ const OUTCOMES = ["pass", "rework", "blocked"];
 const WORK = ".factory";
 const SECRETS = new Set(["GH_TOKEN", "GITHUB_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"]);
 const REWORK_LABEL = "factory:rework";
+const SECRET_FOUND = `${WORK}/secret-found`;
+const SECRET_SHAPES = [
+  ["an Anthropic key or token", /sk-ant-[A-Za-z0-9_-]{20,}/],
+  ["a GitHub token", /\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})/],
+  ["a private key", /-----BEGIN [A-Z ]*PRIVATE KEY-----/],
+  ["an AWS access key", /\bAKIA[0-9A-Z]{16}\b/],
+];
 const HIDDEN_COMMENT = /<!--[\s\S]*?(?:-->|$)/g;
 const INVISIBLE = /[\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF\u{E0000}-\u{E007F}]/gu;
 
@@ -51,12 +60,43 @@ function resolveStage(stage, stations) {
 }
 
 function readFolder(dir, extension) {
-  const folder = path.join(dir);
-  if (!existsSync(folder)) return [];
-  return readdirSync(folder)
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir)
     .filter((file) => file.endsWith(extension))
     .sort()
-    .map((file) => [path.basename(file, extension), readFileSync(path.join(folder, file), "utf8")]);
+    .map((file) => [path.basename(file, extension), readFileSync(path.join(dir, file), "utf8")]);
+}
+
+export function pstackDir(config) {
+  if (process.env.FACTORY_PSTACK) return path.resolve(process.env.FACTORY_PSTACK);
+  return path.join(HERE, "../../.factory", `pstack-${String(config.pstack?.sha).slice(0, 12)}`);
+}
+
+export function fetchPstack(config) {
+  const dir = pstackDir(config);
+  if (existsSync(path.join(dir, "skills"))) return dir;
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  for (const args of [
+    ["init", "-q"],
+    ["fetch", "-q", "--depth", "1", config.pstack.repo, config.pstack.sha],
+    ["checkout", "-q", "FETCH_HEAD"],
+  ]) {
+    const done = spawnSync("git", ["-C", dir, ...args], { encoding: "utf8" });
+    if (done.status !== 0) {
+      rmSync(dir, { recursive: true, force: true });
+      throw new Error(`pstack: git ${args[0]} failed: ${done.stderr}`);
+    }
+  }
+  return dir;
+}
+
+function readSkill(dir, name) {
+  const file = path.join(dir, "skills", name, "SKILL.md");
+  if (!existsSync(file)) return undefined;
+  return readFileSync(file, "utf8")
+    .replace(/^---\n[\s\S]*?\n---\n/, "")
+    .trim();
 }
 
 export function loadConfig(dir = HERE) {
@@ -85,10 +125,32 @@ export function loadConfig(dir = HERE) {
   for (const stage of stages) {
     if (stage.worker) workers[stage.worker] ??= readWorker(dir, stage.worker);
   }
-  const principles = Object.fromEntries(
-    readFolder(path.join(dir, "principles"), ".md").map(([name, text]) => [name, text.trim()]),
-  );
-  return { ...config, intake, playbooks, workers, principles };
+  const plugin = pstackDir(config);
+  const principles = {};
+  const skills = {};
+  for (const worker of Object.values(workers)) {
+    for (const name of worker?.principles ?? []) {
+      principles[name] ??= readSkill(plugin, `principle-${name}`);
+    }
+  }
+  for (const stage of stages) {
+    for (const name of stage.skills ?? []) skills[name] ??= readSkill(plugin, name) && name;
+  }
+  const judges = stages
+    .flatMap((stage) => stage.after ?? [])
+    .map((command) => command.split(/\s+/)[0])
+    .filter((file) => file.includes("/"));
+  return {
+    ...config,
+    intake,
+    playbooks,
+    workers,
+    principles,
+    skills,
+    judges: [...new Set(judges)],
+    pstackDir: plugin,
+    pstackFetched: existsSync(path.join(plugin, "skills")),
+  };
 }
 
 export const intakeLine = (config) => ({
@@ -130,9 +192,17 @@ function stageErrors(key, stage, config, label) {
     } else {
       for (const name of worker.principles ?? []) {
         if (!config.principles[name]) {
-          errors.push(`workers/${stage.worker}: principles/${name}.md is missing`);
+          errors.push(`workers/${stage.worker}: pstack has no skill principle-${name}`);
         }
       }
+      for (const key of ["tools", "deny_tools"]) {
+        if (worker[key] !== undefined && !Array.isArray(worker[key])) {
+          errors.push(`workers/${stage.worker}: ${key} is a list of tool names`);
+        }
+      }
+    }
+    for (const name of stage.skills ?? []) {
+      if (!config.skills[name]) errors.push(`${at}: pstack has no skill ${name}`);
     }
     if (!stage.prompt) errors.push(`${at}: an agent stage needs a prompt`);
     if (!stage.output?.startsWith(`${WORK}/`)) errors.push(`${at}: output is a file in ${WORK}/`);
@@ -187,6 +257,12 @@ function lineErrors(line, label) {
 }
 
 export function configErrors(config) {
+  if (!config.pstack?.repo || !config.pstack?.sha) {
+    return ["factory.yaml: pstack needs repo and sha, the pinned plugin the stations work by"];
+  }
+  if (!config.pstackFetched) {
+    return [`pstack is not at ${config.pstackDir}. Fetch it: node .github/factory/line.mjs pstack`];
+  }
   const errors = [];
   if (!Number.isInteger(config.limits?.rework_rounds) || config.limits.rework_rounds < 0) {
     errors.push("factory.yaml: limits.rework_rounds is a whole number, 0 or more");
@@ -318,7 +394,10 @@ export function promptFor(config, stage, round) {
   const outcomes = stage.to.map((route) => `\`${route.when}\``).join(", ");
   const parts = [worker.instructions];
   const principles = (worker.principles ?? []).map((name) => config.principles[name]);
-  if (principles.length > 0) parts.push(`## Principles you work by\n\n${principles.join("\n\n")}`);
+  if (principles.length > 0) {
+    parts.push(`## pstack principles you work by\n\n${principles.join("\n\n")}`);
+  }
+  parts.push(pstackSection(config, stage));
   parts.push(
     `## Rules for every station\n\n${config.rules.trim()}`,
     `## Your stage: ${stage.title}\n\n${stage.prompt.trim()}`,
@@ -347,35 +426,78 @@ export function promptFor(config, stage, round) {
   return parts.join("\n\n");
 }
 
+function pstackSection(config, stage) {
+  const dir = config.pstackDir;
+  const skills = (stage.skills ?? []).map(
+    (name) => `- \`${name}\`: \`${dir}/skills/${name}/SKILL.md\``,
+  );
+  const lines = [
+    `## pstack\n\nThis line works the pstack way. The plugin is at \`${dir}\`. Before you follow a pstack skill, read \`${dir}/docs/harness/claude-code.md\` once.`,
+  ];
+  if (skills.length > 0) {
+    lines.push(
+      `Your stage follows these pstack skills. Read each one in full and follow it, with the changes your stage names:\n\n${skills.join("\n")}`,
+    );
+  }
+  lines.push(
+    `Use subagents where a skill asks for them. Spawn every subagent in the foreground (\`run_in_background: false\`). Several Agent calls in one message run at the same time. Give a \`pstack:poteto-agent\` the path \`${dir}/skills/poteto-mode/SKILL.md\`.`,
+    "Nobody can answer you. Where a skill says to ask the user or to wait for approval, decide yourself and write the decision in `document`. Where a skill says to commit, to open a pull request or to babysit one, do not: the line does that.",
+    `The rule file \`pstack-models.md\` is not loaded here. These are its role lines:\n\n${config.pstack.models.trim()}`,
+  );
+  return lines.join("\n\n");
+}
+
 function stop(title, detail) {
   return { outcome: "blocked", document: "", problems: [{ title, detail }] };
 }
 
-function runAgent(config, stage, round, totals) {
+function fakeAgent(stage) {
+  if (stage.names_pull_request) writeFileSync("factory-fake.txt", `fake change, ${Date.now()}\n`);
+  return {
+    outcome: "pass",
+    document: `## Why\n\nA fake ${stage.title} station wrote this. No agent ran.`,
+    title: "feat: fake change",
+    playbook: process.env.FACTORY_FAKE_PLAYBOOK || stage.picks_playbook?.[0],
+    problems: [],
+  };
+}
+
+export function agentArgs(config, stage, round) {
   const worker = config.workers[stage.worker];
+  const args = [
+    "-p",
+    promptFor(config, stage, round),
+    "--model",
+    worker.model ?? config.defaults.model,
+    "--effort",
+    worker.effort ?? config.defaults.effort,
+    "--output-format",
+    "json",
+    "--json-schema",
+    JSON.stringify(resultSchema(stage)),
+    "--dangerously-skip-permissions",
+    "--setting-sources",
+    "project",
+    "--strict-mcp-config",
+    "--plugin-dir",
+    config.pstackDir,
+    "--max-budget-usd",
+    String(stage.max_usd ?? config.defaults.max_usd),
+  ];
+  if (worker.tools) args.push("--tools", worker.tools.join(","));
+  if (worker.deny_tools) args.push("--disallowedTools", worker.deny_tools.join(","));
+  return args;
+}
+
+function runAgent(config, stage, round, totals) {
+  if (process.env.FACTORY_FAKE) return fakeAgent(stage);
   const timeout = stage.timeout_minutes ?? config.defaults.timeout_minutes;
-  const done = spawnSync(
-    "claude",
-    [
-      "-p",
-      promptFor(config, stage, round),
-      "--model",
-      worker.model ?? config.defaults.model,
-      "--effort",
-      worker.effort ?? config.defaults.effort,
-      "--output-format",
-      "json",
-      "--json-schema",
-      JSON.stringify(resultSchema(stage)),
-      "--dangerously-skip-permissions",
-    ],
-    {
-      encoding: "utf8",
-      env: cleanEnv(["CLAUDE_CODE_OAUTH_TOKEN"]),
-      timeout: timeout * 60000,
-      maxBuffer: 256 * 1024 * 1024,
-    },
-  );
+  const done = spawnSync("claude", agentArgs(config, stage, round), {
+    encoding: "utf8",
+    env: cleanEnv(["CLAUDE_CODE_OAUTH_TOKEN"]),
+    timeout: timeout * 60000,
+    maxBuffer: 256 * 1024 * 1024,
+  });
   if (done.error?.code === "ETIMEDOUT") {
     return stop(`${stage.title} ran longer than ${timeout} minutes`, "The agent was stopped.");
   }
@@ -385,28 +507,70 @@ function runAgent(config, stage, round, totals) {
   } catch {
     return stop(
       `${stage.title}: the agent did not answer`,
-      tail(`${done.stdout}${done.stderr}`, 8),
+      tail(`${done.error?.message ?? ""}\n${done.stdout ?? ""}${done.stderr ?? ""}`, 8),
     );
   }
   totals.agents += 1;
   totals.usd += reply.total_cost_usd ?? 0;
   totals.ms += reply.duration_ms ?? 0;
   if (reply.is_error || !reply.structured_output) {
-    return stop(`${stage.title}: the agent ended without a result`, tail(reply.result ?? "", 8));
+    return stop(
+      `${stage.title}: the agent ended without a result`,
+      tail(reply.result ?? reply.subtype ?? "", 8),
+    );
   }
   return { problems: [], ...reply.structured_output };
 }
 
+function writeChange() {
+  const file = `${WORK}/change.patch`;
+  git(["add", "-A"]);
+  const done = spawnSync("git", ["diff", "--cached", "--binary", "HEAD"], {
+    encoding: "utf8",
+    maxBuffer: 256 * 1024 * 1024,
+  });
+  if (done.stdout) writeFileSync(file, done.stdout);
+  else rmSync(file, { force: true });
+  return done.stdout ?? "";
+}
+
+export function secretsIn(text, values = []) {
+  const found = new Set();
+  for (const line of String(text).split("\n")) {
+    for (const value of values) {
+      if (value && value.length >= 12 && line.includes(value)) found.add("a token of this run");
+    }
+    for (const [name, shape] of SECRET_SHAPES) if (shape.test(line)) found.add(name);
+  }
+  return [...found];
+}
+
+function secretProblems() {
+  const added = writeChange()
+    .split("\n")
+    .filter((line) => line.startsWith("+"))
+    .join("\n");
+  const orders = readdirSync(WORK)
+    .filter((file) => file.endsWith(".md") || file.endsWith(".txt"))
+    .map((file) => readFileSync(`${WORK}/${file}`, "utf8"))
+    .join("\n");
+  const values = [...SECRETS].map((name) => process.env[name]);
+  return secretsIn(`${added}\n${orders}`, values).map((name) => ({
+    title: `The change or a work order contains ${name}`,
+    detail:
+      "Nothing of this run is uploaded or pushed. Look at the run log, and change the secret if it is real.",
+  }));
+}
+
 function execAgent(config, stage, round, totals) {
   const worker = config.workers[stage.worker];
+  writeChange();
   const before = snapshot();
   const result = runAgent(config, stage, round, totals);
-  const forbidden = forbiddenEdits(
-    before,
-    snapshot(),
-    worker.may_edit,
-    config.limits.protected ?? [],
-  );
+  const forbidden = forbiddenEdits(before, snapshot(), worker.may_edit, [
+    ...(config.limits.protected ?? []),
+    ...config.judges,
+  ]);
   if (forbidden.length > 0) {
     return stop(
       `${stage.title} changed files it may not change`,
@@ -417,7 +581,7 @@ function execAgent(config, stage, round, totals) {
   if (stage.names_pull_request && result.title) {
     writeFileSync(`${WORK}/pr-title.txt`, `${result.title.trim()}\n`);
   }
-  if (result.outcome !== "pass") return result;
+  if (result.outcome !== "pass" || process.env.FACTORY_FAKE) return result;
   for (const command of stage.after ?? []) {
     const ran = shell(command, 10);
     if (!ran.ok) {
@@ -435,6 +599,7 @@ function execAgent(config, stage, round, totals) {
 }
 
 function execCommand(config, stage) {
+  if (process.env.FACTORY_FAKE) return { outcome: "pass", document: "", problems: [] };
   const timeout = stage.timeout_minutes ?? config.defaults.timeout_minutes;
   const ran = shell(stage.run, timeout);
   if (ran.ok) return { outcome: "pass", document: "", problems: [] };
@@ -510,6 +675,7 @@ function runFactory(base) {
   const state = newState(config, ownerReview);
   const station = (key) => state.stations.find((s) => s.key === key);
   const started = {};
+  const spentAt = {};
   let last;
   const save = () => {
     publish(state);
@@ -519,6 +685,7 @@ function runFactory(base) {
     begin(key, round, rounds) {
       Object.assign(station(key), { status: "doing", round, rounds });
       started[key] = Date.now();
+      spentAt[key] = state.totals.usd;
       console.log(`\n=== ${station(key).title}, round ${round} ===`);
       save();
     },
@@ -534,7 +701,9 @@ function runFactory(base) {
     done(key) {
       const seconds = Math.round((Date.now() - started[key]) / 1000);
       const took = seconds < 90 ? `${seconds} s` : `${Math.round(seconds / 60)} min`;
-      Object.assign(station(key), { status: "done", note: took });
+      const usd = state.totals.usd - spentAt[key];
+      const note = usd > 0 ? `${took} · $${usd.toFixed(2)}` : took;
+      Object.assign(station(key), { status: "done", note });
     },
     rework(key, next, round, problems) {
       writeRework(station(key).title, round, problems);
@@ -547,15 +716,28 @@ function runFactory(base) {
       state.blocked = { reason, problems };
     },
   };
-  const finish = (end) => {
+  const finish = (ended) => {
+    let end = ended;
+    rmSync(SECRET_FOUND, { force: true });
+    const secrets = secretProblems();
+    if (secrets.length > 0) {
+      writeFileSync(SECRET_FOUND, "");
+      state.stations.at(-1).status = "failed";
+      state.blocked = { reason: "The line found a secret in its own output.", problems: secrets };
+      end = "blocked";
+    }
     save();
     if (process.env.GITHUB_STEP_SUMMARY)
       appendFileSync(process.env.GITHUB_STEP_SUMMARY, render(state));
     return end;
   };
 
-  let name;
-  if (ownerReview) {
+  const from = process.env.FACTORY_FROM;
+  let name = from ? storedPlaybook(config) : undefined;
+  if (from && !config.playbooks[name]?.stages[from]) {
+    throw new Error(`--from ${from}: the run has no playbook with that stage`);
+  }
+  if (ownerReview && !existsSync(`${WORK}/owner-review.md`)) {
     io.begin("restore", 1, 1);
     const problems = restore({
       repo: state.repo,
@@ -569,6 +751,9 @@ function runFactory(base) {
       return finish("blocked");
     }
     io.done("restore");
+  }
+  if (ownerReview) {
+    state.stations = state.stations.filter((s) => s.key !== "restore" || s.status === "done");
     name = storedPlaybook(config);
   }
   if (name) {
@@ -579,6 +764,12 @@ function runFactory(base) {
     writeFileSync(`${WORK}/playbook.txt`, `${name}\n`);
   }
   const line = ownerReview ? reworkLineOf(config, name) : lineOf(config, name);
+  if (from) line.start = from;
+  if (process.env.FACTORY_ONLY) {
+    const only = line.stages[line.start];
+    const to = only.to.map((r) => ({ ...r, stage: r.stage === "blocked" ? "blocked" : "ship" }));
+    line.stages = { ...line.stages, [line.start]: { ...only, to } };
+  }
   const shown = stationsOf(line.stages);
   state.playbook = { name, description: config.playbooks[name].description.trim() };
   state.stations.splice(-1, 0, ...shown.slice(shown.findIndex((s) => s.key === line.start)));
@@ -586,7 +777,68 @@ function runFactory(base) {
   return finish(runLine(line, io));
 }
 
+function copyInto(out, files) {
+  for (const file of files) {
+    if (existsSync(file)) copyFileSync(file, path.join(out, path.basename(file)));
+  }
+}
+
+function collect(out) {
+  mkdirSync(path.join(out, "shots"), { recursive: true });
+  copyInto(out, [`${WORK}/state.json`, `${WORK}/status.md`]);
+  if (existsSync(SECRET_FOUND)) return;
+  const orders = existsSync(WORK)
+    ? readdirSync(WORK).filter((file) => file.endsWith(".md") || file.endsWith(".txt"))
+    : [];
+  copyInto(out, [
+    ...orders.map((file) => `${WORK}/${file}`),
+    ".verify/proof.webm",
+    ".verify/report.md",
+  ]);
+  writeFileSync(path.join(out, "change.patch"), writeChange());
+  if (existsSync(".verify/shots")) {
+    copyInto(
+      path.join(out, "shots"),
+      readdirSync(".verify/shots")
+        .filter((file) => file.endsWith(".png"))
+        .map((file) => `.verify/shots/${file}`),
+    );
+  }
+  writeFileSync(path.join(out, "pr-body.md"), prBody({ out, issue: process.env.ISSUE }));
+}
+
+function ready(out) {
+  const has = (file) =>
+    existsSync(path.join(out, file)) && readFileSync(path.join(out, file)).length > 0;
+  if (!has("change.patch")) throw new Error("The line shipped, but no file changed.");
+  if (!has("proof.webm") || !has("report.md")) {
+    throw new Error("The line shipped without a proof video or a report.");
+  }
+  const gif = spawnSync(
+    "ffmpeg",
+    [
+      "-loglevel",
+      "error",
+      "-y",
+      "-t",
+      "90",
+      "-i",
+      path.join(out, "proof.webm"),
+      "-vf",
+      "fps=8,scale=960:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128[p];[b][p]paletteuse",
+      path.join(out, "proof.gif"),
+    ],
+    { encoding: "utf8" },
+  );
+  if (gif.status !== 0) throw new Error(`ffmpeg could not make the preview: ${gif.stderr}`);
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+  if (process.argv[2] === "pstack") {
+    const raw = parseYaml(readFileSync(path.join(HERE, "factory.yaml"), "utf8"));
+    console.log(`pstack is at ${fetchPstack(raw)}`);
+    process.exit(0);
+  }
   const config = loadConfig();
   const errors = configErrors(config);
   if (errors.length > 0) {
@@ -594,7 +846,12 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     process.exit(2);
   }
   const command = process.argv[2];
-  if (command === "request") {
+  if (command === "collect" || command === "ready") {
+    const out = path.resolve(process.argv[3] ?? "");
+    if (!process.argv[3]) throw new Error(`usage: node line.mjs ${command} <dir>`);
+    if (command === "collect") collect(out);
+    else ready(out);
+  } else if (command === "request") {
     mkdirSync(WORK, { recursive: true });
     writeFileSync(`${WORK}/issue.md`, requestText(process.env.ISSUE_TITLE, process.env.ISSUE_BODY));
   } else if (command === "check") {
@@ -607,7 +864,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   } else if (command === "run") {
     process.exit(runFactory(config) === "ship" ? 0 : 1);
   } else {
-    console.error("usage: node line.mjs <check|request|run>");
+    console.error("usage: node line.mjs <pstack|check|request|run|collect|ready>");
     process.exit(2);
   }
 }

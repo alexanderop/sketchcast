@@ -31,9 +31,10 @@ stages:
 
   build:
     use: build
+    skills: [no-comments, tdd]
     add: |
       This is a bug fix. There is no plan. `.factory/repro.md` has the steps that show the bug and where it likely goes wrong.
-      First write a test that fails because of the bug. Then fix the first place where the code goes wrong, and see the test pass.
+      Follow the `tdd` skill: first a test that fails because of the bug, then the fix at the first place where the code goes wrong, then see the test pass.
       Change nothing the bug does not need. A cleanup you notice goes in your `document`, not in the diff.
     to:
       - when: pass
