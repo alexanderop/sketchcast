@@ -18,6 +18,7 @@ import {
   MonitorNoDeps,
   type MonitorProps,
 } from "./Monitor.ts";
+import { Preferences, WritePreference } from "./services/Preferences.ts";
 import { EditorClient, EditorError } from "./services/EditorClient.ts";
 
 const video: DraftVideo = {
@@ -42,7 +43,14 @@ const programOf = (draft: DraftVideo, format: ProgramFormat): Program => ({
   clips: [],
 });
 
-const MonitorTest = MonitorNoDeps.pipe(Component.provide(BuildProgram.layer));
+const MonitorTest = MonitorNoDeps.pipe(
+  Component.provide(
+    Layer.mergeAll(
+      BuildProgram.layer,
+      WritePreference.layer.pipe(Layer.provide(Preferences.layerMemory())),
+    ),
+  ),
+);
 
 const frameA = Locator.attr("title", "Program monitor");
 const frameB = Locator.attr("title", "Program monitor, next version");

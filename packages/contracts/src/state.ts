@@ -92,6 +92,8 @@ export const Program = Schema.Struct({
     Schema.Struct({ start: Schema.Number, duration: Schema.Number, type: Schema.String }),
   ),
   clips: Schema.Array(ProgramClip),
+  // A Short with the camera in it: its title moves to the top edge and its captions sit lower.
+  split: Schema.optionalKey(Schema.Boolean),
 });
 export interface Program extends Schema.Schema.Type<typeof Program> {}
 
@@ -170,6 +172,22 @@ export type RunLevel = typeof RunLevel.Type;
 export const DraftStage = Schema.Literals(["draft", "sources", "voice", "done"]);
 export type DraftStage = typeof DraftStage.Type;
 
+// Who changed a script: the owner in the editor, or the agent (the chat, or an MCP tool).
+export const Author = Schema.Literals(["you", "claude"]);
+export type Author = typeof Author.Type;
+
+// One field a change touched. `scene` counts across all parts from 0, missing for the whole
+// video; `path` names an item or a block by its id (`items[a].text`); `mark` is the `data-place`
+// or `data-edit` that shows it; `before` and `after` are short JSON, missing when added or removed.
+export const ScriptEdit = Schema.Struct({
+  scene: Schema.optionalKey(Schema.Number),
+  path: Schema.String,
+  mark: Schema.optionalKey(Schema.String),
+  before: Schema.optionalKey(Schema.String),
+  after: Schema.optionalKey(Schema.String),
+});
+export interface ScriptEdit extends Schema.Schema.Type<typeof ScriptEdit> {}
+
 // What the agent asks the open editor to do or show.
 export const ViewCommand = Schema.Union([
   Schema.Struct({ type: Schema.tag("showScene"), scene: Schema.Number }),
@@ -179,6 +197,8 @@ export const ViewCommand = Schema.Union([
     stage: DraftStage,
     note: Schema.optionalKey(Schema.String),
   }),
+  // The script on disk changed: who changed it, and what.
+  Schema.Struct({ type: Schema.tag("edited"), by: Author, edits: Schema.Array(ScriptEdit) }),
 ]);
 export type ViewCommand = typeof ViewCommand.Type;
 
@@ -198,6 +218,8 @@ export const ChatEvent = Schema.Union([
     changed: Schema.Boolean,
     // Set when the agent left an unreadable script and the previous one was restored.
     reverted: Schema.optionalKey(Schema.String),
+    // What the run changed in the script, from its start to its end.
+    edits: Schema.optionalKey(Schema.Array(ScriptEdit)),
     state: VideoState,
   }),
 ]);

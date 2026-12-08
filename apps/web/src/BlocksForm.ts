@@ -29,6 +29,8 @@ import {
   resizeWords,
   setItemField,
   setItemNumber,
+  percentOfShare,
+  shareOfPercent,
   setItemsStyle,
   styleApplies,
   wordsSizeOf,
@@ -76,6 +78,7 @@ import {
 import { LANGS } from "./SceneForm.logic.ts";
 import { LIMITS, wordsIn } from "./scenes.ts";
 import "./BlocksForm.css";
+import { Icon } from "./ui/Icon.ts";
 
 const BlocksFormProps = Schema.Struct({
   scene: SceneData,
@@ -104,6 +107,8 @@ const OPTIONAL: ReadonlySet<BlockField> = new Set(["unit", "best", "side"]);
 
 const ItemField = Schema.Literals(["text", "lang", "image", "color"]);
 const ItemNumber = Schema.Literals(["x", "y", "w", "h", "turn"]);
+// What the "turn °" field holds.
+const TURN_TITLE = "Rotation in degrees";
 const ItemStyle = Schema.Literals([
   "color",
   "fill",
@@ -229,21 +234,21 @@ const header = BlocksFormDef.fragment((h, block: AnyBlock, at: number, count: nu
       .attr("aria-label", "Move block up")
       .disabled(at === 0)
       .on("click", BlocksFormMessage.ClickedMoveBlockUp({ id: block.id }))
-      .children("↑"),
+      .children(Icon(h, "up")),
     h.button
       .attr("type", "button")
       .class("icon")
       .attr("aria-label", "Move block down")
       .disabled(at === count - 1)
       .on("click", BlocksFormMessage.ClickedMoveBlockDown({ id: block.id }))
-      .children("↓"),
+      .children(Icon(h, "down")),
     h.button
       .attr("type", "button")
       .class("icon")
       .attr("aria-label", "Remove block")
       .disabled(count === 1)
       .on("click", BlocksFormMessage.ClickedRemoveBlock({ id: block.id }))
-      .children("✕"),
+      .children(Icon(h, "close")),
   ),
 );
 
@@ -376,7 +381,7 @@ const chartBlock = BlocksFormDef.fragment((h, block: AnyBlock) => {
             .attr("aria-label", "Remove bar")
             .disabled(bars.length <= 2)
             .on("click", BlocksFormMessage.ClickedRemoveBar({ id: block.id, index: n }))
-            .children("✕"),
+            .children(Icon(h, "close")),
         ),
     ),
     h.div
@@ -622,7 +627,7 @@ const moveRow = BlocksFormDef.fragment(
             .class("icon")
             .attr("aria-label", "Remove move")
             .on("click", BlocksFormMessage.ClickedRemoveMove({ step, index: m }))
-            .children("✕"),
+            .children(Icon(h, "close")),
         ),
         move.do === "highlight" &&
           h.div.class("chips").children(
@@ -648,16 +653,19 @@ const moveRow = BlocksFormDef.fragment(
         move.do === "move" &&
           h.div.class("places").children(
             placeKeysFor(h.props.scene).map(([key, label, by]) =>
-              h.label.key(key).children(
-                label,
-                h.input
-                  .attrs({ type: "number", step: by, "aria-label": `Move to ${label}` })
-                  .attr("placeholder", placeHint(h.props.scene, move.on, step, key))
-                  .value(move.place?.[key] === undefined ? "" : String(move.place[key]))
-                  .on("input", ({ value }) =>
-                    BlocksFormMessage.UpdatedMovePlace({ step, index: m, key, value }),
-                  ),
-              ),
+              h.label
+                .key(key)
+                .attr("title", key === "turn" ? TURN_TITLE : undefined)
+                .children(
+                  label,
+                  h.input
+                    .attrs({ type: "number", step: by, "aria-label": `Move to ${label}` })
+                    .attr("placeholder", placeHint(h.props.scene, move.on, step, key))
+                    .value(move.place?.[key] === undefined ? "" : String(move.place[key]))
+                    .on("input", ({ value }) =>
+                      BlocksFormMessage.UpdatedMovePlace({ step, index: m, key, value }),
+                    ),
+                ),
             ),
             takesColor(h.props.scene, move.on) &&
               h.label.key("color").children(
@@ -743,17 +751,24 @@ const moveRow = BlocksFormDef.fragment(
   },
 );
 
+// The place and size show as percent of the picture; the turn in degrees as stored.
 const itemNumber = BlocksFormDef.fragment(
-  (h, item: Thing, field: typeof ItemNumber.Type, label: string) =>
-    h.label.children(
+  (h, item: Thing, field: typeof ItemNumber.Type, label: string) => {
+    const share = field !== "turn";
+    return h.label.attr("title", share ? undefined : TURN_TITLE).children(
       label,
       h.input
-        .attrs({ type: "number", step: field === "turn" ? "1" : "0.01", "aria-label": label })
-        .value(String(item[field] ?? (field === "turn" ? 0 : "")))
+        .attrs({ type: "number", step: share ? "0.1" : "1", "aria-label": label })
+        .value(share ? percentOfShare(item[field]) : String(item[field] ?? 0))
         .on("input", ({ value }) =>
-          BlocksFormMessage.UpdatedItemNumber({ id: item.id, field, value }),
+          BlocksFormMessage.UpdatedItemNumber({
+            id: item.id,
+            field,
+            value: share ? shareOfPercent(value) : value,
+          }),
         ),
-    ),
+    );
+  },
 );
 
 // The palette, and the colour of its own the item has, if it has one.
@@ -1022,10 +1037,10 @@ const itemBody = BlocksFormDef.fragment((h, item: Thing) => {
       .key("place")
       .class("places")
       .children(
-        itemNumber(h, item, "x", "x"),
-        itemNumber(h, item, "y", "y"),
-        itemNumber(h, item, "w", "w"),
-        itemNumber(h, item, "h", "h"),
+        itemNumber(h, item, "x", "x %"),
+        itemNumber(h, item, "y", "y %"),
+        itemNumber(h, item, "w", "w %"),
+        itemNumber(h, item, "h", "h %"),
         itemNumber(h, item, "turn", "turn °"),
       ),
     // A text or code is as large as it is tall, so its size is changed through `h`.
@@ -1034,7 +1049,10 @@ const itemBody = BlocksFormDef.fragment((h, item: Thing) => {
         .key("size")
         .class("pair", "size")
         .children(
-          h.span.class("meta").children(`font ${size} px, from h`),
+          h.span
+            .class("meta")
+            .attr("title", "A text is as large as it is tall: change h, or use A− and A+")
+            .children(`Text size ${size} px (set by height)`),
           h.span.class("grow"),
           h.button
             .attr("type", "button")
@@ -1061,7 +1079,7 @@ const itemsField = BlocksFormDef.fragment((h) => {
   const picked = h.props.picked ?? "";
   return h.div.class("field").children(
     h.span(
-      "On the canvas ",
+      "On the picture ",
       counted(
         h,
         items.length > LIMITS.canvasItems,
@@ -1069,7 +1087,7 @@ const itemsField = BlocksFormDef.fragment((h) => {
       ),
     ),
     h.small(
-      "Drag, resize and turn them on the picture. The tools above it draw new ones, and the delete key removes the selected one.",
+      "Drag, resize and turn them on the picture. The tools beside it draw new ones, and the delete key removes the selected one.",
     ),
     items.map((item, n) =>
       h.div
@@ -1099,7 +1117,7 @@ const itemsField = BlocksFormDef.fragment((h) => {
               .attr("title", "Send backward")
               .disabled(n === 0)
               .on("click", BlocksFormMessage.ClickedItemBack({ id: item.id }))
-              .children("↑"),
+              .children(Icon(h, "up")),
             h.button
               .attr("type", "button")
               .class("icon")
@@ -1107,14 +1125,14 @@ const itemsField = BlocksFormDef.fragment((h) => {
               .attr("title", "Bring forward")
               .disabled(n === items.length - 1)
               .on("click", BlocksFormMessage.ClickedItemFront({ id: item.id }))
-              .children("↓"),
+              .children(Icon(h, "down")),
             h.button
               .attr("type", "button")
               .class("icon")
               .attr("aria-label", "Remove item")
               .disabled(items.length === 1)
               .on("click", BlocksFormMessage.ClickedRemoveItem({ id: item.id }))
-              .children("✕"),
+              .children(Icon(h, "close")),
           ),
           itemBody(h, item),
         ),

@@ -6,7 +6,7 @@
     display: grid;
     place-items: center;
     padding: 24px;
-    background: rgb(12 15 19 / 0.86);
+    background: color-mix(in srgb, var(--deep) 86%, transparent);
     outline: 2px dashed var(--accent);
     outline-offset: -12px;
   }
@@ -19,7 +19,7 @@
     max-width: 34ch;
     text-align: center;
     font-family: var(--hand);
-    font-size: 28px;
+    font-size: var(--text-xl);
     line-height: 1.25;
     color: var(--ink);
   }
@@ -28,7 +28,7 @@
   }
   :scope.quiet p {
     font-family: var(--mono);
-    font-size: 13px;
+    font-size: var(--text-md);
     letter-spacing: 0.02em;
     color: var(--dim);
   }

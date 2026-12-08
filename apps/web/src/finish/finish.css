@@ -29,13 +29,13 @@ body:has(.finish) {
   color: #8ddccc;
 }
 .finish h1 {
-  font-size: 22px;
+  font-size: var(--text-xl);
 }
 .finish h2 {
-  font-size: 17px;
+  font-size: var(--text-lg);
 }
 .finish h3 {
-  font-size: 15px;
+  font-size: var(--text-lg);
 }
 .finish main {
   display: grid;
@@ -109,7 +109,7 @@ body:has(.finish) {
   display: flex;
   align-items: center;
   margin: 3px 0;
-  font-size: 13px;
+  font-size: var(--text-md);
 }
 .finish-track strong {
   width: 85px;

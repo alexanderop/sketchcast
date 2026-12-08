@@ -6,6 +6,10 @@ import {
   clampView,
   fieldBox,
   FIT,
+  gridOf,
+  nextGuides,
+  snapModeOf,
+  pictureBox,
   type FrameState,
   type KeyContext,
   pannedBy,
@@ -14,6 +18,7 @@ import {
   type PressedKey,
   preparing,
   readField,
+  recordUntil,
   regionBetween,
   sameScene,
   steppedZoom,
@@ -23,6 +28,7 @@ import {
   writeField,
   zoomAt,
   zoomPercent,
+  nudgeFrom,
 } from "./Monitor.logic.ts";
 
 const draft: DraftVideo = {
@@ -175,7 +181,88 @@ const still: FrameState = {
   refused: { count: 0, places: [] },
   nudged: { count: 0, scene: -1, places: [], dx: 0, dy: 0 },
   view: FIT,
+  record: null,
+  snap: "on",
+  flash: null,
 };
+
+describe("how far a recorded drag plays the picture on", () => {
+  const board: DraftVideo = {
+    title: "Board",
+    parts: [
+      {
+        name: "Part",
+        scenes: [
+          { type: "keyword", say: "One.", text: "ref" },
+          { type: "canvas", items: [], steps: [{ say: "Two." }, { say: "Three." }] },
+        ],
+      },
+    ],
+  };
+  const voice = { kind: "voice", src: "", length: 1, volume: 1, rate: 1 };
+  const program = {
+    html: "",
+    total: 30,
+    scenes: [
+      { start: 0, duration: 4, type: "keyword" },
+      { start: 4, duration: 26, type: "canvas" },
+    ],
+    clips: [
+      { ...voice, start: 4.2, line: 1 },
+      { ...voice, start: 7, line: 2 },
+    ],
+  };
+
+  it("plays on to the end of the sentence under the playhead", () => {
+    expect(recordUntil(program, board, 1, 5)).toBe(7);
+  });
+
+  it("plays no further than the moves of a sentence may reach", () => {
+    // The last sentence runs 23 seconds; a move may wait 10 and take 3.
+    expect(recordUntil(program, board, 1, 8)).toBe(20);
+  });
+
+  it("plays nothing where a drag places the thing, or in a scene without moves", () => {
+    expect(recordUntil(program, board, 1, 4.1)).toBeNull();
+    expect(recordUntil(program, board, 0, 2)).toBeNull();
+    expect(recordUntil(null, board, 1, 5)).toBeNull();
+  });
+
+  it("is told to the front page when it changes, and to a page that loads", () => {
+    expect(postsFor(still, { ...still, record: 7 }, [])).toEqual([
+      { frame: 1, message: { type: "record", until: 7 } },
+    ]);
+    expect(preparing(0, { ...still, record: 7 }).map(({ message }) => message.type)).toEqual([
+      "seek",
+      "record",
+      "sync",
+    ]);
+  });
+});
+
+describe("the outline of the agent's change", () => {
+  const flash = { id: 1, scene: 2, marks: ["item:a"] };
+
+  it("is told to the front frame once, when it is new", () => {
+    expect(postsFor(still, { ...still, flash }, [])).toEqual([
+      { frame: 1, message: { type: "flash", scene: 2, marks: ["item:a"] } },
+    ]);
+    expect(postsFor({ ...still, flash }, { ...still, flash, time: 5 }, [5])).toEqual([]);
+  });
+
+  it("is drawn by the page that takes over with the change, after the playhead is set", () => {
+    const next = { ...still, version: 3, front: 0 as const, flash };
+    expect(postsFor(still, next, []).map(({ frame, message }) => [frame, message.type])).toEqual([
+      [1, "pause"],
+      [0, "seek"],
+      [0, "flash"],
+    ]);
+    // The next version, of a later edit, does not outline it again.
+    expect(postsFor(next, { ...next, version: 4 }, []).map(({ message }) => message.type)).toEqual([
+      "seek",
+    ]);
+  });
+});
 
 describe("a page that loaded behind the front one", () => {
   it("is set to the playhead and the pick before it is asked to answer", () => {
@@ -278,6 +365,14 @@ describe("a key on the picture", () => {
     expect(pictureKey(key({ key: "ArrowLeft" }), { ...canvas, selected: false })).toBeUndefined();
     expect(pictureKey(key({ key: "ArrowUp", alt: true }), canvas)).toBeUndefined();
     expect(pictureKey(key({ key: "ArrowUp" }), { ...canvas, movable: false })).toBeUndefined();
+  });
+
+  it("steps the guides with G on any scene, but not while typing or with a modifier", () => {
+    const still = { ...canvas, canvas: false, selected: false, hand: false };
+    expect(pictureKey(key({ key: "g" }), still)).toEqual({ do: "guides" });
+    expect(pictureKey(key({ key: "g", editable: true }), still)).toBeUndefined();
+    expect(pictureKey(key({ key: "g", meta: true }), still)).toBeUndefined();
+    expect(pictureKey(key({ key: "G", shift: true }), still)).toBeUndefined();
   });
 
   it("picks a tool of a canvas by its number", () => {
@@ -404,5 +499,65 @@ describe("the view of the picture", () => {
       { frame: 1, message: { type: "view", zoom: 2, x: 0.3, y: 0.4 } },
     ]);
     expect(preparing(1, still).map(({ message }) => message.type)).not.toContain("view");
+  });
+});
+
+describe("snapping a drag on the picture", () => {
+  it("snaps to the safe areas only while their guides are shown", () => {
+    expect(snapModeOf(true, "off")).toBe("on");
+    expect(snapModeOf(true, "safe")).toBe("safe");
+    expect(snapModeOf(true, "grid")).toBe("safe");
+    expect(snapModeOf(false, "grid")).toBe("off");
+  });
+
+  it("is told to the front page when it changes, and to a page that loads unless it is the usual", () => {
+    expect(postsFor(still, { ...still, snap: "off" }, [])).toEqual([
+      { frame: 1, message: { type: "snap", mode: "off" } },
+    ]);
+    expect(preparing(0, { ...still, snap: "safe" }).map(({ message }) => message.type)).toEqual([
+      "seek",
+      "snap",
+      "sync",
+    ]);
+    expect(preparing(0, still).map(({ message }) => message.type)).not.toContain("snap");
+  });
+});
+
+describe("the guides over the picture", () => {
+  it("steps from none to the safe boxes, to those with a grid, and back", () => {
+    expect(nextGuides("off")).toBe("safe");
+    expect(nextGuides("safe")).toBe("grid");
+    expect(nextGuides("grid")).toBe("off");
+  });
+
+  it("lies on the whole screen at Fit, and follows a zoomed-in view", () => {
+    expect(pictureBox(FIT)).toEqual({ x: 0, y: 0, w: 1, h: 1 });
+    expect(pictureBox({ zoom: 2, x: 0.25, y: 0.75 })).toEqual({ x: 0, y: -1, w: 2, h: 2 });
+    expect(pictureBox({ zoom: 0.5, x: 0.5, y: 0.5 })).toEqual({ x: 0.25, y: 0.25, w: 0.5, h: 0.5 });
+  });
+
+  it("draws square cells in both shapes", () => {
+    expect(gridOf(false)).toEqual({ columns: 16, rows: 9 });
+    expect(gridOf(true)).toEqual({ columns: 9, rows: 16 });
+  });
+});
+
+describe("a run of pushes by the arrows", () => {
+  const scene = { type: "canvas", say: "", items: [{ id: "box", x: 0.1 }] } as never;
+  const moved = { type: "canvas", say: "", items: [{ id: "box", x: 0.2 }] } as never;
+  const at = { scene: 2, places: ["item:box"], time: 3, current: moved };
+  const run = { scene: 2, places: ["item:box"], time: 3, base: scene, last: moved, dx: 4, dy: 0 };
+
+  it("goes on from where it started, with the pixels added", () => {
+    expect(nudgeFrom(run, at, 1, 10)).toEqual({ base: scene, dx: 5, dy: 10 });
+  });
+
+  it("starts again when anything else changed: the scene, the things, the moment", () => {
+    const fresh = { base: moved, dx: 1, dy: 0 };
+    expect(nudgeFrom(null, at, 1, 0)).toEqual(fresh);
+    expect(nudgeFrom({ ...run, last: scene }, at, 1, 0)).toEqual(fresh);
+    expect(nudgeFrom(run, { ...at, places: ["item:dot"] }, 1, 0)).toEqual(fresh);
+    expect(nudgeFrom(run, { ...at, time: 4 }, 1, 0)).toEqual(fresh);
+    expect(nudgeFrom(run, { ...at, scene: 1 }, 1, 0)).toEqual(fresh);
   });
 });

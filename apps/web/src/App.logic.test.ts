@@ -196,6 +196,12 @@ describe("the steps of a video", () => {
     expect(record?.says).toBe("1 of 4 sentences recorded");
   });
 
+  it("names the steps in plain words: the voice is recorded, an old render is out of date", () => {
+    const [, record, render] = stepsOf(progress({ ai: 4, rendered: 5, stale: true }));
+    expect(record?.label).toBe("Record voice");
+    expect(render?.detail).toBe("out of date");
+  });
+
   it.each([
     { recorded: 0, action: "Start recording" },
     { recorded: 2, action: "Continue recording with part 2" },
@@ -207,7 +213,11 @@ describe("the steps of a video", () => {
 
   it.each([
     { rendered: 0, stale: false, action: "Render" },
-    { rendered: 5, stale: true, action: "Render" },
+    {
+      rendered: 5,
+      stale: true,
+      action: "Render again: the script or a voice has changed",
+    },
     { rendered: 5, stale: false, action: "Show render" },
   ])("a render made at $rendered, stale $stale, offers $action", ({ rendered, stale, action }) => {
     expect(stepsOf(progress({ ai: 4, rendered, stale }))[2]?.action).toBe(action);

@@ -11,6 +11,7 @@ import {
   type SketchNode,
 } from "./SceneForm.logic.ts";
 import { LIMITS, wordsIn } from "./scenes.ts";
+import { Icon } from "./ui/Icon.ts";
 
 const firstLine = (node: SketchNode) => node.text.split("\n")[0] ?? "";
 
@@ -61,7 +62,7 @@ const nodeEditor = SceneFormDef.fragment((h, node: SketchNode, alone: boolean) =
           .attr("aria-label", "Remove node")
           .disabled(alone)
           .on("click", SceneFormMessage.ClickedRemoveNode({ id: node.id }))
-          .children("✕"),
+          .children(Icon(h, "close")),
       ),
     ),
 );
@@ -105,7 +106,7 @@ const lineEditor = SceneFormDef.fragment(
           .class("btn", "ghost", "small")
           .attr("aria-label", "Remove line")
           .on("click", SceneFormMessage.ClickedRemoveLine({ index }))
-          .children("✕"),
+          .children(Icon(h, "close")),
       ),
 );
 

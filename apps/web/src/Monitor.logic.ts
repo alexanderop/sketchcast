@@ -2,8 +2,11 @@
 // a draft with that text changed, the zoom region from a drag, and what to tell the frames when
 // the owner's playhead or the shown version changes.
 import type { DraftVideo, Picked, SceneData } from "./domain/Draft.ts";
+import { LIMITS } from "@sketchcast/core/limits";
 import { sceneAt, updateSceneAt } from "./domain/Draft.ts";
-import { type Order, stepStarts, type Timed } from "./Place.logic.ts";
+import { type Binding, isKey, KEYMAP } from "./keys.logic.ts";
+import { type Order, recordsMove, stepStarts, type Timed } from "./Place.logic.ts";
+import type { IconName } from "./ui/Icon.ts";
 
 const FPS = 30;
 
@@ -392,8 +395,11 @@ export type FrameMessage =
   | { readonly type: "tool"; readonly tool: string }
   | { readonly type: "undo"; readonly places: ReadonlyArray<string> }
   | { readonly type: "sync" }
+  | { readonly type: "record"; readonly until: number | null }
+  | { readonly type: "snap"; readonly mode: SnapMode }
   | ({ readonly type: "nudge" } & Omit<Nudged, "count">)
   | ({ readonly type: "view" } & View)
+  | { readonly type: "flash"; readonly scene: number; readonly marks: ReadonlyArray<string> }
   | ({ readonly type: "pick"; readonly also: ReadonlyArray<string> } & Picked);
 
 export interface Post {
@@ -420,7 +426,35 @@ export interface FrameState {
   readonly nudged: Nudged;
   // How large the picture is drawn and which part of it shows. Both frames show the same.
   readonly view: View;
+  // While moves are recorded, the second the sentence under the playhead ends: a drag plays the
+  // picture on until then. `null` while a drag only places a thing.
+  readonly record: number | null;
+  // What a drag on the picture snaps to (`snapModeOf`).
+  readonly snap: SnapMode;
+  // The agent's last change, outlined by the front frame once, when its `id` is new.
+  readonly flash: FlashState | null;
 }
+
+export interface FlashState {
+  readonly id: number;
+  readonly scene: number;
+  readonly marks: ReadonlyArray<string>;
+}
+
+// The outline of the agent's change, when it is one the front frame was not told yet.
+const flashOf = (before: FrameState | undefined, next: FrameState): ReadonlyArray<FrameMessage> =>
+  next.flash !== null && next.flash.id !== before?.flash?.id
+    ? [{ type: "flash", scene: next.flash.scene, marks: next.flash.marks }]
+    : [];
+
+/**
+ * What a drag snaps to: nothing, the picture and the things on it, or those and the safe areas
+ * too, which it snaps to only while their guides are shown.
+ */
+export type SnapMode = "off" | "on" | "safe";
+
+export const snapModeOf = (snap: boolean, guides: Guides): SnapMode =>
+  !snap ? "off" : guides === "off" ? "on" : "safe";
 
 // How many drags the editor did not take up, and the things the last one was of.
 export interface Refused {
@@ -456,6 +490,8 @@ export const preparing = (frame: Frame, state: FrameState | undefined): Readonly
     ...(state.picked !== null ? [to(pickOf(state.picked, state.also))] : []),
     ...(state.tool !== "select" ? [to({ type: "tool", tool: state.tool })] : []),
     ...(sameView(state.view, FIT) ? [] : [to({ type: "view", ...state.view })]),
+    ...(state.record === null ? [] : [to({ type: "record", until: state.record })]),
+    ...(state.snap === "on" ? [] : [to({ type: "snap", mode: state.snap })]),
     to({ type: "sync" }),
   ];
 };
@@ -484,6 +520,9 @@ export const postsFor = (
       ...(next.picked !== null ? [to(pickOf(next.picked, next.also))] : []),
       ...(next.tool !== "select" ? [to({ type: "tool", tool: next.tool })] : []),
       ...(sameView(next.view, FIT) ? [] : [to({ type: "view", ...next.view })]),
+      ...(next.record === null ? [] : [to({ type: "record", until: next.record })]),
+      ...(next.snap === "on" ? [] : [to({ type: "snap", mode: next.snap })]),
+      ...flashOf(before, next).map(to),
       ...(next.playing ? [to({ type: "play" })] : []),
     ];
   }
@@ -499,6 +538,9 @@ export const postsFor = (
     posts.push(to({ type: "nudge", ...nudge }));
   }
   if (!sameView(next.view, before.view)) posts.push(to({ type: "view", ...next.view }));
+  if (next.record !== before.record) posts.push(to({ type: "record", until: next.record }));
+  if (next.snap !== before.snap) posts.push(to({ type: "snap", mode: next.snap }));
+  posts.push(...flashOf(before, next).map(to));
   if (next.playing !== before.playing) posts.push(to({ type: next.playing ? "play" : "pause" }));
   return posts;
 };
@@ -524,18 +566,43 @@ export const stepAt = (
   return { step, into: Math.max(0, time - (starts[step] ?? 0)) };
 };
 
+// Where a drag recorded as a move may play the picture on to: the end of the sentence under the
+// playhead, and no further than its moves may reach. `null` when a drag there places the thing
+// instead: in the first moment of a scene, or in a scene without moves.
+export const recordUntil = (
+  program: Timed | null,
+  draft: DraftVideo,
+  scene: number,
+  time: number,
+): number | null => {
+  const target = sceneAt(draft, scene);
+  const timed = program?.scenes[scene];
+  if (program === null || target === undefined || timed === undefined) return null;
+  if (target.type !== "canvas" && target.type !== "blocks") return null;
+  const { step, into } = stepAt(program, draft, scene, time);
+  if (!recordsMove(step, into)) return null;
+  const starts = stepStarts(
+    program,
+    draft.parts.flatMap((part) => part.scenes),
+    scene,
+  );
+  const start = starts[step] ?? timed.start;
+  const end = starts[step + 1] ?? timed.start + (timed.duration ?? 0);
+  return Math.min(end, start + LIMITS.moveAfter + LIMITS.moveFor[1]!);
+};
+
 // The tools of working on a canvas by hand, in the order of their buttons. The number keys pick
 // them in this order too.
-export const TOOLS: ReadonlyArray<readonly [tool: string, sign: string, label: string]> = [
-  ["select", "↖", "Select and move"],
-  ["rect", "▭", "Draw a box"],
-  ["ellipse", "◯", "Draw an ellipse"],
-  ["line", "╱", "Draw a line"],
-  ["arrow", "→", "Draw an arrow"],
-  ["pen", "✎", "Draw freehand"],
-  ["text", "T", "Place a text"],
-  ["code", "‹›", "Place code"],
-  ["image", "▨", "Place a picture from the media panel"],
+export const TOOLS: ReadonlyArray<readonly [tool: string, icon: IconName, label: string]> = [
+  ["select", "select", "Select and move"],
+  ["rect", "rect", "Draw a box"],
+  ["ellipse", "ellipse", "Draw an ellipse"],
+  ["line", "line", "Draw a line"],
+  ["arrow", "arrow", "Draw an arrow"],
+  ["pen", "pen", "Draw freehand"],
+  ["text", "text", "Place a text"],
+  ["code", "code", "Place code"],
+  ["image", "image", "Place a picture from the media panel"],
 ];
 
 // The last tool draws nothing: it opens the media panel, whose pictures are clicked or dragged
@@ -577,18 +644,10 @@ export type PictureKey =
   | { readonly do: "duplicate" }
   | { readonly do: "selectAll" }
   | { readonly do: "order"; readonly order: Order }
-  | { readonly do: "zoom"; readonly by: 1 | -1 | 0 };
+  | { readonly do: "zoom"; readonly by: 1 | -1 | 0 }
+  | { readonly do: "guides" };
 
-// The zoom keys, with or without Shift: the key for "+" is "=" on most keyboards.
-const ZOOM_KEYS: Readonly<Record<string, 1 | -1 | 0>> = { "=": 1, "+": 1, "-": -1, _: -1, "0": 0 };
-// Cmd+] brings forward and Cmd+[ sends backward; with Shift (which types } and {) all the way.
-const ORDER_KEYS: Readonly<Record<string, readonly [Order, Order]>> = {
-  "]": ["forward", "front"],
-  "}": ["forward", "front"],
-  "[": ["backward", "back"],
-  "{": ["backward", "back"],
-};
-
+// The direction of each arrow. Which arrows push, and with which modifiers, is in the table.
 const ARROWS: Readonly<Record<string, readonly [number, number]>> = {
   ArrowLeft: [-1, 0],
   ArrowRight: [1, 0],
@@ -596,37 +655,107 @@ const ARROWS: Readonly<Record<string, readonly [number, number]>> = {
   ArrowDown: [0, 1],
 };
 
+const PICTURE = KEYMAP.picture;
+
 /**
  * What a key does to the picture, or `undefined` when it is not the picture's and goes on to the
- * editor's own keys. A key typed into a field is never the picture's, so copying and pasting
- * words keeps working there. An arrow pushes the selection by a pixel, ten with Shift.
+ * editor's own keys. The keys are the table's (`KEYMAP.picture` in keys.logic.ts). A key typed
+ * into a field is never the picture's, so copying and pasting words keeps working there. An arrow
+ * pushes the selection by a pixel, ten with Shift.
  */
 export const pictureKey = (pressed: PressedKey, at: KeyContext): PictureKey | undefined => {
   if (pressed.editable || pressed.composing || pressed.modal || pressed.defaultPrevented)
     return undefined;
-  const mod = pressed.ctrl !== pressed.meta;
-  const bare = !pressed.ctrl && !pressed.meta && !pressed.alt;
-  const zoom = ZOOM_KEYS[pressed.key];
-  if (zoom !== undefined && mod && !pressed.alt) return { do: "zoom", by: zoom };
+  const is = (binding: Binding) => isKey(binding, pressed);
+  if (is(PICTURE.zoomIn)) return { do: "zoom", by: 1 };
+  if (is(PICTURE.zoomOut)) return { do: "zoom", by: -1 };
+  if (is(PICTURE.fit)) return { do: "zoom", by: 0 };
+  if (is(PICTURE.guides)) return { do: "guides" };
   if (at.hand === false) return undefined;
   const arrow = ARROWS[pressed.key];
-  if (arrow && bare && at.selected && at.movable) {
-    const step = pressed.shift ? 10 : 1;
+  const ten = is(PICTURE.nudgeTen);
+  if (arrow && (ten || is(PICTURE.nudge)) && at.selected && at.movable) {
+    const step = ten ? 10 : 1;
     return { do: "nudge", dx: arrow[0] * step, dy: arrow[1] * step };
   }
-  if (bare && !pressed.shift && pressed.key === "Escape")
-    return at.tool !== "select" || at.selected ? { do: "escape" } : undefined;
+  if (is(PICTURE.escape)) return at.tool !== "select" || at.selected ? { do: "escape" } : undefined;
   if (!at.canvas) return undefined;
-  const tool = /^[1-9]$/.test(pressed.key) ? TOOLS[Number(pressed.key) - 1] : undefined;
-  if (tool && bare && !pressed.shift) return { do: "tool", tool: tool[0] };
-  const order = ORDER_KEYS[pressed.key];
-  if (order && mod && !pressed.alt && at.selected)
-    return { do: "order", order: order[pressed.shift ? 1 : 0] };
-  if (!mod || pressed.alt || pressed.shift) return undefined;
-  const letter = pressed.key.toLowerCase();
-  if (letter === "c" && at.selected) return { do: "copy" };
-  if (letter === "v" && at.canPaste) return { do: "paste" };
-  if (letter === "d" && at.selected) return { do: "duplicate" };
-  if (letter === "a") return { do: "selectAll" };
+  if (is(PICTURE.tool) || is(PICTURE.imageTool)) {
+    const tool = TOOLS[Number(pressed.key) - 1];
+    return tool && { do: "tool", tool: tool[0] };
+  }
+  if (at.selected) {
+    if (is(PICTURE.front)) return { do: "order", order: "front" };
+    if (is(PICTURE.back)) return { do: "order", order: "back" };
+    if (is(PICTURE.forward)) return { do: "order", order: "forward" };
+    if (is(PICTURE.backward)) return { do: "order", order: "backward" };
+    if (is(PICTURE.copy)) return { do: "copy" };
+    if (is(PICTURE.duplicate)) return { do: "duplicate" };
+  }
+  if (is(PICTURE.paste) && at.canPaste) return { do: "paste" };
+  if (is(PICTURE.selectAll)) return { do: "selectAll" };
   return undefined;
+};
+
+/**
+ * The guides over the picture, which G steps through: none, the safe boxes (with a Short's title
+ * and captions), and those with a grid. The editor's view only: never in the page that is rendered.
+ */
+export type Guides = "off" | "safe" | "grid";
+
+export const nextGuides = (guides: Guides): Guides =>
+  guides === "off" ? "safe" : guides === "safe" ? "grid" : "off";
+
+/** Where the picture is on the screen under a view, as shares of the screen: the guides follow it. */
+export const pictureBox = (view: View): { x: number; y: number; w: number; h: number } => ({
+  x: 0.5 - view.x * view.zoom,
+  y: 0.5 - view.y * view.zoom,
+  w: view.zoom,
+  h: view.zoom,
+});
+
+// The grid's cells are 120 pixels of the picture: 16 by 9 on the wide one, 9 by 16 on the tall.
+export const gridOf = (tall: boolean) =>
+  tall ? { columns: 9, rows: 16 } : { columns: 16, rows: 9 };
+
+/**
+ * A run of pushes by the arrows: the scene as it was before the first, the pixels pushed since,
+ * and the scene the last push made. Each push is worked out from the first scene with the whole
+ * run's pixels, so the rounding of a place happens once and ten pushes are ten whole pixels.
+ */
+export interface NudgeRun {
+  readonly scene: number;
+  readonly places: ReadonlyArray<string>;
+  readonly time: number;
+  readonly base: SceneData;
+  readonly last: SceneData;
+  readonly dx: number;
+  readonly dy: number;
+}
+
+/**
+ * Where the next push starts: from the run's first scene with the pixels added, when the push goes
+ * on with the same things in the same scene at the same moment and nothing else changed it since;
+ * otherwise from the scene as it is now, as a new run.
+ */
+export const nudgeFrom = (
+  run: NudgeRun | null,
+  at: {
+    readonly scene: number;
+    readonly places: ReadonlyArray<string>;
+    readonly time: number;
+    readonly current: SceneData;
+  },
+  dx: number,
+  dy: number,
+): { readonly base: SceneData; readonly dx: number; readonly dy: number } => {
+  const goesOn =
+    run !== null &&
+    run.scene === at.scene &&
+    run.time === at.time &&
+    run.places.join("\n") === at.places.join("\n") &&
+    JSON.stringify(run.last) === JSON.stringify(at.current);
+  return goesOn
+    ? { base: run.base, dx: run.dx + dx, dy: run.dy + dy }
+    : { base: at.current, dx, dy };
 };

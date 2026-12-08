@@ -1,4 +1,4 @@
-// View settings remembered in this browser: the tab, panel sizes, zoom, the item bars, microphone,
+// View settings remembered in this browser: the tab, panel sizes, zoom, the item bars, the guides, microphone,
 // the agent's model and level, the last video, the tour, a draft's phase. The entry module reads them all once
 // (`readInitialPreferences`) and passes them down as `initial*` seed props; a component that
 // changes one keeps it in its Model and runs `writePreference(...)`, a silent Command.
@@ -125,6 +125,8 @@ const decimal = <A extends number | null>(key: string, fallback: A): Preference<
 });
 
 const Tab = Schema.Literals(["edit", "transitions", "media", "chat"]);
+// The guides over the picture (`Guides` in Monitor.logic.ts): none, the safe boxes, or those and a grid.
+export const GuidesSetting = Schema.Literals(["off", "safe", "grid"]);
 
 // Every key the editor stores. The names never change, so nothing a person set is lost.
 export const Preference = {
@@ -145,6 +147,14 @@ export const Preference = {
     fallback: false,
   } satisfies Preference<boolean>,
   chatModel: oneOf("sketchcast-model", ChatModel, "opus"),
+  guides: oneOf("sketchcast-guides", GuidesSetting, "off"),
+  // Whether a drag on the picture snaps to edges, middles and equal gaps. On unless switched off.
+  snap: {
+    key: "sketchcast-snap",
+    decode: (stored) => Option.some(stored !== "0"),
+    encode: (on) => (on ? null : "0"),
+    fallback: true,
+  } satisfies Preference<boolean>,
   lastVideo: {
     key: "sketchcast-video",
     decode: Option.some,
@@ -187,6 +197,8 @@ export const InitialPreferences = Schema.Struct({
   lastVideo: Schema.NullOr(Schema.String),
   tourSeen: Schema.Boolean,
   itemsOpen: Schema.Boolean,
+  guides: GuidesSetting,
+  snap: Schema.Boolean,
   // By video name. A video with nothing stored is missing.
   chatLevels: Schema.Record(Schema.String, RunLevel),
   draftPhases: Schema.Record(Schema.String, Schema.String),
@@ -224,6 +236,8 @@ export const readInitialPreferences: Effect.Effect<InitialPreferences, never, Pr
       lastVideo: yield* readPreference(Preference.lastVideo),
       tourSeen: yield* readPreference(Preference.tourSeen),
       itemsOpen: yield* readPreference(Preference.itemsOpen),
+      guides: yield* readPreference(Preference.guides),
+      snap: yield* readPreference(Preference.snap),
       chatLevels,
       draftPhases: yield* preferences.readPrefix(DRAFT_PREFIX),
     };

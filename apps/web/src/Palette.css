@@ -37,7 +37,7 @@
     background: transparent;
     color: var(--ink);
     font: inherit;
-    font-size: 15px;
+    font-size: var(--text-lg);
     outline: none;
   }
   input::placeholder {
@@ -71,10 +71,8 @@
   .label {
     padding: 8px 8px 4px;
     font-family: var(--mono);
-    font-size: 11px;
-    font-weight: 400;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
+    font-size: var(--text-sm);
+    font-weight: 600;
     color: var(--dim);
   }
   .item {
@@ -84,9 +82,9 @@
     gap: 12px;
     width: 100%;
     padding: 6px 8px;
-    border-radius: 8px;
+    border-radius: var(--r-md);
     color: var(--ink);
-    font-size: 14px;
+    font-size: var(--text-md);
     cursor: pointer;
     user-select: none;
     outline: none;
@@ -96,7 +94,7 @@
     position: absolute;
     inset: 1px;
     z-index: -1;
-    border-radius: 8px;
+    border-radius: var(--r-md);
   }
   .item[data-highlighted]:not([data-disabled]) {
     box-shadow: inset 2px 0 0 var(--accent);
@@ -131,11 +129,11 @@
   .suffix {
     margin-inline-start: 6px;
     font-family: var(--mono);
-    font-size: 11px;
+    font-size: var(--text-sm);
     color: var(--dim);
   }
   .description {
-    font-size: 13px;
+    font-size: var(--text-md);
     color: var(--dim);
   }
   mark {
@@ -162,7 +160,7 @@
   }
   .empty:not(:empty) {
     padding: 32px 0;
-    font-size: 14px;
+    font-size: var(--text-md);
     text-align: center;
     color: var(--dim);
   }

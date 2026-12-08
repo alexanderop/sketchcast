@@ -8,13 +8,16 @@
   .part {
     padding: 8px;
     border: 1px solid var(--line);
-    border-radius: 14px;
+    border-radius: var(--r-lg);
     background: var(--panel);
   }
+  /* A name too long for the row keeps its width, and the buttons go to a row of their own. */
   header {
     display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
     align-items: center;
-    gap: 8px;
+    gap: 4px 8px;
     margin-bottom: 4px;
   }
   .num {
@@ -26,25 +29,34 @@
     border-radius: 50%;
     background: var(--line);
     font-family: var(--mono);
-    font-size: 12px;
+    font-size: var(--text-sm);
   }
   .num.some {
     background: var(--warn);
-    color: #201a05;
+    color: var(--on-warn);
   }
   .num.done {
     background: var(--good);
-    color: #06200c;
+    color: var(--on-good);
   }
   .name {
-    flex: 1;
+    flex: 1 1 auto;
+    field-sizing: content;
     min-width: 0;
+    max-width: calc(100% - 32px);
+    text-overflow: ellipsis;
     padding: 3px 6px;
     border: 1.5px solid transparent;
-    border-radius: 7px;
+    border-radius: var(--r-sm);
     background: transparent;
     font-weight: 900;
-    font-size: 16px;
+    font-size: var(--text-lg);
+  }
+  .acts {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
   }
   .name:hover {
     border-color: var(--line);
@@ -55,7 +67,7 @@
   }
   .small {
     padding: 4px 9px;
-    font-size: 13px;
+    font-size: var(--text-md);
   }
   .scene {
     display: grid;
@@ -63,20 +75,20 @@
     gap: 8px;
     padding: 6px;
     border: 1.5px solid transparent;
-    border-radius: 10px;
+    border-radius: var(--r-md);
     cursor: pointer;
     scroll-margin-top: 40px;
   }
   .scene:hover {
-    background: rgba(255, 255, 255, 0.03);
+    background: color-mix(in srgb, var(--white) 3%, transparent);
   }
   .scene.on {
     border-color: var(--accent);
-    background: rgba(255, 107, 237, 0.06);
+    background: var(--accent-faint);
   }
   .thumb {
     aspect-ratio: 16 / 9;
-    border-radius: 6px;
+    border-radius: var(--r-sm);
     border: 1px solid var(--line);
     overflow: hidden;
   }
@@ -85,16 +97,16 @@
   }
   .text p {
     margin: 2px 0 0;
-    font-size: 13.5px;
+    font-size: var(--text-md);
     line-height: 1.35;
-    color: #d6dae1;
+    color: var(--ink-soft);
   }
   .src {
     display: inline-block;
     width: 7px;
     height: 7px;
     margin-right: 6px;
-    border-radius: 2px;
+    border-radius: var(--r-xs);
     background: var(--line);
     vertical-align: 1px;
   }
@@ -102,7 +114,7 @@
     background: var(--good);
   }
   .src.ai {
-    background: var(--accent);
+    background: var(--dim);
   }
   .head {
     display: flex;
@@ -116,7 +128,7 @@
     align-items: center;
     gap: 3px;
     margin-left: 4px;
-    font-size: 11px;
+    font-size: var(--text-sm);
     vertical-align: 1px;
   }
   .mark i {
@@ -135,17 +147,21 @@
     display: flex;
     gap: 2px;
   }
+  /* Delete stands apart from the others, so a slip off Copy does not reach it. */
+  .tool[aria-label="Delete scene"] {
+    margin-left: 10px;
+  }
   .tool {
     display: grid;
     place-items: center;
-    width: 22px;
-    height: 22px;
+    width: 24px;
+    height: 24px;
     padding: 0;
     border: 1px solid transparent;
-    border-radius: 6px;
+    border-radius: var(--r-sm);
     background: transparent;
     color: var(--dim);
-    font-size: 13px;
+    font-size: var(--text-md);
     line-height: 1;
     cursor: pointer;
   }
@@ -173,10 +189,8 @@
     grid-column: 1 / -1;
     margin: 0;
     color: var(--dim);
-    font-size: 11px;
+    font-size: var(--text-sm);
     font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
   }
   .kind {
     position: relative;
@@ -185,7 +199,7 @@
     gap: 6px;
     padding: 6px 6px 8px;
     border: 1.5px solid var(--line);
-    border-radius: 9px;
+    border-radius: var(--r-md);
     background: var(--ground);
     color: var(--ink);
     text-align: left;
@@ -193,7 +207,7 @@
   }
   .kind strong {
     padding: 0 4px;
-    font-size: 13px;
+    font-size: var(--text-md);
     line-height: 1.2;
   }
   /* The hint stays for screen readers; the picture and the title say it to the eye. */
@@ -215,7 +229,7 @@
   }
   footer .small {
     padding: 2px 6px;
-    font-size: 12px;
+    font-size: var(--text-sm);
   }
   /* The part's right-click target wraps its header without a box of its own. */
   .aim {

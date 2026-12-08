@@ -7,6 +7,7 @@ import type {
   VideoNotFound,
 } from "@sketchcast/contracts/errors";
 import type {
+  Author,
   ChatEvent,
   Peaks,
   Program,
@@ -14,6 +15,7 @@ import type {
   TakeOutcome,
   UploadOutcome,
   FoundVideo,
+  ScriptEdit,
   VideoState,
   VideoSummary,
   ViewCommand,
@@ -38,6 +40,12 @@ import * as VideoStateReader from "../video/VideoStateReader.ts";
 import * as VoiceBooth from "../voice/VoiceBooth.ts";
 
 type LibraryError = VideoNotFound | ScriptUnreadable;
+
+// An undo or a redo: the video after it, and what it changed.
+export interface Restored {
+  readonly state: VideoState;
+  readonly edits: ReadonlyArray<ScriptEdit>;
+}
 
 // What a person can do in the editor. Every transport (RPC, HTTP uploads) calls these, so each
 // action behaves the same wherever it is triggered, and answers with the video's new state.
@@ -65,8 +73,15 @@ export class Editor extends Context.Service<
       LibraryError
     >;
     readonly scriptVersion: (name: string) => Effect.Effect<number, VideoNotFound>;
-    readonly undoEdit: (name: string) => Effect.Effect<VideoState, LibraryError | NothingToRestore>;
-    readonly redoEdit: (name: string) => Effect.Effect<VideoState, LibraryError | NothingToRestore>;
+    // `by` is who asked: the owner's undo is never shown as the agent's change.
+    readonly undoEdit: (
+      name: string,
+      by: Author,
+    ) => Effect.Effect<Restored, LibraryError | NothingToRestore>;
+    readonly redoEdit: (
+      name: string,
+      by: Author,
+    ) => Effect.Effect<Restored, LibraryError | NothingToRestore>;
     readonly buildProgram: (input: {
       readonly name: string;
       readonly draft?: Video;
@@ -192,8 +207,25 @@ const make = Effect.gen(function* () {
     yield* view.tell(name, command);
   });
 
+  const restore = (span: string, act: typeof history.undo) =>
+    Effect.fn(span)(function* (name: string, by: Author) {
+      const edits = yield* act(name, by);
+      return { state: yield* states.read(name), edits };
+    });
+
+  // What the agent asks to show, and every change to the script with who made it.
   const watchView = (name: string) =>
-    Stream.unwrap(Effect.as(library.dirOf(name), view.watch(name)));
+    Stream.unwrap(
+      Effect.as(
+        library.dirOf(name),
+        Stream.merge(
+          view.watch(name),
+          history
+            .changes(name)
+            .pipe(Stream.map(({ by, edits }): ViewCommand => ({ type: "edited", by, edits }))),
+        ),
+      ),
+    );
 
   const findReferences = Effect.fn("Editor.findReferences")((idea: string) =>
     runPipeline("references", () => findVideos(idea)),
@@ -207,8 +239,8 @@ const make = Effect.gen(function* () {
     getVideo: states.read,
     saveScript,
     scriptVersion: library.version,
-    undoEdit: thenState("Editor.undoEdit", history.undo),
-    redoEdit: thenState("Editor.redoEdit", history.redo),
+    undoEdit: restore("Editor.undoEdit", history.undo),
+    redoEdit: restore("Editor.redoEdit", history.redo),
     buildProgram: renderer.program,
     generateVoice: thenState("Editor.generateVoice", voice.generate),
     voicePeaks: voice.peaks,

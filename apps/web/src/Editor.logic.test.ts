@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { DraftPhase, Job } from "./Editor.def.ts";
 import { opened, programOf, stateOf } from "./Editor.fixtures.ts";
 import {
+  agentEditOf,
   addedNotice,
   clampTime,
   copySceneIn,
@@ -17,6 +18,7 @@ import {
   noticeOf,
   partViews,
   phaseOfStored,
+  pickerOptionsOf,
   placeSceneIn,
   placedUpload,
   removeSceneIn,
@@ -73,6 +75,28 @@ describe("the playhead", () => {
     expect(jumpTarget(program, 5, -5)).toBe(0);
     expect(jumpTarget(program, 5, 5)).toBe(3);
     expect(jumpTarget(null, 5, 1)).toBeUndefined();
+  });
+});
+
+describe("the video picker", () => {
+  it("names each video by its title, and by its folder while it has none", () => {
+    const summaries = [
+      { name: "showcase", title: "A walkthrough of sketchcast" },
+      { name: "blank", title: "  " },
+    ];
+    expect(pickerOptionsOf(["showcase", "blank", "new"], summaries)).toEqual([
+      { name: "showcase", label: "A walkthrough of sketchcast" },
+      { name: "blank", label: "blank" },
+      { name: "new", label: "new" },
+    ]);
+  });
+
+  it("takes the open video's title over the library's", () => {
+    const options = pickerOptionsOf(["showcase"], [{ name: "showcase", title: "Old" }], {
+      name: "showcase",
+      title: "New",
+    });
+    expect(options).toEqual([{ name: "showcase", label: "New" }]);
   });
 });
 
@@ -345,5 +369,23 @@ describe("the shape of the picture", () => {
     expect(tallOf(made("short"))).toBe(true);
     const shape = actionsOfModel(made("short")).find((action) => action.id === "shape");
     expect(shape?.disabled).toBe(true);
+  });
+});
+
+describe("agentEditOf", () => {
+  it("outlines the first scene the agent changed, with the things that show its fields", () => {
+    expect(
+      agentEditOf([
+        { path: "title", before: '"A"', after: '"B"' },
+        { scene: 2, path: "items[a].text", mark: "item:a", after: '"x"' },
+        { scene: 2, path: "steps[0].moves[0].after", mark: "item:a", after: "1" },
+        { scene: 2, path: "say", after: '"One."' },
+        { scene: 4, path: "text", mark: "text", after: '"y"' },
+      ]),
+    ).toEqual({ scene: 2, marks: ["item:a"] });
+  });
+
+  it("shows nothing for a change to the whole video only", () => {
+    expect(agentEditOf([{ path: "title", before: '"A"', after: '"B"' }])).toBeNull();
   });
 });

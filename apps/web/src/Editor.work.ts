@@ -3,6 +3,7 @@ import { EditorDef, Job } from "./Editor.def.ts";
 import { chosenLineOf } from "./Editor.logic.ts";
 import {
   adopt,
+  updatedFromChat,
   changedChatScript,
   changedSettings,
   choose,
@@ -112,7 +113,9 @@ export const workUpdate = {
     $.evolve({ showRendered: true }),
   ),
   // The chat and the teleprompter hand over the state they made. A take keeps your edits.
-  UpdatedChatVideo: EditorDef.update("UpdatedChatVideo", ($, { state }) => adopt($, state, false)),
+  UpdatedChatVideo: EditorDef.update("UpdatedChatVideo", ($, { state }) =>
+    updatedFromChat($, state),
+  ),
   ChangedChatScript: EditorDef.update("ChangedChatScript", ($) => changedChatScript($)),
   UpdatedTeleprompterVideo: EditorDef.update("UpdatedTeleprompterVideo", ($, { state }) =>
     adopt($, state, true),

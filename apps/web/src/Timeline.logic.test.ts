@@ -10,11 +10,15 @@ import {
   fittedScale,
   followScroll,
   minorTicksOf,
+  moveKindIn,
   moveKindOf,
   sceneAt,
   scaleOf,
   snapOf,
+  cutRoomOf,
   soundIconOf,
+  soundMarkNameOf,
+  soundMarksOf,
   spokenOf,
   itemsRow,
   movesScene,
@@ -175,6 +179,29 @@ describe("the moves row", () => {
     expect(moveKindOf("move")).toBe("change");
     expect(moveKindOf("swap")).toBe("swap");
     expect(moveKindOf("dim")).toBe("leave");
+    expect(moveKindOf("fade out")).toBe("leave");
+    expect(moveKindOf("draw out")).toBe("leave");
+    expect(moveKindOf("bright")).toBe("change");
+  });
+
+  it("takes the kind from what the script's move does, not from the way it goes", () => {
+    const scene = {
+      type: "canvas",
+      steps: [
+        {
+          say: "A.",
+          moves: [
+            { on: "a", do: "enter", how: "dissolve" },
+            { on: "a", do: "swap", with: "b", how: "dissolve" },
+            { on: "b", do: "leave", how: "fade" },
+          ],
+        },
+      ],
+    };
+    expect(moveKindIn(scene, { step: 0, index: 0, does: "dissolve" })).toBe("enter");
+    expect(moveKindIn(scene, { step: 0, index: 1, does: "dissolve" })).toBe("swap");
+    expect(moveKindIn(scene, { step: 0, index: 2, does: "fade out" })).toBe("leave");
+    expect(moveKindIn(undefined, { step: 0, index: 0, does: "draw out" })).toBe("leave");
   });
 
   const program = {
@@ -228,6 +255,29 @@ describe("the ruler", () => {
     expect(soundIconOf("sounds/key-press.mp3")).toBe("⌨");
     expect(soundIconOf("sounds/whoosh.mp3")).toBe("≋");
     expect(soundIconOf("sounds/pop.mp3")).toBe("●");
+  });
+
+  it("lets sounds that would cover each other share one mark that counts them", () => {
+    const sounds = [
+      { start: 0.1, src: "sounds/key-tick.mp3" },
+      { start: 0, src: "sounds/key-tick.mp3" },
+      { start: 0.3, src: "sounds/pop.mp3" },
+      { start: 2, src: "sounds/whoosh.mp3" },
+    ];
+    const marks = soundMarksOf(sounds, 30);
+    expect(marks.map((mark) => [mark.start, mark.srcs.length])).toEqual([
+      [0, 3],
+      [2, 1],
+    ]);
+    expect(marks.map(soundMarkNameOf)).toEqual(["3 sounds: key tick ×2, pop", "whoosh"]);
+    // Zoomed in far enough, each has its own.
+    expect(soundMarksOf(sounds, 200)).toHaveLength(4);
+  });
+
+  it("keeps room beside a cut for its transition's badge, or for the transition when longer", () => {
+    expect(cutRoomOf("zoom", 0.4, 10)).toBe(22);
+    expect(cutRoomOf("dissolve", 0.4, 10)).toBe(36);
+    expect(cutRoomOf("zoom", 1, 100)).toBe(50);
   });
 
   it("marks the seconds between the labels, unless they would crowd", () => {

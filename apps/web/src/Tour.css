@@ -14,11 +14,11 @@
   .card {
     width: 300px;
     padding: 12px 14px;
-    border-radius: 14px;
+    border-radius: var(--r-lg);
     background: var(--panel);
     box-shadow:
       0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent),
-      0 18px 50px rgba(0, 0, 0, 0.55);
+      0 18px 50px var(--shade);
     color: var(--ink);
     font-family: var(--loud);
     transform-origin: var(--transform-origin);
@@ -27,21 +27,20 @@
   .count {
     margin: 0;
     font-family: var(--mono);
-    font-size: 11px;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
+    font-size: var(--text-sm);
+    font-weight: 600;
     color: var(--dim);
   }
   h2 {
     margin: 4px 0 6px;
     font-family: var(--hand);
-    font-size: 22px;
+    font-size: var(--text-xl);
     font-weight: 400;
     color: var(--accent);
   }
   .body {
     margin: 0 0 12px;
-    font-size: 14px;
+    font-size: var(--text-md);
     line-height: 1.45;
   }
   .row {
@@ -51,7 +50,7 @@
   }
   .row .btn {
     padding: 5px 12px;
-    font-size: 13px;
+    font-size: var(--text-md);
   }
   .row .skip {
     padding-left: 4px;

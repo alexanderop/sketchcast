@@ -24,6 +24,7 @@ describe("Preferences", () => {
       assert.strictEqual(initial.chatModel, "opus");
       assert.deepStrictEqual(initial.chatLevels, { intro: "spend" });
       assert.deepStrictEqual(initial.draftPhases, { vapor: "1" });
+      assert.strictEqual(initial.guides, "grid");
     }).pipe(
       Effect.provide(
         Preferences.layerMemory({
@@ -35,6 +36,7 @@ describe("Preferences", () => {
           "sketchcast-level-intro": "spend",
           "sketchcast-level-vapor": "everything",
           "sketchcast-draft-vapor": "1",
+          "sketchcast-guides": "grid",
         }),
       ),
     ),

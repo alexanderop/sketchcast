@@ -2,6 +2,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import type { Video } from "@sketchcast/contracts/video";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
@@ -111,15 +112,18 @@ describe("Editor", () => {
       assert.deepStrictEqual(saved.problems, []);
       assert.deepStrictEqual(saved.state.history, { undo: 1, redo: 0 });
 
-      const undone = yield* editor.undoEdit("a");
-      assert.strictEqual(undone.video.title, "First");
-      assert.deepStrictEqual(undone.history, { undo: 0, redo: 1 });
+      const undone = yield* editor.undoEdit("a", "you");
+      assert.strictEqual(undone.state.video.title, "First");
+      assert.deepStrictEqual(undone.state.history, { undo: 0, redo: 1 });
+      assert.deepStrictEqual(undone.edits, [
+        { path: "title", before: '"Second"', after: '"First"' },
+      ]);
 
-      const redone = yield* editor.redoEdit("a");
-      assert.strictEqual(redone.video.title, "Second");
-      assert.deepStrictEqual(redone.history, { undo: 1, redo: 0 });
+      const redone = yield* editor.redoEdit("a", "claude");
+      assert.strictEqual(redone.state.video.title, "Second");
+      assert.deepStrictEqual(redone.state.history, { undo: 1, redo: 0 });
 
-      const nothing = yield* editor.redoEdit("a").pipe(Effect.flip);
+      const nothing = yield* editor.redoEdit("a", "you").pipe(Effect.flip);
       assert.strictEqual(nothing._tag, "NothingToRestore");
     }).pipe(Effect.provide(editorWith(idleAgent))),
   );
@@ -159,6 +163,9 @@ describe("Editor", () => {
       assert.isTrue(last?.type === "end" && last.changed);
       assert.isTrue(last?.type === "end" && last.state.video.title === "By the agent");
       assert.isTrue(last?.type === "end" && last.state.history.undo === 1);
+      assert.deepStrictEqual(last?.type === "end" ? last.edits : undefined, [
+        { path: "title", before: '"First"', after: '"By the agent"' },
+      ]);
     }).pipe(
       Effect.provide(
         editorWith(
@@ -193,6 +200,49 @@ describe("Editor", () => {
             Effect.gen(function* () {
               const fs = yield* FileSystem.FileSystem;
               yield* fs.writeFileString(`${root}/videos/a/script.json`, "{ not json");
+            }).pipe(Effect.orDie),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  it.effect("the editor hears every change with who made it: the agent's and the owner's", () =>
+    Effect.gen(function* () {
+      const editor = yield* Editor.Editor;
+      const { video } = yield* editor.createVideo({ name: "a", title: "First" });
+      const heard = yield* editor.watchView("a").pipe(
+        Stream.filter((view) => view.type === "edited"),
+        Stream.take(2),
+        Stream.runCollect,
+        Effect.forkChild({ startImmediately: true }),
+      );
+      yield* editor
+        .chat({ name: "a", prompt: "rename it", model: "sonnet", level: "edit" })
+        .pipe(Stream.runDrain);
+      yield* editor.saveScript("a", retitled(video, "Mine"));
+      const views = yield* Fiber.join(heard);
+      assert.deepStrictEqual(views, [
+        {
+          type: "edited",
+          by: "claude",
+          edits: [{ path: "title", before: '"First"', after: '"By the agent"' }],
+        },
+        {
+          type: "edited",
+          by: "you",
+          edits: [{ path: "title", before: '"By the agent"', after: '"Mine"' }],
+        },
+      ]);
+    }).pipe(
+      Effect.provide(
+        editorWith(
+          agentThat((root) =>
+            Effect.gen(function* () {
+              const fs = yield* FileSystem.FileSystem;
+              const file = `${root}/videos/a/script.json`;
+              const script = yield* fs.readFileString(file);
+              yield* fs.writeFileString(file, script.replace('"First"', '"By the agent"'));
             }).pipe(Effect.orDie),
           ),
         ),

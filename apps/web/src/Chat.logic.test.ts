@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { answersOf, rowsOf, totalCost } from "./Chat.logic";
+import { answersOf, changesLine, rowsOf, totalCost } from "./Chat.logic";
 
 it("adds up the runs of a conversation and ignores messages without a cost", () => {
   expect(totalCost([{ cost: 0.25 }, {}, { cost: 0.5 }])).toBe(0.75);
@@ -107,5 +107,22 @@ describe("the rows of an answer", () => {
       step("Edit", true),
     ]);
     expect(rowsOf([did("Edit"), said("Done.")], true)).toEqual([step("Edit"), said("Done.")]);
+  });
+});
+
+describe("changesLine", () => {
+  it("names the fields of each scene a run changed, counting scenes from 1", () => {
+    expect(
+      changesLine([
+        { scene: 1, path: "items[a].text", mark: "item:a", before: '"A"', after: '"B"' },
+        { scene: 1, path: "items[a].x", mark: "item:a", before: "0.1", after: "0.2" },
+        { scene: 3, path: "", after: '"code"' },
+        { path: "title", before: '"A"', after: '"B"' },
+      ]),
+    ).toBe("Changed scene 2: items[a].text, items[a].x; scene 4: added; the video: title.");
+  });
+
+  it("says only that it changed when the change is not known field by field", () => {
+    expect(changesLine([])).toBe("The script changed.");
   });
 });

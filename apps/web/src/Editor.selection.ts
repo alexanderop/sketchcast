@@ -1,7 +1,10 @@
 // The selected scene, sentence and field, the tabs, and the edits to scenes and parts.
+import { Component } from "@effect/ui";
+import { HtmlCommand } from "@effect/ui/html";
+
 import { removeMove } from "./BlocksForm.logic.ts";
 import { updateSceneAt } from "./domain/Draft.ts";
-import { EditorDef } from "./Editor.def.ts";
+import { EditorDef, TabButton } from "./Editor.def.ts";
 import {
   act,
   addPart,
@@ -35,6 +38,9 @@ export const selectionUpdate = {
   ),
   ClickedNextToFix: EditorDef.update("ClickedNextToFix", ($) => selectNextToFix($)),
   ClickedEditTab: EditorDef.update("ClickedEditTab", ($) => withTab($, "edit")),
+  PressedTabsKey: EditorDef.update("PressedTabsKey", ($, { tab }) =>
+    withTab($, tab).run(HtmlCommand.focus(TabButton[tab], () => Component.noop)),
+  ),
   ClickedChatTab: EditorDef.update("ClickedChatTab", ($) => withTab($, "chat")),
   ClickedTransitionsTab: EditorDef.update("ClickedTransitionsTab", ($) =>
     withTab($, "transitions"),

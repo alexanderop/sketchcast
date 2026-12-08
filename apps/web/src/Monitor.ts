@@ -2,11 +2,12 @@
 // sound, with no render. While it stands still you can click anything on the picture to select it
 // and double-click text to change it. The owner keeps the playhead and whether it plays; the
 // frames follow those props, and the transport bar only asks.
-import { Command, Component, Mount, Subscription, UiSchema } from "@effect/ui";
+import { Command, Component, Mount, Subscription, UiSchema, type View as UiView } from "@effect/ui";
 import { Html, HtmlSubscription } from "@effect/ui/html";
 import { Popover } from "@effect/ui-kit";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
@@ -15,6 +16,7 @@ import { CANVAS_COLORS, isHexColor } from "@sketchcast/core/canvasLook";
 import { LIMITS } from "@sketchcast/core/limits";
 
 import { HAND_KEYS, isDeleteKey, keysOf } from "./actions.logic.ts";
+import { isKey, KEYMAP } from "./keys.logic.ts";
 import {
   colorItems,
   COLORS,
@@ -28,8 +30,8 @@ import {
   type StyleKey,
   type StyleStrip,
 } from "./BlocksForm.logic.ts";
-import { DraftVideo, Picked, type SceneData, sceneAt, updateSceneAt } from "./domain/Draft.ts";
-import { MenuDo } from "./domain/Editor.ts";
+import { DraftVideo, Picked, SceneData, sceneAt, updateSceneAt } from "./domain/Draft.ts";
+import { Flash, MenuDo } from "./domain/Editor.ts";
 import { Program, ProgramFormat } from "./domain/State.ts";
 import { pictureMenu } from "./menus.logic.ts";
 import {
@@ -43,6 +45,7 @@ import {
   type PressedKey,
   preparing,
   readField,
+  recordUntil,
   pannedBy,
   regionBetween,
   sameScene,
@@ -59,6 +62,9 @@ import {
   wheeled,
   writeField,
   zoomPercent,
+  nextGuides,
+  snapModeOf,
+  nudgeFrom,
 } from "./Monitor.logic.ts";
 import {
   addItem,
@@ -67,6 +73,7 @@ import {
   applyCameraDrag,
   applyDrags,
   applyEntrance,
+  applyRoute,
   applyExit,
   distributeItems,
   exitOf,
@@ -84,7 +91,17 @@ import {
 } from "./Place.logic.ts";
 import { pictureOf, placePicture } from "./Media.logic.ts";
 import { RightMenu, rightMenuOf } from "./RightMenu.ts";
+import { guidesLabel, guidesView, snapsView, trailView } from "./Monitor.guides.ts";
 import { EditorClient } from "./services/EditorClient.ts";
+import {
+  GuidesSetting,
+  Preference,
+  Preferences,
+  WritePreference,
+  writePreference,
+} from "./services/Preferences.ts";
+import { Icon } from "./ui/Icon.ts";
+import { Roving } from "./ui/Roving.ts";
 import { closeTip, Tip } from "./ui/Tip.ts";
 import "./Monitor.css";
 
@@ -107,6 +124,12 @@ export const MonitorProps = Schema.Struct({
   picked: Schema.optionalKey(Picked),
   // Whether the editor's keys work now: off while a dialog, the teleprompter or the tour is open.
   keys: Schema.optionalKey(Schema.Boolean),
+  // The guides over the picture, as last stored (`Preference.guides`). Read once.
+  initialGuides: Schema.optionalKey(GuidesSetting),
+  // Whether a drag snaps, as last stored (`Preference.snap`). Read once.
+  initialSnap: Schema.optionalKey(Schema.Boolean),
+  // The agent's last change, to outline on the picture once the page that shows it is up.
+  flash: Schema.optionalKey(Flash),
 });
 export type MonitorProps = typeof MonitorProps.Type;
 
@@ -134,6 +157,17 @@ const Nudged = Schema.Struct({
   count: Schema.Number,
   scene: Schema.Number,
   places: Schema.Array(Schema.String),
+  dx: Schema.Number,
+  dy: Schema.Number,
+});
+
+// A run of pushes by the arrows (`NudgeRun` in Monitor.logic.ts).
+const NudgeRunSchema = Schema.Struct({
+  scene: Schema.Number,
+  places: Schema.Array(Schema.String),
+  time: Schema.Number,
+  base: SceneData,
+  last: SceneData,
   dx: Schema.Number,
   dy: Schema.Number,
 });
@@ -191,6 +225,25 @@ const OrderSchema = Schema.Literals(["forward", "backward", "front", "back"]);
 const AlignSchema = Schema.Literals(["left", "center", "right", "top", "middle", "bottom"]);
 const ZoomBy = Schema.Literals([1, -1, 0]);
 
+const Trail = Schema.Struct({
+  points: Schema.Array(Schema.Tuple([Schema.Number, Schema.Number])),
+  live: Schema.Boolean,
+});
+
+// What a drag on the picture snapped to, as shares of the picture (`snap.logic.ts` in the core):
+// the lines it lies on, and the equal gaps it stands at.
+const SnapAxis = Schema.Literals(["x", "y"]);
+const SnapLine = Schema.Struct({
+  axis: SnapAxis,
+  at: Schema.Number,
+  from: Schema.Number,
+  to: Schema.Number,
+});
+const Snaps = Schema.Struct({ guides: Schema.Array(SnapLine), gaps: Schema.Array(SnapLine) });
+
+// One sample of a recorded drag: seconds since it began, and how far the thing was pushed.
+const PathSample = Schema.Struct({ t: Schema.Number, dx: Schema.Number, dy: Schema.Number });
+
 export const MonitorModel = Schema.Struct({
   // The version in the front frame, null until the first one is drawn.
   shown: Schema.NullOr(Program),
@@ -223,6 +276,10 @@ export const MonitorModel = Schema.Struct({
   copiedFrom: Schema.Number,
   // A push by a key changes the draft at once; the front frame shows it until it is built.
   nudged: Nudged,
+  // The run of pushes going on, so a run is worked out from where it started.
+  nudging: Schema.NullOr(NudgeRunSchema),
+  // Whether the focus is on an element that moves with the arrows itself: they are its own then.
+  arrowsTaken: Schema.Boolean,
   // The right-click menu of the picture: what it was opened on, and whether it is open. It keeps
   // what it shows while it closes.
   menu: Schema.NullOr(MenuAt),
@@ -233,6 +290,19 @@ export const MonitorModel = Schema.Struct({
   aligning: Schema.Boolean,
   // Whether the colour of its own, past the palette, is open.
   coloring: Schema.Boolean,
+  // The safe boxes and the grid over the picture, which G steps through.
+  guides: GuidesSetting,
+  // The way the pointer went in the drag being recorded as moves, as shares of the picture. It
+  // fades once the drag is let go, and the next recorded drag starts a new one.
+  trail: Schema.NullOr(Trail),
+  // Whether a drag snaps, and what the drag going on snapped to.
+  snap: Schema.Boolean,
+  snaps: Schema.NullOr(Snaps),
+  // A new picture is on its way: from a change of the draft to the page that takes over.
+  building: Schema.Boolean,
+  // The agent's change the frames outline, and one that waits for the picture that shows it.
+  flash: Schema.NullOr(Flash),
+  flashWaiting: Schema.NullOr(Flash),
 });
 export type MonitorModel = typeof MonitorModel.Type;
 
@@ -282,7 +352,14 @@ export const MonitorMessage = UiSchema.TaggedEnum({
     turn: Schema.Number,
     // Everything that was moved together, when it was more than the thing under the pointer.
     places: Schema.optionalKey(Schema.Array(Schema.String)),
+    // A drag recorded as moves: the route the pointer took, and the second of the video it began
+    // at. The picture played on while it was dragged, so the playhead is past that second now.
+    path: Schema.optionalKey(Schema.Array(PathSample)),
+    from: Schema.optionalKey(Schema.Number),
   },
+  // A drag being recorded as moves: the picture plays on to `time`, and the pointer is at (x, y)
+  // as shares of the picture.
+  RecordedPath: { time: Schema.Number, x: Schema.Number, y: Schema.Number },
   DrewOnPicture: {
     scene: Schema.Number,
     is: Schema.String,
@@ -320,6 +397,8 @@ export const MonitorMessage = UiSchema.TaggedEnum({
   // pixels, Escape lets go, and the selection is copied, pasted and duplicated.
   PressedToolKey: { tool: Schema.String },
   PressedNudge: { dx: Schema.Number, dy: Schema.Number },
+  // The focus went to an element that moves with the arrows itself, or left it.
+  FocusedArrowKeys: { taken: Schema.Boolean },
   PressedEscape: {},
   PressedCopy: {},
   PressedPaste: {},
@@ -353,12 +432,19 @@ export const MonitorMessage = UiSchema.TaggedEnum({
   PannedPicture: { dx: Schema.Number, dy: Schema.Number },
   ClickedZoom: { by: ZoomBy },
   PressedZoom: { by: ZoomBy },
+  PressedGuides: {},
+  ClickedGuides: {},
+  ClickedSnap: {},
+  // From the front frame, while a drag snaps: what it lies on now. Empty once it is let go.
+  SnappedOnPicture: { guides: Schema.Array(SnapLine), gaps: Schema.Array(SnapLine) },
   RequestedOpenAlign: {},
   RequestedCloseAlign: {},
   ClickedAlign: { align: AlignSchema },
   ClickedDistribute: { axis: Schema.Literals(["x", "y"]) },
   // Another scene was selected: what was selected in the one before is let go.
   ChangedScene: { scene: Schema.Number },
+  // The agent's change arrived as a prop.
+  ReceivedFlash: {},
   ClickedDoneZooming: {},
   ClickedToggle: {},
   ClickedStep: { frames: Schema.Number },
@@ -457,11 +543,37 @@ const FrameState = Schema.Struct({
   refused: Refused,
   nudged: Nudged,
   view: ViewSchema,
+  record: Schema.NullOr(Schema.Number),
+  snap: Schema.Literals(["off", "on", "safe"]),
+  flash: Schema.NullOr(Flash),
 });
 
 // How many of the front frame's own reports to remember, so the playhead it reported and the
 // owner passed back is not sought again, even when other props changed in between.
 const REMEMBERED = 16;
+
+// The samples of a recorded drag as the page sends them: `[t, dx, dy]` each.
+const pathOf = (value: ReadonlyArray<unknown>) =>
+  value.flatMap((each) =>
+    Array.isArray(each) && each.length === 3 && each.every((n) => typeof n === "number")
+      ? [{ t: each[0] as number, dx: each[1] as number, dy: each[2] as number }]
+      : [],
+  );
+
+// The guides or gaps of a snap as the page sends them.
+const snapLinesOf = (value: unknown) =>
+  Array.isArray(value)
+    ? value.flatMap((each) =>
+        (each?.axis === "x" || each?.axis === "y") &&
+        [each.at, each.from, each.to].every((n) => typeof n === "number")
+          ? [{ axis: each.axis as "x" | "y", at: each.at, from: each.from, to: each.to }]
+          : [],
+      )
+    : [];
+
+// The elements that move with the arrows themselves: a panel's edge, a slider, a list of choices.
+const TAKES_ARROWS =
+  '[role="separator"], [role="slider"], [role="listbox"], [role="menu"], [role="radiogroup"], [role="tablist"], input[type="range"]';
 
 // Drives the two frames: tells them the owner's playhead, playback and pick, and reports what the
 // pages say. A key inside the picture is dispatched again as a `keydown` on `document` for the
@@ -521,6 +633,24 @@ export const DriveFrames = Mount.makeStream(
             reported = [...reported.slice(1 - REMEMBERED), data.time];
             offer(MonitorMessage.ReportedTime({ time: data.time }));
           }
+          // The playhead the page moved on while a drag is recorded is not sought back.
+          if (data.type === "recording") {
+            reported = [...reported.slice(1 - REMEMBERED), data.time];
+            offer(
+              MonitorMessage.RecordedPath({
+                time: Number(data.time),
+                x: Number(data.x),
+                y: Number(data.y),
+              }),
+            );
+          }
+          if (data.type === "snaps")
+            offer(
+              MonitorMessage.SnappedOnPicture({
+                guides: snapLinesOf(data.guides),
+                gaps: snapLinesOf(data.gaps),
+              }),
+            );
           if (data.type === "playing")
             offer(MonitorMessage.ReportedPlaying({ playing: data.playing }));
           const number = (value: unknown) => (typeof value === "number" ? value : 0);
@@ -585,6 +715,9 @@ export const DriveFrames = Mount.makeStream(
                 dh: number(data.dh),
                 turn: number(data.turn),
                 ...(Array.isArray(data.places) ? { places: places(data.places) } : {}),
+                ...(Array.isArray(data.path) && typeof data.from === "number"
+                  ? { path: pathOf(data.path), from: data.from }
+                  : {}),
               }),
             );
           if (data.type === "marqueed")
@@ -651,15 +784,26 @@ export const DriveFrames = Mount.makeStream(
         const window = node.ownerDocument.defaultView;
         // The open menu lies over the whole window and takes the wheel, so it is heard here.
         const onWheel = () => offer(MonitorMessage.ScrolledPage());
+        // An element with arrows of its own, such as a panel's edge, keeps them while it has the
+        // focus: the picture's keys are heard first, so they are told.
+        let taken = false;
+        const onFocus = () => {
+          const now = node.ownerDocument.activeElement?.closest(TAKES_ARROWS) != null;
+          if (now !== taken) offer(MonitorMessage.FocusedArrowKeys({ taken: (taken = now) }));
+        };
         yield* Effect.acquireRelease(
           Effect.sync(() => {
             window?.addEventListener("message", onMessage);
             window?.addEventListener("wheel", onWheel, { capture: true, passive: true });
+            node.ownerDocument.addEventListener("focusin", onFocus);
+            node.ownerDocument.addEventListener("focusout", onFocus);
           }),
           () =>
             Effect.sync(() => {
               window?.removeEventListener("message", onMessage);
               window?.removeEventListener("wheel", onWheel, { capture: true });
+              node.ownerDocument.removeEventListener("focusin", onFocus);
+              node.ownerDocument.removeEventListener("focusout", onFocus);
               if (state !== undefined) post(state.front, { type: "pause" });
             }),
         );
@@ -831,7 +975,7 @@ const keyMessage = (
     canvas: scene.type === "canvas",
     selected: selectionOf(props, model.also).length > 0,
     // A tall picture stacks its blocks, so there a block stays where the layout puts it.
-    movable: !(props.tall && scene.type === "blocks"),
+    movable: !(props.tall && scene.type === "blocks") && !model.arrowsTaken,
     canPaste: model.clipboard.length > 0,
     tool: model.tool,
     hand: takesMoves(scene) && !props.playing,
@@ -841,6 +985,8 @@ const keyMessage = (
       return undefined;
     case "zoom":
       return MonitorMessage.PressedZoom({ by: found.by });
+    case "guides":
+      return MonitorMessage.PressedGuides();
     case "order":
       return MonitorMessage.PressedOrder({ order: found.order });
     case "selectAll":
@@ -1070,6 +1216,12 @@ const viewing = ($: MonitorUpdate, view: View) =>
       ? $.evolve({ menuOpen: false })
       : $.model
     : $.evolve({ view, field: null, menuOpen: false });
+
+// G, or the button under the picture: the next guides, remembered on this machine.
+const stepGuides = ($: MonitorUpdate) => {
+  const guides = nextGuides($.model.guides);
+  return $.evolve({ guides }).run(writePreference(Preference.guides, guides));
+};
 
 // One pixel of the 1920 x 1080 picture, as a share of it.
 const PIXEL = { x: 1 / 1920, y: 1 / 1080 };
@@ -1349,21 +1501,30 @@ export const MonitorNoDeps = MonitorDef.make({
       clipboard: [],
       copiedFrom: -1,
       nudged: { count: 0, scene: -1, places: [], dx: 0, dy: 0 },
+      nudging: null,
+      arrowsTaken: false,
       menu: null,
       menuOpen: false,
       view: FIT,
       aligning: false,
       coloring: false,
+      guides: $.props.initialGuides ?? "off",
+      trail: null,
+      snap: $.props.initialSnap ?? true,
+      snaps: null,
+      building: true,
+      flash: null,
+      flashWaiting: null,
     }).run(buildFor($.props)),
   update: {
     ChangedDraft: ($, { key, shape }) => {
       if (key === $.model.asked) return $.model;
       // A new video or a new shape is drawn at once; an edit waits for a pause in the typing.
       if (shape !== $.model.shape)
-        return $.evolve({ asked: key, shape })
+        return $.evolve({ asked: key, shape, building: true })
           .run(Command.interrupt(WaitBeforeBuild))
           .run(buildFor($.props));
-      return $.evolve({ asked: key }).run(WaitBeforeBuild.make());
+      return $.evolve({ asked: key, building: true }).run(WaitBeforeBuild.make());
     },
     CompletedWaitBeforeBuild: ($) => $.run(buildFor($.props)),
     SucceededBuildProgram: ($, { program }) => {
@@ -1373,14 +1534,27 @@ export const MonitorNoDeps = MonitorDef.make({
       return $.evolve({ next: program, failed: "", pages });
     },
     // Half-typed input often cannot be drawn.
-    FailedBuildProgram: ($, { message }) => $.evolve({ failed: message }),
+    // The agent's change is outlined on the picture there is.
+    FailedBuildProgram: ($, { message }) =>
+      $.evolve({
+        failed: message,
+        building: false,
+        flash: (flash) => $.model.flashWaiting ?? flash,
+        flashWaiting: null,
+      }),
     // The new version takes the place of the old one; the frames follow from the new version.
     LoadedPage: ($, { frame }) => {
       const next = $.model.next;
       if (frame === $.model.front || next === null) return $.model;
-      return $.evolve({ shown: next, next: null, front: frame, version: (n) => n + 1 }).emit(
-        MonitorEvents.Built({ program: next }),
-      );
+      return $.evolve({
+        shown: next,
+        next: null,
+        front: frame,
+        version: (n) => n + 1,
+        building: false,
+        flash: (flash) => $.model.flashWaiting ?? flash,
+        flashWaiting: null,
+      }).emit(MonitorEvents.Built({ program: next }));
     },
     ReportedTime: ($, { time }) =>
       $.props.playing ? $.emit(MonitorEvents.Advanced({ time })) : $.model,
@@ -1451,20 +1625,33 @@ export const MonitorNoDeps = MonitorDef.make({
         }),
       );
     },
-    PlacedOnPicture: ($, { scene, _tag: _, places: together, ...drag }) => {
-      const { step, into } = stepAt($.model.shown, $.props.video, scene, $.props.time);
+    PlacedOnPicture: ($, { scene, _tag: _, places: together, path, from, ...drag }) => {
+      const at = from ?? $.props.time;
+      const { step, into } = stepAt($.model.shown, $.props.video, scene, at);
       const places = together ?? [drag.place];
       // Several things moved together are one change, so one step of undo.
       const video = updateSceneAt($.props.video, scene, (target) =>
         drag.place === "camera"
           ? applyCameraDrag(target, $.props.video.camera, drag)
-          : applyDrags(target, places, drag, step, $.model.keying, into),
+          : $.model.keying && path !== undefined
+            ? applyRoute(target, places, drag, path, step, into)
+            : applyDrags(target, places, drag, step, $.model.keying, into),
       );
+      // The trail of a recorded drag fades once it is let go.
+      const faded = $.model.trail === null ? null : { ...$.model.trail, live: false };
       // A drag too small to change the script, or one that cannot be taken up, is undone on the picture.
       if (sameScene($.props.video, video, scene))
-        return $.evolve({ refused: ({ count }) => ({ count: count + 1, places }) });
-      return $.emit(MonitorEvents.RequestedChange({ video }));
+        return $.evolve({ refused: ({ count }) => ({ count: count + 1, places }), trail: faded });
+      return $.evolve({ trail: faded }).emit(MonitorEvents.RequestedChange({ video }));
     },
+    // The first sample of a drag starts a new trail; the playhead follows the picture.
+    RecordedPath: ($, { time, x, y }) =>
+      $.evolve({
+        trail: (trail) =>
+          trail?.live === true
+            ? { points: [...trail.points, [x, y] as const], live: true }
+            : { points: [[x, y] as const], live: true },
+      }).emit(MonitorEvents.Advanced({ time })),
     // A new item is there from the start, is selected at once, and the pointer selects again.
     DrewOnPicture: ($, { scene, _tag: _, board, screen, ...drawn }) => {
       const target = sceneAt($.props.video, scene);
@@ -1554,16 +1741,30 @@ export const MonitorNoDeps = MonitorDef.make({
       const scene = $.props.selectedScene;
       const places = selectionOf($.props, $.model.also);
       if (places.length === 0) return $.model;
-      const drag = { place: places[0]!, dx: dx * PIXEL.x, dy: dy * PIXEL.y, dw: 0, dh: 0, turn: 0 };
-      const { step, into } = stepAt($.model.shown, $.props.video, scene, $.props.time);
-      const video = updateSceneAt($.props.video, scene, (target) =>
-        applyDrags(target, places, drag, step, $.model.keying, into),
-      );
+      const current = sceneAt($.props.video, scene);
+      if (current === undefined) return $.model;
+      const time = $.props.time;
+      const from = nudgeFrom($.model.nudging, { scene, places, time, current }, dx, dy);
+      const drag = {
+        place: places[0]!,
+        dx: from.dx * PIXEL.x,
+        dy: from.dy * PIXEL.y,
+        dw: 0,
+        dh: 0,
+        turn: 0,
+      };
+      const { step, into } = stepAt($.model.shown, $.props.video, scene, time);
+      const next = applyDrags(from.base, places, drag, step, $.model.keying, into);
+      const video = updateSceneAt($.props.video, scene, () => next);
       if (sameScene($.props.video, video, scene)) return $.model;
+      // The frame shows this one push, not the run.
+      const push = { dx: dx * PIXEL.x, dy: dy * PIXEL.y };
       return $.evolve({
-        nudged: ({ count }) => ({ count: count + 1, scene, places, dx: drag.dx, dy: drag.dy }),
+        nudged: ({ count }) => ({ count: count + 1, scene, places, ...push }),
+        nudging: { scene, places, time, base: from.base, last: next, dx: from.dx, dy: from.dy },
       }).emit(MonitorEvents.RequestedChange({ video }));
     },
+    FocusedArrowKeys: ($, { taken }) => $.evolve({ arrowsTaken: taken }),
     PressedEscape: ($) => {
       const step = $.evolve({ tool: "select", field: null, also: NO_ALSO });
       return pickedPlace($.props) === undefined
@@ -1645,6 +1846,15 @@ export const MonitorNoDeps = MonitorDef.make({
       viewing($, by === 0 ? FIT : clampView(steppedZoom($.model.view, by))),
     PressedZoom: ($, { by }) =>
       viewing($, by === 0 ? FIT : clampView(steppedZoom($.model.view, by))),
+    PressedGuides: stepGuides,
+    ClickedGuides: stepGuides,
+    // The button under the picture switches snapping, remembered on this machine.
+    ClickedSnap: ($) => {
+      const snap = !$.model.snap;
+      return $.evolve({ snap }).run(writePreference(Preference.snap, snap));
+    },
+    SnappedOnPicture: ($, { guides, gaps }) =>
+      $.evolve({ snaps: guides.length + gaps.length === 0 ? null : { guides, gaps } }),
     RequestedOpenAlign: ($) => $.evolve({ aligning: true }),
     RequestedCloseAlign: ($) => $.evolve({ aligning: false }),
     ClickedAlign: ($, { align }) =>
@@ -1658,6 +1868,14 @@ export const MonitorNoDeps = MonitorDef.make({
         onItems($.props, selected($), (scene, ids) => distributeItems(scene, ids, axis)),
       ),
     // What was selected in the scene before is let go, and the picture fits in again.
+    // A change still on its way to the picture is outlined once the page that shows it takes over.
+    ReceivedFlash: ($) => {
+      const flash = $.props.flash;
+      if (flash === undefined) return $.model;
+      const waits =
+        $.model.building || $.model.next !== null || draftKey($.props) !== $.model.asked;
+      return waits ? $.evolve({ flashWaiting: flash }) : $.evolve({ flash, flashWaiting: null });
+    },
     ChangedScene: ($, { scene }) => {
       const keeps = $.model.also.scene === scene || $.model.also === NO_ALSO;
       if (keeps && sameView($.model.view, FIT)) return $.model;
@@ -1684,6 +1902,8 @@ export const MonitorNoDeps = MonitorDef.make({
     Subscription.make("scene", props.selectedScene, (scene) =>
       Stream.make(MonitorMessage.ChangedScene({ scene })),
     ),
+    props.flash !== undefined &&
+      Subscription.make("flash", props.flash.id, () => Stream.make(MonitorMessage.ReceivedFlash())),
     // The picture's keys are heard before the editor's own, which see the cancelled default and
     // leave the key: an arrow pushes what is selected instead of stepping a frame. A key pressed
     // inside the picture reaches the document too (`DriveFrames`). The zoom keys work on every
@@ -1711,14 +1931,16 @@ export const MonitorNoDeps = MonitorDef.make({
       label: string,
       kbds: ReadonlyArray<string>,
       message: MonitorMessage,
-      text: string,
+      text: UiView.Input<MonitorMessage, never>,
       play = false,
+      pressed?: boolean,
     ) =>
       Tip(
         h,
         h.button
           .class("key", play && "play")
           .attr("aria-label", label)
+          .attr("aria-pressed", pressed === undefined ? undefined : String(pressed))
           .on("click", message)
           .children(text),
         {
@@ -1747,13 +1969,18 @@ export const MonitorNoDeps = MonitorDef.make({
         : thing === undefined
           ? "Click something on the picture, then drag it"
           : `${thing}: its ways in and out are under Transitions`;
-    const tools = h.div
-      .class("tools")
+    // The drawing tools stand in a strip down the picture's left edge, as in a video editor. The
+    // strip keeps its width when it is empty, so the picture does not move between scenes.
+    const toolStrip = h.div
+      .class("toolstrip")
       .attr("role", "toolbar")
-      .attr("aria-label", "Work on the picture")
+      .attr("aria-orientation", "vertical")
+      .attr("aria-label", "Drawing tools")
+      // One stop of Tab: the arrows move between the tools.
+      .onMount(Roving({ list: "tools" }))
       .children(
         hand?.type === "canvas" &&
-          TOOLS.map(([tool, sign, label], n) =>
+          TOOLS.map(([tool, icon, label], n) =>
             h.button
               .key(tool)
               .attr("type", "button")
@@ -1764,14 +1991,19 @@ export const MonitorNoDeps = MonitorDef.make({
               .attr("title", `${label} (${n + 1})`)
               .on("click", MonitorMessage.ClickedTool({ tool }))
               .children(
-                sign,
+                Icon(h, icon),
                 h.span
                   .class("num")
                   .attr("aria-hidden", "true")
                   .children(String(n + 1)),
               ),
           ),
-        hand?.type === "canvas" && h.span.class("gap"),
+      );
+    const tools = h.div
+      .class("tools")
+      .attr("role", "toolbar")
+      .attr("aria-label", "Work on the picture")
+      .children(
         hand !== undefined &&
           h.button
             .attr("type", "button")
@@ -1779,16 +2011,17 @@ export const MonitorNoDeps = MonitorDef.make({
             .attr("aria-pressed", String(model.keying))
             .attr(
               "title",
-              `While on, a drag records a move: the thing arrives where you drop it at this moment of the sentence being spoken. A drag at another moment of the same sentence adds another move, up to ${LIMITS.movesPerSentence}; one while a move is on its way, or within ${NEAR_MOVE} s of where it arrives, changes that move. At the very start of the first sentence, and while off, a drag changes where it is from the start.`,
+              `While on, a drag records a move: the picture plays on with the voice while you drag, until you let go or the sentence ends, and the thing follows your route, its corners as up to ${LIMITS.movesPerSentence} moves of the sentence. A short straight drag while a move is on its way, or within ${NEAR_MOVE} s of where it arrives, changes that move. At the very start of the first sentence, and while off, a drag changes where it is from the start.`,
             )
             .on("click", MonitorMessage.ClickedKeying())
             // The long words on a wide monitor, the short ones on a narrow one (`Monitor.css`).
+            // Off, it says "Record moves" at every width: a bare "Record" is the voice's word.
             .children(
               model.keying ? "◆ " : "◇ ",
               h.span
                 .class("long")
                 .children(model.keying ? `Recording a move in step ${now + 1}` : "Record moves"),
-              h.span.class("short").children(model.keying ? `Step ${now + 1}` : "Record"),
+              h.span.class("short").children(model.keying ? `Step ${now + 1}` : "Record moves"),
             ),
         h.span.class("grow"),
         strip !== undefined &&
@@ -1814,6 +2047,7 @@ export const MonitorNoDeps = MonitorDef.make({
       view: (rightMenu) =>
         h.section.attr("data-c", "Monitor").children(
           tools,
+          toolStrip,
           h.div.class("fit").children(
             h.div
               .class("screen", props.tall && "tall")
@@ -1831,6 +2065,12 @@ export const MonitorNoDeps = MonitorDef.make({
                   refused: model.refused,
                   nudged: model.nudged,
                   view,
+                  record:
+                    model.keying && !props.playing
+                      ? recordUntil(model.shown, props.video, props.selectedScene, props.time)
+                      : null,
+                  snap: snapModeOf(model.snap, model.guides),
+                  flash: model.flash,
                 }),
               )
               .children(
@@ -1851,6 +2091,15 @@ export const MonitorNoDeps = MonitorDef.make({
                     srcdoc: model.pages[1],
                     title: "Program monitor, next version",
                     allow: "autoplay",
+                  }),
+                model.trail !== null && trailView(h, model.trail, view),
+                model.snaps !== null && snapsView(h, model.snaps, view),
+                model.guides !== "off" &&
+                  guidesView(h, {
+                    guides: model.guides,
+                    tall: props.tall,
+                    split: model.shown?.split === true,
+                    view,
                   }),
                 zooming &&
                   h.div
@@ -1898,10 +2147,12 @@ export const MonitorNoDeps = MonitorDef.make({
                     // Shift+Enter starts a new line in words of several lines.
                     .on(
                       "keydown",
-                      ({ key: pressed, shift, composing }) =>
-                        !composing &&
-                        ((pressed === "Enter" && (!shift || field.mono)) || pressed === "Escape")
-                          ? MonitorMessage.PressedFieldKey({ key: pressed })
+                      (pressed) =>
+                        !pressed.composing &&
+                        (isKey(KEYMAP.field.done, pressed) ||
+                          isKey(KEYMAP.field.close, pressed) ||
+                          (field.mono && isKey(KEYMAP.field.newLine, pressed)))
+                          ? MonitorMessage.PressedFieldKey({ key: pressed.key })
                           : undefined,
                       { preventDefault: true },
                     )
@@ -1922,21 +2173,21 @@ export const MonitorNoDeps = MonitorDef.make({
               "Previous scene",
               keysOf("previousScene"),
               MonitorMessage.ClickedJump({ by: -1 }),
-              "⏮",
+              Icon(h, "first"),
             ),
             key(
               "back",
               "One frame back",
               keysOf("frameBack"),
               MonitorMessage.ClickedStep({ frames: -1 }),
-              "◀",
+              Icon(h, "frameBack"),
             ),
             key(
               "play",
               props.playing ? "Pause" : "Play",
               keysOf("play"),
               MonitorMessage.ClickedToggle(),
-              props.playing ? "❚❚" : "▶",
+              Icon(h, props.playing ? "pause" : "play"),
               true,
             ),
             key(
@@ -1944,14 +2195,14 @@ export const MonitorNoDeps = MonitorDef.make({
               "One frame forward",
               keysOf("frameForward"),
               MonitorMessage.ClickedStep({ frames: 1 }),
-              "▶",
+              Icon(h, "frameForward"),
             ),
             key(
               "next",
               "Next scene",
               keysOf("nextScene"),
               MonitorMessage.ClickedJump({ by: 1 }),
-              "⏭",
+              Icon(h, "last"),
             ),
             h.span.class("grow"),
             h.span
@@ -1981,6 +2232,24 @@ export const MonitorNoDeps = MonitorDef.make({
                   MonitorMessage.ClickedZoom({ by: 0 }),
                   "Fit",
                 ),
+                key(
+                  "guides",
+                  guidesLabel(model.guides),
+                  ["g"],
+                  MonitorMessage.ClickedGuides(),
+                  "#",
+                ),
+                key(
+                  "snap",
+                  model.snap
+                    ? "Snapping is on: a drag lands on edges, middles and equal gaps. Hold ⌥ to drag freely"
+                    : "Snapping is off",
+                  [],
+                  MonitorMessage.ClickedSnap(),
+                  "Snap",
+                  false,
+                  model.snap,
+                ),
               ),
             h.span.class("timecode", "dim").children(timecode(model.shown?.total ?? 0)),
           ),
@@ -1991,4 +2260,11 @@ export const MonitorNoDeps = MonitorDef.make({
 });
 
 // The connection is the editor's: it provides one for every component below it.
-export const Monitor = MonitorNoDeps.pipe(Component.provide(BuildProgram.layer));
+export const Monitor = MonitorNoDeps.pipe(
+  Component.provide(
+    Layer.mergeAll(
+      BuildProgram.layer,
+      WritePreference.layer.pipe(Layer.provide(Preferences.layerBrowser)),
+    ),
+  ),
+);

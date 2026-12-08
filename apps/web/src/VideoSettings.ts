@@ -14,6 +14,7 @@ import { wordsIn } from "./scenes.ts";
 import { closeTip, Tip } from "./ui/Tip.ts";
 import { pronounceWith, thumbnailWith } from "./VideoSettings.logic.ts";
 import "./VideoSettings.css";
+import { Icon } from "./ui/Icon.ts";
 
 export const VideoSettingsProps = Schema.Struct({
   draft: DraftVideo,
@@ -324,7 +325,7 @@ export const VideoSettings = Html.component({
                 .class("link")
                 .attr("aria-label", `Remove ${word}`)
                 .on("click", VideoSettingsMessage.ClickedRemoveWord({ word }))
-                .children("✕"),
+                .children(Icon(h, "close")),
             ),
         ),
         h.form
@@ -448,35 +449,7 @@ export const VideoSettings = Html.component({
               h,
               popover
                 .trigger({ element: h.button.class("gear").attr("aria-label", "Video settings") })
-                .children(
-                  h.svg
-                    .attrs({
-                      viewBox: "0 0 20 20",
-                      width: "17",
-                      height: "17",
-                      "aria-hidden": "true",
-                    })
-                    .children(
-                      h.circle.attrs({
-                        cx: "10",
-                        cy: "10",
-                        r: "7",
-                        fill: "none",
-                        stroke: "currentColor",
-                        "stroke-width": "2.6",
-                        "stroke-dasharray": "2.75 2.75",
-                      }),
-                      h.circle.attrs({
-                        cx: "10",
-                        cy: "10",
-                        r: "5.2",
-                        fill: "none",
-                        stroke: "currentColor",
-                        "stroke-width": "1.8",
-                      }),
-                      h.circle.attrs({ cx: "10", cy: "10", r: "1.8", fill: "currentColor" }),
-                    ),
-                ),
+                .children(Icon(h, "gear")),
               {
                 key: "gear",
                 text: "Video settings",

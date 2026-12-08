@@ -6,7 +6,7 @@
     height: 100%;
     overflow: hidden;
     border-radius: inherit;
-    background: #13171d;
+    background: var(--ground);
     display: grid;
     place-items: center;
     container-type: size;
@@ -19,7 +19,7 @@
     font-family: var(--mono);
     font-size: clamp(5px, 9cqh, 11px);
     line-height: 1.5;
-    color: #c9b8ff;
+    color: var(--tone-violet);
     overflow: hidden;
   }
   pre span {
@@ -37,7 +37,7 @@
     height: 14cqh;
     max-width: 12px;
     max-height: 12px;
-    border-radius: 3px;
+    border-radius: var(--r-xs);
     background: var(--rec);
   }
   .dot.ok {
@@ -50,10 +50,10 @@
     text-transform: uppercase;
     font-size: clamp(6px, 15cqh, 15px);
     line-height: 1.1;
-    color: #fff;
+    color: var(--white);
     text-shadow:
-      0 0 2px #000,
-      0 0 2px #000;
+      0 0 2px var(--black),
+      0 0 2px var(--black);
     overflow: hidden;
     display: -webkit-box;
     -webkit-line-clamp: 3;
@@ -107,8 +107,8 @@
   .region {
     position: absolute;
     border: 1.5px solid var(--accent);
-    border-radius: 2px;
-    box-shadow: 0 0 0 100vmax rgba(12, 15, 19, 0.45);
+    border-radius: var(--r-xs);
+    box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--deep) 45%, transparent);
   }
   .nodes {
     display: flex;
@@ -126,7 +126,7 @@
   .nodes .box {
     padding: 0 4px;
     border: 1px solid var(--ink);
-    border-radius: 4px;
+    border-radius: var(--r-sm);
   }
   .nodes .accent {
     color: var(--accent);

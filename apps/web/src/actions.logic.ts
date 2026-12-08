@@ -3,6 +3,7 @@
 // Each item is plain data; the editor's root attaches what it does.
 import type { Action, ActionId } from "./domain/Editor.ts";
 import type { Step, StepId } from "./domain/Steps.ts";
+import { isKeyName, KEYMAP, kbdsOf } from "./keys.logic.ts";
 
 export type ActionGroup = Action["group"];
 
@@ -26,50 +27,24 @@ export interface ActionState {
 
 // The keys of the actions on the selected scene. The right-click menus show them from here too.
 export const SCENE_KEYS = {
-  duplicateScene: ["meta", "d"],
-  deleteScene: ["backspace"],
-  moveSceneUp: ["alt", "arrowup"],
-  moveSceneDown: ["alt", "arrowdown"],
+  duplicateScene: KEYMAP.editor.duplicateScene.kbds,
+  deleteScene: KEYMAP.editor.deleteScene.kbds,
+  moveSceneUp: KEYMAP.editor.moveSceneUp.kbds,
+  moveSceneDown: KEYMAP.editor.moveSceneDown.kbds,
 } as const satisfies Partial<Record<ActionId, ReadonlyArray<string>>>;
 
-// Every key of the editor, by action. The list below, the tooltips and the right-click menus read
-// them from here, so a key is written once.
-export const KEYS = {
-  play: ["space"],
-  frameBack: ["arrowleft"],
-  frameForward: ["arrowright"],
-  tenBack: ["shift", "arrowleft"],
-  tenForward: ["shift", "arrowright"],
-  previousScene: ["arrowup"],
-  nextScene: ["arrowdown"],
-  start: ["Home"],
-  end: ["End"],
-  ...SCENE_KEYS,
-  undo: ["meta", "z"],
-  redo: ["shift", "meta", "z"],
-  shortcuts: ["?"],
-  palette: ["meta", "k"],
-} as const satisfies Partial<Record<ActionId, ReadonlyArray<string>>>;
+// Every key of the editor, by action, from the one table in keys.logic.ts. The list below, the
+// tooltips and the right-click menus read them from here.
+export const KEYS = kbdsOf(KEYMAP.editor) satisfies Partial<
+  Record<ActionId, ReadonlyArray<string>>
+>;
 
 // The keys of the picture, which the monitor hears before the editor's own. The "?" sheet and the
 // picture's right-click menu read them from here.
-export const HAND_KEYS = {
-  copy: ["meta", "c"],
-  paste: ["meta", "v"],
-  duplicate: ["meta", "d"],
-  delete: ["backspace"],
-  selectAll: ["meta", "a"],
-  forward: ["meta", "]"],
-  backward: ["meta", "["],
-  front: ["shift", "meta", "]"],
-  back: ["shift", "meta", "["],
-  zoomIn: ["meta", "="],
-  zoomOut: ["meta", "-"],
-  fit: ["meta", "0"],
-} as const satisfies Record<string, ReadonlyArray<string>>;
+export const HAND_KEYS = kbdsOf(KEYMAP.picture);
 
 // Backspace and Delete both delete, a scene or a thing on the picture.
-export const isDeleteKey = (key: string) => key === "Backspace" || key === "Delete";
+export const isDeleteKey = (key: string) => isKeyName(KEYMAP.picture.delete, key);
 
 /**
  * Whether a delete key on scene `index`'s own card in the outline, or its button in the timeline,
@@ -117,6 +92,9 @@ export function actionsOf(state: ActionState): Action[] {
     playback("nextScene", "Next scene", "Go to"),
     playback("start", "Start of the video", "Go to"),
     playback("end", "End of the video", "Go to"),
+    // F6 and Shift+F6, from a field too: the focus goes to the next or the previous region.
+    { ...playback("nextRegion", "Next region of the editor", "Go to"), inFields: true },
+    { ...playback("previousRegion", "Previous region of the editor", "Go to"), inFields: true },
     {
       id: "nextToFix",
       label: "Next scene to fix",

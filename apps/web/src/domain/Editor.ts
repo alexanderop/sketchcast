@@ -34,6 +34,15 @@ export type Notice = typeof Notice.Type;
 export const ShownNotice = Schema.Struct({ id: Schema.Number, notice: Notice });
 export type ShownNotice = typeof ShownNotice.Type;
 
+// A change the agent made, outlined on the picture: the scene and the things on it, as their
+// `data-place` or `data-edit` (`item:a`, `block:b`, `text`). No marks outlines the whole picture.
+// Each one gets a new `id`, so the same change twice is outlined twice.
+const Marked = { scene: Schema.Number, marks: Schema.Array(Schema.String) };
+export const AgentEdit = Schema.Struct(Marked);
+export type AgentEdit = typeof AgentEdit.Type;
+export const Flash = Schema.Struct({ id: Schema.Number, ...Marked });
+export type Flash = typeof Flash.Type;
+
 // One part of the script with its scenes and the voice of its sentences.
 export const PartView = Schema.Struct({
   index: Schema.Number,
@@ -120,6 +129,8 @@ export const ActionId = Schema.Union([
     "shortcuts",
     "tour",
     "palette",
+    "nextRegion",
+    "previousRegion",
   ]),
   StepId,
 ]);

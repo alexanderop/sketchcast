@@ -6,7 +6,14 @@ import * as Effect from "effect/Effect";
 
 import { SCENE_ACTIONS } from "./aiRequests.ts";
 import { Chat } from "./Chat.ts";
-import { EditorDef, EditorMessage, type EditorModel } from "./Editor.def.ts";
+import {
+  EditorDef,
+  EditorMessage,
+  type EditorModel,
+  type Tab,
+  TABS,
+  TabButton,
+} from "./Editor.def.ts";
 import {
   STAGES,
   activeStage,
@@ -24,12 +31,15 @@ import { Layers } from "./Layers.ts";
 import { Media } from "./Media.ts";
 import { timingOf } from "./Layers.logic.ts";
 import { takesMoves } from "./Place.logic.ts";
+import { KEYMAP } from "./keys.logic.ts";
+import { regionAttrs } from "./regions.logic.ts";
 import { INSPECTOR } from "./Resizer.logic.ts";
 import { stepAt } from "./Monitor.logic.ts";
 import { SceneForm } from "./SceneForm.ts";
 import { Transitions } from "./Transitions.ts";
 import type { SceneData } from "./domain/Draft.ts";
 import type { LineState, VideoState } from "./domain/State.ts";
+import { rovedTo } from "./ui/Roving.logic.ts";
 
 // The notes sit at the top right of the picture, so they follow the inspector's real width, which
 // is less than the chosen one in a narrow window.
@@ -273,6 +283,26 @@ const chatContext = (model: EditorModel, scene: SceneData | undefined) =>
         context: `The owner has scene ${model.selectedScene + 1} (${scene.type}) selected in the editor.`,
       };
 
+// One tab of the right panel. Only the open one is a stop of Tab: the arrows reach the others.
+const tabButton = EditorDef.fragment((h, model: EditorModel, tab: Tab) =>
+  h.button
+    .ref(TabButton[tab])
+    .class("tab", model.tab === tab && "on")
+    .attrs({
+      id: `tab-${tab}`,
+      role: "tab",
+      "aria-selected": String(model.tab === tab),
+      "aria-controls": `tabpanel-${tab}`,
+      tabindex: model.tab === tab ? "0" : "-1",
+    }),
+);
+
+const tabPanelAttrs = (tab: Tab) => ({
+  id: `tabpanel-${tab}`,
+  role: "tabpanel",
+  "aria-labelledby": `tab-${tab}`,
+});
+
 export const inspector = EditorDef.fragment((h, model: EditorModel, state: VideoState) => {
   const busy = isBusy(model);
   const agentWorking = model.drafting.agentWorking;
@@ -282,33 +312,42 @@ export const inspector = EditorDef.fragment((h, model: EditorModel, state: Video
   const remembered = h.props.initialPreferences;
   return h.aside
     .class("panel", "right")
+    .attrs(regionAttrs("panel"))
     .onMount(TrackInspectorWidth())
     .children(
       bars(h, model),
       h.div
         .class("tabs")
         .attr("data-tour", "edit")
+        .attrs({ role: "tablist", "aria-label": "Right panel" })
+        // The arrows, Home and End open the tab they move to; the page's own keys wait.
+        .on(
+          "keydown",
+          (pressed) => {
+            const to = rovedTo(KEYMAP.tabs, pressed, TABS.indexOf(model.tab), TABS.length);
+            const tab = to === undefined ? undefined : TABS[to];
+            return tab === undefined ? undefined : EditorMessage.PressedTabsKey({ tab });
+          },
+          { preventDefault: true },
+        )
         .children(
-          h.button
-            .class("tab", model.tab === "edit" && "on")
+          tabButton(h, model, "edit")
             .on("click", EditorMessage.ClickedEditTab())
             .children("Inspector"),
-          h.button
-            .class("tab", model.tab === "transitions" && "on")
+          tabButton(h, model, "transitions")
             .on("click", EditorMessage.ClickedTransitionsTab())
             .children("Transitions"),
-          h.button
-            .class("tab", model.tab === "media" && "on")
+          tabButton(h, model, "media")
             .on("click", EditorMessage.ClickedMediaTab())
             .children("Media"),
-          h.button
-            .class("tab", model.tab === "chat" && "on")
+          tabButton(h, model, "chat")
             .on("click", EditorMessage.ClickedChatTab())
             .children("Ask Claude", agentWorking && h.span.class("dot", "live")),
         ),
       h.div
         .class("scroll", "pad")
         .attr("hidden", model.tab === "edit" ? undefined : "")
+        .attrs(tabPanelAttrs("edit"))
         .children(
           agentWorking &&
             h.p
@@ -347,6 +386,7 @@ export const inspector = EditorDef.fragment((h, model: EditorModel, state: Video
       h.div
         .class("scroll", "pad")
         .attr("hidden", model.tab === "transitions" ? undefined : "")
+        .attrs(tabPanelAttrs("transitions"))
         .children(
           scene !== undefined &&
             model.draft !== null &&
@@ -370,6 +410,7 @@ export const inspector = EditorDef.fragment((h, model: EditorModel, state: Video
       h.div
         .class("scroll", "pad", "media")
         .attr("hidden", model.tab === "media" ? undefined : "")
+        .attrs(tabPanelAttrs("media"))
         .children(
           // Mounted only while open, so the thumbnails load when they are looked at.
           model.tab === "media" &&
@@ -396,6 +437,7 @@ export const inspector = EditorDef.fragment((h, model: EditorModel, state: Video
       h.div
         .class("scroll", "chat")
         .attr("hidden", model.tab === "chat" ? undefined : "")
+        .attrs(tabPanelAttrs("chat"))
         .children(
           Chat(h, {
             props: {

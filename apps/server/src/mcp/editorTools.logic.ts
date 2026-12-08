@@ -1,4 +1,6 @@
-import type { VideoState } from "@sketchcast/contracts/state";
+import type { ScriptEdit, VideoState } from "@sketchcast/contracts/state";
+
+import { editLine } from "../history/scriptDiff.logic.ts";
 
 // The names the agent's CLI gives the tools: `mcp__<server>__<tool>`.
 export const MCP_SERVER = "sketchcast";
@@ -43,3 +45,54 @@ export const summaryOf = (state: VideoState) => {
     `History: ${state.history.undo} change(s) can be undone, ${state.history.redo} redone.`,
   ].join("\n");
 };
+
+// What a tool that writes answers: whether it saved, was refused (nothing to do, or not
+// allowed) or failed, and what it touched. Kept small: the agent reads every byte of it.
+export interface Receipt {
+  readonly status: "saved" | "refused" | "failed";
+  readonly note: string;
+  // Scenes counted from 1, and the things on the picture, as `item:a` or `block:b`.
+  readonly scenes?: ReadonlyArray<number>;
+  readonly ids?: ReadonlyArray<string>;
+  // One line per changed field, before and after.
+  readonly changes?: ReadonlyArray<string>;
+  readonly files?: ReadonlyArray<string>;
+}
+
+const SHOWN = 12;
+
+const unique = <A>(values: ReadonlyArray<A | undefined>) =>
+  [...new Set(values)].filter((value): value is A => value !== undefined);
+
+// A receipt for a change to the script: the scenes and things it touched, field by field.
+export const editReceipt = (note: string, edits: ReadonlyArray<ScriptEdit>): Receipt => {
+  const scenes = unique(
+    edits.map((edit) => (edit.scene === undefined ? undefined : edit.scene + 1)),
+  );
+  const ids = unique(edits.map((edit) => edit.mark)).filter((mark) => mark.includes(":"));
+  const lines = edits.slice(0, SHOWN).map(editLine);
+  const more = edits.length - lines.length;
+  return {
+    status: "saved",
+    note: edits.length ? note : `${note} Nothing in the script changed.`,
+    ...(scenes.length ? { scenes } : {}),
+    ...(ids.length ? { ids } : {}),
+    ...(lines.length ? { changes: more > 0 ? [...lines, `…and ${more} more`] : lines } : {}),
+  };
+};
+
+export const fileReceipt = (note: string, files: ReadonlyArray<string>): Receipt => ({
+  status: "saved",
+  note,
+  files,
+});
+
+// A tool that could not do its work. Asking for something there is nothing to do for, like an
+// undo with no step, is refused; anything else failed.
+export const failedReceipt = (error: {
+  readonly _tag: string;
+  readonly message: string;
+}): Receipt => ({
+  status: error._tag === "NothingToRestore" ? "refused" : "failed",
+  note: error.message,
+});

@@ -18,6 +18,7 @@ import {
   WritePreference,
   writePreference,
 } from "./services/Preferences.ts";
+import { KEYMAP, shortcutRows } from "./keys.logic.ts";
 import { Microphone, Studio } from "./Studio.ts";
 import "./Teleprompter.css";
 
@@ -756,32 +757,35 @@ const view = TeleprompterDef.view((h, model) => {
 const keys = (model: TeleprompterModel) => {
   const recording = model.booth._tag === "Recording";
   const idle = isIdle(model.booth);
+  const table = KEYMAP.teleprompter;
   return [
-    { key: " ", message: TeleprompterMessage.PressedSpace() },
+    ...shortcutRows(table.record, TeleprompterMessage.PressedSpace()),
     ...(recording
       ? [
-          { key: "ArrowDown", message: TeleprompterMessage.PressedNextLine() },
-          { key: "ArrowUp", message: TeleprompterMessage.PressedPreviousLine() },
+          ...shortcutRows(table.nextLine, TeleprompterMessage.PressedNextLine()),
+          ...shortcutRows(table.previousLine, TeleprompterMessage.PressedPreviousLine()),
         ]
       : []),
     ...(idle
       ? [
-          { key: "Escape", message: TeleprompterMessage.RequestedClose() },
-          {
-            key: "ArrowRight",
-            message: TeleprompterMessage.RequestedPart({ part: model.part + 1 }),
-          },
-          {
-            key: "ArrowLeft",
-            message: TeleprompterMessage.RequestedPart({ part: model.part - 1 }),
-          },
-          { key: "l", message: TeleprompterMessage.RequestedPlayPart() },
-          { key: "L", message: TeleprompterMessage.RequestedPlayPart() },
-          { key: "Enter", message: TeleprompterMessage.RequestedKeep() },
-          { key: "Backspace", message: TeleprompterMessage.RequestedDiscard() },
-          { key: "=", message: TeleprompterMessage.RequestedLargerText(), repeat: true },
-          { key: "+", message: TeleprompterMessage.RequestedLargerText(), repeat: true },
-          { key: "-", message: TeleprompterMessage.RequestedSmallerText(), repeat: true },
+          ...shortcutRows(table.close, TeleprompterMessage.RequestedClose()),
+          ...shortcutRows(
+            table.nextPart,
+            TeleprompterMessage.RequestedPart({ part: model.part + 1 }),
+          ),
+          ...shortcutRows(
+            table.previousPart,
+            TeleprompterMessage.RequestedPart({ part: model.part - 1 }),
+          ),
+          ...shortcutRows(table.playPart, TeleprompterMessage.RequestedPlayPart()),
+          ...shortcutRows(table.keep, TeleprompterMessage.RequestedKeep()),
+          ...shortcutRows(table.discard, TeleprompterMessage.RequestedDiscard()),
+          ...shortcutRows(table.larger, TeleprompterMessage.RequestedLargerText(), {
+            repeat: true,
+          }),
+          ...shortcutRows(table.smaller, TeleprompterMessage.RequestedSmallerText(), {
+            repeat: true,
+          }),
         ]
       : []),
   ];

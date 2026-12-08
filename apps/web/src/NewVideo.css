@@ -14,7 +14,7 @@
   width: 100%;
   padding: 10px 12px;
   border: 1.5px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--r-md);
   background: var(--ground);
   color: var(--ink);
   line-height: 1.45;
@@ -60,7 +60,7 @@
 }
 .new-video-foot .btn {
   padding: 5px 10px;
-  font-size: 13px;
+  font-size: var(--text-md);
 }
 
 .new-video-refs {
@@ -90,7 +90,7 @@
   gap: 12px;
   padding: 8px;
   border: 1.5px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--r-md);
 }
 .new-video-refs li.picked {
   border-color: var(--accent);
@@ -100,7 +100,7 @@
   width: 200px;
   aspect-ratio: 16 / 9;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--r-sm);
   object-fit: cover;
   background: var(--deep);
 }

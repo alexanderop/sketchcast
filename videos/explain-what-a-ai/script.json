@@ -1,0 +1,546 @@
+{
+  "title": "What is an AI eval?",
+  "style": "explainer",
+  "format": "full",
+  "thumbnail": {
+    "text": "Stop testing prompts by feel"
+  },
+  "pronounce": {
+    "eval": "ee-val",
+    "evals": "ee-vals"
+  },
+  "parts": [
+    {
+      "name": "Testing a prompt by feel",
+      "scenes": [
+        {
+          "type": "blocks",
+          "blocks": [
+            {
+              "id": "prompt",
+              "block": "code",
+              "lang": "ts",
+              "code": "const prompt = `\n  Sort this support ticket into\n  billing, bug or other.\n  Answer with one word.`"
+            }
+          ],
+          "steps": [
+            {
+              "say": "If you're like me, you change a prompt, try it twice, and call it done."
+            },
+            {
+              "say": "Let's say this prompt sorts support tickets into billing, bug or other.",
+              "moves": [
+                {
+                  "on": "prompt",
+                  "do": "highlight",
+                  "lines": [
+                    2,
+                    3
+                  ]
+                }
+              ]
+            },
+            {
+              "say": "Then I add one line, so questions like \"are you hiring\" land in other.",
+              "moves": [
+                {
+                  "on": "prompt",
+                  "do": "morph",
+                  "to": "const prompt = `\n  Sort this support ticket into\n  billing, bug or other.\n  If it is a question, answer other.\n  Answer with one word.`"
+                },
+                {
+                  "on": "prompt",
+                  "do": "highlight",
+                  "lines": [
+                    4
+                  ],
+                  "after": 0.8
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "blocks",
+          "blocks": [
+            {
+              "id": "try",
+              "block": "terminal",
+              "lines": [
+                "$ node try.mjs \"Are you hiring?\"",
+                "other",
+                "$ node try.mjs \"The app crashes…\"",
+                "bug"
+              ]
+            }
+          ],
+          "steps": [
+            {
+              "say": "I try two tickets by hand, and both come back right.",
+              "moves": [
+                {
+                  "on": "try",
+                  "do": "reveal"
+                },
+                {
+                  "on": "try",
+                  "do": "reveal",
+                  "after": 1.2
+                },
+                {
+                  "on": "try",
+                  "do": "reveal",
+                  "after": 1.8
+                },
+                {
+                  "on": "try",
+                  "do": "reveal",
+                  "after": 2.8
+                }
+              ]
+            },
+            {
+              "say": "So I ship it."
+            }
+          ]
+        },
+        {
+          "type": "shot",
+          "image": "shots/ticket-routing.png",
+          "focus": {
+            "x": 0.228,
+            "y": 0.184,
+            "w": 0.52,
+            "h": 0.056
+          },
+          "label": "Anthropic docs",
+          "say": "Anthropic's docs route tickets the same way, and then they evaluate the routing."
+        },
+        {
+          "type": "blocks",
+          "blocks": [
+            {
+              "id": "name",
+              "block": "text",
+              "text": "AI eval",
+              "style": "loud"
+            },
+            {
+              "id": "road",
+              "block": "list",
+              "items": [
+                "What breaks?",
+                "What is an eval?",
+                "How small can one be?"
+              ]
+            }
+          ],
+          "steps": [
+            {
+              "say": "That evaluation is called an AI eval, and it replaces my two tries."
+            },
+            {
+              "say": "So what breaks, what is an eval, and how small can one be?",
+              "moves": [
+                {
+                  "on": "road",
+                  "do": "reveal"
+                },
+                {
+                  "on": "road",
+                  "do": "reveal",
+                  "after": 1
+                },
+                {
+                  "on": "road",
+                  "do": "reveal",
+                  "after": 2.2
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "What breaks",
+      "scenes": [
+        {
+          "type": "blocks",
+          "into": "fade",
+          "layout": "split",
+          "blocks": [
+            {
+              "id": "old",
+              "block": "code",
+              "lang": "ts",
+              "code": "// old prompt\nclassify(ticket9)\n// → \"billing\""
+            },
+            {
+              "id": "oldOk",
+              "block": "verdict",
+              "ok": true,
+              "text": "right queue"
+            },
+            {
+              "id": "new",
+              "block": "code",
+              "lang": "ts",
+              "code": "// new prompt\nclassify(ticket9)\n// → \"other\"",
+              "side": "right"
+            },
+            {
+              "id": "newBad",
+              "block": "verdict",
+              "ok": false,
+              "text": "wrong queue",
+              "side": "right"
+            }
+          ],
+          "steps": [
+            {
+              "say": "Now let's say ticket nine asks: can I pay with PayPal?",
+              "moves": [
+                {
+                  "on": "oldOk",
+                  "do": "pop",
+                  "after": 1.5
+                }
+              ]
+            },
+            {
+              "say": "The old prompt sent it to billing. The new one sends it to other.",
+              "moves": [
+                {
+                  "on": "new",
+                  "do": "enter"
+                },
+                {
+                  "on": "newBad",
+                  "do": "pop",
+                  "after": 1.2
+                },
+                {
+                  "on": "old",
+                  "do": "dim",
+                  "after": 1.2
+                }
+              ]
+            },
+            {
+              "say": "It's a question, so my new line grabbed it. My two tries never covered that."
+            }
+          ]
+        },
+        {
+          "type": "blocks",
+          "blocks": [
+            {
+              "id": "nine",
+              "block": "terminal",
+              "lines": [
+                "$ node try.mjs \"Can I pay with PayPal?\" old",
+                "billing",
+                "$ node try.mjs \"Can I pay with PayPal?\" new",
+                "other"
+              ]
+            }
+          ],
+          "steps": [
+            {
+              "say": "Run ticket nine through both prompts yourself, and you get billing, then other.",
+              "moves": [
+                {
+                  "on": "nine",
+                  "do": "reveal"
+                },
+                {
+                  "on": "nine",
+                  "do": "reveal",
+                  "after": 1.5
+                },
+                {
+                  "on": "nine",
+                  "do": "reveal",
+                  "after": 2.4
+                },
+                {
+                  "on": "nine",
+                  "do": "reveal",
+                  "after": 3.6
+                }
+              ]
+            },
+            {
+              "say": "So one careful line broke a ticket I never looked at."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "What an eval is",
+      "scenes": [
+        {
+          "type": "sketch",
+          "into": "fade",
+          "rows": [
+            [
+              {
+                "id": "cases",
+                "text": "10 tickets",
+                "sub": "with the right answer"
+              },
+              {
+                "id": "model",
+                "text": "Model",
+                "sub": "your prompt"
+              },
+              {
+                "id": "grader",
+                "text": "Grader",
+                "sub": "does it match?"
+              },
+              {
+                "id": "score",
+                "text": "Score",
+                "box": true,
+                "accent": true
+              }
+            ]
+          ],
+          "lines": [
+            {
+              "from": "cases",
+              "to": "model",
+              "arrow": true
+            },
+            {
+              "from": "model",
+              "to": "grader",
+              "arrow": true,
+              "label": "answers"
+            },
+            {
+              "from": "grader",
+              "to": "score",
+              "arrow": true
+            }
+          ],
+          "steps": [
+            {
+              "show": [
+                "cases"
+              ],
+              "say": "An eval is a test for answers, starting with real tickets and their right answers."
+            },
+            {
+              "show": [
+                "cases-model",
+                "model"
+              ],
+              "say": "Every ticket goes through the model with your prompt."
+            },
+            {
+              "show": [
+                "model-grader",
+                "grader"
+              ],
+              "say": "Then a grader checks each answer. Here it's just: does the word match?"
+            },
+            {
+              "show": [
+                "grader-score",
+                "score"
+              ],
+              "say": "And you get one number back: how many passed."
+            }
+          ]
+        },
+        {
+          "type": "shot",
+          "image": "shots/evals-cycle.png",
+          "focus": {
+            "x": 0.4,
+            "y": 0.42,
+            "w": 0.17,
+            "h": 0.2
+          },
+          "label": "the eval loop",
+          "say": "Anthropic's docs draw it as a loop: test the prompt against cases, refine it, test again."
+        },
+        {
+          "type": "shot",
+          "image": "shots/evals-string-match.png",
+          "focus": {
+            "x": 0.246,
+            "y": 0.477,
+            "w": 0.501,
+            "h": 0.047
+          },
+          "label": "automate the grading",
+          "say": "And they say to grade automatically when you can, for example with a string match."
+        }
+      ]
+    },
+    {
+      "name": "Run one",
+      "scenes": [
+        {
+          "type": "blocks",
+          "into": "fade",
+          "blocks": [
+            {
+              "id": "eval",
+              "block": "code",
+              "lang": "ts",
+              "code": "const tickets = [\n  [\"Are you hiring?\", \"other\"],\n  [\"Can I pay with PayPal?\", \"billing\"],\n  // ...eight more\n]"
+            }
+          ],
+          "steps": [
+            {
+              "say": "Let's say a file holds ten tickets, each with the answer I expect."
+            },
+            {
+              "say": "The whole eval is a loop over them.",
+              "moves": [
+                {
+                  "on": "eval",
+                  "do": "morph",
+                  "to": "let pass = 0\nfor (const [text, want] of tickets) {\n  if (await classify(text) === want) pass++\n}\nconsole.log(`${pass}/10 passed`)"
+                }
+              ]
+            },
+            {
+              "say": "If the answer matches the one I wrote down, it passes.",
+              "moves": [
+                {
+                  "on": "eval",
+                  "do": "highlight",
+                  "lines": [
+                    3
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "blocks",
+          "blocks": [
+            {
+              "id": "run",
+              "block": "terminal",
+              "lines": [
+                "$ node eval.mjs old",
+                "10/10 passed",
+                "$ node eval.mjs new",
+                "✗ failed: 2, 5, 9",
+                "7/10 passed"
+              ]
+            }
+          ],
+          "steps": [
+            {
+              "say": "With the old prompt, all ten pass.",
+              "moves": [
+                {
+                  "on": "run",
+                  "do": "reveal"
+                },
+                {
+                  "on": "run",
+                  "do": "reveal",
+                  "after": 1.2
+                }
+              ]
+            },
+            {
+              "say": "With the new one, three fail: every one a billing ticket asked as a question.",
+              "moves": [
+                {
+                  "on": "run",
+                  "do": "reveal"
+                },
+                {
+                  "on": "run",
+                  "do": "reveal",
+                  "after": 1.2
+                },
+                {
+                  "on": "run",
+                  "do": "reveal",
+                  "after": 2.4
+                }
+              ]
+            },
+            {
+              "say": "That drop from ten to seven is what trying it twice could never show me."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "The catch and my take",
+      "scenes": [
+        {
+          "type": "blocks",
+          "into": "fade",
+          "blocks": [
+            {
+              "id": "cases",
+              "block": "code",
+              "lang": "ts",
+              "code": "const tickets = [\n  [\"Are you hiring?\", \"other\"],\n  [\"Can I pay with PayPal?\", \"billing\"],\n  // ...eight more\n]"
+            }
+          ],
+          "steps": [
+            {
+              "say": "But the eval only knows the tickets you wrote. The eleventh kind can still break in production."
+            },
+            {
+              "say": "So while ten tickets won't catch everything, every bug you find becomes the next case.",
+              "moves": [
+                {
+                  "on": "cases",
+                  "do": "morph",
+                  "to": "const tickets = [\n  [\"Can I pay with PayPal?\", \"billing\"],\n  // ...eight more\n  [\"My card was declined\", \"billing\"],\n]"
+                },
+                {
+                  "on": "cases",
+                  "do": "highlight",
+                  "lines": [
+                    4
+                  ],
+                  "after": 0.8
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "shot",
+          "image": "shots/evals-string-match.png",
+          "focus": {
+            "x": 0.23,
+            "y": 0.395,
+            "w": 0.52,
+            "h": 0.035
+          },
+          "label": "edge cases",
+          "say": "Anthropic's docs say it too: mirror your real tickets, and don't forget the edge cases."
+        },
+        {
+          "type": "statement",
+          "text": "Prompting by feel is guessing.",
+          "say": "If you change a prompt by feel, you're not engineering. You're guessing."
+        },
+        {
+          "type": "camera",
+          "say": "How do you test your prompts today? Or do you still just try it twice?"
+        }
+      ]
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+import { Component } from "@effect/ui";
 import { Case } from "@effect/ui/testing";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -6,6 +7,7 @@ import type { DraftVideo } from "./domain/Draft.ts";
 import type { Program } from "./domain/State.ts";
 import { BuildProgram, MonitorMessage, MonitorNoDeps, type MonitorProps } from "./Monitor.ts";
 import { EditorClient } from "./services/EditorClient.ts";
+import { Preferences, WritePreference } from "./services/Preferences.ts";
 
 // A tiny page that speaks the program's protocol (`packages/core/src/program.ts`): it keeps its own
 // clock, reports the time on each animation frame while it plays, reports clicks, double-clicks
@@ -107,12 +109,19 @@ const fails = BuildProgram.toLayer(() =>
   Effect.succeed(MonitorMessage.FailedBuildProgram({ message: "Scene 2 needs a sentence" })),
 );
 
+// The guides are remembered in a store of this case only.
+const MonitorCase = MonitorNoDeps.pipe(
+  Component.provide(WritePreference.layer.pipe(Layer.provide(Preferences.layerMemory()))),
+);
+
 // Each case is at /__workbench/Monitor/<key> while `pnpm exec vp dev` runs.
-export const MonitorCases = Case.make(MonitorNoDeps, {
+export const MonitorCases = Case.make(MonitorCase, {
   paused: { props: caseProps, layer: builds },
   server: { props: { ...caseProps, name: "elm-architecture-in-vue" }, layer: server },
   playing: { props: { ...caseProps, playing: true }, layer: builds },
   tall: { props: { ...caseProps, tall: true }, layer: builds },
+  guides: { props: { ...caseProps, initialGuides: "grid" }, layer: builds },
+  tallGuides: { props: { ...caseProps, tall: true, initialGuides: "safe" }, layer: builds },
   failed: { props: caseProps, layer: fails },
   tooltip: {
     props: caseProps,

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
+import { LIMITS } from "@sketchcast/core/limits";
 
 import type { SceneData } from "./domain/Draft.ts";
 import {
@@ -11,6 +12,7 @@ import {
   applyDrags,
   applyEntrance,
   applyExit,
+  applyRoute,
   distributeItems,
   entranceAt,
   entranceOf,
@@ -72,6 +74,14 @@ describe("a drag on the picture", () => {
     expect(item(sized, "box")).toMatchObject({ x: 0.2, w: 0.2, h: 0.5 });
     const turned = applyDrag(canvas, drag("item:box", { turn: 15 }), 0, false);
     expect(item(turned, "box")).toMatchObject({ turn: 15 });
+  });
+
+  it("keeps an angle with a decimal when the drag only moves the item", () => {
+    const tilted = applyDrag(canvas, drag("item:box", { turn: 0.5 }), 0, false);
+    const turnedBy = { ...canvas, items: [{ ...item(canvas, "box")!, turn: -3.3 }] };
+    expect(item(tilted, "box")?.["turn"]).toBe(1);
+    const moved = applyDrag(turnedBy, drag("item:box", { dx: 0.01 }), 0, false);
+    expect(item(moved, "box")).toMatchObject({ x: 0.11, turn: -3.3 });
   });
 
   it("never makes an item smaller than a hundredth of the picture", () => {
@@ -699,5 +709,109 @@ describe("given the camera over a scene", () => {
     expect(cameraChoice(setCamera(next, "off"))).toBe("off");
     expect(setCamera(next, "")["camera"]).toBeUndefined();
     expect(cameraChoice(setCamera(scene, "full"))).toBe("full");
+  });
+});
+
+describe("a drag recorded with its route", () => {
+  // An L: right by 0.3 in the first second, down by 0.2 in the next, sampled 30 times a second.
+  const L = [
+    ...Array.from({ length: 31 }, (_, f) => ({ t: f / 30, dx: (0.3 * f) / 30, dy: 0 })),
+    ...Array.from({ length: 30 }, (_, f) => ({
+      t: 1 + (f + 1) / 30,
+      dx: 0.3,
+      dy: (0.2 * (f + 1)) / 30,
+    })),
+  ];
+  const end = drag("item:box", { dx: 0.3, dy: 0.2 });
+
+  it("follows the hand: one move a leg, leaving and arriving when the hand did", () => {
+    const routed = applyRoute(canvas, ["item:box"], end, L, 1, 0.5);
+    expect(movesOf(routed, 1)).toEqual([
+      { on: "word", do: "enter" },
+      { on: "box", do: "move", after: 0.5, for: 1, place: { x: 0.4, y: 0.2 } },
+      { on: "box", do: "move", after: 1.5, for: 1, place: { x: 0.4, y: 0.4 } },
+    ]);
+    // The item itself stays where it was.
+    expect(item(routed, "box")).toMatchObject({ x: 0.1, y: 0.2 });
+  });
+
+  it("takes the place of the moves that started during the drag, and keeps the others", () => {
+    const busy: SceneData = {
+      ...canvas,
+      steps: [
+        { say: "One." },
+        {
+          say: "Two.",
+          moves: [
+            { on: "box", do: "move", after: 0.1, place: { x: 0.2 } },
+            { on: "box", do: "move", after: 2, place: { x: 0.9 } },
+            { on: "box", do: "move", after: 4, place: { y: 0.6 } },
+            { on: "box", do: "move", after: 5, place: { y: 0.7 } },
+          ],
+        },
+      ],
+    };
+    // Three moves stay, so the route has room for one leg only: straight to where it was let go,
+    // from where the move before the drag took the box.
+    expect(movesOf(applyRoute(busy, ["item:box"], end, L, 1, 1.5), 1)).toEqual([
+      { on: "box", do: "move", after: 0.1, place: { x: 0.2 } },
+      { on: "box", do: "move", after: 1.5, for: 2, place: { x: 0.5, y: 0.4 } },
+      { on: "box", do: "move", after: 4, place: { y: 0.6 } },
+      { on: "box", do: "move", after: 5, place: { y: 0.7 } },
+    ]);
+  });
+
+  it("adds nothing to a sentence that already moves the thing as often as it may", () => {
+    const full: SceneData = {
+      ...canvas,
+      steps: [
+        { say: "One." },
+        {
+          say: "Two.",
+          moves: [3, 4, 5, 6].map((after) => ({ on: "box", do: "move", after, place: { x: 0.2 } })),
+        },
+      ],
+    };
+    expect(applyRoute(full, ["item:box"], end, L, 1, 0.5)).toBe(full);
+  });
+
+  it("keeps every move inside the times the rules allow", () => {
+    const late = movesOf(applyRoute(canvas, ["item:box"], end, L, 1, 9.5), 1) as ReadonlyArray<{
+      after?: number;
+      for?: number;
+    }>;
+    expect(late.slice(1).map((move) => [move.after, move.for])).toEqual([
+      [9.5, 1],
+      [10, 1.5],
+    ]);
+    for (const move of late.slice(1)) {
+      expect(move.after).toBeLessThanOrEqual(LIMITS.moveAfter);
+      expect(move.for).toBeGreaterThanOrEqual(LIMITS.moveFor[0]!);
+      expect(move.for).toBeLessThanOrEqual(LIMITS.moveFor[1]!);
+    }
+  });
+
+  it("moves everything dragged together along the same route", () => {
+    const both = applyRoute(canvas, ["item:box", "item:word"], end, L, 1, 0.5);
+    const word = (movesOf(both, 1) as ReadonlyArray<{ on: string; do: string; place?: unknown }>)
+      .filter((move) => move.on === "word" && move.do === "move")
+      .map((move) => move.place);
+    expect(word).toEqual([
+      { x: 0.8, y: 0.5 },
+      { x: 0.8, y: 0.7 },
+    ]);
+  });
+
+  it("is a plain drag where a drag does not become a move, or one leg near a move", () => {
+    // At the very start of the first sentence the thing itself moves.
+    expect(applyRoute(canvas, ["item:box"], end, L, 0, 0)).toEqual(
+      applyDrags(canvas, ["item:box"], end, 0, true, 0),
+    );
+    // One straight leg right where a move arrives changes that move.
+    const moved = applyDrag(canvas, drag("item:box", { dx: 0.2 }), 1, true, 1);
+    const straight = L.slice(0, 31).map((s) => ({ ...s, t: s.t / 2 }));
+    expect(applyRoute(moved, ["item:box"], drag("item:box", { dx: 0.1 }), straight, 1, 1)).toEqual(
+      applyDrag(moved, drag("item:box", { dx: 0.1 }), 1, true, 1),
+    );
   });
 });

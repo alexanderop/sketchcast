@@ -76,12 +76,12 @@ describe("Outline", () => {
         .emitted(OutlineEvents.RequestedListen({ part: 0 }))
         .click(button("Stop"))
         .emitted(OutlineEvents.RequestedListen({ part: 1 }))
-        .click(inPart(0, button("Record")))
+        .click(inPart(0, button("Record part")))
         .emitted(OutlineEvents.RequestedRecord({ part: 0 }))
         .props(outlineProps({ busy: true }))
         .expect(inPart(1, button("Listen")))
         .toBeDisabled()
-        .expect(inPart(1, button("Record")))
+        .expect(inPart(1, button("Record part")))
         .toBeDisabled();
     }),
   );

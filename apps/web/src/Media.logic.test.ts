@@ -90,7 +90,7 @@ describe("what the selected scene can take", () => {
   });
 
   it("says in one line what a click does", () => {
-    expect(takesOf(board)).toContain("middle of the whiteboard");
+    expect(takesOf(board)).toContain("middle of the picture");
     expect(takesOf(card)).toContain("statement scene shows no file");
     expect(takesOf(undefined)).toBe("Select a scene first.");
   });

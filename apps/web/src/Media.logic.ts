@@ -101,7 +101,7 @@ export const takesOf = (scene: SceneData | undefined): string => {
     case undefined:
       return "Select a scene first.";
     case "canvas":
-      return "Click a picture to put it in the middle of the whiteboard, or drag it onto the picture.";
+      return "Click a file to put it in the middle of the picture, or drag it to its place there.";
     case "shot":
       return "Click a picture to show it in this screenshot scene.";
     case "clip":

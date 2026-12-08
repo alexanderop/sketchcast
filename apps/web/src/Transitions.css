@@ -7,7 +7,7 @@
   .lead,
   .hint {
     margin: 0;
-    font-size: 12px;
+    font-size: var(--text-sm);
     line-height: 1.4;
     color: var(--dim);
   }
@@ -18,7 +18,7 @@
   }
   h3 {
     margin: 0;
-    font-size: 13px;
+    font-size: var(--text-md);
     font-weight: 600;
     color: var(--ink);
   }
@@ -33,8 +33,8 @@
     flex-direction: column;
     padding: 0;
     border: 1px solid var(--line);
-    border-radius: 8px;
-    background: #161b23;
+    border-radius: var(--r-md);
+    background: var(--panel);
     color: var(--ink);
     text-align: left;
     overflow: hidden;
@@ -43,20 +43,27 @@
   .card:hover,
   .card:focus-visible {
     border-color: var(--dim);
-    background: #1e2530;
+    background: var(--raised);
   }
   .card.on {
     border-color: var(--accent);
     box-shadow: 0 0 0 1px var(--accent);
   }
-  .card.off {
-    cursor: default;
+  /* A card that cannot be picked: dashed and quiet as a whole, and the pointer says no. Its title
+     still says why. */
+  .card.off,
+  .card.off:hover {
+    border-style: dashed;
+    border-color: var(--line);
+    background: transparent;
+    cursor: not-allowed;
   }
   .card.off .name {
-    color: var(--dim);
+    color: var(--faint);
   }
   .card.off .stage {
-    opacity: 0.55;
+    opacity: 0.35;
+    filter: grayscale(1);
   }
   /* The small picture: a checked ground, like a frame with nothing on it yet. */
   .stage {
@@ -67,9 +74,14 @@
     overflow: hidden;
     border-bottom: 1px solid var(--line);
     background:
-      conic-gradient(#ffffff0a 25%, transparent 0 50%, #ffffff0a 0 75%, transparent 0) 0 0 / 16px
-        16px,
-      #10141a;
+      conic-gradient(
+          color-mix(in srgb, var(--white) 4%, transparent) 25%,
+          transparent 0 50%,
+          color-mix(in srgb, var(--white) 4%, transparent) 0 75%,
+          transparent 0
+        )
+        0 0 / 16px 16px,
+      var(--sunk);
   }
   .name {
     display: flex;
@@ -77,12 +89,12 @@
     justify-content: space-between;
     gap: 6px;
     padding: 6px 8px;
-    font-size: 12px;
+    font-size: var(--text-sm);
     text-transform: capitalize;
   }
   .needs {
     font-style: normal;
-    font-size: 11px;
+    font-size: var(--text-sm);
     color: var(--dim);
   }
   .tile {
@@ -91,14 +103,14 @@
     place-items: center;
     width: 62%;
     height: 56%;
-    border-radius: 5px;
+    border-radius: var(--r-sm);
     background: var(--accent);
     font: 700 13px var(--mono);
     font-style: normal;
-    color: #10131a;
+    color: var(--on-light);
   }
   .tile.b {
-    background: #f4f1ea;
+    background: var(--paper);
   }
   /* At rest a pair shows what it ends on. */
   .tile.a:has(+ .tile.b) {

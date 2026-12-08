@@ -1,3 +1,4 @@
+import { Component } from "@effect/ui";
 import { Story } from "@effect/ui/testing";
 import { assert, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
@@ -5,6 +6,7 @@ import * as Effect from "effect/Effect";
 import type { DraftVideo } from "./domain/Draft.ts";
 import type { Program } from "./domain/State.ts";
 import { carriedOf } from "./Media.logic.ts";
+import { Preference, WritePreference, writePreference } from "./services/Preferences.ts";
 import { FIT, postsFor, type FrameState } from "./Monitor.logic.ts";
 import {
   BuildProgram,
@@ -83,11 +85,20 @@ const showingOld: MonitorModel = {
   clipboard: [],
   copiedFrom: -1,
   nudged: { count: 0, scene: -1, places: [], dx: 0, dy: 0 },
+  nudging: null,
+  arrowsTaken: false,
   menu: null,
   menuOpen: false,
   view: FIT,
   aligning: false,
   coloring: false,
+  guides: "off",
+  trail: null,
+  snap: true,
+  snaps: null,
+  building: false,
+  flash: null,
+  flashWaiting: null,
 };
 
 // The frames' state for a model and props, as the view passes it to `DriveFrames`.
@@ -103,6 +114,9 @@ const frames = (model: MonitorModel, at: Partial<FrameState> = {}): FrameState =
   refused: model.refused,
   nudged: model.nudged,
   view: model.view,
+  record: null,
+  snap: "on",
+  flash: model.flash,
   ...at,
 });
 
@@ -134,6 +148,43 @@ describe("the first picture", () => {
       const s = yield* Story.make(MonitorNoDeps, { ...props, tall: true });
       s.expectExact(BuildProgram.make({ name: "intro", draft: video, format: "tall" }));
       s.resolve(BuildProgram, built(NEW));
+    }),
+  );
+});
+
+describe("the outline of the agent's change", () => {
+  const flash = { id: 1, scene: 1, marks: ["code"] };
+
+  it.effect("waits for the picture that shows the change, then is told to its frame", () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(MonitorNoDeps, props);
+      const changed = { ...props, video: edit(1), flash };
+      s.given(showingOld).props(changed);
+      s.send(MonitorMessage.ReceivedFlash());
+      s.send(
+        MonitorMessage.ChangedDraft({ key: draftKey(changed), shape: shapeKey(changed) }),
+      ).expectExact(WaitBeforeBuild);
+      assert.isNull(s.model.flash);
+      assert.deepStrictEqual(s.model.flashWaiting, flash);
+
+      s.resolve(WaitBeforeBuild, waited).resolve(BuildProgram, built(NEW));
+      const before = s.model;
+      s.send(loaded(1)).emitted(MonitorEvents.Built({ program: NEW }));
+      assert.deepStrictEqual(s.model.flash, flash);
+      assert.isNull(s.model.flashWaiting);
+      assert.deepStrictEqual(
+        postsFor(frames(before), frames(s.model), []).map(({ message }) => message.type),
+        ["pause", "seek", "flash"],
+      );
+    }),
+  );
+
+  it.effect("is outlined at once when the picture already shows the change", () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(MonitorNoDeps, props);
+      s.given(showingOld).props({ ...props, flash });
+      s.send(MonitorMessage.ReceivedFlash());
+      assert.deepStrictEqual(s.model.flash, flash);
     }),
   );
 });
@@ -901,6 +952,32 @@ describe("several things on a canvas", () => {
     }),
   );
 
+  it.effect("works out a run of pushes from where it started, so five pushes are five pixels", () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(MonitorNoDeps, picking("item:box"));
+      s.given(withBox);
+      const push = (dx: number, dy: number) => {
+        s.send(MonitorMessage.PressedNudge({ dx, dy }));
+        const change = s.current.emitted.find((event) => event._tag === "RequestedChange");
+        if (change?._tag !== "RequestedChange") return assert.fail("expected a RequestedChange");
+        const items = changed(s.current.emitted);
+        s.emitted(s.current.emitted[0]!, ...s.current.emitted.slice(1));
+        // The editor takes the change, and the next push sees it.
+        s.props({ ...picking("item:box"), video: change.video });
+        return items;
+      };
+      for (let i = 0; i < 4; i++) push(1, 0);
+      const box = push(1, 0).find((item) => item["id"] === "box")!;
+      // Rounded once: 0.1 + 5/1920, where five rounded pushes would make 0.1025.
+      assert.strictEqual(box["x"], 0.1026);
+      assert.strictEqual(push(0, 10).find((item) => item["id"] === "box")!["y"], 0.2093);
+      // Something else changed the scene: the next push starts a run of its own.
+      const moved = picking("item:box").video;
+      s.props({ ...picking("item:box"), video: moved });
+      assert.strictEqual(push(1, 0).find((item) => item["id"] === "box")!["x"], 0.1005);
+    }),
+  );
+
   it.effect("copies the selection and pastes it, a little further each time", () =>
     Effect.gen(function* () {
       const s = yield* Story.make(MonitorNoDeps, picking("item:box"));
@@ -1083,6 +1160,90 @@ describe("several things on a canvas", () => {
       }),
   );
 
+  it.effect(
+    "records a drag as the route the hand took, follows the playhead and fades the trail",
+    () =>
+      Effect.gen(function* () {
+        // The board's second sentence starts at 11 seconds; the drag begins a second into it.
+        const twoSteps: DraftVideo = {
+          ...board,
+          parts: [
+            board.parts[0]!,
+            {
+              name: "Board",
+              scenes: [{ type: "canvas", items, steps: [{ say: "Three." }, { say: "Four." }] }],
+            },
+          ],
+        };
+        const voice = { src: "", length: 1, volume: 1, rate: 1 };
+        const program: Program = {
+          html: "board",
+          total: 14,
+          scenes: [
+            { start: 0, duration: 4, type: "shot" },
+            { start: 4, duration: 4, type: "code" },
+            { start: 8, duration: 6, type: "canvas" },
+          ],
+          clips: [
+            { ...voice, kind: "voice", start: 8.2, line: 2 },
+            { ...voice, kind: "voice", start: 11, line: 3 },
+          ],
+        };
+        const keyed = { ...showingOld, shown: program, keying: true };
+        // The playhead moved on with the picture while the box was dragged along an L.
+        const s = yield* Story.make(MonitorNoDeps, {
+          ...picking("item:box"),
+          video: twoSteps,
+          time: 14,
+        });
+        s.given(keyed)
+          .send(MonitorMessage.RecordedPath({ time: 12.5, x: 0.25, y: 0.35 }))
+          .emitted(MonitorEvents.Advanced({ time: 12.5 }))
+          .send(MonitorMessage.RecordedPath({ time: 13, x: 0.55, y: 0.35 }))
+          .emitted(MonitorEvents.Advanced({ time: 13 }));
+        assert.deepStrictEqual(s.model.trail, {
+          points: [
+            [0.25, 0.35],
+            [0.55, 0.35],
+          ],
+          live: true,
+        });
+        const path = [
+          { t: 0, dx: 0, dy: 0 },
+          { t: 0.5, dx: 0.15, dy: 0 },
+          { t: 1, dx: 0.3, dy: 0 },
+          { t: 1.5, dx: 0.3, dy: 0.1 },
+          { t: 2, dx: 0.3, dy: 0.2 },
+        ];
+        s.send(
+          MonitorMessage.PlacedOnPicture({
+            scene: 2,
+            place: "item:box",
+            dx: 0.3,
+            dy: 0.2,
+            dw: 0,
+            dh: 0,
+            turn: 0,
+            path,
+            from: 12,
+          }),
+        );
+        const change = s.current.emitted.find((event) => event._tag === "RequestedChange");
+        if (change?._tag !== "RequestedChange") return assert.fail("expected a RequestedChange");
+        assert.deepStrictEqual(change.video.parts[1]!.scenes[0]!.steps![1]!["moves"], [
+          { on: "box", do: "move", after: 1, for: 1, place: { x: 0.4, y: 0.2 } },
+          { on: "box", do: "move", after: 2, for: 1, place: { x: 0.4, y: 0.4 } },
+        ]);
+        s.emitted(change);
+        // The trail stays to fade; the next recorded drag starts a new one.
+        assert.deepStrictEqual(s.model.trail?.live, false);
+        s.send(MonitorMessage.RecordedPath({ time: 12, x: 0.1, y: 0.1 })).emitted(
+          MonitorEvents.Advanced({ time: 12 }),
+        );
+        assert.deepStrictEqual(s.model.trail, { points: [[0.1, 0.1]], live: true });
+      }),
+  );
+
   it.effect("gives a way in to all of them, and takes a way out away when all have it", () =>
     Effect.gen(function* () {
       const s = yield* Story.make(MonitorNoDeps, picking("item:box"));
@@ -1194,6 +1355,51 @@ describe("several things on a canvas", () => {
       assert.strictEqual(s.model.view.zoom, 3);
       s.send(MonitorMessage.ChangedScene({ scene: 0 }));
       assert.deepStrictEqual(s.model.view, FIT);
+    }),
+  );
+});
+
+describe("snapping on the picture", () => {
+  it.effect("switches snapping with its button and remembers it on this machine", () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(MonitorNoDeps, props);
+      assert.strictEqual(s.model.snap, true);
+      s.resolve(BuildProgram, built(NEW))
+        .send(MonitorMessage.ClickedSnap())
+        .expectHas(writePreference(Preference.snap, false))
+        .resolve(WritePreference, Component.noop);
+      assert.strictEqual(s.model.snap, false);
+    }),
+  );
+
+  it.effect("shows what a drag snaps to while it lasts, and nothing once it is let go", () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(MonitorNoDeps, props);
+      const guide = { axis: "x" as const, at: 0.5, from: 0, to: 1 };
+      s.resolve(BuildProgram, built(NEW)).send(
+        MonitorMessage.SnappedOnPicture({ guides: [guide], gaps: [] }),
+      );
+      assert.deepStrictEqual(s.model.snaps, { guides: [guide], gaps: [] });
+      s.send(MonitorMessage.SnappedOnPicture({ guides: [], gaps: [] }));
+      assert.strictEqual(s.model.snaps, null);
+    }),
+  );
+});
+
+describe("the guides over the picture", () => {
+  it.effect("steps the guides with G and remembers them on this machine", () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(MonitorNoDeps, { ...props, initialGuides: "grid" });
+      assert.strictEqual(s.model.guides, "grid");
+      s.resolve(BuildProgram, built(NEW))
+        .send(MonitorMessage.PressedGuides())
+        .expectHas(writePreference(Preference.guides, "off"))
+        .resolve(WritePreference, Component.noop);
+      assert.strictEqual(s.model.guides, "off");
+      s.send(MonitorMessage.ClickedGuides())
+        .expectHas(writePreference(Preference.guides, "safe"))
+        .resolve(WritePreference, Component.noop);
+      assert.strictEqual(s.model.guides, "safe");
     }),
   );
 });

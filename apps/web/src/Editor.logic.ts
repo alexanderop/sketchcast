@@ -21,9 +21,18 @@ import type {
   SavePhase,
 } from "./Editor.def.ts";
 import type { DraftPart, DraftVideo, SceneData } from "./domain/Draft.ts";
-import type { Action, ActionId, Note, Notice, PartView, ShownNotice } from "./domain/Editor.ts";
-import type { LineState, Program, VideoState, VideoStyle } from "./domain/State.ts";
+import type {
+  Action,
+  ActionId,
+  AgentEdit,
+  Note,
+  Notice,
+  PartView,
+  ShownNotice,
+} from "./domain/Editor.ts";
+import type { LineState, Program, ScriptEdit, VideoState, VideoStyle } from "./domain/State.ts";
 import type { Step } from "./domain/Steps.ts";
+import { shortcutsOf } from "./keys.logic.ts";
 import { clampSize, INSPECTOR, SCENE_LIST, TIMELINE, type Limits } from "./Resizer.logic.ts";
 
 // Playback. The monitor plays at this many frames per second.
@@ -456,49 +465,12 @@ export interface KeyRow {
   readonly whileTyping: boolean;
 }
 
-const NAMED: Readonly<Record<string, string>> = {
-  space: " ",
-  arrowleft: "ArrowLeft",
-  arrowright: "ArrowRight",
-  arrowup: "ArrowUp",
-  arrowdown: "ArrowDown",
-  backspace: "Backspace",
-  delete: "Delete",
-  home: "Home",
-  end: "End",
-  escape: "Escape",
-  enter: "Enter",
-};
-
-const MODIFIERS = new Set(["meta", "shift", "alt", "ctrl"]);
-
 /** The rows for one action's keys, written as the editor writes them: `["shift", "meta", "z"]`. */
 export const keyRowsOf = (
   id: ActionId,
   kbds: ReadonlyArray<string>,
   whileTyping: boolean,
-): ReadonlyArray<KeyRow> => {
-  const lower = new Set(kbds.map((key) => key.toLowerCase()));
-  const main = kbds.find((key) => !MODIFIERS.has(key.toLowerCase()));
-  if (main === undefined) return [];
-  const named = NAMED[main.toLowerCase()];
-  const shift = lower.has("shift");
-  const base = {
-    id,
-    mod: lower.has("meta") || lower.has("ctrl"),
-    alt: lower.has("alt"),
-    shift: shift ? true : named !== undefined || /^[a-z]$/i.test(main) ? false : undefined,
-    whileTyping,
-  };
-  if (named !== undefined) return [{ ...base, key: named }];
-  // A letter arrives in either case, depending on Shift and the platform.
-  if (/^[a-z]$/i.test(main))
-    return [
-      { ...base, key: main.toLowerCase() },
-      { ...base, key: main.toUpperCase() },
-    ];
-  return [{ ...base, key: main }];
-};
+): ReadonlyArray<KeyRow> => shortcutsOf(kbds).map((combo) => ({ id, ...combo, whileTyping }));
 
 /** Every row to bind on the document: the enabled actions that have keys, but not a scene's own. */
 export const keyRows = (actions: ReadonlyArray<Action>): ReadonlyArray<KeyRow> =>
@@ -511,6 +483,20 @@ export const keyRows = (actions: ReadonlyArray<Action>): ReadonlyArray<KeyRow> =
 // The list of videos, from the `ListVideos` query's result.
 export const namesOf = (result: AsyncResult<ReadonlyArray<string>, unknown>) =>
   result._tag === "Success" ? result.value : [];
+
+/**
+ * The video picker's options: each video by its title, or by its folder's name while it has none.
+ * The open video's own title is the freshest, so it wins over the library's.
+ */
+export const pickerOptionsOf = (
+  names: ReadonlyArray<string>,
+  summaries: ReadonlyArray<{ readonly name: string; readonly title: string }>,
+  open?: { readonly name: string; readonly title: string },
+): ReadonlyArray<{ readonly name: string; readonly label: string }> => {
+  const titles = new Map(summaries.map((summary) => [summary.name, summary.title.trim()]));
+  if (open !== undefined) titles.set(open.name, open.title.trim());
+  return names.map((name) => ({ name, label: titles.get(name) || name }));
+};
 
 // The list could not be loaded: the server is not there, or not there yet.
 export const isUnreachable = (result: AsyncResult<unknown, unknown>) => result._tag === "Failure";
@@ -647,3 +633,16 @@ export const sizeOf = (stored: number | null, limits: Limits) =>
   stored === null ? limits.initial : clampSize(limits, stored);
 
 export const PANEL_LIMITS = { sceneList: SCENE_LIST, inspector: INSPECTOR, timeline: TIMELINE };
+
+/**
+ * What of a change the picture can show: the first scene it touched, and the things on it that
+ * changed there. A change to the whole video only, like its title, shows nothing.
+ */
+export const agentEditOf = (edits: ReadonlyArray<ScriptEdit>): AgentEdit | null => {
+  const scene = edits.find((edit) => edit.scene !== undefined)?.scene;
+  if (scene === undefined) return null;
+  const marks = edits.flatMap((edit) =>
+    edit.scene === scene && edit.mark !== undefined ? [edit.mark] : [],
+  );
+  return { scene, marks: [...new Set(marks)] };
+};

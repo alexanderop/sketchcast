@@ -24,7 +24,7 @@ it("creates, records and exports a manual video with AI unavailable", async () =
   await expect
     .poll(() => app.script("manual-journey").parts[0]?.scenes[0])
     .toMatchObject({ type: "sketch", rows: [[{ text: "Browser" }, { text: "Second" }]] });
-  await p.getByRole("button", { name: "Media", exact: true }).click();
+  await p.getByRole("tab", { name: "Media", exact: true }).click();
   const choose = p.waitForEvent("filechooser");
   await p.getByRole("button", { name: "Add files" }).press("Enter");
   await (
@@ -32,7 +32,7 @@ it("creates, records and exports a manual video with AI unavailable", async () =
   ).setFiles(new URL("../../videos/showcase/shots/editor.png", import.meta.url).pathname);
   await p.getByRole("button", { name: "editor.png", exact: true }).waitFor();
   await p.reload();
-  await p.getByRole("button", { name: /^Record,/ }).click();
+  await p.getByRole("button", { name: /^Record voice,/ }).click();
   const recordSentence = async () => {
     await p.getByRole("dialog", { name: /Record part/ }).waitFor();
     await p.keyboard.press("Space");
@@ -46,7 +46,7 @@ it("creates, records and exports a manual video with AI unavailable", async () =
   };
   await recordSentence();
   await app.open("manual-journey?scene=1");
-  await p.getByRole("button", { name: "Inspector", exact: true }).press("Enter");
+  await p.getByRole("tab", { name: "Inspector", exact: true }).press("Enter");
   await p.getByLabel("Step 1 says").fill("Follow the arrow.");
   await expect
     .poll(() => app.script("manual-journey").parts[0]?.scenes[0])

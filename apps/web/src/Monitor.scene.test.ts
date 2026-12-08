@@ -1,3 +1,4 @@
+import { Component } from "@effect/ui";
 import { Tooltip, TooltipEvents } from "@effect/ui-kit";
 import { HtmlLocator, HtmlScene } from "@effect/ui/html/testing";
 import { Locator } from "@effect/ui/testing";
@@ -15,6 +16,8 @@ import {
   type MonitorProps,
 } from "./Monitor.ts";
 import { FIT } from "./Monitor.logic.ts";
+import { WritePreference } from "./services/Preferences.ts";
+import { Roving } from "./ui/Roving.ts";
 
 const video: DraftVideo = {
   title: "Fixture",
@@ -36,7 +39,7 @@ const props: MonitorProps = {
   voice: "",
 };
 
-const frames = (time: number, playing: boolean, total = 0) =>
+const frames = (time: number, playing: boolean, total = 0, snap: "off" | "on" | "safe" = "on") =>
   DriveFrames({
     front: 0,
     version: 0,
@@ -49,7 +52,12 @@ const frames = (time: number, playing: boolean, total = 0) =>
     refused: NONE_REFUSED,
     nudged: NONE_NUDGED,
     view: FIT,
+    record: null,
+    snap,
+    flash: null,
   });
+// The drawing tools are one stop of Tab, with arrows of their own.
+const TOOLS = Roving({ list: "tools" });
 const NONE_REFUSED = { count: 0, places: [] };
 const NONE_NUDGED = { count: 0, scene: -1, places: [], dx: 0, dy: 0 };
 const button = (name: string) => HtmlLocator.role("button", { name });
@@ -58,7 +66,8 @@ describe("Monitor transport bar", () => {
   it.effect("asks the owner to play, step and jump", () =>
     Effect.gen(function* () {
       const s = yield* HtmlScene.make(MonitorNoDeps, props);
-      s.expectMount(frames(4, false))
+      s.expectMount(TOOLS)
+        .expectMount(frames(4, false))
         .resolve(BuildProgram, MonitorMessage.SucceededBuildProgram({ program }))
         .click(button("Play"))
         .emitted(MonitorEvents.RequestedToggle())
@@ -76,7 +85,8 @@ describe("Monitor transport bar", () => {
   it.effect("shows the owner's playhead and playback, and the length once a version shows", () =>
     Effect.gen(function* () {
       const s = yield* HtmlScene.make(MonitorNoDeps, props);
-      s.expectMount(frames(4, false))
+      s.expectMount(TOOLS)
+        .expectMount(frames(4, false))
         .expect(Locator.text("00:04:00"))
         .toExist()
         .resolve(BuildProgram, MonitorMessage.SucceededBuildProgram({ program }))
@@ -95,6 +105,9 @@ describe("Monitor transport bar", () => {
             refused: NONE_REFUSED,
             nudged: NONE_NUDGED,
             view: FIT,
+            record: null,
+            snap: "on",
+            flash: null,
           }),
         )
         .expect(Locator.text("00:12:00"))
@@ -113,19 +126,23 @@ describe("Monitor transport bar", () => {
             refused: NONE_REFUSED,
             nudged: NONE_NUDGED,
             view: FIT,
+            record: null,
+            snap: "on",
+            flash: null,
           }),
         )
         .expect(Locator.text("00:05:15"))
         .toExist()
-        .expect(button("Pause"))
-        .toHaveText("❚❚");
+        .expect(Locator.inside(button("Pause"), Locator.attr("data-icon", "pause")))
+        .toExist();
     }),
   );
 
   it.effect("shows a tooltip with the keys above the button", () =>
     Effect.gen(function* () {
       const s = yield* HtmlScene.make(MonitorNoDeps, props);
-      s.expectMount(frames(4, false))
+      s.expectMount(TOOLS)
+        .expectMount(frames(4, false))
         .resolve(BuildProgram, MonitorMessage.SucceededBuildProgram({ program }))
         .childEmit(Tooltip, "next", TooltipEvents.RequestedOpen())
         .expect(Locator.text("Next scene"))
@@ -137,7 +154,8 @@ describe("Monitor transport bar", () => {
   it.effect("says when the newest draft cannot be drawn", () =>
     Effect.gen(function* () {
       const s = yield* HtmlScene.make(MonitorNoDeps, props);
-      s.expectMount(frames(4, false))
+      s.expectMount(TOOLS)
+        .expectMount(frames(4, false))
         .resolve(BuildProgram, MonitorMessage.FailedBuildProgram({ message: "line 3 is too long" }))
         .expect(Locator.text("cannot draw this yet"))
         .toHaveAttribute("title", "line 3 is too long");
@@ -176,12 +194,16 @@ describe("Monitor keys on a canvas", () => {
       refused: NONE_REFUSED,
       nudged: NONE_NUDGED,
       view: at.zoom === undefined ? FIT : { zoom: at.zoom, x: 0.5, y: 0.5 },
+      record: null,
+      snap: "on",
+      flash: null,
     });
 
   it.effect("shows each tool's number and picks it by that key", () =>
     Effect.gen(function* () {
       const s = yield* HtmlScene.make(MonitorNoDeps, onBoard);
-      s.expectMount(drive({}))
+      s.expectMount(TOOLS)
+        .expectMount(drive({}))
         .resolve(BuildProgram, MonitorMessage.SucceededBuildProgram({ program }))
         .expect(tool("Draw a box"))
         .toHaveAttribute("title", "Draw a box (2)")
@@ -197,10 +219,33 @@ describe("Monitor keys on a canvas", () => {
     }),
   );
 
+  it.effect("leaves the arrows to a panel's edge that has the focus", () =>
+    Effect.gen(function* () {
+      const s = yield* HtmlScene.make(MonitorNoDeps, {
+        ...onBoard,
+        picked: { scene: 0, edit: "item:box" },
+      });
+      const picked = drive({ picked: { scene: 0, edit: "item:box" } });
+      s.expectMount(TOOLS)
+        .expectMount(picked)
+        .resolve(BuildProgram, MonitorMessage.SucceededBuildProgram({ program }))
+        .mounted(picked, MonitorMessage.FocusedArrowKeys({ taken: true }))
+        .fireDocument("keydown", { key: "ArrowRight" })
+        .expectIgnored()
+        .mounted(picked, MonitorMessage.FocusedArrowKeys({ taken: false }))
+        .fireDocument("keydown", { key: "ArrowRight" })
+        .expectDefaultPrevented();
+      const [change] = s.current.emitted;
+      if (change?._tag !== "RequestedChange") return assert.fail("expected a RequestedChange");
+      s.emitted(change);
+    }),
+  );
+
   it.effect("pushes the selection with an arrow, and leaves the arrows alone without one", () =>
     Effect.gen(function* () {
       const s = yield* HtmlScene.make(MonitorNoDeps, onBoard);
-      s.expectMount(drive({}))
+      s.expectMount(TOOLS)
+        .expectMount(drive({}))
         .resolve(BuildProgram, MonitorMessage.SucceededBuildProgram({ program }))
         // Nothing selected: the arrow is the editor's, and steps a frame.
         .fireDocument("keydown", { key: "ArrowRight" })
@@ -230,7 +275,8 @@ describe("Monitor keys on a canvas", () => {
     Effect.gen(function* () {
       const s = yield* HtmlScene.make(MonitorNoDeps, onBoard);
       const picked = { scene: 0, edit: "item:box" };
-      s.expectMount(drive({}))
+      s.expectMount(TOOLS)
+        .expectMount(drive({}))
         .resolve(BuildProgram, MonitorMessage.SucceededBuildProgram({ program }))
         .expect(HtmlLocator.role("group", { name: "Look of the selection" }))
         .toBeAbsent()
@@ -261,7 +307,8 @@ describe("Monitor keys on a canvas", () => {
     Effect.gen(function* () {
       const s = yield* HtmlScene.make(MonitorNoDeps, onBoard);
       const zoomed = (zoom: number) => drive({ zoom });
-      s.expectMount(drive({}))
+      s.expectMount(TOOLS)
+        .expectMount(drive({}))
         .resolve(BuildProgram, MonitorMessage.SucceededBuildProgram({ program }))
         .expect(Locator.text("100%"))
         .toExist()
@@ -302,7 +349,8 @@ describe("Monitor keys on a canvas", () => {
       };
       const picked = { scene: 0, edit: "item:box" };
       const s = yield* HtmlScene.make(MonitorNoDeps, { ...onBoard, video: twoItems, picked });
-      s.expectMount(drive({ picked }))
+      s.expectMount(TOOLS)
+        .expectMount(drive({ picked }))
         .resolve(BuildProgram, MonitorMessage.SucceededBuildProgram({ program }))
         .fireDocument("keydown", { key: "}", meta: true, shift: true })
         .expectDefaultPrevented();
@@ -315,6 +363,50 @@ describe("Monitor keys on a canvas", () => {
         ["dot", "box"],
       );
       s.emitted(change);
+    }),
+  );
+});
+
+describe("Monitor guides", () => {
+  const guides = button("Show the safe areas");
+
+  it.effect("draws the safe boxes over the wide picture, without a Short's zones", () =>
+    Effect.gen(function* () {
+      const s = yield* HtmlScene.make(MonitorNoDeps, props);
+      s.expectMount(TOOLS)
+        .expectMount(frames(4, false))
+        .resolve(BuildProgram, MonitorMessage.SucceededBuildProgram({ program }))
+        .expect(Locator.text("Title"))
+        .toBeAbsent()
+        .click(guides)
+        .resolve(WritePreference, Component.noop)
+        .expect(button("Show the grid too"))
+        .toExist()
+        .expect(Locator.text("Title"))
+        .toBeAbsent();
+    }),
+  );
+
+  it.effect("marks where a Short puts its title and captions", () =>
+    Effect.gen(function* () {
+      const s = yield* HtmlScene.make(MonitorNoDeps, {
+        ...props,
+        tall: true,
+        initialGuides: "safe",
+      });
+      s.expectMount(TOOLS)
+        .expectMount(frames(4, false, 0, "safe"))
+        .resolve(BuildProgram, MonitorMessage.SucceededBuildProgram({ program }))
+        .expect(Locator.text("Title"))
+        .toExist()
+        .expect(Locator.text("Captions"))
+        .toExist()
+        .click(button("Show the grid too"))
+        .resolve(WritePreference, Component.noop)
+        .click(button("Hide the guides"))
+        .resolve(WritePreference, Component.noop)
+        .expect(Locator.text("Captions"))
+        .toBeAbsent();
     }),
   );
 });

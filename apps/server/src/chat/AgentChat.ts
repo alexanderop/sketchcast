@@ -31,13 +31,18 @@ const make = Effect.gen(function* () {
   const mcpUrl = `http://${config.host}:${config.port}${MCP_PATH}`;
 
   const end = Effect.fn("AgentChat.end")(function* (name: string, snapshot: string) {
-    const changed = yield* history.settle(name, snapshot);
+    const { changed, edits } = yield* history.settle(name, snapshot);
     return yield* states.read(name).pipe(
-      Effect.map((state): ChatEvent => ({ type: "end", changed, state })),
+      Effect.map((state): ChatEvent => ({
+        type: "end",
+        changed,
+        ...(changed ? { edits } : {}),
+        state,
+      })),
       // The agent left a script that cannot be read. Put the old one back.
       Effect.catchTags({
         ScriptUnreadable: (error) =>
-          history.undo(name).pipe(
+          history.undo(name, "claude").pipe(
             Effect.orDie,
             Effect.andThen(states.read(name)),
             Effect.map((state): ChatEvent => ({
@@ -55,6 +60,8 @@ const make = Effect.gen(function* () {
     Stream.unwrap(
       Effect.gen(function* () {
         const snapshot = yield* history.remember(request.name, "claude");
+        // The agent also writes the script itself: each write is shown as it lands.
+        yield* Effect.forkScoped(history.follow(request.name, "claude"));
         const reported: Stream.Stream<ChatEvent> = claude.run(claudeArgs(request, mcpUrl));
         return Stream.concat(reported, Stream.fromEffect(end(request.name, snapshot)));
       }),

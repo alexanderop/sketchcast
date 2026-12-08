@@ -29,6 +29,13 @@ describe("Shortcuts", () => {
         .toExist()
         .expect(Locator.text("Go to a scene, or run a command"))
         .toExist()
+        // The picture's push, and the keys of a window over the editor, come from the same table.
+        .expect(Locator.text("Push the selection by a pixel of the video"))
+        .toExist()
+        .expect(Locator.text("In the teleprompter"))
+        .toExist()
+        .expect(Locator.text("Keep the take and go on to the next part"))
+        .toExist()
         // An action without keys has no row.
         .expect(Locator.text("Next scene to fix"))
         .toBeAbsent();

@@ -28,9 +28,14 @@
   }
   .detail {
     font-family: var(--mono);
-    font-size: 11px;
+    font-size: var(--text-sm);
     font-weight: 500;
-    opacity: 0.75;
+    /* A colour, not a fade: small text keeps at least 4.5:1 against the header. */
+    color: var(--dim);
+  }
+  /* On the filled next step the detail takes the button's own dark ink. */
+  .btn.solid .detail {
+    color: inherit;
   }
   /* While a job runs, its label takes the room of the details. */
   :scope.busy .detail {

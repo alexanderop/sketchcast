@@ -15,6 +15,7 @@ import { esc } from "./scenes/shared.ts";
 import { linesOf } from "./speech.ts";
 import { placeSound, type Cue, type PlacedSound } from "./sound.ts";
 import { boxStyle, cameraOf, splitBox } from "./camera.ts";
+import { shortOverlayCss, splitOverlayCss } from "./shortZones.ts";
 import { tall, theme, withHeight } from "./theme.ts";
 import type { ScenePlan } from "./timeline.ts";
 import { scenesOf, type Scene, type Video } from "./types.ts";
@@ -113,13 +114,6 @@ function compose(
       return cameraScene(scene, plan, sceneId);
   }
 }
-
-/**
- * With the camera in a Short (in its lower half, or filling it), the title moves to the top edge,
- * out of the scene's way, and the captions sit low over the camera, below the face.
- */
-export const splitOverlay = () =>
-  `#short-title { top: 44px !important; font-size: 44px !important; } .caption { top: ${Math.round(theme.height * 0.85)}px !important; }`;
 
 /** Writes a HyperFrames project for the video into `out`, replacing what was there. */
 export async function buildProject(
@@ -276,7 +270,7 @@ export async function buildProject(
     over.push(
       `      <div id="short-title" class="clip" data-start="0" data-duration="${total}" data-track-index="20">${esc(overlay.title)}</div>`,
     );
-    if (cams.some(Boolean)) over.unshift(`      <style>${splitOverlay()}</style>`);
+    if (cams.some(Boolean)) over.unshift(`      <style>${splitOverlayCss(theme.height)}</style>`);
     // Captions are on unless the script turns them off.
     if (video.captions !== false)
       ends.forEach((start, n) => {
@@ -323,9 +317,8 @@ function page(title: string, duration: number, body: string[]): string {
       * { margin: 0; padding: 0; box-sizing: border-box; }
       html, body { margin: 0; width: ${theme.width}px; height: ${theme.height}px; overflow: hidden; background: ${theme.ground}; }
       #ground { position: absolute; inset: 0; background: ${theme.ground}; }
-      #short-title { position: absolute; left: 80px; right: 80px; top: 170px; z-index: 5; text-align: center; font-family: ${theme.loudFont}; font-weight: 900; font-size: 60px; line-height: 1.1; color: ${theme.accent}; }
+      ${shortOverlayCss(theme.height, theme)}
       .camera { z-index: 4; }
-      .caption { position: absolute; left: 90px; right: 90px; top: ${Math.round(theme.height * 0.74)}px; z-index: 5; text-align: center; font-family: ${theme.loudFont}; font-weight: 900; font-size: 58px; line-height: 1.2; color: #fff; -webkit-text-stroke: 12px #000; paint-order: stroke fill; }
     </style>
   </head>
   <body>

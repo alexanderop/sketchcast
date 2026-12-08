@@ -441,6 +441,19 @@ export const setItemNumber = (
   return setItemField(scene, id, key, key === "turn" && value === 0 ? undefined : value);
 };
 
+// Where an item stands and how large it is are shares of the picture (0.0955). The inspector
+// shows them as percent with one decimal (9.6), and a typed percent goes back as its share. A field
+// that is not typed in writes nothing, so the stored share stays as it was.
+export const percentOfShare = (share: unknown): string =>
+  typeof share === "number" ? String(Math.round(share * 1000) / 10) : "";
+
+// A typed percent as the share it names, as text for `setItemNumber`. What does not parse is passed
+// on as typed, and changes nothing there.
+export const shareOfPercent = (typed: string): string => {
+  const percent = Number.parseFloat(typed);
+  return Number.isNaN(percent) ? typed : String(Math.round(percent * 10_000) / 1_000_000);
+};
+
 // Renames an item everywhere a move points at it. A name that is empty or taken changes nothing.
 export const renameItem = (scene: SceneData, from: string, to: string): SceneData => {
   const id = to.trim().replace(/[^\w-]/g, "");

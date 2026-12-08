@@ -1,4 +1,5 @@
 import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
 import { describe, expect, it } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
@@ -11,10 +12,12 @@ import {
   MonitorNoDeps,
   type MonitorEvents as MonitorEventsType,
 } from "./Monitor.ts";
+import { Preferences, WritePreference } from "./services/Preferences.ts";
 
 const program = fakeProgram("Hello monitor", 10);
-const layer = BuildProgram.toLayer(() =>
-  Effect.succeed(MonitorMessage.SucceededBuildProgram({ program })),
+const layer = Layer.mergeAll(
+  BuildProgram.toLayer(() => Effect.succeed(MonitorMessage.SucceededBuildProgram({ program }))),
+  WritePreference.layer.pipe(Layer.provide(Preferences.layerMemory())),
 );
 
 type FrameWindow = Window & {

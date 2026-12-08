@@ -19,7 +19,16 @@ import type {
 import type { EditorClient } from "./services/EditorClient.ts";
 import { PaletteRun } from "./Palette.logic.ts";
 import { DraftVideo, Picked, SceneData } from "./domain/Draft.ts";
-import { ActionId, MadeAs, MenuDo, Seed, ShownNotice, VoiceVersion } from "./domain/Editor.ts";
+import {
+  ActionId,
+  AgentEdit,
+  Flash,
+  MadeAs,
+  MenuDo,
+  Seed,
+  ShownNotice,
+  VoiceVersion,
+} from "./domain/Editor.ts";
 import {
   FoundVideo,
   Peaks,
@@ -137,6 +146,15 @@ export type DraftingModel = typeof DraftingModel.Type;
 export const Tab = Schema.Literals(["edit", "transitions", "media", "chat"]);
 export type Tab = typeof Tab.Type;
 
+// The tabs of the right panel in their order, and the button of each, which its arrows focus.
+export const TABS = ["edit", "transitions", "media", "chat"] as const satisfies ReadonlyArray<Tab>;
+export const TabButton = {
+  edit: Html.ref("Editor.tab.edit", "button"),
+  transitions: Html.ref("Editor.tab.transitions", "button"),
+  media: Html.ref("Editor.tab.media", "button"),
+  chat: Html.ref("Editor.tab.chat", "button"),
+} as const satisfies Record<Tab, unknown>;
+
 export const EditorProps = Schema.Struct({
   initialPreferences: InitialPreferences,
   // The address the editor opens on. Later ones arrive through the Router's subscription.
@@ -198,6 +216,9 @@ export const EditorModel = Schema.Struct({
   // Newest last, three at most.
   notices: Schema.Array(ShownNotice),
   nextNotice: Schema.Number,
+  // A change the agent made that is being loaded, and the last one outlined on the picture.
+  agentEdit: Schema.NullOr(AgentEdit),
+  flash: Schema.NullOr(Flash),
 });
 export type EditorModel = typeof EditorModel.Type;
 
@@ -243,6 +264,8 @@ export const EditorMessage = UiSchema.TaggedEnum({
   ClickedWide: {},
   ClickedTall: {},
   ClickedEditTab: {},
+  // An arrow, Home or End on the tabs: open that tab and move the focus to it.
+  PressedTabsKey: { tab: Tab },
   ClickedChatTab: {},
   ClickedTransitionsTab: {},
   RequestedChangeTransitions: { scene: SceneData },

@@ -98,6 +98,15 @@
           ]
         }
       ]
+    },
+    {
+      "name": "New part",
+      "scenes": [
+        {
+          "type": "camera",
+          "say": "Say it to the viewer."
+        }
+      ]
     }
   ]
 }

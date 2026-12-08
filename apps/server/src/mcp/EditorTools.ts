@@ -5,7 +5,13 @@ import * as Tool from "effect/ai/Tool";
 import * as Toolkit from "effect/ai/Toolkit";
 
 import * as Editor from "../editor/Editor.ts";
-import { summaryOf } from "./editorTools.logic.ts";
+import {
+  editReceipt,
+  failedReceipt,
+  fileReceipt,
+  summaryOf,
+  type Receipt as ReceiptOf,
+} from "./editorTools.logic.ts";
 
 const Video = Schema.String.annotate({ description: "The video's folder name under videos/." });
 const Scene = Schema.Int.annotate({ description: "The scene's number, counted from 1." });
@@ -13,6 +19,17 @@ const Scene = Schema.Int.annotate({ description: "The scene's number, counted fr
 // Every tool answers with one sentence the agent can repeat to the owner. A failure is an answer
 // too, so the agent can say what went wrong instead of stopping.
 const Answer = Schema.String;
+
+// A tool that writes answers with a receipt instead (`editorTools.logic.ts`): saved, refused or
+// failed, the scenes and things it touched, and each changed field before and after.
+const Receipt = Schema.Struct({
+  status: Schema.Literals(["saved", "refused", "failed"]),
+  note: Schema.String,
+  scenes: Schema.optionalKey(Schema.Array(Schema.Int)),
+  ids: Schema.optionalKey(Schema.Array(Schema.String)),
+  changes: Schema.optionalKey(Schema.Array(Schema.String)),
+  files: Schema.optionalKey(Schema.Array(Schema.String)),
+});
 
 const GetVideo = Tool.make("get_video", {
   description:
@@ -24,13 +41,13 @@ const GetVideo = Tool.make("get_video", {
 const UndoEdit = Tool.make("undo_edit", {
   description: "Put the script back to how it was before the last change, whoever made it.",
   parameters: Schema.Struct({ video: Video }),
-  success: Answer,
+  success: Receipt,
 });
 
 const RedoEdit = Tool.make("redo_edit", {
   description: "Apply again the change that undo_edit took back.",
   parameters: Schema.Struct({ video: Video }),
-  success: Answer,
+  success: Receipt,
 });
 
 const ShowScene = Tool.make("show_scene", {
@@ -72,28 +89,28 @@ const MakeImage = Tool.make("make_image", {
         "What the picture shows, in one or two plain sentences: the objects, where they are, and which one is the accent. No words to write into the picture.",
     }),
   }),
-  success: Answer,
+  success: Receipt,
 });
 
 const GenerateVoice = Tool.make("generate_voice", {
   description:
     "Make the AI voice for every sentence that has none. Takes about as long as the audio. Needs the owner's permission to spend.",
   parameters: Schema.Struct({ video: Video }),
-  success: Answer,
+  success: Receipt,
 });
 
 const RenderVideo = Tool.make("render_video", {
   description:
     "Build the video, save one still per scene and render the MP4. Takes minutes. Needs the owner's permission to spend.",
   parameters: Schema.Struct({ video: Video }),
-  success: Answer,
+  success: Receipt,
 });
 
 const MakeThumbnail = Tool.make("make_thumbnail", {
   description:
     'Make out/thumbnail.png from "thumbnail" in the script. Needs the owner\'s permission to spend.',
   parameters: Schema.Struct({ video: Video }),
-  success: Answer,
+  success: Receipt,
 });
 
 const MakeShort = Tool.make("make_short", {
@@ -105,7 +122,7 @@ const MakeShort = Tool.make("make_short", {
       Schema.Int.annotate({ description: "The part's number, counted from 1." }),
     ),
   }),
-  success: Answer,
+  success: Receipt,
 });
 
 export const EditorToolkit = Toolkit.make(
@@ -127,6 +144,10 @@ const answered = <E extends { readonly message: string }>(
 ): Effect.Effect<string> =>
   Effect.catch(work, (error) => Effect.succeed(`Failed: ${error.message}`));
 
+const receipted = <E extends { readonly _tag: string; readonly message: string }>(
+  work: Effect.Effect<ReceiptOf, E>,
+): Effect.Effect<ReceiptOf> => Effect.catch(work, (error) => Effect.succeed(failedReceipt(error)));
+
 // Thin by design, like the RPC handlers: each tool calls one Editor method and puts the result
 // into a sentence.
 export const layerHandlers = EditorToolkit.toLayer(
@@ -135,8 +156,17 @@ export const layerHandlers = EditorToolkit.toLayer(
     return EditorToolkit.of({
       get_video: ({ video }) => answered(Effect.map(editor.getVideo(video), summaryOf)),
       undo_edit: ({ video }) =>
-        answered(Effect.as(editor.undoEdit(video), "Undone. The script is as it was before.")),
-      redo_edit: ({ video }) => answered(Effect.as(editor.redoEdit(video), "Applied again.")),
+        receipted(
+          Effect.map(editor.undoEdit(video, "claude"), ({ edits }) =>
+            editReceipt("Undone. The script is as it was before.", edits),
+          ),
+        ),
+      redo_edit: ({ video }) =>
+        receipted(
+          Effect.map(editor.redoEdit(video, "claude"), ({ edits }) =>
+            editReceipt("Applied again.", edits),
+          ),
+        ),
       show_scene: ({ video, scene }) =>
         answered(
           Effect.as(
@@ -159,32 +189,43 @@ export const layerHandlers = EditorToolkit.toLayer(
           ),
         ),
       make_image: ({ video, name, subject }) =>
-        answered(
-          Effect.map(
-            editor.makeImage({ video, name, subject }),
-            (file) => `The picture is at videos/${video}/${file}. Read it before you use it.`,
+        receipted(
+          Effect.map(editor.makeImage({ video, name, subject }), (file) =>
+            fileReceipt("Drawn. Read the picture before you use it.", [`videos/${video}/${file}`]),
           ),
         ),
       generate_voice: ({ video }) =>
-        answered(
-          Effect.map(
-            editor.generateVoice(video),
-            (state) =>
+        receipted(
+          Effect.map(editor.generateVoice(video), (state) =>
+            fileReceipt(
               `Every sentence has a voice now. The video is ${Math.round(state.total)} seconds long.`,
+              [],
+            ),
           ),
         ),
       render_video: ({ video }) =>
-        answered(
-          Effect.map(editor.renderVideo(video), ({ warnings }) =>
-            warnings.length
-              ? `Rendered, with ${warnings.length} warning(s):\n${warnings.join("\n")}`
-              : "Rendered without warnings.",
+        receipted(
+          Effect.map(editor.renderVideo(video), ({ warnings, state }) =>
+            fileReceipt(
+              warnings.length
+                ? `Rendered, with ${warnings.length} warning(s):\n${warnings.join("\n")}`
+                : "Rendered without warnings.",
+              state.file ? [state.file.path] : [],
+            ),
           ),
         ),
       make_thumbnail: ({ video }) =>
-        answered(Effect.map(editor.makeThumbnail(video), (file) => `The thumbnail is at ${file}.`)),
+        receipted(
+          Effect.map(editor.makeThumbnail(video), (file) =>
+            fileReceipt("Made the thumbnail.", [file]),
+          ),
+        ),
       make_short: ({ video, part }) =>
-        answered(Effect.map(editor.makeShort(video, part), (file) => `The Short is at ${file}.`)),
+        receipted(
+          Effect.map(editor.makeShort(video, part), (file) =>
+            fileReceipt("Made the Short.", [file]),
+          ),
+        ),
     });
   }),
 );

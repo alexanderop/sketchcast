@@ -10,6 +10,7 @@ import { Media } from "./Editor.media.ts";
 import { DraftVideo } from "./domain/Draft.ts";
 import { VoiceVersion } from "./domain/Editor.ts";
 import { VideosTag } from "./domain/Tags.ts";
+import { nextRegion, REGIONS, type RegionId } from "./regions.logic.ts";
 import { EditorClient, type EditorClientShape, type EditorError } from "./services/EditorClient.ts";
 
 // Writes the draft. Each new save stops the one before (`update` interrupts it), and waits for it
@@ -271,6 +272,51 @@ export const FocusPartName = Command.make(
       );
       field?.focus();
       field?.select();
+      return Component.noop;
+    }),
+);
+
+const STOPS =
+  'button:not(:disabled), select:not(:disabled), input:not(:disabled), textarea:not(:disabled), a[href], summary, [tabindex]:not([tabindex="-1"])';
+
+const isRegion = (id: string | undefined): id is RegionId => id !== undefined && id in REGIONS;
+
+// Where the focus lands in a region: its own start, such as the selected scene, or its first stop.
+const startOf = (region: HTMLElement, id: RegionId): HTMLElement | undefined => {
+  const usable = (element: HTMLElement | null | undefined) =>
+    element != null && element.checkVisibility() ? element : undefined;
+  const start = REGIONS[id].start;
+  return (
+    (start === undefined ? undefined : usable(region.querySelector<HTMLElement>(start))) ??
+    [...region.querySelectorAll<HTMLElement>(STOPS)].find((stop) => usable(stop))
+  );
+};
+
+// F6 and Shift+F6: the focus goes to the next or the previous region on screen. Run from the
+// palette, it waits for the palette to close and give the focus back; a window that stays open
+// keeps it.
+export const FocusRegion = Command.make(
+  "FocusRegion",
+  { args: { by: Schema.Literals([1, -1]) } },
+  ({ by }) =>
+    Effect.gen(function* () {
+      const document = globalThis.document;
+      if (document === undefined) return Component.noop;
+      // A window over the editor, such as a sheet or the palette, holds the focus while it is open.
+      const held = () => document.activeElement?.closest("dialog") != null;
+      for (let wait = 0; wait < 20 && held(); wait++) yield* Effect.sleep("25 millis");
+      if (held()) return Component.noop;
+      const regions = [...document.querySelectorAll<HTMLElement>("[data-region]")].filter(
+        (region) => isRegion(region.dataset.region) && region.checkVisibility(),
+      );
+      const current = document.activeElement?.closest<HTMLElement>("[data-region]")?.dataset.region;
+      const next = nextRegion(
+        regions.map((region) => region.dataset.region ?? ""),
+        current,
+        by,
+      );
+      const region = regions.find((each) => each.dataset.region === next);
+      if (region !== undefined && isRegion(next)) startOf(region, next)?.focus();
       return Component.noop;
     }),
 );

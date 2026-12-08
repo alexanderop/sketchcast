@@ -1,0 +1,55 @@
+import { NothingToRestore, PipelineFailed } from "@sketchcast/contracts/errors";
+import { describe, expect, it } from "vite-plus/test";
+
+import { editReceipt, failedReceipt, fileReceipt } from "./editorTools.logic.ts";
+
+describe("receipts", () => {
+  it("a change to the script names its scenes, its things and each field before and after", () => {
+    expect(
+      editReceipt("Undone.", [
+        { scene: 1, path: "items[a].text", mark: "item:a", before: '"Old"', after: '"New"' },
+        { scene: 1, path: "say", before: '"One."', after: '"Two."' },
+        { scene: 3, path: "text", mark: "text", before: '"A"', after: '"B"' },
+      ]),
+    ).toEqual({
+      status: "saved",
+      note: "Undone.",
+      scenes: [2, 4],
+      ids: ["item:a"],
+      changes: [
+        'scene 2 items[a].text: "Old" → "New"',
+        'scene 2 say: "One." → "Two."',
+        'scene 4 text: "A" → "B"',
+      ],
+    });
+  });
+
+  it("says when nothing changed, and keeps a long list short", () => {
+    expect(editReceipt("Applied again.", [])).toEqual({
+      status: "saved",
+      note: "Applied again. Nothing in the script changed.",
+    });
+    const many = Array.from({ length: 20 }, (_, n) => ({ scene: n, path: "text", after: "1" }));
+    const changes = editReceipt("Undone.", many).changes ?? [];
+    expect(changes).toHaveLength(13);
+    expect(changes.at(-1)).toBe("…and 8 more");
+  });
+
+  it("an undo with nothing to undo is refused; a step that broke failed", () => {
+    expect(failedReceipt(new NothingToRestore({ direction: "undo" }))).toEqual({
+      status: "refused",
+      note: "There is nothing to undo.",
+    });
+    expect(
+      failedReceipt(new PipelineFailed({ operation: "render", detail: "No ffmpeg." })),
+    ).toEqual({
+      status: "failed",
+      note: "No ffmpeg.",
+    });
+    expect(fileReceipt("Made the Short.", ["out/a.mp4"])).toEqual({
+      status: "saved",
+      note: "Made the Short.",
+      files: ["out/a.mp4"],
+    });
+  });
+});

@@ -3,7 +3,7 @@
   display: block;
   width: 100%;
   aspect-ratio: 16 / 9;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   background: var(--deep);
   overflow: hidden;
 }
@@ -118,7 +118,7 @@
 }
 .ui-look-words {
   fill: var(--ink);
-  font-size: 15px;
+  font-size: var(--text-lg);
 }
 .ui-look-words.loud {
   font: 900 17px var(--loud);
@@ -134,7 +134,7 @@
   font: 16px var(--hand);
 }
 .ui-look-words.small {
-  font-size: 11px;
+  font-size: var(--text-sm);
 }
 .ui-look-lift,
 .ui-look-col,

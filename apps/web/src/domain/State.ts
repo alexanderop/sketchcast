@@ -11,6 +11,7 @@ export {
   ProgramFormat,
   RunLevel,
   SceneState,
+  ScriptEdit,
   TakeResult,
   UploadOutcome,
   FoundVideo,

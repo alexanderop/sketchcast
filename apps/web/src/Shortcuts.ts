@@ -10,7 +10,7 @@ import * as Stream from "effect/Stream";
 
 import { keysOf } from "./actions.logic.ts";
 import { Action } from "./domain/Editor.ts";
-import { keyRowsOf, ON_THE_PICTURE, PICTURE_KEYS } from "./Shortcuts.logic.ts";
+import { filterSheet, sheetOf } from "./Shortcuts.logic.ts";
 import { Kbd } from "./ui/Kbd.ts";
 import { closeTip, Tip } from "./ui/Tip.ts";
 import "./Shortcuts.css";
@@ -29,6 +29,8 @@ const ShortcutsModel = Schema.Struct({
   hushed: Schema.Boolean,
   // Whether the sheet was open, so its closing can be told from the first look at it.
   wasOpen: Schema.Boolean,
+  // What the filter at the top of the sheet says. Each opening starts with an empty one.
+  filter: Schema.String,
 });
 
 export const ShortcutsMessage = UiSchema.TaggedEnum({
@@ -42,6 +44,7 @@ export const ShortcutsMessage = UiSchema.TaggedEnum({
   // The owner closed it the same way. The first look, while it was never open, is not a close.
   ClosedSheet: {},
   ClickedTour: {},
+  TypedFilter: { text: Schema.String },
   RequestedOpenTip: { key: Schema.String },
   RequestedCloseTip: { key: Schema.String },
 });
@@ -63,25 +66,27 @@ export const Shortcuts = Html.component({
   message: ShortcutsMessage,
   events: ShortcutsEvents,
 }).make({
-  init: () => ({ tip: null, hushed: false, wasOpen: false }),
+  init: () => ({ tip: null, hushed: false, wasOpen: false, filter: "" }),
   update: {
     RequestedOpenSheet: ($) => $.emit(ShortcutsEvents.RequestedOpen()),
     RequestedCloseSheet: ($) => $.emit(ShortcutsEvents.RequestedClose()),
     BlurredWindow: ($) => ($.props.open ? $.emit(ShortcutsEvents.RequestedClose()) : $.model),
-    OpenedSheet: ($) => $.evolve({ tip: null, wasOpen: true }),
+    OpenedSheet: ($) => $.evolve({ tip: null, wasOpen: true, filter: "" }),
     ClosedSheet: ($) =>
       $.model.wasOpen ? $.evolve({ tip: null, hushed: true, wasOpen: false }) : $.model,
     // The sheet closes first, so the tour's first popover is not covered by it.
     ClickedTour: ($) =>
       $.emit(ShortcutsEvents.RequestedClose()).emit(ShortcutsEvents.RequestedTour()),
+    TypedFilter: ($, { text }) => $.evolve({ filter: text }),
     // No tooltip over the open sheet, nor for the focus the closed sheet gives back.
     RequestedOpenTip: ($, { key }) =>
       $.props.open || $.model.hushed ? $.evolve({ hushed: false }) : $.evolve({ tip: key }),
     RequestedCloseTip: ($, { key }) =>
       $.evolve({ tip: (tip) => closeTip(tip, key), hushed: false }),
   },
-  view: (h, model) =>
-    h.span.attr("data-c", "Shortcuts").children(
+  view: (h, model) => {
+    const groups = filterSheet(sheetOf(h.props.actions), model.filter);
+    return h.span.attr("data-c", "Shortcuts").children(
       Popover(h, {
         props: {
           open: h.props.open,
@@ -113,56 +118,58 @@ export const Shortcuts = Html.component({
                 onRequestedClose: ShortcutsMessage.RequestedCloseTip({ key: "help" }),
               },
             ),
-            popover
-              .portal(h.dialog.class("portal"))
-              ?.children(
-                popover
-                  .positioner(h.div.class("positioner"))
-                  .children(
-                    popover
-                      .popup(h.div.class("sheet").attr("aria-label", "Shortcuts"))
-                      .children(
-                        h.section.children(
-                          h.h2.children("On the picture"),
-                          h.dl.children(
-                            ON_THE_PICTURE.flatMap((row) => [
-                              h.dt.key(`how-${row.how}`).class("pointer").children(row.how),
-                              h.dd.key(`does-${row.how}`).children(row.does),
-                            ]),
-                          ),
-                        ),
-                        h.section.children(
-                          h.h2.children("Keys, with something selected on the picture"),
-                          h.dl.children(
-                            PICTURE_KEYS.flatMap((row) => [
-                              h.dt
-                                .key(`picture-${row.does}`)
-                                .children(row.kbds.map((key) => Kbd(h, key))),
-                              h.dd.key(`picture-does-${row.does}`).children(row.does),
-                            ]),
-                          ),
-                        ),
-                        h.section.children(
-                          h.h2.children("Keys, when you are not typing in a field"),
-                          h.dl.children(
-                            keyRowsOf(h.props.actions).flatMap((row) => [
-                              h.dt
-                                .key(`keys-${row.id}`)
-                                .children(row.kbds.map((key) => Kbd(h, key))),
-                              h.dd.key(`does-${row.id}`).children(row.does),
-                            ]),
-                          ),
-                        ),
-                        h.button
-                          .class("tour")
-                          .on("click", ShortcutsMessage.ClickedTour())
-                          .children("Take the tour"),
-                      ),
+            popover.portal(h.dialog.class("portal"))?.children(
+              popover.positioner(h.div.class("positioner")).children(
+                popover.popup(h.div.class("sheet").attr("aria-label", "Shortcuts")).children(
+                  h.header.class("top").children(
+                    popover.title(h.h2.class("title")).children("Shortcuts"),
+                    popover.initialFocus(
+                      h.input
+                        .class("filter")
+                        .attr("type", "search")
+                        .attr("aria-label", "Filter the shortcuts")
+                        .attr("placeholder", "Filter by what it does or a key")
+                        .value(model.filter)
+                        .on("input", ({ value }) => ShortcutsMessage.TypedFilter({ text: value })),
+                    ),
                   ),
+                  groups.length === 0
+                    ? h.p.class("none").children(`No shortcut says “${model.filter.trim()}”.`)
+                    : h.div
+                        .class("groups")
+                        .children(
+                          groups.map((group) =>
+                            h.section
+                              .key(group.title)
+                              .children(
+                                h.h3.children(group.title),
+                                h.dl.children(
+                                  group.rows.flatMap((row) => [
+                                    row.how === undefined
+                                      ? h.dt
+                                          .key(`${row.key}-dt`)
+                                          .children(row.kbds.map((key) => Kbd(h, key)))
+                                      : h.dt
+                                          .key(`${row.key}-dt`)
+                                          .class("pointer")
+                                          .children(row.how),
+                                    h.dd.key(`${row.key}-dd`).children(row.does),
+                                  ]),
+                                ),
+                              ),
+                          ),
+                        ),
+                  h.button
+                    .class("tour")
+                    .on("click", ShortcutsMessage.ClickedTour())
+                    .children("Take the tour"),
+                ),
               ),
+            ),
           ),
       }),
-    ),
+    );
+  },
   subscriptions: ({ props }) => [
     Subscription.make("open", props.open, (open) =>
       Stream.make(open ? ShortcutsMessage.OpenedSheet() : ShortcutsMessage.ClosedSheet()),

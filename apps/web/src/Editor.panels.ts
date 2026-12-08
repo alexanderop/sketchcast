@@ -19,6 +19,7 @@ import {
 } from "./Editor.logic.ts";
 import { Monitor } from "./Monitor.ts";
 import { Outline } from "./Outline.ts";
+import { regionAttrs } from "./regions.logic.ts";
 import { Resizer } from "./Resizer.ts";
 import { INSPECTOR, SCENE_LIST, TIMELINE } from "./Resizer.logic.ts";
 import { Shortcuts } from "./Shortcuts.ts";
@@ -38,6 +39,7 @@ export const scriptPanel = EditorDef.fragment(
     return h.aside
       .class("panel", "left")
       .attr("data-tour", "script")
+      .attrs(regionAttrs("script"))
       .children(
         h.div.class("script-head").children(
           h.div.class("title-row").children(
@@ -171,6 +173,7 @@ export const picturePanel = EditorDef.fragment(
     return h.main
       .class("panel", "middle")
       .attr("data-tour", "picture")
+      .attrs(regionAttrs("picture"))
       .children(
         h.div.class("panel-title").children(
           "Program",
@@ -213,7 +216,10 @@ export const picturePanel = EditorDef.fragment(
             tall: tallOf(model),
             voice: voiceSignature(state),
             ...(model.picked === null ? {} : { picked: model.picked }),
+            ...(model.flash === null ? {} : { flash: model.flash }),
             keys: keysActive(model),
+            initialGuides: h.props.initialPreferences.guides,
+            initialSnap: h.props.initialPreferences.snap,
           },
           onEmit: {
             Built: ({ program }) => EditorMessage.BuiltMonitorProgram({ program }),
@@ -286,51 +292,56 @@ export const edges = EditorDef.fragment((h, model: EditorModel) => [
 export const dock = EditorDef.fragment(
   (h, model: EditorModel, state: VideoState, draft: DraftVideo) => {
     const notes = notesOf(model);
-    return h.div
-      .class("dock")
-      .attr("data-tour", "timeline")
-      .children(
-        Timeline(h, {
-          props: {
-            state,
-            ...(model.program === null ? {} : { program: model.program }),
-            scenes: scenesOf(draft),
-            peaks: model.peaks,
-            ...(model.selectedLine === null ? {} : { selectedLine: model.selectedLine }),
-            selectedScene: model.selectedScene,
-            notes: notes.scenes,
-            parts: partsOf(model),
-            busy: isBusy(model),
-            agentWorking: model.drafting.agentWorking,
-            auditioning: auditioningOf(model),
-            playingPart: playingPartOf(model),
-            time: model.time,
-            playing: model.playing,
-            initialZoom: h.props.initialPreferences.zoom,
-            ...(model.picked?.edit === undefined ? {} : { picked: model.picked.edit }),
-            initialItemsOpen: h.props.initialPreferences.itemsOpen,
-          },
-          onEmit: {
-            RequestedSeek: ({ seconds }) => EditorMessage.RequestedSeekTimeline({ time: seconds }),
-            RequestedSelectScene: ({ scene }) =>
-              EditorMessage.SelectedTimelineScene({ index: scene }),
-            RequestedSelectLine: ({ line }) => EditorMessage.SelectedTimelineLine({ line }),
-            RequestedReorder: ({ from, before }) =>
-              EditorMessage.RequestedPlaceTimelineScene({ from, before }),
-            RequestedRemoveScene: ({ scene }) =>
-              EditorMessage.RequestedRemoveTimelineScene({ index: scene }),
-            ChoseMenuItem: ({ does }) => EditorMessage.ChoseTimelineMenu({ does }),
-            RequestedMoveTiming: ({ _tag: _, ...timing }) =>
-              EditorMessage.RequestedMoveTimingTimeline(timing),
-            RequestedRemoveMove: ({ _tag: _, ...move }) =>
-              EditorMessage.RequestedRemoveMoveTimeline(move),
-            RequestedTransition: ({ scene, into }) =>
-              EditorMessage.RequestedTransitionTimeline({ scene, into }),
-            RequestedPick: ({ place }) => EditorMessage.RequestedPickTimeline({ place }),
-            RequestedChangeScene: ({ scene, data }) =>
-              EditorMessage.RequestedChangeSceneTimeline({ scene, data }),
-          },
-        }),
-      );
+    return (
+      h.div
+        .class("dock")
+        .attr("data-tour", "timeline")
+        // The timeline names its own region.
+        .attr("data-region", "timeline")
+        .children(
+          Timeline(h, {
+            props: {
+              state,
+              ...(model.program === null ? {} : { program: model.program }),
+              scenes: scenesOf(draft),
+              peaks: model.peaks,
+              ...(model.selectedLine === null ? {} : { selectedLine: model.selectedLine }),
+              selectedScene: model.selectedScene,
+              notes: notes.scenes,
+              parts: partsOf(model),
+              busy: isBusy(model),
+              agentWorking: model.drafting.agentWorking,
+              auditioning: auditioningOf(model),
+              playingPart: playingPartOf(model),
+              time: model.time,
+              playing: model.playing,
+              initialZoom: h.props.initialPreferences.zoom,
+              ...(model.picked?.edit === undefined ? {} : { picked: model.picked.edit }),
+              initialItemsOpen: h.props.initialPreferences.itemsOpen,
+            },
+            onEmit: {
+              RequestedSeek: ({ seconds }) =>
+                EditorMessage.RequestedSeekTimeline({ time: seconds }),
+              RequestedSelectScene: ({ scene }) =>
+                EditorMessage.SelectedTimelineScene({ index: scene }),
+              RequestedSelectLine: ({ line }) => EditorMessage.SelectedTimelineLine({ line }),
+              RequestedReorder: ({ from, before }) =>
+                EditorMessage.RequestedPlaceTimelineScene({ from, before }),
+              RequestedRemoveScene: ({ scene }) =>
+                EditorMessage.RequestedRemoveTimelineScene({ index: scene }),
+              ChoseMenuItem: ({ does }) => EditorMessage.ChoseTimelineMenu({ does }),
+              RequestedMoveTiming: ({ _tag: _, ...timing }) =>
+                EditorMessage.RequestedMoveTimingTimeline(timing),
+              RequestedRemoveMove: ({ _tag: _, ...move }) =>
+                EditorMessage.RequestedRemoveMoveTimeline(move),
+              RequestedTransition: ({ scene, into }) =>
+                EditorMessage.RequestedTransitionTimeline({ scene, into }),
+              RequestedPick: ({ place }) => EditorMessage.RequestedPickTimeline({ place }),
+              RequestedChangeScene: ({ scene, data }) =>
+                EditorMessage.RequestedChangeSceneTimeline({ scene, data }),
+            },
+          }),
+        )
+    );
   },
 );

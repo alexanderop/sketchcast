@@ -6,23 +6,22 @@
   }
   .head {
     margin: 0;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--accent);
+    font-weight: 600;
+    color: var(--ink-soft);
   }
   .note {
     margin: 0;
     padding: 8px 10px;
-    border-radius: 8px;
-    font-size: 13px;
+    border-radius: var(--r-md);
+    font-size: var(--text-md);
   }
   .note.problem {
-    background: #331a20;
-    color: #ffb3bd;
+    background: var(--rec-deep);
+    color: var(--rec-ink);
   }
   .note.tip {
-    background: #2a2412;
-    color: #f0dca0;
+    background: var(--warn-deep);
+    color: var(--warn-ink);
   }
   .cut {
     display: flex;
@@ -30,12 +29,12 @@
     gap: 8px;
     min-width: 0;
     padding: 10px;
-    border: 1px solid var(--ui-border, #2c3034);
-    border-radius: 8px;
+    border: 1px solid var(--ui-border, var(--line));
+    border-radius: var(--r-md);
   }
   .cut legend {
     padding: 0 6px;
-    font-size: 13px;
+    font-size: var(--text-md);
   }
   label,
   .field {
@@ -50,12 +49,12 @@
     flex-wrap: wrap;
     gap: 4px 10px;
     align-items: baseline;
-    font-size: 13px;
+    font-size: var(--text-md);
     font-weight: 700;
   }
   em {
     font-family: var(--mono);
-    font-size: 11px;
+    font-size: var(--text-sm);
     font-style: normal;
     font-weight: 400;
     color: var(--dim);
@@ -64,7 +63,7 @@
     color: var(--rec);
   }
   small {
-    font-size: 12px;
+    font-size: var(--text-sm);
     color: var(--dim);
   }
   input,
@@ -73,7 +72,7 @@
     width: 100%;
     padding: 8px 10px;
     border: 1.5px solid var(--line);
-    border-radius: 9px;
+    border-radius: var(--r-md);
     background: var(--ground);
     line-height: 1.4;
   }
@@ -89,7 +88,7 @@
   }
   .mono {
     font-family: var(--mono);
-    font-size: 13px;
+    font-size: var(--text-md);
   }
   .code {
     white-space: pre;
@@ -98,8 +97,8 @@
   }
   code {
     font-family: var(--mono);
-    font-size: 11px;
-    color: #c6ccd6;
+    font-size: var(--text-sm);
+    color: var(--ink-soft);
   }
   .inline {
     display: flex;
@@ -115,7 +114,7 @@
   }
   .small {
     padding: 4px 9px;
-    font-size: 13px;
+    font-size: var(--text-md);
     align-self: flex-start;
   }
   .chips {
@@ -127,53 +126,52 @@
     min-width: 30px;
     padding: 4px 8px;
     border: 1.5px solid var(--line);
-    border-radius: 8px;
+    border-radius: var(--r-md);
     background: transparent;
     font-family: var(--mono);
-    font-size: 12px;
+    font-size: var(--text-sm);
     cursor: pointer;
   }
   .chip.wide {
     font-family: inherit;
-    font-size: 13px;
+    font-size: var(--text-md);
   }
   .chip.mono {
     font-family: var(--mono);
-    font-size: 12px;
+    font-size: var(--text-sm);
   }
   .chip:hover {
     border-color: var(--dim);
   }
   .chip.on {
     border-color: var(--accent);
-    background: rgba(255, 107, 237, 0.14);
+    background: var(--accent-soft);
     color: var(--accent);
   }
   .chip.good.on {
     border-color: var(--good);
-    background: rgba(87, 194, 106, 0.14);
+    background: var(--good-soft);
     color: var(--good);
   }
   .chip.bad.on {
     border-color: var(--rec);
-    background: rgba(255, 77, 94, 0.14);
+    background: var(--rec-soft);
     color: var(--rec);
   }
   .trim {
     display: block;
     width: 100%;
-    border-radius: 9px;
+    border-radius: var(--r-md);
     border: 1.5px solid var(--line);
-    background: #000;
+    background: var(--black);
   }
   input[type="range"] {
     padding: 0;
     border: 0;
-    accent-color: var(--accent);
   }
   .picker {
     position: relative;
-    border-radius: 9px;
+    border-radius: var(--r-md);
     overflow: hidden;
     border: 1.5px solid var(--line);
     cursor: crosshair;
@@ -190,8 +188,8 @@
   .region {
     position: absolute;
     border: 2px solid var(--accent);
-    border-radius: 3px;
-    box-shadow: 0 0 0 100vmax rgba(12, 15, 19, 0.5);
+    border-radius: var(--r-xs);
+    box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--deep) 50%, transparent);
     pointer-events: none;
   }
   .row,
@@ -201,7 +199,7 @@
     gap: 6px;
     padding: 8px;
     border: 1px solid var(--line);
-    border-radius: 10px;
+    border-radius: var(--r-md);
   }
   .node {
     display: grid;
@@ -221,16 +219,27 @@
     flex: none;
     padding: 4px 8px;
   }
+  /* The whole label is the target, at least 24px tall. */
   .check {
     flex-direction: row;
     align-items: center;
-    gap: 5px;
-    font-size: 13px;
+    gap: 6px;
+    min-height: 28px;
+    padding: 2px 8px 2px 4px;
+    border-radius: var(--r-sm);
+    font-size: var(--text-md);
     font-weight: 500;
     white-space: nowrap;
+    cursor: pointer;
+  }
+  .check:hover {
+    background: var(--raised);
   }
   .check input {
-    width: auto;
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    cursor: pointer;
   }
   .line {
     display: grid;

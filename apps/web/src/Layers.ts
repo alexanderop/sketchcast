@@ -9,6 +9,7 @@ import * as Schema from "effect/Schema";
 import { SceneData } from "./domain/Draft.ts";
 import { layersOf, type Layer } from "./Layers.logic.ts";
 import "./Layers.css";
+import { Icon } from "./ui/Icon.ts";
 
 const LayersProps = Schema.Struct({
   scene: SceneData,
@@ -53,6 +54,10 @@ const eyeTitle = (layer: Layer) =>
       ? `${layer.id} is on the picture now: select it`
       : `Move the playhead to where ${layer.id} is seen whole, and select it`;
 
+// What "comes in: sentence 2" means, on the words themselves.
+const WHEN_TITLE =
+  "When it is on the picture: it comes in or leaves as that sentence of the voice is spoken";
+
 const nameOf = (layer: Layer) =>
   [
     `${layer.kind} ${layer.id}`,
@@ -62,16 +67,6 @@ const nameOf = (layer: Layer) =>
   ]
     .filter(Boolean)
     .join(", ");
-
-const eye = LayersDef.fragment((h) =>
-  h.svg
-    .attr("viewBox", "0 0 16 16")
-    .attr("aria-hidden", "true")
-    .children(
-      h.path.attr("d", "M1.5 8C3 5 5.3 3.5 8 3.5S13 5 14.5 8C13 11 10.7 12.5 8 12.5S3 11 1.5 8Z"),
-      h.path.class("pupil").attr("d", "M8 6a2 2 0 1 1 0 4a2 2 0 1 1 0-4Z"),
-    ),
-);
 
 const row = LayersDef.fragment((h, layer: Layer) =>
   h.li
@@ -90,7 +85,7 @@ const row = LayersDef.fragment((h, layer: Layer) =>
           h.span.class("sign").attr("aria-hidden", "true").children(layer.sign),
           h.span.class("id").children(layer.id),
           h.span.class("label").children(layer.label),
-          h.span.class("when").children(layer.when),
+          h.span.class("when").attr("title", WHEN_TITLE).children(layer.when),
         ),
       // A thing that is never seen keeps its eye, so the eye can say why.
       h.button
@@ -100,7 +95,7 @@ const row = LayersDef.fragment((h, layer: Layer) =>
         .attr("title", eyeTitle(layer))
         .attr("aria-disabled", layer.show._tag === "Never" ? "true" : undefined)
         .on("click", LayersMessage.ClickedEye({ id: layer.id }))
-        .children(eye(h)),
+        .children(Icon(h, "eye")),
     ),
 );
 

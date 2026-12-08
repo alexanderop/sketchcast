@@ -1,3 +1,5 @@
+import { isKey, KEYMAP } from "./keys.logic.ts";
+
 // How far a panel may grow or shrink, in pixels, and where it starts.
 export interface Limits {
   readonly min: number;
@@ -38,9 +40,13 @@ export function keySize(
   grows: 1 | -1,
   shift = false,
 ): number | undefined {
-  if (key === "Home") return limits.min;
-  if (key === "End") return limits.max;
-  const step = shift ? BIG_STEP : STEP;
+  const pressed = { key, shift, ctrl: false, meta: false, alt: false };
+  const keys = KEYMAP.resizer;
+  if (isKey(keys.min, pressed)) return limits.min;
+  if (isKey(keys.max, pressed)) return limits.max;
+  const big = isKey(keys.bigStep, pressed);
+  if (!big && !isKey(keys.step, pressed)) return undefined;
+  const step = big ? BIG_STEP : STEP;
   const forward = orientation === "vertical" ? "ArrowRight" : "ArrowDown";
   const back = orientation === "vertical" ? "ArrowLeft" : "ArrowUp";
   if (key === forward) return clampSize(limits, size + step * grows);

@@ -18,14 +18,13 @@
     margin: 0 0 14px;
     padding: 0 10px;
     font-weight: 900;
-    font-size: 18px;
+    font-size: var(--text-lg);
   }
   .label {
     margin: 16px 0 4px;
     padding: 0 10px;
-    font-size: 11px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font-size: var(--text-sm);
+    font-weight: 600;
     color: var(--dim);
   }
   .nav {
@@ -34,11 +33,11 @@
     align-items: center;
     padding: 8px 10px;
     border: 0;
-    border-radius: 8px;
+    border-radius: var(--r-md);
     background: none;
     color: var(--dim);
     font: inherit;
-    font-size: 14px;
+    font-size: var(--text-md);
     text-align: left;
     cursor: pointer;
   }
@@ -52,7 +51,7 @@
   }
   .nav small {
     font-family: var(--mono);
-    font-size: 12px;
+    font-size: var(--text-sm);
     opacity: 0.7;
   }
   main {
@@ -68,18 +67,18 @@
   h1 {
     flex: 1;
     margin: 0;
-    font-size: 24px;
+    font-size: var(--text-xl);
     font-weight: 900;
   }
   input {
     width: 220px;
     padding: 8px 12px;
     border: 1.5px solid var(--line);
-    border-radius: 8px;
+    border-radius: var(--r-md);
     background: var(--panel);
     color: var(--ink);
     font: inherit;
-    font-size: 14px;
+    font-size: var(--text-md);
   }
   .continue {
     display: grid;
@@ -90,7 +89,7 @@
     margin-bottom: 22px;
     padding: 12px;
     border: 1.5px solid var(--line);
-    border-radius: 14px;
+    border-radius: var(--r-lg);
     background: var(--panel);
     color: inherit;
     font: inherit;
@@ -105,7 +104,7 @@
   .continue .blank {
     width: 100%;
     aspect-ratio: 16 / 9;
-    border-radius: 9px;
+    border-radius: var(--r-md);
     object-fit: cover;
   }
   .about {
@@ -115,11 +114,11 @@
     min-width: 0;
   }
   .about strong {
-    font-size: 18px;
+    font-size: var(--text-lg);
     line-height: 1.2;
   }
   .meta {
-    font-size: 13px;
+    font-size: var(--text-md);
     color: var(--dim);
   }
   .path {
@@ -130,7 +129,7 @@
   .path i {
     flex: 1;
     height: 6px;
-    border-radius: 3px;
+    border-radius: var(--r-xs);
     background: var(--line);
   }
   .path i.done {
@@ -154,7 +153,7 @@
     padding: 0;
     overflow: hidden;
     border: 1.5px solid var(--line);
-    border-radius: 14px;
+    border-radius: var(--r-lg);
     background: var(--panel);
     color: inherit;
     font: inherit;
@@ -191,16 +190,14 @@
   .length {
     position: absolute;
     padding: 2px 8px;
-    border-radius: 6px;
-    background: rgba(0, 0, 0, 0.78);
-    color: #fff;
-    font-size: 11px;
+    border-radius: var(--r-sm);
+    background: color-mix(in srgb, var(--black) 78%, transparent);
+    color: var(--white);
+    font-size: var(--text-sm);
   }
   .kind {
     left: 8px;
     top: 8px;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
   }
   .length {
     right: 8px;
@@ -214,7 +211,7 @@
     padding: 12px;
   }
   .body strong {
-    font-size: 15px;
+    font-size: var(--text-lg);
     line-height: 1.25;
   }
   .row {
@@ -225,9 +222,9 @@
   }
   .status {
     padding: 2px 10px;
-    border-radius: 999px;
+    border-radius: var(--r-full);
     background: var(--line);
-    font-size: 12px;
+    font-size: var(--text-sm);
     font-weight: 800;
   }
   .status.record {

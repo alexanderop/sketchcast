@@ -6,6 +6,7 @@ import { traitsOf } from "@sketchcast/core/blockKinds";
 import { LIMITS } from "@sketchcast/core/limits";
 import { lengthOf } from "@sketchcast/core/pace";
 import { fieldOf, setField, type SceneData } from "./domain/Draft.ts";
+import { legsOf, type Sample } from "./Gesture.logic.ts";
 
 type Fields = Readonly<Record<string, unknown>>;
 
@@ -293,7 +294,9 @@ export const applyDrag = (
   return withThing(scene, id, (item) => {
     const between = item["is"] === "line" || item["is"] === "arrow";
     const size = (value: number) => (between ? fine(value) : fine(Math.max(0.01, value)));
-    const turn = Math.round(number(item["turn"]) + drag.turn);
+    // An angle is rounded only when the drag turned the item: a move keeps -3.3 as it is.
+    const turn =
+      drag.turn === 0 ? number(item["turn"]) : Math.round(number(item["turn"]) + drag.turn);
     const { turn: _old, ...rest } = item;
     return {
       ...rest,
@@ -343,6 +346,65 @@ export const applyDrags = (
   into = 0,
 ): SceneData =>
   places.reduce((each, place) => applyDrag(each, { ...drag, place }, step, keying, into), scene);
+
+// A second of a recorded leg, kept to a twentieth.
+const twentieth = (seconds: number) => Math.round(seconds * 20) / 20;
+
+// A drag recorded `into` seconds into sentence `step`: one `move` per leg of the hand's route, as
+// many as the sentence has room for. Moves of the thing that started during the drag give way.
+// One leg near a move of the thing, or a drag too short to be a move, changes that move instead.
+const recordRoute = (
+  scene: SceneData,
+  id: string,
+  path: ReadonlyArray<Sample>,
+  step: number,
+  into: number,
+  drag: Drag,
+): SceneData => {
+  const moves = stepsOf(scene)[step]?.moves ?? [];
+  const last = path.reduce((most, each) => Math.max(most, each.t), 0);
+  const during = (move: HandMove) =>
+    goesTo(id)(move) && afterOf(move) >= into - 0.001 && afterOf(move) <= into + last + 0.001;
+  const kept = moves.filter((move) => !during(move));
+  const room = LIMITS.movesPerSentence - kept.filter(goesTo(id)).length;
+  const legs = legsOf(path, room);
+  const straight = legs.length === 1 && nearMove(moves, id, into) >= 0;
+  if (legs.length === 0 || straight || last < LIMITS.moveFor[0]!) {
+    return applyDrag(scene, drag, step, true, into);
+  }
+  const cleared = withStep(scene, step, (each) => withMoves(each, kept));
+  const from = placeAt(cleared, id, step, into);
+  const route = legs.map((leg): HandMove => {
+    const after = Math.min(LIMITS.moveAfter, twentieth(into + leg.start));
+    const length = Math.max(LIMITS.moveFor[0]!, twentieth(into + leg.end - after));
+    return {
+      on: id,
+      do: "move",
+      ...(after > 0 ? { after } : {}),
+      for: Math.min(LIMITS.moveFor[1]!, length),
+      place: { x: fine(from.x + leg.dx), y: fine(from.y + leg.dy) },
+    };
+  });
+  return withStep(cleared, step, (each) => withMoves(each, inOrder([...kept, ...route], id)));
+};
+
+// A drag recorded while moves are, with the route the pointer took: every thing moved together
+// follows it. Without a route, or where a drag does not become a move, it is a drag as before.
+export const applyRoute = (
+  scene: SceneData,
+  places: ReadonlyArray<string>,
+  drag: Drag,
+  path: ReadonlyArray<Sample>,
+  step: number,
+  into: number,
+): SceneData => {
+  if (path.length < 2 || !recordsMove(step, into) || drag.dw !== 0 || drag.dh !== 0 || drag.turn)
+    return applyDrags(scene, places, drag, step, true, into);
+  return places.reduce((each, place) => {
+    const id = thingAt(each, place);
+    return id === undefined ? each : recordRoute(each, id, path, step, into, { ...drag, place });
+  }, scene);
+};
 
 // What is selected on the picture, as places: the one the editor picked first, then the others
 // that are still things of this scene. Nothing is selected while nothing is picked.

@@ -8,6 +8,10 @@ import "./NewVideo.css";
 const PLACEHOLDER =
   "Vue 3.6 ships Vapor mode. What is it, and should I switch?  ·  or  ·  https://example.com/blog/a-post-worth-sharing";
 
+// Why a button that needs the idea cannot run yet, shown as its tooltip.
+const NO_IDEA = "Type an idea first";
+const BUSY = "Wait until the running job finishes";
+
 const lengthOf = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 const viewsOf = (views: number) =>
@@ -33,6 +37,7 @@ const references = EditorDef.fragment((h, drafting: DraftingModel) =>
         .attr("type", "button")
         .class("btn", "ghost", "small")
         .disabled(!drafting.idea.trim() || drafting.finding)
+        .attr("title", drafting.idea.trim() ? undefined : NO_IDEA)
         .on("click", EditorMessage.ClickedFindReferences())
         .children(drafting.finding ? "Searching YouTube…" : "Find reference videos"),
     ),
@@ -90,6 +95,7 @@ const references = EditorDef.fragment((h, drafting: DraftingModel) =>
 
 export const NewVideo = EditorDef.fragment((h, drafting: DraftingModel, busy: boolean) => {
   const blocked = !drafting.idea.trim() || busy;
+  const why = !drafting.idea.trim() ? NO_IDEA : busy ? BUSY : undefined;
   return Modal(h, {
     key: "newVideo",
     open: drafting.creating,
@@ -162,12 +168,14 @@ export const NewVideo = EditorDef.fragment((h, drafting: DraftingModel, busy: bo
             .attr("type", "button")
             .class("btn", "ghost")
             .disabled(blocked)
+            .attr("title", why)
             .on("click", EditorMessage.SubmittedIdea())
             .children("Draft right away"),
           h.button
             .attr("type", "button")
             .class("btn")
             .disabled(blocked)
+            .attr("title", why)
             .on("click", EditorMessage.StartedBlank())
             .children("Start blank"),
           h.button
@@ -175,6 +183,7 @@ export const NewVideo = EditorDef.fragment((h, drafting: DraftingModel, busy: bo
             .attr("form", "new-video")
             .class("btn", "solid")
             .disabled(blocked)
+            .attr("title", why)
             .children("Brainstorm first"),
         ),
     ],

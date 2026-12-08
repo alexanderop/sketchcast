@@ -11,11 +11,11 @@
     gap: 4px 10px;
     align-items: baseline;
     margin: 0;
-    font-size: 13px;
+    font-size: var(--text-md);
     font-weight: 700;
   }
   small {
-    font-size: 12px;
+    font-size: var(--text-sm);
     font-weight: 400;
     color: var(--dim);
   }
@@ -24,27 +24,25 @@
     display: flex;
     flex-direction: column;
     max-height: 196px;
-    margin: 0;
-    padding: 2px;
+    margin: 0 -6px;
+    padding: 0;
     overflow-y: auto;
     list-style: none;
-    border: 1px solid var(--line);
-    border-radius: 10px;
   }
   li {
     display: flex;
     align-items: center;
     min-width: 0;
-    border-radius: 7px;
+    border-radius: var(--r-sm);
   }
   li + li {
     margin-top: 1px;
   }
   li:hover {
-    background: #1e2530;
+    background: var(--raised);
   }
   li.on {
-    background: rgba(255, 107, 237, 0.14);
+    background: var(--accent-soft);
   }
   button {
     border: 0;
@@ -55,7 +53,7 @@
   button:focus-visible {
     outline: 1.5px solid var(--accent);
     outline-offset: -1.5px;
-    border-radius: 7px;
+    border-radius: var(--r-sm);
   }
   .pick {
     flex: 1;
@@ -64,14 +62,14 @@
     gap: 7px;
     min-width: 0;
     padding: 4px 6px;
-    font-size: 12px;
+    font-size: var(--text-sm);
     text-align: left;
   }
   .sign {
     flex: none;
     width: 16px;
     font-family: var(--mono);
-    font-size: 11px;
+    font-size: var(--text-sm);
     text-align: center;
     color: var(--dim);
   }
@@ -97,18 +95,19 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 11px;
+    font-size: var(--text-sm);
     color: var(--dim);
   }
   li.on .sign,
   li.on .id {
     color: var(--accent);
   }
-  /* Not on the picture at the playhead. */
-  li.off .id,
+  /* Not on the picture at the playhead: the quietest text, still readable (over 3:1). */
+  li.off:not(.on) .id,
   li.off .label,
-  li.off .sign {
-    opacity: 0.45;
+  li.off:not(.on) .sign,
+  li.off .when {
+    color: var(--faint);
   }
   li.off .id {
     font-style: italic;
@@ -129,22 +128,8 @@
     opacity: 0.35;
     cursor: default;
   }
-  svg {
-    width: 15px;
-    height: 15px;
-  }
-  path {
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.4;
-    stroke-linejoin: round;
-  }
-  path.pupil {
-    fill: currentColor;
-    stroke: none;
-  }
   /* The eye of a hidden thing is open less: it is somewhere else in time. */
-  li.off .eye path.pupil {
+  li.off .eye path.fill {
     opacity: 0.4;
   }
 }

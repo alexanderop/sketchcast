@@ -1,7 +1,6 @@
 // The browser's entry: reads what this browser remembers once, then mounts the editor. Only the
-// host and, while developing, the inspector are provided here; the editor provides its own Layers.
+// host is provided here; the editor provides its own Layers.
 import "./style.css";
-import { DevTools } from "@effect/ui-devtools";
 import { Router } from "@effect/ui";
 import { BrowserHost, BrowserRouter } from "@effect/ui/html";
 import * as Effect from "effect/Effect";
@@ -26,7 +25,6 @@ const Main = BrowserHost.mount(
   Layer.provide(
     BrowserRouter.layer({ routes: AppRoute, scroll: false, focus: false, announce: false }),
   ),
-  Layer.provide(import.meta.env.DEV ? DevTools.layer({ position: "BottomRight" }) : Layer.empty),
 );
 
 Layer.launch(Main).pipe(Effect.runFork);

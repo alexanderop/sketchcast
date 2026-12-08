@@ -9,6 +9,7 @@ import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
+import { isKey, KEYMAP } from "./keys.logic.ts";
 import { selectorOf } from "./Tour.logic.ts";
 import "./Tour.css";
 
@@ -142,9 +143,11 @@ export const Tour = TourDef.make({
     ClickedNext: forward,
     ClickedBack: back,
     ClickedSkip: skip,
+    // The key as the subscription heard it, without modifiers: only the table's keys arrive.
     PressedKey: ($, { key }) => {
-      if (key === "ArrowLeft") return $.combine(back);
-      if (key === "Escape") return $.combine(skip);
+      const pressed = { key, shift: false, ctrl: false, meta: false, alt: false };
+      if (isKey(KEYMAP.tour.back, pressed)) return $.combine(back);
+      if (isKey(KEYMAP.tour.skip, pressed)) return $.combine(skip);
       return $.combine(forward);
     },
     FocusedCard: ($) => $.evolve({ inCard: true }),
@@ -160,15 +163,14 @@ export const Tour = TourDef.make({
     props.open &&
       HtmlSubscription.onDocument(
         "keydown",
-        ({ key, editable }) =>
-          editable
-            ? undefined
-            : key === "ArrowRight" ||
-                key === "ArrowLeft" ||
-                key === "Escape" ||
-                (key === "Enter" && !model.inCard)
-              ? TourMessage.PressedKey({ key })
-              : undefined,
+        (pressed) => {
+          if (pressed.editable) return undefined;
+          // Enter on a button of the card is that button's.
+          if (pressed.key === "Enter" && model.inCard) return undefined;
+          return Object.values(KEYMAP.tour).some((binding) => isKey(binding, pressed))
+            ? TourMessage.PressedKey({ key: pressed.key })
+            : undefined;
+        },
         { capture: true, preventDefault: true },
       ),
   ],

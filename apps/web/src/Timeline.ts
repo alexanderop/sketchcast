@@ -12,7 +12,8 @@ import * as Stream from "effect/Stream";
 
 import { intoLength } from "@sketchcast/core/pace";
 
-import { deletesFocusedScene, isDeleteKey } from "./actions.logic.ts";
+import { deletesFocusedScene } from "./actions.logic.ts";
+import { isKeyName, KEYMAP } from "./keys.logic.ts";
 import { markOf } from "./App.logic";
 import { ItemBars, ROW } from "./ItemBars.ts";
 import { timingOf } from "./Layers.logic.ts";
@@ -29,6 +30,7 @@ import {
   writePreference,
 } from "./services/Preferences.ts";
 import {
+  cutRoomOf,
   DOT_WIDTH,
   DOTS_BELOW,
   dropBefore,
@@ -37,7 +39,7 @@ import {
   followScroll,
   itemsRow,
   minorTicksOf,
-  moveKindOf,
+  moveKindIn,
   movesScene,
   partBlocks,
   partOfScene,
@@ -45,7 +47,8 @@ import {
   scaleOf,
   snapOf,
   soundIconOf,
-  soundNameOf,
+  soundMarkNameOf,
+  soundMarksOf,
   spokenOf,
   stampOf,
   TAIL,
@@ -62,7 +65,8 @@ import { INTO } from "./Transitions.logic.ts";
 import { closeTip, Tip } from "./ui/Tip.ts";
 import "./Timeline.css";
 
-const HEAD = 96;
+// Wide enough for the longest head, "P Parts 13/13".
+const HEAD = 112;
 
 // What the tracks under the menu show: everything the timeline gets but the time.
 const TrackFields = {
@@ -824,7 +828,7 @@ export const TimelineTracks = Html.component({
                       target(targetKey({ kind: "scene", index: i }))
                         // On the target, so the menu's own keys on it still work.
                         .on("keydown", ({ key }) =>
-                          isDeleteKey(key)
+                          isKeyName(KEYMAP.timeline.delete, key)
                             ? TimelineTracksMessage.PressedDeleteOnScene({ scene: i })
                             : undefined,
                         )
@@ -840,16 +844,17 @@ export const TimelineTracks = Html.component({
                               left: px(scene.start * scale),
                               width: px(scene.duration * scale - 2),
                               translate: dragged ? `${drag.dx}px 0` : undefined,
-                              // Half of the transition over its left edge, which its insides keep clear of.
+                              // Half of the transition and its badge over its left edge, which its
+                              // insides keep clear of, so the badge covers no picture and no words.
                               "--in":
                                 i > 0 && typeof data?.["into"] === "string"
-                                  ? px(Math.max(16, intoLength(data["into"]) * scale) / 2)
+                                  ? px(cutRoomOf(data["into"], intoLength(data["into"]), scale))
                                   : undefined,
                               // And of the next scene's transition over its right edge.
                               "--out": (() => {
                                 const next = props.scenes[i + 1]?.["into"];
                                 return typeof next === "string"
-                                  ? px(Math.max(40, intoLength(next) * scale) / 2)
+                                  ? px(cutRoomOf(next, intoLength(next), scale))
                                   : undefined;
                               })(),
                             })
@@ -928,7 +933,7 @@ export const TimelineTracks = Html.component({
                       .class(
                         "move",
                         chip.does,
-                        `k-${moveKindOf(chip.does)}`,
+                        `k-${moveKindIn(props.scenes[chip.scene], chip)}`,
                         dots && "dot",
                         props.selectedScene === chip.scene && "on",
                       )
@@ -952,7 +957,7 @@ export const TimelineTracks = Html.component({
                         `${chip.on}: ${chip.does}, ${(chip.at - chip.from).toFixed(2)} s into its sentence, ${chip.length.toFixed(2)} s long. Drag sideways to change when it happens${chip.paced ? ", or its right edge to change how long it takes" : ""}. Click it and press Delete to remove it.`,
                       )
                       .on("keydown", ({ key }) =>
-                        isDeleteKey(key)
+                        isKeyName(KEYMAP.timeline.delete, key)
                           ? TimelineTracksMessage.PressedDeleteOnMove({
                               scene: chip.scene,
                               step: chip.step,
@@ -1114,19 +1119,27 @@ const Columns = (
       ),
     );
 
+// Sounds that would cover each other at this zoom share one mark, with their count on it.
 const SoundLane = (h: H, _row: "sound", program: Program | undefined, scale: number) =>
   h.div.class("lane", "s").children(
-    (program?.clips ?? [])
-      .filter((clip) => clip.kind === "sound")
-      .map((clip, i) =>
-        h.span
-          .key(String(i))
-          .class("sound")
-          .style({ left: px(clip.start * scale) })
-          .attr("data-scene", String(sceneAt(program?.scenes ?? [], clip.start)))
-          .attr("title", soundNameOf(clip.src))
-          .children(soundIconOf(clip.src)),
+    soundMarksOf(
+      (program?.clips ?? []).flatMap((clip) =>
+        clip.kind === "sound" ? [{ start: clip.start, src: clip.src }] : [],
       ),
+      scale,
+    ).map((mark, i) =>
+      h.span
+        .key(String(i))
+        .class("sound", mark.srcs.length > 1 && "many")
+        .style({ left: px(mark.start * scale) })
+        .attr("data-scene", String(sceneAt(program?.scenes ?? [], mark.start)))
+        .attr("title", soundMarkNameOf(mark))
+        .children(
+          soundIconOf(mark.srcs[0] ?? ""),
+          mark.srcs.length > 1 &&
+            h.b.attr("aria-hidden", "true").children(String(mark.srcs.length)),
+        ),
+    ),
   );
 
 // The selected scene's things and the times of its sentences, when it has things to show bars for.
@@ -1138,6 +1151,10 @@ const itemsOf = (props: TimelineProps) => {
   const timing = timingOf(props.program ?? null, props.scenes, index);
   return count === 0 || timing === undefined ? undefined : { index, scene, count, timing };
 };
+
+// What the moves row's colours and shapes say, on its head.
+const MOVES_LEGEND =
+  "Moves. Blue diamond: comes in. Teal: changes, moves or morphs. Violet: swaps for another. Grey hollow diamond: goes away. Zoomed in, each is a chip with its name.";
 
 const Heads = (
   h: H,
@@ -1183,7 +1200,7 @@ const Heads = (
             .children(`${recorded.done}/${recorded.total}`),
       ),
       h.div.class("head", "v").children(h.b("V1"), " Scenes"),
-      h.div.class("head", "m").children(h.b("M"), " Moves"),
+      h.div.class("head", "m").attr("title", MOVES_LEGEND).children(h.b("M"), " Moves", h.i("?")),
       // Always there, so every head keeps its row; without things it has no height.
       h.div.class("head", "i", items === undefined && "none").children(
         items && h.b("I"),

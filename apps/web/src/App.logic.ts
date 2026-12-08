@@ -58,7 +58,7 @@ export const stepsOf = ({
       done: total > 0 && voiced === total,
       blocked: false,
     }),
-    step("record", "Record", {
+    step("record", "Record voice", {
       detail: `${recorded}/${total}`,
       says: `${recorded} of ${total} sentences recorded`,
       action: recordAction(recorded, total, nextPart),
@@ -66,9 +66,13 @@ export const stepsOf = ({
       blocked: false,
     }),
     step("render", "Render", {
-      detail: current ? "current" : rendered ? "stale" : "none",
+      detail: current ? "current" : rendered ? "out of date" : "none",
       says: current ? "up to date" : rendered ? "out of date" : "not rendered yet",
-      action: current ? "Show render" : "Render",
+      action: current
+        ? "Show render"
+        : rendered
+          ? "Render again: the script or a voice has changed"
+          : "Render",
       done: current,
       blocked: problems > 0,
     }),

@@ -12,6 +12,7 @@ import * as Stream from "effect/Stream";
 
 import { ShownNotice } from "./domain/Editor.ts";
 import { markedTitle, DONE_MS } from "./Notices.logic.ts";
+import { isKey, KEYMAP } from "./keys.logic.ts";
 import "./Notices.css";
 
 const NoticesProps = Schema.Struct({
@@ -203,7 +204,8 @@ export const NoticesNoDeps = NoticesDef.make({
     props.notices.length > 0 &&
       HtmlSubscription.onDocument(
         "keydown",
-        ({ key }) => (key === "F8" ? NoticesMessage.PressedF8() : undefined),
+        (pressed) =>
+          isKey(KEYMAP.notices.focus, pressed) ? NoticesMessage.PressedF8() : undefined,
         { preventDefault: true },
       ),
     props.notices.length > 0 && HtmlSubscription.onWindow("blur", NoticesMessage.BlurredWindow()),
@@ -215,9 +217,12 @@ export const NoticesNoDeps = NoticesDef.make({
       .ref(Region)
       .class(h.props.notices.length === 0 && "empty")
       .attrs({ role: "region", "aria-label": "Notifications (F8)", tabindex: "-1" })
-      .on("keydown", ({ key }) => (key === "Escape" ? NoticesMessage.PressedEscape() : undefined), {
-        preventDefault: true,
-      })
+      .on(
+        "keydown",
+        (pressed) =>
+          isKey(KEYMAP.notices.dismiss, pressed) ? NoticesMessage.PressedEscape() : undefined,
+        { preventDefault: true },
+      )
       .on("mouseenter", NoticesMessage.EnteredNotes())
       .on("mouseleave", NoticesMessage.LeftNotes())
       .on("focusin", ({ within }) => (within ? undefined : NoticesMessage.FocusedNotes()))

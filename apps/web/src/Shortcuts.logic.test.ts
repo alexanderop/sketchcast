@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { actionsOf, type ActionState } from "./actions.logic";
-import { keyRows, ON_THE_PICTURE, PICTURE_KEYS } from "./Shortcuts.logic";
+import { filterSheet, keyRows, ON_THE_PICTURE, PICTURE_KEYS, sheetOf } from "./Shortcuts.logic";
 
 const state: ActionState = {
   hasVideo: false,
@@ -45,5 +45,37 @@ describe("the shortcut sheet", () => {
     const keys = PICTURE_KEYS.map((row) => row.kbds.join("+"));
     expect(new Set(keys).size).toBe(keys.length);
     expect(keys).toContain("meta+d");
+  });
+
+  describe("filtered", () => {
+    const sheet = sheetOf(actionsOf(state));
+    const does = (query: string) =>
+      filterSheet(sheet, query).flatMap((group) => group.rows.map((row) => row.does));
+
+    it("keeps every group while the filter is empty", () => {
+      expect(filterSheet(sheet, "  ")).toBe(sheet);
+    });
+
+    it("finds a row by what it does, whatever the case", () => {
+      expect(does("PLAY or")).toContain("Play or pause");
+      expect(does("play or")).not.toContain("Undo");
+    });
+
+    it("finds a row by a key's name or its glyph", () => {
+      expect(does("meta z")).toContain("Undo");
+      expect(does("⌘ z")).toContain("Undo");
+      expect(does("cmd z")).toContain("Undo");
+    });
+
+    it("finds a pointer row by how it is done", () => {
+      expect(does("double-click")).toContain("Edit the text on the picture");
+    });
+
+    it("drops the groups that have nothing left, and says nothing for a word no row has", () => {
+      const groups = filterSheet(sheet, "play or pause");
+      expect(groups.every((group) => group.rows.length > 0)).toBe(true);
+      expect(groups.map((group) => group.title)).not.toContain("On the picture");
+      expect(filterSheet(sheet, "zzzqx")).toEqual([]);
+    });
   });
 });

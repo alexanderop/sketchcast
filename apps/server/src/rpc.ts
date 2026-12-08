@@ -16,8 +16,8 @@ export const layer = EditorRpcGroup.toLayer(
       saveScript: ({ name, video }) => editor.saveScript(name, video),
       scriptVersion: ({ name }) =>
         Effect.map(editor.scriptVersion(name), (version) => ({ version })),
-      undoEdit: ({ name }) => editor.undoEdit(name),
-      redoEdit: ({ name }) => editor.redoEdit(name),
+      undoEdit: ({ name }) => Effect.map(editor.undoEdit(name, "you"), ({ state }) => state),
+      redoEdit: ({ name }) => Effect.map(editor.redoEdit(name, "you"), ({ state }) => state),
       buildProgram: (input) => editor.buildProgram(input),
       generateVoice: ({ name }) => editor.generateVoice(name),
       voicePeaks: ({ name }) => editor.voicePeaks(name),

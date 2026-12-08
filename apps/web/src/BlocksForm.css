@@ -14,12 +14,12 @@
     flex-wrap: wrap;
     gap: 4px 10px;
     align-items: baseline;
-    font-size: 13px;
+    font-size: var(--text-md);
     font-weight: 700;
   }
   em {
     font-family: var(--mono);
-    font-size: 11px;
+    font-size: var(--text-sm);
     font-style: normal;
     font-weight: 400;
     color: var(--dim);
@@ -28,13 +28,13 @@
     color: var(--rec);
   }
   small {
-    font-size: 12px;
+    font-size: var(--text-sm);
     color: var(--dim);
   }
   code {
     font-family: var(--mono);
-    font-size: 11px;
-    color: #c6ccd6;
+    font-size: var(--text-sm);
+    color: var(--ink-soft);
   }
   input,
   textarea,
@@ -43,7 +43,7 @@
     min-width: 0;
     padding: 7px 9px;
     border: 1.5px solid var(--line);
-    border-radius: 9px;
+    border-radius: var(--r-md);
     background: var(--ground);
     line-height: 1.4;
   }
@@ -59,7 +59,7 @@
   }
   .mono {
     font-family: var(--mono);
-    font-size: 13px;
+    font-size: var(--text-md);
   }
   .code {
     white-space: pre;
@@ -70,9 +70,8 @@
     display: flex;
     flex-direction: column;
     gap: 6px;
-    padding: 8px;
-    border: 1px solid var(--line);
-    border-radius: 10px;
+    padding: 10px 0 4px;
+    border-top: 1px solid var(--line);
   }
   .bar {
     display: flex;
@@ -81,10 +80,9 @@
   }
   .bar b {
     font-family: var(--mono);
-    font-size: 11px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--accent);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--dim);
   }
   .bar select {
     width: auto;
@@ -101,7 +99,7 @@
   .icon {
     padding: 2px 7px;
     border: 0;
-    border-radius: 6px;
+    border-radius: var(--r-sm);
     background: transparent;
     color: var(--dim);
     cursor: pointer;
@@ -139,15 +137,15 @@
     flex: none;
     padding: 4px 9px;
     border: 1.5px solid var(--line);
-    border-radius: 8px;
+    border-radius: var(--r-md);
     background: transparent;
-    font-size: 13px;
+    font-size: var(--text-md);
     white-space: nowrap;
     cursor: pointer;
   }
   .chip.mono {
     min-width: 30px;
-    font-size: 12px;
+    font-size: var(--text-sm);
   }
   .chip.start {
     align-self: flex-start;
@@ -157,31 +155,42 @@
   }
   .chip.on {
     border-color: var(--accent);
-    background: rgba(255, 107, 237, 0.14);
+    background: var(--accent-soft);
     color: var(--accent);
   }
   .chip.good.on {
     border-color: var(--good);
-    background: rgba(87, 194, 106, 0.14);
+    background: var(--good-soft);
     color: var(--good);
   }
   .chip.bad.on {
     border-color: var(--rec);
-    background: rgba(255, 77, 94, 0.14);
+    background: var(--rec-soft);
     color: var(--rec);
   }
+  /* The whole label is the target, at least 24px tall, with a box a finger can find. */
   .check {
     display: flex;
     align-items: center;
     gap: 6px;
-    font-size: 13px;
+    min-height: 28px;
+    padding: 2px 8px 2px 4px;
+    border-radius: var(--r-sm);
+    font-size: var(--text-md);
+    cursor: pointer;
+  }
+  .check:hover {
+    background: var(--raised);
   }
   .check input {
-    width: auto;
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    cursor: pointer;
   }
   .meta {
     font-family: var(--mono);
-    font-size: 11px;
+    font-size: var(--text-sm);
     color: var(--dim);
   }
   /* The free looks of an item, folded away under its usual ones. */
@@ -191,7 +200,7 @@
     gap: 6px;
   }
   .more > summary {
-    font-size: 12px;
+    font-size: var(--text-sm);
     color: var(--dim);
     cursor: pointer;
   }
@@ -210,7 +219,15 @@
   }
   /* The card of the item or block selected on the picture. */
   .card.on {
-    border-color: var(--accent);
+    margin-inline: -8px;
+    padding-inline: 8px;
+    border-top-color: transparent;
+    border-radius: var(--r-md);
+    background: var(--accent-faint);
+    box-shadow: inset 2px 0 0 var(--accent);
+  }
+  .card.on + .card {
+    border-top-color: transparent;
   }
   /* A row of small number fields: where something is, or where a move takes it. */
   .places {
@@ -227,12 +244,14 @@
     display: flex;
     flex-direction: column;
     gap: 2px;
-    font-size: 11px;
+    font-size: var(--text-sm);
     color: var(--dim);
   }
+  /* Five fields share the row, so each gives its side padding to its digits. */
   .places input {
     min-width: 0;
     width: 100%;
+    padding-inline: 5px;
   }
   .after {
     flex-direction: row;
@@ -256,9 +275,9 @@
     gap: 6px;
     padding: 4px 8px;
     border: 1.5px solid var(--line);
-    border-radius: 8px;
+    border-radius: var(--r-md);
     background: transparent;
-    font-size: 13px;
+    font-size: var(--text-md);
     cursor: pointer;
   }
   .ease-trigger:hover {
@@ -291,12 +310,12 @@
     max-height: min(360px, var(--available-height, 360px));
     overflow: auto;
     padding: 4px;
-    border-radius: 10px;
+    border-radius: var(--r-md);
     background: var(--panel);
     color: var(--ink);
     box-shadow:
       0 0 0 1px var(--line),
-      0 18px 50px rgba(0, 0, 0, 0.55);
+      0 18px 50px var(--shade);
     outline: none;
   }
   .ease-item {
@@ -304,13 +323,13 @@
     align-items: center;
     gap: 8px;
     padding: 4px 10px 4px 6px;
-    border-radius: 6px;
-    font-size: 13px;
+    border-radius: var(--r-sm);
+    font-size: var(--text-md);
     cursor: pointer;
     outline: none;
   }
   .ease-item[data-highlighted] {
-    background: rgba(255, 255, 255, 0.08);
+    background: color-mix(in srgb, var(--white) 8%, transparent);
   }
   .ease-item[data-selected] {
     color: var(--accent);

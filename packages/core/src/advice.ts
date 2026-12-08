@@ -294,6 +294,7 @@ function craft(
     advice.push(
       `${into} of ${scenes.length} scenes have a transition. Keep them for where the topic changes; a hard cut is the usual.`,
     );
+  advice.push(...lettering(scenes));
   if (sentences.length >= 8) {
     const carried = sentences.filter((say) => CONNECTOR.test(say.trim())).length;
     if (carried / sentences.length < 1 / 6)
@@ -301,5 +302,58 @@ function craft(
         `Only ${carried} of ${sentences.length} sentences start with a word that carries the last one on (so, but, now, then). The voice reads as a list; join a few.`,
       );
   }
+  return advice;
+}
+
+// The keys of a scene that hold words drawn on the picture. Code, terminal lines and the spoken
+// sentence are not lettering.
+const LETTERED = new Set(["text", "sub", "label", "title", "caption", "kicker", "items"]);
+const shown = (value: unknown, key = ""): string[] => {
+  if (typeof value === "string") return LETTERED.has(key) ? [value] : [];
+  if (Array.isArray(value)) return value.flatMap((entry) => shown(entry, key));
+  if (typeof value !== "object" || value === null) return [];
+  if ("lang" in value || ("is" in value && value.is === "code")) return [];
+  return Object.entries(value).flatMap(([name, entry]) => shown(entry, name));
+};
+const DASH = /\u2014| \u2013 /;
+// "01 Setup", "[ 02 / 04 ] Build": a count worn as decoration.
+const NUMBERED = /^\s*\[?\s*0\d\b(\s*\/\s*\d+)?\s*\]?[\s.:)]/;
+const shouts = (text: string) =>
+  words(text) >= 2 &&
+  text.replace(/[^\p{L}]/gu, "").length >= 8 &&
+  text === text.toUpperCase() &&
+  text !== text.toLowerCase();
+
+// The words on the picture: no dashes that only writing uses, no decorative numbering, no
+// shouting, and few sizes.
+function lettering(scenes: ReadonlyArray<Scene>): string[] {
+  const advice: string[] = [];
+  const listed = (test: (text: string) => boolean) =>
+    scenes.flatMap((scene, i) => (shown(scene).some(test) ? [i + 1] : []));
+  const dashed = listed((text) => DASH.test(text));
+  if (dashed.length)
+    advice.push(
+      `Scene ${dashed.join(", ")}: a long dash in the words on screen. Use a comma or a colon, or make it two lines.`,
+    );
+  const numbered = listed((text) => NUMBERED.test(text));
+  if (numbered.length)
+    advice.push(
+      `Scene ${numbered.join(", ")}: the words on screen start with a number like "01". Number only real steps, and then write "Step 1".`,
+    );
+  const shouted = listed(shouts);
+  if (shouted.length)
+    advice.push(
+      `Scene ${shouted.join(", ")}: the words on screen are all capitals. Write them in sentence case and let size carry the weight.`,
+    );
+  scenes.forEach((scene, i) => {
+    if (scene.type !== "canvas") return;
+    const sizes = new Set(
+      scene.items.filter((item) => item.is === "text").map((item) => item.h.toFixed(2)),
+    );
+    if (sizes.size > 3)
+      advice.push(
+        `Scene ${i + 1}: the canvas has text in ${sizes.size} sizes. Keep it to three: a title, the words, and a small note.`,
+      );
+  });
   return advice;
 }

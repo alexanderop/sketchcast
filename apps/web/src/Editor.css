@@ -6,7 +6,7 @@
     display: grid;
     grid-template-rows: auto auto minmax(0, 1fr);
     overflow: auto hidden;
-    background: #0c0f13;
+    background: var(--deep);
   }
   :scope > header {
     min-width: 0;
@@ -14,7 +14,7 @@
     align-items: center;
     gap: 8px;
     padding: 7px 14px;
-    background: #10141a;
+    background: var(--sunk);
     border-bottom: 1px solid var(--line);
   }
   :scope > header .btn {
@@ -23,7 +23,7 @@
   }
   .brand {
     font-family: var(--hand);
-    font-size: 24px;
+    font-size: var(--text-xl);
     line-height: 1;
     padding-bottom: 3px;
     margin-right: 4px;
@@ -32,13 +32,19 @@
     border: 0;
     color: inherit;
     cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .brand .ui-icon {
+    color: var(--dim);
   }
   :scope > header select {
     flex: 0 1 210px;
     min-width: 110px;
     padding: 6px 10px;
     border: 1.5px solid var(--line);
-    border-radius: 9px;
+    border-radius: var(--r-md);
     background: var(--deep);
   }
   /* The palette's door: quiet, like a search field that is not one yet. */
@@ -49,11 +55,11 @@
     gap: 4px;
     padding: 4px 6px 4px 10px;
     border: 1.5px solid var(--line);
-    border-radius: 9px;
+    border-radius: var(--r-md);
     background: transparent;
     color: var(--dim);
     font-family: var(--mono);
-    font-size: 12px;
+    font-size: var(--text-sm);
     cursor: pointer;
   }
   .find:hover,
@@ -61,22 +67,45 @@
     border-color: var(--dim);
     color: var(--ink);
   }
-  .find:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 1px;
-  }
   .find kbd {
     min-width: 1.6em;
     padding: 0 5px;
-    font-size: 11px;
+    font-size: var(--text-sm);
   }
   .find kbd:first-of-type {
     margin-left: 4px;
   }
   /* In a narrow window Undo and Redo keep only their arrows, so the header fits. */
-  @media (max-width: 1320px) {
+  @media (max-width: 1360px) {
     :scope > header .word {
       display: none;
+    }
+    :scope > header {
+      gap: 6px;
+    }
+  }
+  /* Before them "Go to" and "New video" give up their words, which stay their buttons' names. */
+  @media (max-width: 1520px) {
+    :scope > header .wide {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+  /* Under 1280 px the steps' details still show down to 1180 px (`Steps.css`): the rest draws
+     closer together to leave them room. */
+  @media (max-width: 1280px) {
+    :scope > header {
+      padding-inline: 10px;
+    }
+    :scope > header .btn {
+      padding-inline: 9px;
+    }
+    :scope > header select {
+      min-width: 96px;
     }
   }
   .saved.bad {
@@ -105,11 +134,11 @@
     padding: 7px 16px;
     background: var(--panel);
     border-bottom: 1px solid var(--line);
-    font-size: 14px;
+    font-size: var(--text-md);
   }
   .banner.bad {
-    background: #331a20;
-    color: #ffb3bd;
+    background: var(--rec-deep);
+    color: var(--rec-ink);
   }
 
   /* Three panels over a docked timeline, like a video editor. */
@@ -138,7 +167,7 @@
     grid-template-columns: minmax(0, 1fr);
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
-    background: #12161c;
+    background: var(--sunk);
   }
   .left {
     border-right: 1px solid var(--line);
@@ -149,7 +178,7 @@
   }
   .middle {
     position: relative;
-    background: #0a0c10;
+    background: var(--deep);
   }
   .panel-title {
     display: flex;
@@ -158,9 +187,8 @@
     padding: 7px 14px;
     border-bottom: 1px solid var(--line);
     font-family: var(--mono);
-    font-size: 11px;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
+    font-size: var(--text-sm);
+    font-weight: 600;
     color: var(--dim);
   }
   .scroll {
@@ -237,7 +265,7 @@
     margin: 0;
     font-family: var(--hand);
     font-weight: 400;
-    font-size: 19px;
+    font-size: var(--text-lg);
     line-height: 1.25;
     white-space: nowrap;
     overflow: hidden;
@@ -251,7 +279,7 @@
   }
   .meta-row .meta {
     flex-shrink: 0;
-    font-size: 11px;
+    font-size: var(--text-sm);
   }
   .segments {
     flex: 1;
@@ -262,11 +290,11 @@
   }
   .segments span {
     min-width: 1px;
-    border-radius: 2px;
+    border-radius: var(--r-xs);
     background: var(--line);
   }
   .segments .ai {
-    background: #6a3566;
+    background: var(--faint);
   }
   .segments .recorded {
     background: var(--good);
@@ -275,11 +303,12 @@
     display: inline-flex;
     margin: 0 10px;
     border: 1px solid var(--line);
-    border-radius: 7px;
+    border-radius: var(--r-sm);
     overflow: hidden;
     vertical-align: middle;
   }
   .shape button {
+    min-height: 24px;
     padding: 2px 9px;
     border: 0;
     background: transparent;
@@ -289,7 +318,7 @@
     cursor: pointer;
   }
   .shape button.on {
-    background: rgba(255, 107, 237, 0.16);
+    background: var(--accent-soft);
     color: var(--accent);
   }
   /* It stays on top while the list scrolls, so the next scene to fix is one click away. */
@@ -303,7 +332,7 @@
     gap: 6px;
     margin: -8px -10px 0;
     padding: 8px 10px;
-    background: #12161c;
+    background: var(--sunk);
   }
   /* Open, the tips take the whole width and scroll away with the list. */
   .advice-row:has(.advice[open]) {
@@ -316,11 +345,11 @@
     flex: 1;
     min-width: 0;
     padding: 2px 10px;
-    border: 1px solid #5a4a1e;
-    border-radius: 8px;
-    background: #2a2412;
-    font-size: 12px;
-    color: #f0dca0;
+    border: 1px solid var(--warn-line);
+    border-radius: var(--r-md);
+    background: var(--warn-deep);
+    font-size: var(--text-sm);
+    color: var(--warn-ink);
   }
   .advice summary {
     cursor: pointer;
@@ -333,20 +362,20 @@
     flex: none;
     margin-left: auto;
     padding: 2px 10px;
-    border: 1px solid #5a4a1e;
-    border-radius: 8px;
-    background: #2a2412;
+    border: 1px solid var(--warn-line);
+    border-radius: var(--r-md);
+    background: var(--warn-deep);
     font: inherit;
-    font-size: 12px;
+    font-size: var(--text-sm);
     font-weight: 700;
     line-height: 18px;
-    color: #f0dca0;
+    color: var(--warn-ink);
     cursor: pointer;
   }
   .to-fix.problem {
-    border-color: #5c2530;
-    background: #331a20;
-    color: #ffb3bd;
+    border-color: var(--rec-line);
+    background: var(--rec-deep);
+    color: var(--rec-ink);
   }
   .to-fix:hover {
     filter: brightness(1.2);
@@ -375,19 +404,18 @@
     padding: 6px 9px;
     border: 1px solid transparent;
     border-bottom: 0;
-    border-radius: 8px 8px 0 0;
+    border-radius: var(--r-md) var(--r-md) 0 0;
     background: transparent;
     font-family: var(--mono);
-    font-size: 11px;
-    letter-spacing: 0.05em;
+    font-size: var(--text-sm);
+    font-weight: 600;
     white-space: nowrap;
-    text-transform: uppercase;
     color: var(--dim);
     cursor: pointer;
   }
   .tab.on {
     border-color: var(--line);
-    background: #0c0f13;
+    background: var(--deep);
     color: var(--ink);
   }
   .dot {
@@ -432,14 +460,14 @@
     gap: 6px;
     padding: 8px 12px;
     border-bottom: 1px solid var(--line);
-    background: #3a2540;
+    background: var(--accent-deep);
   }
   .stage {
     padding: 2px 10px;
-    border-radius: 999px;
+    border-radius: var(--r-full);
     border: 1px solid var(--line);
     color: var(--dim);
-    font-size: 12px;
+    font-size: var(--text-sm);
   }
   .stage.on {
     border-color: var(--accent);
@@ -450,7 +478,7 @@
     padding: 10px 12px;
     border-bottom: 1px solid var(--line);
     background: var(--deep);
-    font-size: 13px;
+    font-size: var(--text-md);
   }
   .draft p {
     margin: 0 0 8px;
@@ -458,10 +486,10 @@
   .lock {
     margin: 0 0 12px;
     padding: 10px 12px;
-    border-radius: 10px;
-    background: #3a2540;
-    color: #ffc9f8;
-    font-size: 13px;
+    border-radius: var(--r-md);
+    background: var(--accent-deep);
+    color: var(--accent-ink);
+    font-size: var(--text-md);
   }
 
   .voice {
@@ -474,8 +502,7 @@
   }
   .head {
     margin: 0;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
+    font-weight: 600;
     color: var(--good);
   }
   .said {
@@ -490,14 +517,14 @@
     gap: 8px;
     padding: 9px 11px;
     border: 1.5px solid var(--line);
-    border-radius: 10px;
+    border-radius: var(--r-md);
   }
   .version strong {
     flex-basis: 100%;
     display: flex;
     align-items: center;
     gap: 8px;
-    font-size: 14px;
+    font-size: var(--text-md);
   }
   .version.active {
     border-color: var(--ink);
@@ -508,7 +535,7 @@
   .version .btn,
   .row .btn {
     padding: 5px 10px;
-    font-size: 13px;
+    font-size: var(--text-md);
   }
   .row {
     display: flex;
@@ -521,14 +548,14 @@
   .key {
     width: 10px;
     height: 10px;
-    border-radius: 3px;
+    border-radius: var(--r-xs);
     display: inline-block;
   }
   .key.you {
     background: var(--good);
   }
   .key.ai {
-    background: var(--accent);
+    background: var(--dim);
   }
 
   /* The rendered video's sheet: as wide as the window allows a 16:9 picture under its bar. */
@@ -548,22 +575,22 @@
     display: block;
     width: 100%;
     aspect-ratio: 16 / 9;
-    background: #000;
+    background: var(--black);
   }
   .stale {
     padding: 3px 9px;
-    border-radius: 999px;
+    border-radius: var(--r-full);
     background: var(--warn);
-    color: #201a05;
+    color: var(--on-warn);
     font-family: var(--mono);
-    font-size: 12px;
+    font-size: var(--text-sm);
     font-weight: 600;
   }
   .warnings {
     margin: 0;
     padding: 10px 14px 12px 30px;
     color: var(--warn);
-    font-size: 13px;
+    font-size: var(--text-md);
   }
 }
 
@@ -579,7 +606,7 @@
   .claude {
     margin-right: 1px;
     color: var(--accent);
-    font-size: 13px;
+    font-size: var(--text-md);
   }
   .ask-chip {
     display: inline-flex;
@@ -587,10 +614,10 @@
     gap: 5px;
     padding: 3px 9px;
     border: 1.5px solid var(--line);
-    border-radius: 999px;
+    border-radius: var(--r-full);
     background: transparent;
     color: var(--ink);
-    font-size: 12px;
+    font-size: var(--text-sm);
     font-weight: 700;
     white-space: nowrap;
     cursor: pointer;
@@ -600,11 +627,7 @@
   }
   .ask-chip:hover:not(:disabled) {
     border-color: var(--dim);
-    background: rgba(255, 255, 255, 0.04);
-  }
-  .ask-chip:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 1px;
+    background: color-mix(in srgb, var(--white) 4%, transparent);
   }
   .ask-chip:disabled {
     opacity: 0.4;
@@ -612,25 +635,25 @@
   }
   .ask-chip.problem {
     border-color: var(--rec);
-    color: #ffb3bd;
+    color: var(--rec-ink);
   }
   .ask-chip.problem:hover:not(:disabled) {
-    background: rgba(255, 77, 94, 0.12);
+    background: var(--rec-soft);
   }
   .ask-chip.tip {
     border-color: var(--warn);
-    color: #f0dca0;
+    color: var(--warn-ink);
   }
   .ask-chip.tip:hover:not(:disabled) {
-    background: rgba(232, 193, 90, 0.12);
+    background: var(--warn-soft);
   }
   .count {
     min-width: 16px;
     padding: 0 4px;
-    border-radius: 999px;
-    color: #14080b;
+    border-radius: var(--r-full);
+    color: var(--on-accent);
     font-family: var(--mono);
-    font-size: 10px;
+    font-size: var(--text-sm);
     line-height: 15px;
     text-align: center;
   }

@@ -192,8 +192,10 @@ export const Transitions = TransitionsDef.make({
         section(
           h,
           "scene",
-          `Scene ${index + 1} comes in with`,
-          "From the scene before it. Drag a card onto a scene in the timeline to give it to that one.",
+          index === 0 ? "Scene 1 opens the video" : `Scene ${index + 1} comes in with`,
+          index === 0
+            ? "Nothing comes before it, so it has no way in. Drag a card onto a later scene in the timeline to give it to that one."
+            : "From the scene before it. Drag a card onto a scene in the timeline to give it to that one.",
           picked,
         ),
         section(

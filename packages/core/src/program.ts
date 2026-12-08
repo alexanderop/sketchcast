@@ -4,7 +4,9 @@
 // effects at the right moments. Nothing is rendered, so it follows every edit.
 import { existsSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
-import { renderScene, splitOverlay } from "./build.ts";
+import { renderScene } from "./build.ts";
+import { SAFE_BOXES, shortOverlayCss, splitOverlayCss } from "./shortZones.ts";
+import { SNAP_SOURCE } from "./snap.logic.ts";
 import { boxStyle, cameraFileOf, cameraOf, splitBox } from "./camera.ts";
 import { factsOf, seconds } from "./facts.ts";
 import { dirOf } from "./pipeline.ts";
@@ -174,8 +176,13 @@ async function program(name: string, video: Video, short: boolean): Promise<Prog
   const starts = plans.flatMap((scenePlan) =>
     scenePlan.beats.map((beat) => scenePlan.start + beat.at),
   );
+  // The safe areas' edges, as shares of the picture: a drag snaps to them while they are shown.
+  const safeLines = {
+    xs: Object.values(SAFE_BOXES).flatMap((box) => [box.x, box.x + box.w]),
+    ys: Object.values(SAFE_BOXES).flatMap((box) => [box.y, box.y + box.h]),
+  };
   const overlay = short
-    ? `${cameraAny ? `<style>${splitOverlay()}</style>` : ""}<div id="short-title">${esc(video.title)}</div>${(video.captions === false ? [] : starts).map((start, n) => `<div class="caption" data-from="${Math.max(0, start - 0.1).toFixed(2)}" data-until="${(n + 1 < starts.length ? starts[n + 1]! - 0.1 : total).toFixed(2)}">${esc(lines[n]!.say)}</div>`).join("")}`
+    ? `${cameraAny ? `<style>${splitOverlayCss(theme.height)}</style>` : ""}<div id="short-title">${esc(video.title)}</div>${(video.captions === false ? [] : starts).map((start, n) => `<div class="caption" data-from="${Math.max(0, start - 0.1).toFixed(2)}" data-until="${(n + 1 < starts.length ? starts[n + 1]! - 0.1 : total).toFixed(2)}">${esc(lines[n]!.say)}</div>`).join("")}`
     : "";
 
   const html = `<!doctype html>
@@ -192,8 +199,8 @@ async function program(name: string, video: Video, short: boolean): Promise<Prog
       body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
       #stage { position: absolute; left: 0; top: 0; width: ${theme.width}px; height: ${theme.height}px; transform-origin: 0 0; }
       .scene { position: absolute; inset: 0; display: none; }
-      #short-title { position: absolute; left: 80px; right: 80px; top: 170px; z-index: 5; text-align: center; font-family: ${theme.loudFont}; font-weight: 900; font-size: 60px; line-height: 1.1; color: ${theme.accent}; pointer-events: none; }
-      .caption { position: absolute; left: 90px; right: 90px; top: ${Math.round(theme.height * 0.74)}px; z-index: 5; display: none; text-align: center; font-family: ${theme.loudFont}; font-weight: 900; font-size: 58px; line-height: 1.2; color: #fff; -webkit-text-stroke: 12px #000; paint-order: stroke fill; pointer-events: none; }
+      ${shortOverlayCss(theme.height, theme)}
+      .caption { display: none; }
       /* While the picture stands still, anything you can edit shows on hover and when selected. */
       body.still [data-edit] { cursor: pointer; }
       body.still [data-edit]:hover { outline: calc(4px / var(--z, 1)) solid rgba(255, 107, 237, 0.55); outline-offset: calc(8px / var(--z, 1)); border-radius: 6px; }
@@ -214,13 +221,22 @@ async function program(name: string, video: Video, short: boolean): Promise<Prog
       #sel.ghost { pointer-events: auto; cursor: move; background: rgba(255, 107, 237, 0.08); }
       /* The others selected with the picked thing get a frame each, without handles. */
       .also { position: absolute; z-index: 50; display: none; box-sizing: border-box; border: 3px solid #ff6bed; border-radius: 4px; pointer-events: none; }
-      /* The line a dragged item snaps to. */
-      .guide { position: absolute; z-index: 51; display: none; background: #ff6bed; pointer-events: none; }
       #rubber { position: absolute; z-index: 50; box-sizing: border-box; border: 4px dashed #ff6bed; pointer-events: none; }
       #rubber.marquee { border-width: 3px; background: rgba(255, 107, 237, 0.08); }
       #rubber.round { border-radius: 50%; }
       #rubber.stroke { height: 0; border-width: 4px 0 0; transform-origin: 0 0; }
       /* Space held, or the middle button: the pointer pans a zoomed-in picture. */
+      /* The agent's change: an outline draws itself around each thing it changed, turns into a
+         saved mark and fades. Only the editor's page has it; a render never does. */
+      .flash { position: absolute; z-index: 60; pointer-events: none; box-sizing: border-box; animation: flash-fade 2.8s ease-in forwards; }
+      .flash svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+      .flash rect { fill: rgba(255, 107, 237, 0.06); stroke: #ff6bed; stroke-width: calc(4px / var(--z, 1)); stroke-dasharray: 100; stroke-dashoffset: 100; animation: flash-draw 0.7s ease-out forwards, flash-settle 0.5s 0.8s ease-out forwards; }
+      .flash b { position: absolute; left: 0; top: calc(-12px / var(--z, 1)); transform: translateY(-100%); padding: calc(4px / var(--z, 1)) calc(12px / var(--z, 1)); border-radius: 999px; background: #4ade80; color: #0b1f12; font: 700 calc(22px / var(--z, 1)) / 1.2 Inter, system-ui, sans-serif; white-space: nowrap; opacity: 0; animation: flash-mark 0.35s 0.8s ease-out forwards; }
+      .flash.whole b { left: calc(24px / var(--z, 1)); top: calc(24px / var(--z, 1)); transform: none; }
+      @keyframes flash-draw { to { stroke-dashoffset: 0; } }
+      @keyframes flash-settle { to { stroke: #4ade80; fill: rgba(74, 222, 128, 0.08); } }
+      @keyframes flash-mark { from { opacity: 0; transform: translateY(-80%) scale(0.85); } to { opacity: 1; } }
+      @keyframes flash-fade { 0%, 72% { opacity: 1; } 100% { opacity: 0; } }
       body.pan, body.pan * { cursor: grab !important; }
       body.panning, body.panning * { cursor: grabbing !important; }
     </style>
@@ -249,6 +265,9 @@ async function program(name: string, video: Video, short: boolean): Promise<Prog
       // How the editor looks at the picture: how large, where 1 fits it in, and the point of the
       // picture (as shares of it) in the middle of the frame. Both frames are told the same.
       let view = { zoom: 1, x: 0.5, y: 0.5 };
+      // While the editor records moves: the second the sentence under the playhead ends. A drag
+      // then plays the picture on, with the voice, until it is let go or the sentence ends.
+      let recordUntil = null;
       const scale = () => (window.innerWidth / ${theme.width}) * view.zoom;
       const fit = () => {
         const s = scale();
@@ -337,6 +356,8 @@ async function program(name: string, video: Video, short: boolean): Promise<Prog
         // playing, a pause (also when a newer page takes over) and another second undo it.
         if (data.type === "play") { unhold(); play(); }
         if (data.type === "pause") { unhold(); pause(); }
+        if (data.type === "snap") snapMode = data.mode;
+        if (data.type === "record") recordUntil = typeof data.until === "number" ? data.until : null;
         if (data.type === "seek") {
           const at = Math.min(total, Math.max(0, data.time));
           if (at !== time) unhold();
@@ -363,6 +384,7 @@ async function program(name: string, video: Video, short: boolean): Promise<Prog
         // Answered once everything posted before it is done, so a new page is shown only when it
         // stands at the editor's playhead with the pick marked.
         if (data.type === "sync") tell({ type: "synced" });
+        if (data.type === "flash") flash(data.scene, Array.isArray(data.marks) ? data.marks : []);
         if (data.type === "pick") {
           document.querySelectorAll("[data-picked]").forEach(el => el.removeAttribute("data-picked"));
           const picked = data.edit ? sections[data.scene]?.querySelector('[data-edit="' + data.edit + '"]' + (data.line ? '[data-line="' + data.line + '"]' : "")) : null;
@@ -398,8 +420,6 @@ async function program(name: string, video: Video, short: boolean): Promise<Prog
       sel.id = "sel";
       const rubber = document.createElement("div");
       rubber.id = "rubber";
-      const [guideX, guideY] = [document.createElement("div"), document.createElement("div")];
-      guideX.className = guideY.className = "guide";
       const CORNERS = '<i data-h="0,0" style="left:0;top:0"></i><i data-h="1,0" style="left:100%;top:0"></i><i data-h="0,1" style="left:0;top:100%"></i><i data-h="1,1" style="left:100%;top:100%"></i><i data-h="turn"></i>';
       const between = (el) => el.dataset.is === "line" || el.dataset.is === "arrow";
       // Where a line starts inside its box, as shares of it: its other end is the opposite corner.
@@ -526,6 +546,39 @@ async function program(name: string, video: Video, short: boolean): Promise<Prog
           else frame.style.display = "none";
         });
       }
+      // The agent changed these things of a scene: each gets an outline that draws itself, settles
+      // into a saved mark and fades. A thing that is not on the picture now outlines the picture.
+      let flashTimer = 0;
+      function flash(scene, marks) {
+        clearTimeout(flashTimer);
+        document.querySelectorAll(".flash").forEach((el) => el.remove());
+        const section = sections[scene];
+        if (!section) return;
+        const quoted = (mark) => '"' + String(mark).replace(/"/g, "") + '"';
+        const found = [];
+        marks.forEach((mark) => {
+          const exact = [...section.querySelectorAll("[data-place=" + quoted(mark) + "], [data-edit=" + quoted(mark) + "]")];
+          const els = exact.length ? exact : [...section.querySelectorAll("[data-edit^=" + quoted(mark) + "]")];
+          els.slice(0, 8).forEach((el) => { if (!found.includes(el)) found.push(el); });
+        });
+        const tops = found.filter((el) => !found.some((other) => other !== el && other.contains(el)));
+        const base = stage.getBoundingClientRect();
+        const s = scale();
+        const pad = 10;
+        const boxes = tops
+          .map((el) => el.getBoundingClientRect())
+          .filter((r) => r.width > 1 && r.height > 1)
+          .map((r) => ({ left: (r.left - base.left) / s - pad, top: (r.top - base.top) / s - pad, width: r.width / s + pad * 2, height: r.height / s + pad * 2, whole: false }));
+        if (!boxes.length) boxes.push({ left: 6, top: 6, width: ${theme.width} - 12, height: ${theme.height} - 12, whole: true });
+        boxes.forEach((box) => {
+          const el = document.createElement("div");
+          el.className = "flash" + (box.whole ? " whole" : "");
+          el.innerHTML = '<svg aria-hidden="true"><rect x="0" y="0" width="100%" height="100%" rx="10" pathLength="100"></rect></svg><b>&#10003; Saved</b>';
+          Object.assign(el.style, { left: box.left + "px", top: box.top + "px", width: box.width + "px", height: box.height + "px" });
+          stage.appendChild(el);
+        });
+        flashTimer = setTimeout(() => document.querySelectorAll(".flash").forEach((el) => el.remove()), 3000);
+      }
       // The handles of a frame: the corners and the turn of an item, the two ends of a line.
       function handlesOf(el) {
         if (!el?.dataset.place.startsWith("item:")) return "";
@@ -544,51 +597,45 @@ async function program(name: string, video: Video, short: boolean): Promise<Prog
         }
         outline();
       }
-      // What a dragged selection snaps to: the edges and the middle of every other item that can
-      // be seen on the board, and of the board itself, as lines in the pixels of the board.
-      function snapLinesOf(els, host) {
-        const boxes = els.map(boxOf);
-        const left = Math.min(...boxes.map((box) => box.left));
-        const top = Math.min(...boxes.map((box) => box.top));
-        const right = Math.max(...boxes.map((box) => box.left + box.width));
-        const bottom = Math.max(...boxes.map((box) => box.top + box.height));
-        const xs = [0, host.offsetWidth / 2, host.offsetWidth];
-        const ys = [0, host.offsetHeight / 2, host.offsetHeight];
-        [...host.children].forEach((other) => {
-          if (!other.dataset?.place?.startsWith("item:") || els.includes(other) || other.style.pointerEvents === "none") return;
-          const box = boxOf(other);
-          xs.push(box.left, box.left + box.width / 2, box.left + box.width);
-          ys.push(box.top, box.top + box.height / 2, box.top + box.height);
-        });
-        return { box: { left, top, width: right - left, height: bottom - top }, xs, ys };
+      // Snapping (snap.logic.ts), in pixels of the screen so it reaches as far at any zoom: to the
+      // picture's edges and middle, to the things on it that can be seen, and to the safe areas
+      // while their guides are shown. The editor draws the guides over the picture.
+      ${SNAP_SOURCE}
+      const SNAP_NEAR = 6;
+      const SAFE_LINES = ${JSON.stringify(safeLines)};
+      let snapMode = "on";
+      const rectOf = (el) => {
+        const r = el.getBoundingClientRect();
+        return { left: r.left, top: r.top, width: r.width, height: r.height };
+      };
+      const unionOf = (boxes) => {
+        const [left, top] = [Math.min(...boxes.map((b) => b.left)), Math.min(...boxes.map((b) => b.top))];
+        return { left, top, width: Math.max(...boxes.map((b) => b.left + b.width)) - left, height: Math.max(...boxes.map((b) => b.top + b.height)) - top };
+      };
+      // What the things of a drag may snap to in their scene, as it shows now.
+      function snapTargets(scene, els) {
+        const boxes = [...sections[scene].querySelectorAll("[data-place]")]
+          .filter((el) => el.style.pointerEvents !== "none" && !els.some((one) => one.contains(el) || el.contains(one)))
+          .map(rectOf)
+          .filter((box) => box.width > 0 || box.height > 0);
+        // A canvas's board is the picture as the script measures it, also while it slowly pushes in.
+        const frame = rectOf(sections[scene].querySelector("[data-board]") ?? stage);
+        return { boxes, lines: snapLines(frame, boxes, snapMode === "safe" ? SAFE_LINES : { xs: [], ys: [] }) };
       }
-      // How far to push a selection moved by (mx, my) so its nearest edge or middle lies on a line,
-      // and which lines it then lies on.
-      function snap(lines, mx, my, near) {
-        const best = (edges, candidates) => {
-          let found = null;
-          for (const edge of edges) for (const line of candidates) {
-            const d = line - edge;
-            if (Math.abs(d) <= near && (found === null || Math.abs(d) < Math.abs(found.d))) found = { d, line };
-          }
-          return found;
-        };
-        const box = lines.box;
-        const x = best([box.left + mx, box.left + box.width / 2 + mx, box.left + box.width + mx], lines.xs);
-        const y = best([box.top + my, box.top + box.height / 2 + my, box.top + box.height + my], lines.ys);
-        return { dx: x?.d ?? 0, dy: y?.d ?? 0, x: x?.line, y: y?.line };
-      }
-      function guides(host, snapped, thick) {
-        [[guideX, snapped?.x], [guideY, snapped?.y]].forEach(([guide, at], n) => {
-          if (at === undefined) {
-            guide.style.display = "none";
-            return;
-          }
-          if (guide.parentNode !== host) host.appendChild(guide);
-          Object.assign(guide.style, n === 0
-            ? { display: "block", left: at - thick / 2 + "px", top: "0", width: thick + "px", height: host.offsetHeight + "px" }
-            : { display: "block", left: "0", top: at - thick / 2 + "px", width: host.offsetWidth + "px", height: thick + "px" });
-        });
+      // Whether a drag snaps now: not while Alt or Cmd is held, nor with snapping switched off.
+      const snapping = (event) => snapMode !== "off" && !event.altKey && !event.metaKey;
+      // The guides and gaps of a snap, told to the editor as shares of the picture when they change.
+      let toldSnaps = "";
+      function showSnaps(snapped) {
+        const at = stage.getBoundingClientRect();
+        const sx = (v) => (v - at.left) / at.width;
+        const sy = (v) => (v - at.top) / at.height;
+        const guides = (snapped?.guides ?? []).map((g) => (g.axis === "x" ? { axis: "x", at: sx(g.at), from: sy(g.from), to: sy(g.to) } : { axis: "y", at: sy(g.at), from: sx(g.from), to: sx(g.to) }));
+        const gaps = (snapped?.gaps ?? []).map((g) => (g.axis === "x" ? { axis: "x", from: sx(g.from), to: sx(g.to), at: sy(g.at) } : { axis: "y", from: sy(g.from), to: sy(g.to), at: sx(g.at) }));
+        const told = JSON.stringify([guides, gaps]);
+        if (told === toldSnaps) return;
+        toldSnaps = told;
+        tell({ type: "snaps", guides, gaps });
       }
       // A straight stroke from one point of the host to another, shown while it is drawn.
       function stroke(x1, y1, x2, y2) {
@@ -596,10 +643,48 @@ async function program(name: string, video: Video, short: boolean): Promise<Prog
         Object.assign(rubber.style, { left: x1 + "px", top: y1 + "px", width: Math.hypot(x2 - x1, y2 - y1) + "px", height: "0", transform: "rotate(" + Math.atan2(y2 - y1, x2 - x1) + "rad)" });
       }
       function settle() {
+        if (drag?.rec) silence();
         drag = null;
         document.body.classList.remove("panning");
         rubber.remove();
-        guides(null, null, 0);
+        showSnaps(null);
+      }
+      // The things of a drag where the pointer has them, less what the timeline did since a
+      // recorded drag began.
+      function follow(moving) {
+        moving.els.forEach((el, n) => {
+          const q = hold(el);
+          const drift = moving.rec ? [(Number(gsap.getProperty(el, "x")) || 0) - moving.rec.at[n][0], (Number(gsap.getProperty(el, "y")) || 0) - moving.rec.at[n][1]] : [0, 0];
+          Object.assign(q, { x: moving.froms[n].x + moving.by[0] - drift[0], y: moving.froms[n].y + moving.by[1] - drift[1] });
+          paint(el, q);
+        });
+      }
+      // One frame of a recorded drag: the picture plays on, and the push of this moment is kept
+      // with its second since the drag began.
+      function sample(rec, at) {
+        const t = Math.round((at - rec.from) * 1000) / 1000;
+        const point = [t, drag.by[0] / drag.host.offsetWidth, drag.by[1] / drag.host.offsetHeight];
+        const last = rec.path[rec.path.length - 1];
+        if (last[0] === t) rec.path[rec.path.length - 1] = point;
+        else rec.path.push(point);
+      }
+      function record(rec) {
+        if (drag?.rec !== rec || !drag.by) return;
+        const at = Math.min(rec.until, rec.from + (performance.now() - rec.t0) / 1000);
+        if (at !== time) {
+          time = at;
+          show(time);
+        }
+        if (at >= rec.until) silence();
+        follow(drag);
+        outline();
+        sample(rec, at);
+        // The pointer, as shares of the picture, for the editor's trail.
+        const box = stage.getBoundingClientRect();
+        const k = ratioOf(drag.host);
+        const [px, py] = [drag.x0 + drag.by[0] * k, drag.y0 + drag.by[1] * k];
+        tell({ type: "recording", time, x: (px - box.left) / box.width, y: (py - box.top) / box.height });
+        requestAnimationFrame(() => record(rec));
       }
       // A zoomed-in picture is moved along by a drag with Space held or with the middle button.
       let space = null;
@@ -628,7 +713,13 @@ async function program(name: string, video: Video, short: boolean): Promise<Prog
           event.preventDefault();
         } else if (handle && chosen) {
           const center = sel.getBoundingClientRect();
-          drag = { ...start, kind: handle.dataset.h === "turn" ? "turn" : "size", h: handle.dataset.h, el: chosen, host: chosen.offsetParent, box: boxOf(chosen), cx: center.left + center.width / 2, cy: center.top + center.height / 2 };
+          // Where the corner or the end is on the screen, as shares of the item's box: what snaps
+          // as it is pulled.
+          const h = handle.dataset.h;
+          const [sx, sy] = startOf(chosen);
+          const [fx, fy] = h === "start" ? [sx, sy] : h === "end" ? [1 - sx, 1 - sy] : h.split(",").map(Number);
+          const r = rectOf(chosen);
+          drag = { ...start, kind: h === "turn" ? "turn" : "size", h, el: chosen, host: chosen.offsetParent, box: boxOf(chosen), cx: center.left + center.width / 2, cy: center.top + center.height / 2, ax: r.left + fx * r.width, ay: r.top + fy * r.height, start: r };
           event.preventDefault();
         } else {
           const el = event.target.closest("#sel") ? chosen : event.target.closest("[data-place]");
@@ -660,7 +751,7 @@ async function program(name: string, video: Video, short: boolean): Promise<Prog
           [drag.x0, drag.y0] = [event.clientX, event.clientY];
           return;
         }
-        const [dx, dy] = [event.clientX - drag.x0, event.clientY - drag.y0];
+        let [dx, dy] = [event.clientX - drag.x0, event.clientY - drag.y0];
         if (!drag.moved && Math.hypot(dx, dy) < 4) return;
         if (!drag.moved && drag.el) {
           // What the thing showed when the drag began, which may be what an earlier drag left.
@@ -670,21 +761,26 @@ async function program(name: string, video: Video, short: boolean): Promise<Prog
         }
         if (!drag.moved && drag.kind === "move") {
           drag.froms = drag.els.map((el) => { const p = hold(el); return { x: p.x, y: p.y }; });
-          // Only items of a canvas snap; blocks stand where their layout puts them.
-          drag.lines = drag.els.every((el) => el.dataset.place.startsWith("item:")) ? snapLinesOf(drag.els, drag.host) : null;
+          // The box of what is dragged on the screen, where the snap starts from.
+          drag.start = unionOf(drag.els.map(rectOf));
+          if (recordUntil !== null && time < recordUntil - 0.05) {
+            // Where the timeline has each thing now: as the picture plays on, what it does to the
+            // things dragged is taken back out, so they stay under the pointer.
+            const at = drag.els.map((el) => [Number(gsap.getProperty(el, "x")) || 0, Number(gsap.getProperty(el, "y")) || 0]);
+            drag.rec = { t0: performance.now(), from: time, until: recordUntil, at, path: [[0, 0, 0]] };
+            sound(time);
+            requestAnimationFrame(() => record(drag.rec));
+          }
         }
         drag.moved = true;
         const k = ratioOf(drag.host);
         if (drag.kind === "move") {
           // Alt or Cmd held moves freely.
-          const snapped = drag.lines && !event.altKey && !event.metaKey ? snap(drag.lines, dx / k, dy / k, 6 / k) : null;
-          drag.by = [dx / k + (snapped?.dx ?? 0), dy / k + (snapped?.dy ?? 0)];
-          guides(drag.host, snapped, 2 / k);
-          drag.els.forEach((el, n) => {
-            const q = hold(el);
-            Object.assign(q, { x: drag.froms[n].x + drag.by[0], y: drag.froms[n].y + drag.by[1] });
-            paint(el, q);
-          });
+          const targets = snapping(event) && snapTargets(drag.scene, drag.els);
+          const snapped = targets ? snapMove({ box: drag.start, x: dx, y: dy, lines: targets.lines, boxes: targets.boxes, near: SNAP_NEAR }) : null;
+          drag.by = [(snapped?.x ?? dx) / k, (snapped?.y ?? dy) / k];
+          showSnaps(snapped);
+          follow(drag);
           outline();
         }
         const p = drag.kind !== "move" && drag.el && hold(drag.el);
@@ -694,6 +790,11 @@ async function program(name: string, video: Video, short: boolean): Promise<Prog
           p.turn = drag.from.turn + drag.turn;
         }
         if (drag.kind === "size") {
+          // The corner or the end being pulled snaps while the item is not turned.
+          const targets = snapping(event) && Math.round(drag.box.turn) % 360 === 0 && snapTargets(drag.scene, [drag.el]);
+          const snapped = targets ? snapPoint({ ax: drag.ax, ay: drag.ay, x: dx, y: dy, box: drag.start, lines: targets.lines, near: SNAP_NEAR }) : null;
+          showSnaps(snapped);
+          if (snapped) [dx, dy] = [snapped.x, snapped.y];
           // The pointer's way in the item's own frame, which may be turned and scaled.
           const turn = (-drag.box.turn * Math.PI) / 180;
           const lx = ((dx * Math.cos(turn) - dy * Math.sin(turn)) / k) / drag.box.scale;
@@ -750,6 +851,8 @@ async function program(name: string, video: Video, short: boolean): Promise<Prog
       addEventListener("pointerup", (event) => {
         const done = drag;
         if (!done) return;
+        // The last push of a recorded drag is where it was let go.
+        if (done.rec && done.by) sample(done.rec, time);
         settle();
         // The click that ends a pan picks nothing.
         if (done.kind === "pan") { swallow = true; return; }
@@ -796,7 +899,9 @@ async function program(name: string, video: Video, short: boolean): Promise<Prog
         const place = done.el.dataset.place;
         const share = (change) => ({ dx: (change.dx * k) / w, dy: (change.dy * k) / h, dw: (change.dw * k) / w, dh: (change.dh * k) / h });
         // The snapped push, in shares of the board. Everything moved together is one report.
-        if (done.kind === "move") tell({ type: "placed", scene: done.scene, place, places: done.els.map((el) => el.dataset.place), dx: done.by[0] / done.host.offsetWidth, dy: done.by[1] / done.host.offsetHeight, dw: 0, dh: 0, turn: 0 });
+        // A recorded drag also tells the way it went and the second it began at.
+        const route = done.rec ? { path: done.rec.path, from: done.rec.from } : {};
+        if (done.kind === "move") tell({ type: "placed", scene: done.scene, place, places: done.els.map((el) => el.dataset.place), dx: done.by[0] / done.host.offsetWidth, dy: done.by[1] / done.host.offsetHeight, dw: 0, dh: 0, turn: 0, ...route });
         if (done.kind === "turn" && done.turn) tell({ type: "placed", scene: done.scene, place, dx: 0, dy: 0, dw: 0, dh: 0, turn: done.turn });
         if (done.kind === "size" && done.change) tell({ type: "placed", scene: done.scene, place, ...share(done.change), turn: 0 });
         // The thing dragged stays picked. The editor hears of it when it had not picked it yet, so
@@ -925,5 +1030,5 @@ async function program(name: string, video: Video, short: boolean): Promise<Prog
     </script>
   </body>
 </html>`;
-  return { html, total, scenes, clips };
+  return { html, total, scenes, clips, ...(cameraAny ? { split: true } : {}) };
 }

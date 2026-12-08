@@ -6,7 +6,8 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
-import { deletesFocusedScene, isDeleteKey, keysOf } from "./actions.logic.ts";
+import { deletesFocusedScene, keysOf } from "./actions.logic.ts";
+import { isKeyName, KEYMAP } from "./keys.logic.ts";
 import { markOf } from "./App.logic.ts";
 import type { SceneData } from "./domain/Draft.ts";
 import { MenuDo, Note, PartView } from "./domain/Editor.ts";
@@ -19,6 +20,7 @@ import { Empty } from "./ui/Empty.ts";
 import { KindLook } from "./ui/KindLook.ts";
 import { closeTip, Tip } from "./ui/Tip.ts";
 import "./Outline.css";
+import { Icon } from "./ui/Icon.ts";
 
 export const OutlineProps = Schema.Struct({
   state: VideoState,
@@ -268,9 +270,9 @@ export const Outline = Html.component({
             })
             .on("click", OutlineMessage.ClickedScene({ scene: index }))
             .on("keydown", ({ key }: { readonly key: string }) =>
-              key === "Enter"
+              isKeyName(KEYMAP.outline.open, key)
                 ? OutlineMessage.PressedEnterOnScene({ scene: index })
-                : isDeleteKey(key)
+                : isKeyName(KEYMAP.outline.delete, key)
                   ? OutlineMessage.PressedDeleteOnScene({ scene: index })
                   : undefined,
             )
@@ -299,7 +301,7 @@ export const Outline = Html.component({
                             .attr("aria-label", "Move scene up")
                             .disabled(index === 0)
                             .on("click", OutlineMessage.ClickedMoveScene({ scene: index, by: -1 }))
-                            .children("↑"),
+                            .children(Icon(h, "up")),
                           tip("up", "Move up", keysOf("moveSceneUp")),
                         ),
                         Tip(
@@ -309,7 +311,7 @@ export const Outline = Html.component({
                             .attr("aria-label", "Move scene down")
                             .disabled(index === total - 1)
                             .on("click", OutlineMessage.ClickedMoveScene({ scene: index, by: 1 }))
-                            .children("↓"),
+                            .children(Icon(h, "down")),
                           tip("down", "Move down", keysOf("moveSceneDown")),
                         ),
                         Tip(
@@ -318,7 +320,7 @@ export const Outline = Html.component({
                             .class("tool")
                             .attr("aria-label", "Copy scene")
                             .on("click", OutlineMessage.ClickedCopyScene({ scene: index }))
-                            .children("⧉"),
+                            .children(Icon(h, "duplicate")),
                           tip("copy", "Duplicate", keysOf("duplicateScene")),
                         ),
                         Tip(
@@ -328,7 +330,7 @@ export const Outline = Html.component({
                             .attr("aria-label", "Delete scene")
                             .disabled(total === 1)
                             .on("click", OutlineMessage.ClickedRemoveScene({ scene: index }))
-                            .children("✕"),
+                            .children(Icon(h, "close")),
                           tip("delete", "Delete", keysOf("deleteScene")),
                         ),
                       ),
@@ -389,30 +391,32 @@ export const Outline = Html.component({
                       )
                       .children(String(part.index + 1)),
                     naming === null ? name : name.ref(PartName),
-                    Tip(
-                      h,
-                      h.button
-                        .class("btn ghost small")
-                        .disabled(props.busy)
-                        .on("click", OutlineMessage.ClickedListen({ part: part.index }))
-                        .children(playing ? "Stop" : "Listen"),
-                      tip(
-                        `listen-${part.index}`,
-                        playing
-                          ? "Stop listening"
-                          : "Play the voice of this part, sentence after sentence",
+                    h.div.class("acts").children(
+                      Tip(
+                        h,
+                        h.button
+                          .class("btn ghost small")
+                          .disabled(props.busy)
+                          .on("click", OutlineMessage.ClickedListen({ part: part.index }))
+                          .children(playing ? "Stop" : "Listen"),
+                        tip(
+                          `listen-${part.index}`,
+                          playing
+                            ? "Stop listening"
+                            : "Play the voice of this part, sentence after sentence",
+                        ),
                       ),
-                    ),
-                    Tip(
-                      h,
-                      h.button
-                        .class("btn accent small")
-                        .disabled(props.busy)
-                        .on("click", OutlineMessage.ClickedRecord({ part: part.index }))
-                        .children("Record"),
-                      tip(
-                        `record-${part.index}`,
-                        "Record this part in one take, with the teleprompter",
+                      Tip(
+                        h,
+                        h.button
+                          .class("btn small")
+                          .disabled(props.busy)
+                          .on("click", OutlineMessage.ClickedRecord({ part: part.index }))
+                          .children("Record part"),
+                        tip(
+                          `record-${part.index}`,
+                          "Record this part in one take, with the teleprompter",
+                        ),
                       ),
                     ),
                   ),

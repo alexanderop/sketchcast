@@ -12,7 +12,7 @@
   .lead,
   .hint {
     margin: 0;
-    font-size: 12px;
+    font-size: var(--text-sm);
     line-height: 1.4;
     color: var(--dim);
   }
@@ -32,7 +32,7 @@
     align-items: baseline;
     gap: 6px;
     margin: 0;
-    font-size: 13px;
+    font-size: var(--text-md);
     font-weight: 600;
     color: var(--ink);
   }
@@ -52,8 +52,8 @@
     min-width: 0;
     padding: 0;
     border: 1px solid var(--line);
-    border-radius: 8px;
-    background: #161b23;
+    border-radius: var(--r-md);
+    background: var(--panel);
     color: var(--ink);
     text-align: left;
     overflow: hidden;
@@ -65,7 +65,7 @@
   .card:hover,
   .card:focus-visible {
     border-color: var(--dim);
-    background: #1e2530;
+    background: var(--raised);
   }
   .card.used {
     border-color: var(--accent);
@@ -88,9 +88,14 @@
     overflow: hidden;
     border-bottom: 1px solid var(--line);
     background:
-      conic-gradient(#ffffff0a 25%, transparent 0 50%, #ffffff0a 0 75%, transparent 0) 0 0 / 16px
-        16px,
-      #10141a;
+      conic-gradient(
+          color-mix(in srgb, var(--white) 4%, transparent) 25%,
+          transparent 0 50%,
+          color-mix(in srgb, var(--white) 4%, transparent) 0 75%,
+          transparent 0
+        )
+        0 0 / 16px 16px,
+      var(--sunk);
   }
   .stage > :is(img, video) {
     width: 100%;
@@ -103,11 +108,11 @@
     top: 4px;
     right: 4px;
     padding: 1px 5px;
-    border-radius: 4px;
+    border-radius: var(--r-sm);
     background: var(--accent);
     font: 600 10px var(--mono);
     font-style: normal;
-    color: #10131a;
+    color: var(--on-light);
   }
   .name {
     display: flex;
@@ -115,7 +120,7 @@
     gap: 1px;
     min-width: 0;
     padding: 5px 8px 6px;
-    font-size: 12px;
+    font-size: var(--text-sm);
   }
   .file {
     overflow: hidden;

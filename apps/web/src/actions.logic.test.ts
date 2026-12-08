@@ -86,12 +86,12 @@ describe("actionsOf", () => {
     expect(find({ ...open, tall: true }, "shape").label).toBe("Show the 16:9 video");
   });
 
-  it("lets only the palette's key work inside a field", () => {
+  it("lets only the palette's key and F6, which type nothing, work inside a field", () => {
     expect(
       actionsOf(open)
         .filter((action) => action.inFields)
         .map((action) => action.id),
-    ).toEqual(["palette"]);
+    ).toEqual(["nextRegion", "previousRegion", "palette"]);
   });
 
   it("edits the selected scene by key, within its limits, and never while Claude works", () => {

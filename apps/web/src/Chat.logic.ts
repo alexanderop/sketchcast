@@ -1,3 +1,5 @@
+import type { ScriptEdit } from "./domain/State.ts";
+
 // What a conversation would have cost at API prices: the sum of its runs.
 export const totalCost = (messages: ReadonlyArray<{ readonly cost?: number }>) =>
   messages.reduce((sum, message) => sum + (message.cost ?? 0), 0);
@@ -87,4 +89,23 @@ export const rowsOf = (parts: ReadonlyArray<Said>, running: boolean): ReadonlyAr
   }
   flush(true);
   return rows;
+};
+
+// What a run changed, in one line for the chat: the fields of each scene it touched.
+export const changesLine = (edits: ReadonlyArray<ScriptEdit>) => {
+  if (edits.length === 0) return "The script changed.";
+  const fields = new Map<string, Array<string>>();
+  for (const edit of edits) {
+    const where = edit.scene === undefined ? "the video" : `scene ${edit.scene + 1}`;
+    const field = edit.path === "" ? (edit.after === undefined ? "removed" : "added") : edit.path;
+    const list = fields.get(where) ?? [];
+    if (!list.includes(field)) list.push(field);
+    fields.set(where, list);
+  }
+  const parts = [...fields].map(([where, list]) =>
+    list.length > 4
+      ? `${where}: ${list.slice(0, 4).join(", ")} and ${list.length - 4} more`
+      : `${where}: ${list.join(", ")}`,
+  );
+  return `Changed ${parts.slice(0, 4).join("; ")}${parts.length > 4 ? ` and ${parts.length - 4} more scenes` : ""}.`;
 };

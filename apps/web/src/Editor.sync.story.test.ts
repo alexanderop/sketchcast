@@ -237,6 +237,58 @@ describe("the agent steering the editor", () => {
     }),
   );
 
+  it.effect("loads the agent's change at once, goes to its scene and outlines what changed", () =>
+    Effect.gen(function* () {
+      const changed = { ...vapor, version: 4 };
+      const s = (yield* watching())
+        .subscription(
+          stream,
+          EditorMessage.Viewed({
+            view: {
+              type: "edited",
+              by: "claude",
+              edits: [
+                { scene: 2, path: "text", mark: "text", before: '"A"', after: '"B"' },
+                { scene: 2, path: "say", before: '"One."', after: '"Two."' },
+                { scene: 3, path: "text", mark: "text", before: '"C"', after: '"D"' },
+              ],
+            },
+          }),
+        )
+        .expectExact(LoadChange.make({ name: "vapor" }));
+      assert.deepStrictEqual(s.model.agentEdit, { scene: 2, marks: ["text"] });
+      assert.isNull(s.model.flash);
+
+      s.resolve(LoadChange, EditorMessage.SucceededLoadChange({ state: changed }));
+      assert.deepStrictEqual(s.model.flash, { id: 1, scene: 2, marks: ["text"] });
+      assert.isNull(s.model.agentEdit);
+      assert.strictEqual(s.model.selectedScene, 2);
+      // It never takes you away from the chat.
+      assert.strictEqual(s.model.tab, "edit");
+      wrote(s);
+    }),
+  );
+
+  it.effect("never outlines your own change, nor loads it over what you are typing", () =>
+    Effect.gen(function* () {
+      const edits = [{ scene: 1, path: "text", mark: "text", before: '"A"', after: '"B"' }];
+      const yours = (yield* watching()).subscription(
+        stream,
+        EditorMessage.Viewed({ view: { type: "edited", by: "you", edits } }),
+      );
+      assert.isNull(yours.model.agentEdit);
+      assert.isNull(yours.model.flash);
+
+      const typing = (yield* watching({ saving: SavePhase.Changed() })).subscription(
+        stream,
+        EditorMessage.Viewed({ view: { type: "edited", by: "claude", edits } }),
+      );
+      // It waits for the chat to end, which brings the new script.
+      assert.deepStrictEqual(typing.model.agentEdit, { scene: 1, marks: ["text"] });
+      assert.isNull(typing.model.flash);
+    }),
+  );
+
   it.effect("passes on the stage the agent reports", () =>
     Effect.gen(function* () {
       const s = (yield* watching()).subscription(

@@ -79,6 +79,22 @@ describe("Shortcuts in Chromium", () => {
     expect(box.right).toBeLessThanOrEqual(window.innerWidth);
   });
 
+  it("opens at its top with the focus in the filter, which narrows the list", async () => {
+    await using screen = await render(Owner, { props: {} });
+    await userEvent.click(
+      screen.getByRole("button", { name: "Shortcuts and how to edit on the picture" }),
+    );
+    const filter = page.getByRole("searchbox", { name: "Filter the shortcuts" });
+    await expect.element(filter).toHaveFocus();
+    expect(filter.element().closest<HTMLElement>(".sheet")!.scrollTop).toBe(0);
+
+    await userEvent.keyboard("undo");
+
+    await expect.element(page.getByText("Previous scene")).not.toBeInTheDocument();
+    await expect.element(page.getByText("Undo", { exact: true })).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Take the tour" })).toBeVisible();
+  });
+
   it("closes, then asks for the tour", async () => {
     await using screen = await render(Owner, { props: {} });
     await userEvent.click(

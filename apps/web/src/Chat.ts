@@ -12,7 +12,7 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
 import { clock60 } from "./App.logic.ts";
-import { answersOf, rowsOf, totalCost } from "./Chat.logic.ts";
+import { answersOf, changesLine, rowsOf, totalCost } from "./Chat.logic.ts";
 import { Seed } from "./domain/Editor.ts";
 import { ChatEvent, ChatModel as AgentModel, RunLevel, VideoState } from "./domain/State.ts";
 import { EditorClient } from "./services/EditorClient.ts";
@@ -23,6 +23,7 @@ import {
   WritePreference,
   writePreference,
 } from "./services/Preferences.ts";
+import { isKey, KEYMAP } from "./keys.logic.ts";
 import "./Chat.css";
 
 // One piece of a message: what was said, a step the agent took, or a note from the editor.
@@ -445,7 +446,7 @@ const answerWith = (answer: ChatEntry, event: ChatEvent): ChatEntry => {
           ),
         )(answer);
       return event.changed
-        ? { ...addPart(note("The script changed."))(answer), changed: true }
+        ? { ...addPart(note(changesLine(event.edits ?? [])))(answer), changed: true }
         : answer;
     case "start":
       return answer;
@@ -898,8 +899,8 @@ export const ChatNoDeps = ChatDef.make({
                 .on("input", ({ value }) => ChatMessage.UpdatedInput({ text: value }))
                 .on(
                   "keydown",
-                  ({ key, shift, composing }) =>
-                    key === "Enter" && !shift && !composing
+                  (pressed) =>
+                    isKey(KEYMAP.chat.send, pressed) && !pressed.composing
                       ? ChatMessage.RequestedSend()
                       : undefined,
                   { preventDefault: true },

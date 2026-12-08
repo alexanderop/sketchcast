@@ -21,6 +21,8 @@ import {
   renameItem,
   resizeWords,
   setItemNumber,
+  percentOfShare,
+  shareOfPercent,
   setItemsStyle,
   styleApplies,
   styleStripAt,
@@ -460,5 +462,45 @@ describe("the style strip on the picture", () => {
     // Not recorded, or at the very start: the item's own colour.
     for (const at of [undefined, { step: 0, into: 0 }])
       expect(itemsOf(colorItems(board, ["box"], "good", at))[0]!["color"]).toBe("good");
+  });
+});
+
+describe("percent of a share", () => {
+  it("shows a share of the picture as percent with one decimal", () => {
+    expect(percentOfShare(0.0955)).toBe("9.6");
+    expect(percentOfShare(0.4564)).toBe("45.6");
+    expect(percentOfShare(0.22)).toBe("22");
+    expect(percentOfShare(0)).toBe("0");
+    expect(percentOfShare(-0.05)).toBe("-5");
+    expect(percentOfShare(undefined)).toBe("");
+  });
+
+  it("turns a typed percent back into the share it names, without float noise", () => {
+    expect(shareOfPercent("9.6")).toBe("0.096");
+    expect(shareOfPercent("22")).toBe("0.22");
+    expect(shareOfPercent("45.64")).toBe("0.4564");
+    expect(shareOfPercent("-5")).toBe("-0.05");
+    expect(shareOfPercent("")).toBe("");
+    expect(shareOfPercent("wide")).toBe("wide");
+  });
+
+  it("gives back the same percent for every one-decimal percent typed", () => {
+    for (let tenths = -1000; tenths <= 2000; tenths++) {
+      const typed = String(tenths / 10);
+      expect(percentOfShare(Number(shareOfPercent(typed)))).toBe(typed);
+    }
+  });
+
+  it("changes nothing in the script when a typed percent goes through the item's number", () => {
+    const canvas = {
+      type: "canvas",
+      items: [{ id: "page", is: "rect", x: 0.0955, y: 0.4564, w: 0.22, h: 0.0867 }],
+      steps: [{ say: "One." }],
+    } as unknown as SceneData;
+    expect(setItemNumber(canvas, "page", "x", shareOfPercent("bad"))).toBe(canvas);
+    expect(itemsOf(setItemNumber(canvas, "page", "x", shareOfPercent("12.5")))[0]).toMatchObject({
+      x: 0.125,
+      y: 0.4564,
+    });
   });
 });

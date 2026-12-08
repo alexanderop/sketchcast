@@ -133,21 +133,73 @@ export const soundIconOf = (src: string) => {
           : "♪";
 };
 
+interface SoundMark {
+  // Seconds into the video, of the first sound of the mark.
+  readonly start: number;
+  readonly srcs: ReadonlyArray<string>;
+}
+
+// The sound row's marks: sounds that would stand on top of each other at this zoom share one mark,
+// which counts them, so none hides behind another. `size` is a mark's width in pixels.
+export const soundMarksOf = (
+  sounds: ReadonlyArray<{ readonly start: number; readonly src: string }>,
+  scale: number,
+  size = 16,
+): ReadonlyArray<SoundMark> =>
+  [...sounds]
+    .sort((a, b) => a.start - b.start)
+    .reduce<Array<SoundMark>>((marks, sound) => {
+      const last = marks.at(-1);
+      if (last !== undefined && (sound.start - last.start) * scale < size)
+        marks[marks.length - 1] = { start: last.start, srcs: [...last.srcs, sound.src] };
+      else marks.push({ start: sound.start, srcs: [sound.src] });
+      return marks;
+    }, []);
+
+// "key tick" for one sound, "3 sounds: key tick ×2, pop" for a mark that holds several.
+export const soundMarkNameOf = (mark: SoundMark) => {
+  if (mark.srcs.length === 1) return soundNameOf(mark.srcs[0] ?? "");
+  const counts = new Map<string, number>();
+  for (const src of mark.srcs)
+    counts.set(soundNameOf(src), (counts.get(soundNameOf(src)) ?? 0) + 1);
+  const names = [...counts].map(([name, n]) => (n > 1 ? `${name} ×${n}` : name));
+  return `${mark.srcs.length} sounds: ${names.join(", ")}`;
+};
+
+// The room a transition's badge needs on either side of its cut, in pixels: half of the badge, so
+// it covers neither scene's picture nor words, or half of the transition when that is longer.
+export const cutRoomOf = (into: string, seconds: number, scale: number) =>
+  Math.ceil(Math.max(16, seconds * scale, into.length * 7.2 + 14) / 2);
+
 // Below this zoom a move is a diamond at its second, not a chip with its name.
 export const DOTS_BELOW = 50;
 export const DOT_WIDTH = 14;
 
 // The four colours of a move in the timeline: it brings a thing in, changes it, swaps it for
 // another, or takes it away.
+// A way out reads "fade out" on its chip, so a chip's words alone still tell it apart.
 export type MoveKind = "enter" | "change" | "swap" | "leave";
 export const moveKindOf = (does: string): MoveKind =>
   does === "swap"
     ? "swap"
-    : does === "leave" || does === "dim"
+    : does === "leave" || does === "dim" || does.endsWith(" out")
       ? "leave"
-      : does === "move" || does === "morph" || does === "highlight"
+      : does === "move" || does === "morph" || does === "highlight" || does === "bright"
         ? "change"
         : "enter";
+
+// The kind of a move by what the script says it does, as its chip's words name only the way it
+// goes ("dissolve" is a way in and a swap). Without the move, by the chip's words.
+export const moveKindIn = (
+  scene: SceneData | undefined,
+  at: { readonly step: number; readonly index: number; readonly does: string },
+): MoveKind => {
+  const steps = (scene?.["steps"] ?? []) as ReadonlyArray<{
+    readonly moves?: ReadonlyArray<{ readonly do?: unknown }>;
+  }>;
+  const does = steps[at.step]?.moves?.[at.index]?.do;
+  return moveKindOf(typeof does === "string" ? does : at.does);
+};
 
 export interface TimedWord {
   readonly word: string;

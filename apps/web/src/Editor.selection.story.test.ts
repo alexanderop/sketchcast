@@ -1,11 +1,12 @@
 // The root's own edits: scenes and parts on an immutable draft, the selection, the playhead the
 // monitor shows, the keys, the palette, the tour and the panels.
 import { Component } from "@effect/ui";
+import { HtmlCommand } from "@effect/ui/html";
 import { Story } from "@effect/ui/testing";
 import { assert, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 
-import { FocusPartName, RunJob, SaveScript } from "./Editor.commands.ts";
+import { FocusPartName, FocusRegion, RunJob, SaveScript } from "./Editor.commands.ts";
 import { DraftPhase, EditorMessage, Job, type EditorModel } from "./Editor.def.ts";
 import { closed, opened, programOf, props, stateOf, wrote } from "./Editor.fixtures.ts";
 import { FPS, sceneEndTime } from "./Editor.logic.ts";
@@ -378,6 +379,30 @@ describe("the selection", () => {
       wrote(s).subscription(KEYS, EditorMessage.PressedShortcut({ id: "switchPanel" }));
       assert.strictEqual(s.model.tab, "edit");
       wrote(s);
+    }),
+  );
+
+  it.effect("opens the tab an arrow moves to on the tabs, and moves the focus to it", () =>
+    Effect.gen(function* () {
+      const s = (yield* start({ tab: "edit" })).send(
+        EditorMessage.PressedTabsKey({ tab: "transitions" }),
+      );
+      assert.strictEqual(s.model.tab, "transitions");
+      s.expectExact(writePreference(Preference.tab, "transitions"), HtmlCommand.Focus);
+      wrote(s).resolve(HtmlCommand.Focus, { found: true });
+    }),
+  );
+
+  it.effect("moves the focus to the next or the previous region on F6 and Shift+F6", () =>
+    Effect.gen(function* () {
+      const s = (yield* start()).subscription(
+        KEYS,
+        EditorMessage.PressedShortcut({ id: "nextRegion" }),
+      );
+      s.expectExact(FocusRegion.make({ by: 1 })).resolve(FocusRegion, Component.noop);
+      s.subscription(KEYS, EditorMessage.PressedShortcut({ id: "previousRegion" }));
+      s.expectExact(FocusRegion.make({ by: -1 })).resolve(FocusRegion, Component.noop);
+      assert.strictEqual(s.model.selectedScene, 0);
     }),
   );
 });

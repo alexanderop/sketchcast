@@ -303,7 +303,7 @@ describe("BlocksForm", () => {
     it.effect("shows the size of a text's words and steps it by its height", () =>
       Effect.gen(function* () {
         const s = yield* form(canvas);
-        s.expect(Locator.text("font 63 px, from h"))
+        s.expect(Locator.text("Text size 63 px (set by height)"))
           .toExist()
           .click(button("Larger words"))
           .emitted(changed(withItems({ note: { h: 0.0745 } })));

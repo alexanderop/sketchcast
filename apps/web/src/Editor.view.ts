@@ -18,6 +18,7 @@ import {
   isUnreachable,
   namesOf,
   notesOf,
+  pickerOptionsOf,
   partsOf,
   renderedOpenOf,
   savedLabel,
@@ -29,6 +30,7 @@ import { Library } from "./Library.ts";
 import { NewVideo } from "./NewVideo.ts";
 import { Notices } from "./Notices.ts";
 import { Palette } from "./Palette.ts";
+import { regionAttrs } from "./regions.logic.ts";
 import { INSPECTOR, MONITOR_MIN, SCENE_LIST } from "./Resizer.logic.ts";
 import { Steps } from "./Steps.ts";
 import { Teleprompter } from "./Teleprompter.ts";
@@ -39,6 +41,7 @@ import { Kbd } from "./ui/Kbd.ts";
 import { Modal } from "./ui/Modal.ts";
 import { Tip, TipGroup } from "./ui/Tip.ts";
 import "./Editor.css";
+import { Icon } from "./ui/Icon.ts";
 
 // The rendered video stops at once when its sheet closes; the sheet fades out before it goes.
 const PauseWhenClosed = Mount.make(
@@ -74,19 +77,29 @@ const header = EditorDef.fragment((h, model: EditorModel) => {
   const busy = isBusy(model);
   const busyText = busyLabel(model.activity);
   const names = namesOf(h.queries.videos);
-  return h.header.children(
+  const summaries = h.queries.summaries;
+  const options = pickerOptionsOf(
+    names,
+    summaries._tag === "Success" ? summaries.value : [],
+    state === null ? undefined : { name: state.name, title: state.video.title },
+  );
+  return h.header.attrs(regionAttrs("top")).children(
     h.button
       .attr("type", "button")
       .class("brand")
       .attr("aria-label", "All videos")
       .on("click", EditorMessage.ClickedLibrary())
-      .children("← sketchcast"),
+      .children(Icon(h, "back"), "sketchcast"),
     h.select
       .attr("aria-label", "Video")
       .value(state?.name ?? names[0] ?? "")
       .disabled(busy)
       .on("change", ({ value }) => EditorMessage.ChangedVideoSelect({ name: value }))
-      .children(names.map((name) => h.option.key(name).attr("value", name).children(name))),
+      .children(
+        options.map(({ name, label }) =>
+          h.option.key(name).attr("value", name).attr("title", name).children(label),
+        ),
+      ),
     headerTip(
       h,
       model,
@@ -98,7 +111,7 @@ const header = EditorDef.fragment((h, model: EditorModel) => {
         .attr("aria-label", "Go to a scene, or run a command")
         .attr("aria-keyshortcuts", "Meta+K Control+K")
         .on("click", EditorMessage.ClickedPaletteButton())
-        .children("Go to", Kbd(h, "meta"), Kbd(h, "k")),
+        .children(h.span.class("wide").children("Go to"), Kbd(h, "meta"), Kbd(h, "k")),
     ),
     headerTip(
       h,
@@ -109,7 +122,8 @@ const header = EditorDef.fragment((h, model: EditorModel) => {
         .class("btn", "ghost")
         .disabled(busy)
         .on("click", EditorMessage.RequestedNewVideo())
-        .children("+ New video"),
+        // Narrow, only the + shows; the words stay the button's name.
+        .children("+", h.span.class("wide").children(" New video")),
       { describes: true },
     ),
     headerTip(
@@ -122,7 +136,7 @@ const header = EditorDef.fragment((h, model: EditorModel) => {
         .disabled(busy || !state?.history.undo)
         .attr("aria-label", "Undo")
         .on("click", EditorMessage.ClickedUndo())
-        .children("↶", h.span.class("word").children(" Undo")),
+        .children(Icon(h, "undo"), h.span.class("word").children(" Undo")),
       { kbds: keysOf("undo") },
     ),
     headerTip(
@@ -135,7 +149,7 @@ const header = EditorDef.fragment((h, model: EditorModel) => {
         .disabled(busy || !state?.history.redo)
         .attr("aria-label", "Redo")
         .on("click", EditorMessage.ClickedRedo())
-        .children("↷", h.span.class("word").children(" Redo")),
+        .children(Icon(h, "redo"), h.span.class("word").children(" Redo")),
       { kbds: keysOf("redo") },
     ),
     h.span

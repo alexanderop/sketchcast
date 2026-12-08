@@ -60,3 +60,50 @@ it("a voice with no connectors reads as a list", () => {
   const carried = flat.map((scene, i) => (i % 2 ? card("So it follows.") : scene));
   expect(has(video(carried), "reads as a list")).toBe(false);
 });
+
+// Built from its code, so the lint rule against long dashes in copy lets this file name one.
+const EM = String.fromCharCode(0x2014);
+const shows = (text: string): Scene => ({ type: "keyword", text, say: "So it works." });
+
+it("a long dash in the words on screen is flagged, in the voice it is not", () => {
+  expect(has(video([shows(`Fast ${EM} and small`)]), "long dash")).toBe(true);
+  expect(has(video([shows("Fast \u2013 and small")]), "long dash")).toBe(true);
+  expect(has(video([card(`It is fast ${EM} and small.`)]), "long dash")).toBe(false);
+});
+
+it("decorative numbering on screen is flagged", () => {
+  expect(has(video([shows("01 Setup")]), 'like "01"')).toBe(true);
+  expect(has(video([shows("[ 02 / 04 ] Build")]), 'like "01"')).toBe(true);
+  expect(has(video([shows("Step 1: setup")]), 'like "01"')).toBe(false);
+  expect(has(video([shows("0 dependencies")]), 'like "01"')).toBe(false);
+});
+
+it("words in all capitals are flagged, an acronym is not", () => {
+  expect(has(video([shows("THE NEW WAY")]), "all capitals")).toBe(true);
+  expect(has(video([shows("API")]), "all capitals")).toBe(false);
+  expect(has(video([shows("The HTTP API")]), "all capitals")).toBe(false);
+});
+
+it("code on screen is not lettering", () => {
+  const code: Scene = { type: "code", lang: "ts", code: `const A = 1 ${EM} 2`, say: "One." };
+  expect(has(video([code]), "long dash")).toBe(false);
+});
+
+it("a canvas with text in more than three sizes is flagged", () => {
+  const text = (id: string, h: number) => ({
+    id,
+    is: "text" as const,
+    x: 0,
+    y: 0,
+    w: 0.2,
+    h,
+    text: id,
+  });
+  const canvas = (heights: number[]): Scene => ({
+    type: "canvas",
+    items: heights.map((h, i) => text(`t${i}`, h)),
+    steps: [{ say: "So here it is." }],
+  });
+  expect(has(video([canvas([0.05, 0.08, 0.1, 0.14])]), "4 sizes")).toBe(true);
+  expect(has(video([canvas([0.05, 0.08, 0.1, 0.1])]), "sizes")).toBe(false);
+});

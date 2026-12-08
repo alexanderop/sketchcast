@@ -114,19 +114,73 @@
 }
 
 :root {
-  --ground: #13171d;
+  /* Surfaces, from the darkest well to a raised control. */
   --deep: #0c0f13;
+  --sunk: #10141a;
+  --ground: #13171d;
   --panel: #181d25;
+  --raised: #1e2530;
   --line: #2a303a;
+  --line-strong: #39414d;
+  /* Text, from the loudest to the quietest. */
   --ink: #f4f5f7;
+  --ink-soft: #c6ccd6;
   --dim: #8b93a1;
+  --faint: #6c7686;
+  --black: #000;
+  --white: #fff;
+  --paper: #f4f1ea;
+  /* A colour, then what it needs around it: `-soft` is its tint as a background, `-deep` the
+     same as a solid, `-line` a border on that, `-ink` text on that, and `--on-` text on the
+     colour itself. */
   --accent: #ff6bed;
+  --accent-hover: #ff8cf1;
+  --accent-ink: #ffc9f8;
+  --accent-mid: #5a305a;
+  --accent-deep: #3a2540;
+  --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
+  --accent-faint: color-mix(in srgb, var(--accent) 6%, transparent);
+  --on-accent: #1a0518;
   --good: #57c26a;
+  --good-deep: #1f3326;
+  --good-soft: color-mix(in srgb, var(--good) 14%, transparent);
+  --on-good: #06200c;
   --warn: #e8c15a;
+  --warn-ink: #f0dca0;
+  --warn-line: #5a4a1e;
+  --warn-deep: #2a2412;
+  --warn-soft: color-mix(in srgb, var(--warn) 12%, transparent);
+  --on-warn: #201a05;
   --rec: #ff4d5e;
+  --rec-ink: #ffb3bd;
+  --rec-line: #5c2530;
+  --rec-deep: #331a20;
+  --rec-soft: color-mix(in srgb, var(--rec) 14%, transparent);
+  --on-light: #10131a;
+  /* What tells the kinds of a thing apart on the timeline. */
+  --tone-blue: #6cb6ff;
+  --tone-teal: #57c2a0;
+  --tone-violet: #c79bff;
+  --tone-orange: #f0a35a;
+  /* The dark behind a dialog and under a floating panel. */
+  --shade: color-mix(in srgb, var(--black) 55%, transparent);
   --hand: "Excalifont", "Comic Sans MS", cursive;
   --loud: "Nunito", ui-rounded, system-ui, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, monospace;
+  /* The four sizes of the editor. Display type that scales with its box (a scene thumbnail, the
+     teleprompter) sets its own. */
+  --text-sm: 12px;
+  --text-md: 13px;
+  --text-lg: 15px;
+  --text-xl: 24px;
+  /* Corners: a bar or a tick, a small control, a control or a tile, a card. */
+  --r-xs: 2px;
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --r-full: 999px;
+  /* Checkboxes, radios and sliders take the editor's pink, not the browser's blue. */
+  accent-color: var(--accent);
 }
 
 * {
@@ -138,7 +192,7 @@ body {
   color: var(--ink);
   font-family: var(--loud);
   font-weight: 500;
-  font-size: 15px;
+  font-size: var(--text-lg);
 }
 /* The editor's own layers stay inside it, so a dialog or a menu in the top layer always lies on
    top. */
@@ -152,7 +206,7 @@ body {
   gap: 8px;
   padding: 8px 14px;
   border: 1.5px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--r-md);
   background: transparent;
   font-weight: 700;
   cursor: pointer;
@@ -176,17 +230,17 @@ body {
   color: var(--accent);
 }
 .btn.accent:hover:not(:disabled) {
-  background: rgba(255, 107, 237, 0.12);
+  background: var(--accent-soft);
   border-color: var(--accent);
 }
 .btn.solid {
   border-color: var(--accent);
   background: var(--accent);
-  color: #1a0518;
+  color: var(--on-accent);
 }
 .btn.solid:hover:not(:disabled) {
-  background: #ff8cf1;
-  border-color: #ff8cf1;
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
 }
 .btn.ghost {
   border-color: transparent;
@@ -197,22 +251,29 @@ body {
   color: var(--ink);
 }
 
+/* One ring for whatever the keyboard is on. `:where` gives it no weight, so a field that shows
+   focus with its border, or a menu that highlights its own row, still says so itself. */
+:where(button, a, summary, select, input, textarea, [tabindex="0"]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
 kbd {
   display: inline-block;
   min-width: 1.9em;
   padding: 2px 7px;
   border: 1.5px solid var(--line);
   border-bottom-width: 3px;
-  border-radius: 7px;
+  border-radius: var(--r-sm);
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: var(--text-sm);
   text-align: center;
   color: var(--ink);
   background: var(--panel);
 }
 .meta {
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--dim);
   letter-spacing: 0.02em;
 }
@@ -227,4 +288,17 @@ html[data-resizing="vertical"] * {
 }
 html[data-resizing="horizontal"] * {
   cursor: row-resize !important;
+}
+
+/* Someone who asked their system for less motion gets none: a loop runs once and ends at once.
+   1ms and not `none`, so code that waits for an animation or a transition to end still hears it. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
 }

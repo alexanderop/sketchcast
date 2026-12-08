@@ -18,6 +18,7 @@ import {
   DownloadRender,
   FindReferences,
   FocusPartName,
+  FocusRegion,
   LoadChange,
   PlayClip,
   ReadPeaks,
@@ -41,6 +42,7 @@ import {
 import {
   addPartIn,
   addedNotice,
+  agentEditOf,
   brainstormOfIdea,
   canDraftFromBrief,
   clampTime,
@@ -441,7 +443,45 @@ export const foundVersion = (s: S, name: string, version: number): S =>
 
 export const loadedChange = (s: S, state: VideoState): S => {
   const settled = s.evolve({ checking: false });
-  return state.name === s.model.state?.name ? adopt(settled, state, false) : settled;
+  return state.name === s.model.state?.name ? showAgentEdit(adopt(settled, state, false)) : settled;
+};
+
+/** The video as the chat left it, with the agent's last change outlined. */
+export const updatedFromChat = (s: S, state: VideoState): S =>
+  showAgentEdit(adopt(s, state, false));
+
+/**
+ * The agent's change is in the draft now: the editor goes to its scene, and the picture outlines
+ * what changed there. It never takes you away from the chat.
+ */
+const showAgentEdit = (s: S): S => {
+  const edit = s.model.agentEdit;
+  const count = scenesOf(s.model.draft).length;
+  if (edit === null || count === 0) return s;
+  const index = Math.min(edit.scene, count - 1);
+  return s.evolve({
+    agentEdit: null,
+    flash: (flash) => ({ id: (flash?.id ?? 0) + 1, scene: index, marks: edit.marks }),
+    selectedScene: index,
+    selectedLine: null,
+    picked: null,
+    time: (time) => editTimeOf(s, index, time),
+  });
+};
+
+/**
+ * The script on disk changed. A change of the agent's is loaded at once and outlined on the
+ * picture, unless you are in the middle of an edit: then it waits for the chat to end. Your own
+ * changes are never outlined.
+ */
+const editedOnDisk = (s: S, view: Extract<ViewCommand, { type: "edited" }>): S => {
+  if (view.by !== "claude" || s.model.state === null) return s;
+  const edit = agentEditOf(view.edits);
+  if (edit === null) return s;
+  const waiting = s.evolve({ agentEdit: edit });
+  return s.model.saving._tag === "Saved"
+    ? waiting.evolve({ checking: true }).run(LoadChange.make({ name: s.model.state.name }))
+    : waiting;
 };
 
 /** The first video opens as soon as the list arrives: the one open last time, if it still exists. */
@@ -462,6 +502,7 @@ export const readPeaks = (s: S, name: string, peaks: EditorModel["peaks"]): S =>
 /** What the agent asks this editor to show. It never takes you away from the chat. */
 export const viewed = (s: S, view: ViewCommand): S => {
   if (view.type === "stage") return reportedStage(s, view.stage, view.note);
+  if (view.type === "edited") return editedOnDisk(s, view);
   const count = scenesOf(s.model.draft).length;
   if (count === 0) return s;
   const index = Math.min(view.scene, count - 1);
@@ -975,6 +1016,10 @@ export const runAction = (s: S, id: ActionId): S => {
       return s.evolve({ touring: true });
     case "palette":
       return s.evolve({ paletteOpen: (open) => !open });
+    case "nextRegion":
+      return s.run(FocusRegion.make({ by: 1 }));
+    case "previousRegion":
+      return s.run(FocusRegion.make({ by: -1 }));
   }
 };
 

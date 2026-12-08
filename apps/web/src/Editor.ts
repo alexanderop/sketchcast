@@ -115,6 +115,8 @@ export const initialModel = ({
   timelineHeight: sizeOf(remembered.timelineHeight, PANEL_LIMITS.timeline),
   notices: [],
   nextNotice: 1,
+  agentEdit: null,
+  flash: null,
 });
 
 const after = <A>(duration: `${number} ${"millis" | "seconds"}`, message: A) =>
