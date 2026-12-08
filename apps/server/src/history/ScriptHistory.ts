@@ -2,13 +2,22 @@ import { NothingToRestore, type VideoNotFound } from "@sketchcast/contracts/erro
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import * as Equal from "effect/Equal";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as Schema from "effect/Schema";
 
 import * as VideoLibrary from "../video/VideoLibrary.ts";
 
 const KEPT = 50;
+
+const parseJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
+
+const sameScript = (before: string, after: string) =>
+  before === after ||
+  Option.getOrElse(Option.zipWith(parseJson(before), parseJson(after), Equal.equals), () => false);
 
 export type Author = "you" | "claude";
 
@@ -56,10 +65,12 @@ const make = Effect.gen(function* () {
     const stamp = Math.max(now, Number.parseInt(taken.at(-1) ?? "0", 10) + 1);
     const file = path.join(dir, `${stamp}-${label}.json`);
     yield* fs.copyFile(script, file);
-    yield* Effect.forEach([...taken, path.basename(file)].slice(0, -KEPT), (old) =>
-      fs.remove(path.join(dir, old)),
-    );
     return file;
+  }, Effect.orDie);
+
+  const trim = Effect.fnUntraced(function* (dir: string) {
+    const taken = yield* snapshots(dir);
+    yield* Effect.forEach(taken.slice(0, -KEPT), (old) => fs.remove(path.join(dir, old)));
   }, Effect.orDie);
 
   const pop = Effect.fnUntraced(function* (dir: string, script: string, last: string) {
@@ -68,20 +79,23 @@ const make = Effect.gen(function* () {
   }, Effect.orDie);
 
   const remember = Effect.fn("ScriptHistory.remember")(function* (name: string, by: Author) {
-    const { script, past, future } = yield* folders(name);
-    yield* fs.remove(future, { recursive: true, force: true }).pipe(Effect.orDie);
+    const { script, past } = yield* folders(name);
     return yield* push(past, script, by);
   });
 
   const settle = Effect.fn("ScriptHistory.settle")(function* (name: string, snapshot: string) {
-    const { script } = yield* folders(name);
+    const { script, past, future } = yield* folders(name);
     const [before, after] = yield* Effect.all([
       fs.readFileString(snapshot),
       fs.readFileString(script),
     ]).pipe(Effect.orDie);
-    if (before !== after) return true;
-    yield* fs.remove(snapshot).pipe(Effect.orDie);
-    return false;
+    if (sameScript(before, after)) {
+      yield* fs.remove(snapshot).pipe(Effect.orDie);
+      return false;
+    }
+    yield* fs.remove(future, { recursive: true, force: true }).pipe(Effect.orDie);
+    yield* trim(past);
+    return true;
   });
 
   const steps = Effect.fn("ScriptHistory.steps")(function* (name: string) {
@@ -97,6 +111,7 @@ const make = Effect.gen(function* () {
       const last = (yield* snapshots(from)).at(-1);
       if (last === undefined) return yield* new NothingToRestore({ direction });
       yield* push(to, script, direction === "undo" ? "redo" : "you");
+      yield* trim(to);
       yield* pop(from, script, last);
     });
 
