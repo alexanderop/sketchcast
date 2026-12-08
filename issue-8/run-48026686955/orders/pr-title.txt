@@ -1,0 +1,1 @@
+feat(web): add an English/Deutsch language switch to the editor header
