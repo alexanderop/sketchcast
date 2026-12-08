@@ -12,6 +12,7 @@ import path from "node:path";
 import process from "node:process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parse as parseYaml } from "yaml";
+import { restore } from "./rework.mjs";
 import { publish, render } from "./status.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -19,6 +20,19 @@ const ENDS = new Set(["ship", "blocked"]);
 const OUTCOMES = ["pass", "rework", "blocked"];
 const WORK = ".factory";
 const SECRETS = new Set(["GH_TOKEN", "GITHUB_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"]);
+const REWORK_LABEL = "factory:rework";
+const HIDDEN_COMMENT = /<!--[\s\S]*?(?:-->|$)/g;
+const INVISIBLE = /[\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF\u{E0000}-\u{E007F}]/gu;
+
+export function requestText(title, body) {
+  let text = String(body ?? "").replace(INVISIBLE, "");
+  let before;
+  do {
+    before = text;
+    text = text.replace(HIDDEN_COMMENT, "");
+  } while (text !== before);
+  return `# ${String(title ?? "").replace(INVISIBLE, "")}\n\n${text.trim()}\n`;
+}
 
 function readWorker(dir, name) {
   const file = path.join(dir, "workers", name, "worker.md");
@@ -87,6 +101,11 @@ export const lineOf = (config, name) => ({
   ...config,
   start: config.playbooks[name].start,
   stages: config.playbooks[name].stages,
+});
+
+export const reworkLineOf = (config, name) => ({
+  ...lineOf(config, name),
+  start: config.playbooks[name].rework,
 });
 
 function stageErrors(key, stage, config, label) {
@@ -182,6 +201,9 @@ export function configErrors(config) {
       errors.push(`${label}: needs a description, intake picks the playbook by it`);
     }
     errors.push(...lineErrors(lineOf(config, name), label));
+    if (!config.playbooks[name].stages[config.playbooks[name].rework]) {
+      errors.push(`${label}: needs "rework", the stage the owner's review comments go back to`);
+    }
   }
   return [...new Set(errors)];
 }
@@ -307,6 +329,11 @@ export function promptFor(config, stage, round) {
       .join("\n");
     parts.push(
       `## Pick the playbook\n\n\`playbook\` names the line this request runs on. Pick the one that fits best:\n\n${list}`,
+    );
+  }
+  if (config.ownerReview) {
+    parts.push(
+      `## The owner sent this pull request back\n\nAn earlier run of the line made this change and opened a pull request. The owner read it and wants it changed. The change from that run is in the working tree. \`${WORK}/owner-review.md\` has the owner's comments. Each comment counts like an acceptance criterion: the change is not done until every one is dealt with.`,
     );
   }
   if (round > 1) {
@@ -439,9 +466,16 @@ const stationsOf = (stages) =>
     status: "todo",
   }));
 
-function newState(config) {
+function newState(config, ownerReview) {
+  const restoring = {
+    key: "restore",
+    title: "Your review",
+    doing: "reading your review comments and putting the change back",
+    status: "todo",
+  };
   const stations = [
     { key: "setup", title: "Setup", doing: "", status: "done" },
+    ...(ownerReview ? [restoring] : []),
     ...stationsOf(intakeLine(config).stages),
     {
       key: "ship",
@@ -454,6 +488,7 @@ function newState(config) {
     repo: process.env.GH_REPO,
     issue: process.env.ISSUE,
     runUrl: process.env.RUN_URL,
+    trigger: process.env.TRIGGER || undefined,
     commentId: process.env.COMMENT_ID || undefined,
     stations,
     reworks: [],
@@ -461,10 +496,18 @@ function newState(config) {
   };
 }
 
-function runFactory(config) {
+function storedPlaybook(config) {
+  const file = `${WORK}/playbook.txt`;
+  const name = existsSync(file) ? readFileSync(file, "utf8").trim() : "";
+  return config.playbooks[name] ? name : undefined;
+}
+
+function runFactory(base) {
+  const ownerReview = process.env.TRIGGER === REWORK_LABEL;
+  const config = { ...base, ownerReview };
   mkdirSync(WORK, { recursive: true });
   rmSync(`${WORK}/rework.md`, { force: true });
-  const state = newState(config);
+  const state = newState(config, ownerReview);
   const station = (key) => state.stations.find((s) => s.key === key);
   const started = {};
   let last;
@@ -504,18 +547,43 @@ function runFactory(config) {
       state.blocked = { reason, problems };
     },
   };
-  let end = runLine(intakeLine(config), io);
-  if (end === "ship") {
-    const name = last.playbook;
-    state.playbook = { name, description: config.playbooks[name].description.trim() };
-    state.stations.splice(-1, 0, ...stationsOf(config.playbooks[name].stages));
-    console.log(`\nPlaybook: ${name}`);
-    end = runLine(lineOf(config, name), io);
+  const finish = (end) => {
+    save();
+    if (process.env.GITHUB_STEP_SUMMARY)
+      appendFileSync(process.env.GITHUB_STEP_SUMMARY, render(state));
+    return end;
+  };
+
+  let name;
+  if (ownerReview) {
+    io.begin("restore", 1, 1);
+    const problems = restore({
+      repo: state.repo,
+      issue: state.issue,
+      token: process.env.GH_TOKEN,
+      work: WORK,
+    });
+    for (const problem of problems) console.log(`- ${problem.title}: ${problem.detail}`);
+    if (problems.length > 0) {
+      io.blocked("restore", "The pull request could not be sent back.", problems);
+      return finish("blocked");
+    }
+    io.done("restore");
+    name = storedPlaybook(config);
   }
-  save();
-  if (process.env.GITHUB_STEP_SUMMARY)
-    appendFileSync(process.env.GITHUB_STEP_SUMMARY, render(state));
-  return end;
+  if (name) {
+    state.stations = state.stations.filter((s) => s.key !== "intake");
+  } else {
+    if (runLine(intakeLine(config), io) === "blocked") return finish("blocked");
+    name = last.playbook;
+    writeFileSync(`${WORK}/playbook.txt`, `${name}\n`);
+  }
+  const line = ownerReview ? reworkLineOf(config, name) : lineOf(config, name);
+  const shown = stationsOf(line.stages);
+  state.playbook = { name, description: config.playbooks[name].description.trim() };
+  state.stations.splice(-1, 0, ...shown.slice(shown.findIndex((s) => s.key === line.start)));
+  console.log(`\nPlaybook: ${name}`);
+  return finish(runLine(line, io));
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
@@ -526,7 +594,10 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     process.exit(2);
   }
   const command = process.argv[2];
-  if (command === "check") {
+  if (command === "request") {
+    mkdirSync(WORK, { recursive: true });
+    writeFileSync(`${WORK}/issue.md`, requestText(process.env.ISSUE_TITLE, process.env.ISSUE_BODY));
+  } else if (command === "check") {
     console.log(
       "The factory config is fine. Every request goes through intake, then one playbook:",
     );
@@ -536,7 +607,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   } else if (command === "run") {
     process.exit(runFactory(config) === "ship" ? 0 : 1);
   } else {
-    console.error("usage: node line.mjs <check|run>");
+    console.error("usage: node line.mjs <check|request|run>");
     process.exit(2);
   }
 }

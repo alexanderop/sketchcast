@@ -4,6 +4,8 @@
 description: The structure of the code changes and its behavior does not. Cleanups, renames, moving or splitting code, removing dead code.
 
 start: plan
+# Where the owner's review comments on the pull request go: the factory:rework label starts here.
+rework: build
 
 stages:
   plan:

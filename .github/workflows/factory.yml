@@ -1,7 +1,9 @@
 name: Factory
 
 # An issue becomes a pull request with a proof video.
-# It starts only when the repository owner adds the factory:go label.
+# It starts only when the repository owner adds the factory:go label to the issue.
+# The factory:rework label on the same issue sends the open pull request back to the line
+# with the owner's review comments.
 # The config is in .github/factory: factory.yaml, playbooks/, workers/ and principles/.
 
 on:
@@ -20,12 +22,13 @@ env:
   RUN_ID: ${{ github.run_id }}
   RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
   BASE_BRANCH: ${{ github.event.repository.default_branch }}
+  TRIGGER: ${{ github.event.label.name }}
 
 jobs:
   line:
     name: Run the line
     if: >-
-      github.event.label.name == 'factory:go' &&
+      (github.event.label.name == 'factory:go' || github.event.label.name == 'factory:rework') &&
       github.event.sender.login == github.repository_owner &&
       github.repository_owner == 'alexanderop'
     runs-on: ubuntu-24.04
@@ -34,6 +37,7 @@ jobs:
     permissions:
       contents: read # check out the code
       issues: write # the status comment and the factory labels
+      pull-requests: read # the owner's review comments, for factory:rework
     outputs:
       comment_id: ${{ steps.start.outputs.comment_id }}
     steps:
@@ -81,7 +85,7 @@ jobs:
         env:
           ISSUE_TITLE: ${{ github.event.issue.title }}
           ISSUE_BODY: ${{ github.event.issue.body }}
-        run: printf '# %s\n\n%s\n' "$ISSUE_TITLE" "$ISSUE_BODY" >.factory/issue.md
+        run: node .github/factory/line.mjs request
 
       - name: Run the line
         env:
@@ -90,29 +94,40 @@ jobs:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         run: node .github/factory/line.mjs run
 
+      # A run that stops still keeps what it made: the patch and the work orders.
       - name: Collect the change, the work orders and the proof
+        if: always()
         run: |
           out="$RUNNER_TEMP/out"
           mkdir -p "$out/shots"
           git add -A
           git diff --cached --binary HEAD >"$out/change.patch"
+          cp .factory/*.md .factory/*.txt .factory/state.json "$out/" 2>/dev/null || true
+          cp .verify/proof.webm .verify/report.md "$out/" 2>/dev/null || true
+          cp .verify/shots/*.png "$out/shots/" 2>/dev/null || true
+
+      - name: Check the proof is complete and make the preview
+        run: |
+          out="$RUNNER_TEMP/out"
           if [ ! -s "$out/change.patch" ]; then
             echo "The line shipped, but no file changed." >&2
             exit 1
           fi
-          cp .factory/*.md .factory/*.txt .factory/state.json "$out/"
-          cp .verify/proof.webm .verify/report.md "$out/"
-          cp .verify/shots/*.png "$out/shots/"
-          ffmpeg -loglevel error -y -t 90 -i .verify/proof.webm \
+          if [ ! -s "$out/proof.webm" ] || [ ! -s "$out/report.md" ]; then
+            echo "The line shipped without a proof video or a report." >&2
+            exit 1
+          fi
+          ffmpeg -loglevel error -y -t 90 -i "$out/proof.webm" \
             -vf "fps=8,scale=960:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128[p];[b][p]paletteuse" \
             "$out/proof.gif"
 
       - name: Upload the change, the work orders and the proof
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: factory-out
           path: ${{ runner.temp }}/out
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 14
 
       - name: "Status: the run broke"

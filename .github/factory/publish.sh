@@ -38,6 +38,9 @@ fi
 mkdir -p "$media/$MEDIA_DIR"
 cp "$OUT/proof.gif" "$OUT/proof.webm" "$media/$MEDIA_DIR/"
 cp "$OUT"/shots/*.png "$media/$MEDIA_DIR/" 2>/dev/null || true
+# The work orders, so that factory:rework can send this pull request back to the line.
+mkdir -p "$media/$MEDIA_DIR/orders"
+cp "$OUT"/*.md "$OUT"/*.txt "$media/$MEDIA_DIR/orders/" 2>/dev/null || true
 git -C "$media" add -A
 git -C "$media" commit -q -m "proof for issue #$ISSUE, run $RUN_ID"
 git -C "$media" push -q origin "$MEDIA_BRANCH"
@@ -71,6 +74,7 @@ body="$(mktemp)"
   section "Spec: what done means" spec.md
   section "Reproduction: the bug in the real app" repro.md
   section "Plan" plan.md
+  section "Your review: what you sent back" owner-review.md
   section "Review" review.md
   section "Rework: what was sent back to the builder" rework-history.md
   section "Verify report" report.md

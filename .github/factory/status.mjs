@@ -4,7 +4,13 @@ import process from "node:process";
 import { pathToFileURL } from "node:url";
 
 const MARK = { todo: "⬜", doing: "🔄", done: "✅", failed: "❌" };
-const LABELS = ["factory:go", "factory:running", "factory:review", "factory:blocked"];
+const LABELS = [
+  "factory:go",
+  "factory:rework",
+  "factory:running",
+  "factory:review",
+  "factory:blocked",
+];
 const SHOWN_PROBLEMS = 5;
 
 const clip = (text, max) => {
@@ -66,7 +72,9 @@ export function render(state) {
     out.push(`**Stopped. ${state.blocked.reason}**`, "", ...problemLines(state.blocked.problems));
     out.push(
       "",
-      "To try again: change the issue text if needed, then remove and add the `factory:go` label.",
+      `What the line made so far is in the \`factory-out\` artifact of [the run](${state.runUrl}): the change as a patch and the work orders.`,
+      "",
+      `To try again: change the issue text if needed, then remove and add the \`${state.trigger ?? "factory:go"}\` label.`,
       "",
     );
   }
@@ -139,6 +147,7 @@ function firstState() {
     repo: process.env.GH_REPO,
     issue: process.env.ISSUE,
     runUrl: process.env.RUN_URL,
+    trigger: process.env.TRIGGER || undefined,
     stations: [
       {
         key: "setup",

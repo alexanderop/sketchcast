@@ -4,6 +4,8 @@
 description: Something that exists works wrong. The request says what happens and what should happen instead.
 
 start: reproduce
+# Where the owner's review comments on the pull request go: the factory:rework label starts here.
+rework: build
 
 stages:
   reproduce:

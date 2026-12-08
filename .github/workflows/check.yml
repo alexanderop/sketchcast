@@ -1,0 +1,59 @@
+name: Check
+
+# pnpm check and the factory's own tests, on every pull request and on main.
+# A pull request the factory opens does not start this: GitHub starts no workflow for the
+# workflow token. The line ran pnpm check on it already. A commit a person pushes does start it.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: pnpm check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read # check out the code
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Install Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+
+      - name: Install the project
+        run: pnpm install --frozen-lockfile
+
+      # The same tools the factory installs, so a check here means what a check on the line means.
+      - name: Install ffmpeg and the browser
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q ffmpeg
+          npm ci --prefix .github/factory
+          export PATH="$PWD/.github/factory/node_modules/.bin:$PATH"
+          agent-browser install --with-deps
+          npx --yes "hyperframes@$(node -p "require('./package.json').config.hyperframes")" browser ensure
+
+      - name: Check the factory
+        run: |
+          node .github/factory/line.mjs check
+          node --test .github/factory/
+
+      - name: Check the project
+        run: pnpm check

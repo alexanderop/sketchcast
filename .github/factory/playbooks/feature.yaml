@@ -3,6 +3,8 @@
 description: A new capability, or a visible change to how something looks or behaves.
 
 start: plan
+# Where the owner's review comments on the pull request go: the factory:rework label starts here.
+rework: build
 
 stages:
   plan:
