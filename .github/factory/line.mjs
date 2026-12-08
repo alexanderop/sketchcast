@@ -33,14 +33,40 @@ const SECRET_SHAPES = [
 const HIDDEN_COMMENT = /<!--[\s\S]*?(?:-->|$)/g;
 const INVISIBLE = /[\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF\u{E0000}-\u{E007F}]/gu;
 
-export function requestText(title, body) {
-  let text = String(body ?? "").replace(INVISIBLE, "");
+function visibleText(raw) {
+  let text = String(raw ?? "").replace(INVISIBLE, "");
   let before;
   do {
     before = text;
     text = text.replace(HIDDEN_COMMENT, "");
   } while (text !== before);
-  return `# ${String(title ?? "").replace(INVISIBLE, "")}\n\n${text.trim()}\n`;
+  return text.trim();
+}
+
+export function requestText(title, body, answers = []) {
+  const request = `# ${String(title ?? "").replace(INVISIBLE, "")}\n\n${visibleText(body)}\n`;
+  const said = answers.map(visibleText).filter(Boolean);
+  if (said.length === 0) return request;
+  const comments = said.map((text, index) => `### Comment ${index + 1}\n\n${text}\n`);
+  return `${request}\n## Answers from the owner\n\nThe owner added these comments to the issue, oldest first. They are part of the request. Where two disagree, the later one counts.\n\n${comments.join("\n")}`;
+}
+
+export function ownerAnswers(comments, owner) {
+  return comments
+    .filter((comment) => comment.user?.login === owner && comment.body?.trim())
+    .map((comment) => comment.body);
+}
+
+function issueComments(repo, issue) {
+  const asked = spawnSync(
+    "gh",
+    ["api", "--paginate", "--slurp", `repos/${repo}/issues/${issue}/comments?per_page=100`],
+    { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
+  );
+  if (asked.status !== 0) {
+    throw new Error(`GitHub did not give the comments of issue ${issue}:\n${asked.stderr}`);
+  }
+  return JSON.parse(asked.stdout).flat();
 }
 
 function readWorker(dir, name) {
@@ -951,7 +977,15 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     else ready(out);
   } else if (command === "request") {
     mkdirSync(WORK, { recursive: true });
-    writeFileSync(`${WORK}/issue.md`, requestText(process.env.ISSUE_TITLE, process.env.ISSUE_BODY));
+    const { GH_REPO: repo = "", GH_TOKEN: token, ISSUE: issue = "" } = process.env;
+    const answers =
+      token && /^\d+$/.test(issue)
+        ? ownerAnswers(issueComments(repo, issue), repo.split("/")[0])
+        : [];
+    writeFileSync(
+      `${WORK}/issue.md`,
+      requestText(process.env.ISSUE_TITLE, process.env.ISSUE_BODY, answers),
+    );
   } else if (command === "check") {
     console.log(
       "The factory config is fine. Every request goes through intake, then one playbook:",

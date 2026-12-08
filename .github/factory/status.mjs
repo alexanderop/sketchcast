@@ -74,7 +74,9 @@ export function render(state) {
       "",
       `What the line made so far is in the \`factory-out\` artifact of [the run](${state.runUrl}): the change as a patch and the work orders.`,
       "",
-      `To try again: change the issue text if needed, then remove and add the \`${state.trigger ?? "factory:go"}\` label.`,
+      state.trigger === "factory:rework"
+        ? "To try again: change your review comments if needed, then remove and add the `factory:rework` label."
+        : "To try again: answer in a comment on this issue, or change the issue text. Then remove and add the `factory:go` label. The line reads your comments, not those of other people.",
       "",
     );
   }

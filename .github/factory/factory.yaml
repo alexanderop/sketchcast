@@ -87,6 +87,7 @@ intake:
     Your `notes` are only for a part of the request that you left out of the spec. A guess at the cause or at the design is not a note: the next station finds that out.
     Do not write "`pnpm check` passes" as a criterion: the line runs it on every change.
     If the request is unclear, is several changes, or is not possible in this project, the outcome is `blocked` and each open question is one entry in `problems`.
+    When `.factory/issue.md` has "Answers from the owner", an earlier run asked the owner and these are the replies. Read them as part of the request. Do not ask again what an answer settles. When an answer says to drop a part of the request, drop it and name it under "Out of scope".
 
 # Stations that playbooks share. A playbook stage takes one with `use`, adds its routes with `to`,
 # and can add sentences to the prompt with `add`.
