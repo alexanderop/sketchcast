@@ -9,7 +9,10 @@ import {
   fetchPstack,
   intakeLine,
   lineOf,
+  execCommand,
+  failureOf,
   loadConfig,
+  mergeNotes,
   notesText,
   promptFor,
   requestText,
@@ -328,7 +331,7 @@ test("verify takes its screenshots with the page check, and the line runs its ga
 
 test("the plan runs a design contest only for a change that needs one", () => {
   const plan = lineOf(config, "feature").stages.plan.prompt;
-  assert.match(plan, /only when one of these is true/);
+  assert.match(plan, /only when `how` showed two designs/);
   assert.match(plan, /spawn no design runners/);
 });
 
@@ -350,4 +353,54 @@ test("the notes are at the top of the pull request and in the status comment", (
   });
   assert.match(status, /1 note\(s\) need your decision/);
   assert.match(status, /By model: opus \$2\.50 · sonnet \$0\.50/);
+});
+
+test("a note is kept across rounds and stations, and a note with the same title replaces it", () => {
+  const first = mergeNotes([], [{ title: "Header takes two rows", detail: "A guess." }], "Build");
+  const second = mergeNotes(first, [{ title: "A redo step is lost", detail: "Seen." }], "Review");
+  const third = mergeNotes(
+    second,
+    [{ title: "header takes two rows.", detail: "Measured: 94 px." }],
+    "Verify",
+  );
+  assert.deepEqual(
+    third.map((note) => [note.title, note.from]),
+    [
+      ["header takes two rows.", "Verify"],
+      ["A redo step is lost", "Review"],
+    ],
+  );
+  assert.deepEqual(mergeNotes(third, [], "Build"), third);
+});
+
+test("a failed check is reported by its failing lines, without colour codes", () => {
+  const output = `\u001B[32m✓\u001B[39m rejects re-exports\n${"✓ fine\n".repeat(200)} \u001B[31mFAIL\u001B[39m  src/Resizer.browser.test.ts > drags\nAssertionError: expected 441\n${"✓ fine\n".repeat(200)}`;
+  const detail = failureOf(output);
+  assert.match(
+    detail,
+    /^ FAIL {2}src\/Resizer\.browser\.test\.ts > drags\nAssertionError: expected 441/,
+  );
+  assert.doesNotMatch(detail, /\u001B/);
+});
+
+test("a later review round may not move the target, and a refactoring may not change an output", () => {
+  const review = lineOf(config, "refactoring").stages.review.prompt;
+  assert.match(review, /From round 2 on, the review does not start again/);
+  assert.match(review, /fails in the same way on `HEAD`/);
+  assert.match(review, /Any input whose output differs from `HEAD` is a problem/);
+  assert.match(lineOf(config, "refactoring").stages.plan.prompt, /Spawn no design runners/);
+});
+
+test("a check that fails once and then passes is a pass with a note, and one that fails twice goes back", () => {
+  const marker = path.join(mkdtempSync(path.join(os.tmpdir(), "factory-flaky-")), "ran");
+  const flaky = {
+    run: `test -f ${marker} || { touch ${marker}; echo "FAIL  flaky.test.ts"; exit 1; }`,
+  };
+  const passed = execCommand(config, flaky);
+  assert.equal(passed.outcome, "pass");
+  assert.match(passed.notes[0].title, /failed once and passed on the second run/);
+  assert.match(passed.notes[0].detail, /FAIL {2}flaky\.test\.ts/);
+  const failed = execCommand(config, { run: 'echo "FAIL  real.test.ts"; exit 1' });
+  assert.equal(failed.outcome, "rework");
+  assert.match(failed.problems[0].title, /failed twice in a row/);
 });

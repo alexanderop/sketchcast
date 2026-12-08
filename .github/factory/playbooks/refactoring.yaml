@@ -14,6 +14,7 @@ stages:
       This is a refactoring. Add two sections to the plan:
       - "Behavior that must not change": what a user or a caller can observe today, and the tests that pin it. When no test pins it, the first step of the plan is to write that test before any structure moves.
       - "Target shape": the files, types and calls as they should be afterwards, and what gets deleted.
+      Spawn no design runners. A shared function replaces only copies that give the same output for every input: a copy that trims, rounds or floors differently stays as it is, and the plan says so.
       Plan deletions before additions. If the request needs new behavior or hides a bug fix, the outcome is `blocked`: that is a different playbook.
     to:
       - when: pass
@@ -44,7 +45,8 @@ stages:
   review:
     use: review
     add: |
-      This is a refactoring. Send it back when behavior changed, when an old path or a compatibility layer is left, when a test was weakened or deleted to make the change pass, or when the code is not easier to read than before.
+      This is a refactoring. Any input whose output differs from `HEAD` is a problem, also when the editor cannot reach it today. Tell the reviewers to compare each replaced copy with the shared one on odd inputs: empty, padded with spaces, zero.
+      Send it back when behavior changed, when an old path or a compatibility layer is left, when a test was weakened or deleted to make the change pass, or when the code is not easier to read than before.
     to:
       - when: pass
         stage: verify

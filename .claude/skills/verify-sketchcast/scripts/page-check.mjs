@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// The standing checks of every screen the proof shows: no control is cut off, the page does not
-// scroll sideways, no two form fields share a name, and the page threw no error.
+// Measures every screen the proof shows. Rows of one list repeat field names on purpose, so a
+// name counts once per area.
 //   page-check.mjs shot <name>   take .verify/shots/<name>.png and check the screen it shows
 //   page-check.mjs gate          exit 1 unless every screenshot was checked and every check passed
 import { spawnSync } from "node:child_process";
@@ -67,10 +67,13 @@ const MEASURE = String.raw`(() => {
   for (const el of controls) {
     if (!el.matches("select, textarea, input:not([type=checkbox]):not([type=radio]), [role=combobox]")) continue;
     const name = nameOf(el);
-    if (name) names.set(name, (names.get(name) ?? 0) + 1);
+    const area = el.closest("header, nav, aside, main, footer, dialog, [role=dialog], [role=tabpanel]");
+    if (name) names.set(name, (names.get(name) ?? new Set()).add(area));
   }
-  for (const [name, count] of names) {
-    if (count > 1) problems.push(count + ' form fields share the name "' + name + '"');
+  for (const [name, areas] of names) {
+    if (areas.size > 1) {
+      problems.push(areas.size + ' form fields in different areas share the name "' + name + '"');
+    }
   }
   return JSON.stringify({ window: width + "x" + innerHeight, controls: controls.length, problems });
 })()`;

@@ -63,7 +63,7 @@ rules: |
 # failed acceptance criterion. `page-check.mjs` measures the first three on every screenshot of the proof.
 always: |
   1. A control the change adds or moves is fully inside the window the verify station uses (1600 x 1000), in every state the change adds, such as every language or theme. Nothing is cut off and the page does not scroll sideways.
-  2. No two form fields that are on screen together share an accessible name.
+  2. No two form fields in different areas of one screen, such as the header and the inspector, share an accessible name. Rows of one list may repeat a name.
   3. The page throws no error while the change is used.
   4. What worked before the change still works.
   5. Text the change makes visible in one state is not left in another language or style by accident. A leftover is in scope unless the spec names it as out of scope.
@@ -82,6 +82,7 @@ intake:
     - "Out of scope": what this change will not do.
     When the request names examples ("for example", "such as"), the criterion covers the whole area the examples come from, and says so. Write a closed list only when the request says "only".
     Read the spec once more before you end: "Out of scope" must not contradict a criterion, and every visible text or control inside the area the request names is either covered by a criterion or named in "Out of scope".
+    Every step of a criterion must be possible in the app as it is: open the code and check that the button is enabled and the field exists in the state the criterion names. A criterion a user cannot perform is not a criterion.
     Do not write "`pnpm check` passes" as a criterion: the line runs it on every change.
     If the request is unclear, is several changes, or is not possible in this project, the outcome is `blocked` and each open question is one entry in `problems`.
 
@@ -97,7 +98,7 @@ stations:
     prompt: |
       Read the work orders, `CLAUDE.md` and `docs/primitives.yaml`.
       Run the `how` skill over the code the spec touches. Take its simple path unless the change spans several packages. That run is also phase A of `architect`: do not explore twice.
-      Run phase B of the `architect` skill, the contest between two designs, only when one of these is true: the change touches more than one package, it changes a saved or sent format (`packages/contracts`, `script.json`, a preference that is already stored), or `how` showed two designs with a different public surface and you cannot say which is better. Stop before its Implement phase: you plan, the builder implements.
+      Run phase B of the `architect` skill, the contest between two designs, only when `how` showed two designs with a different public surface or a different saved shape, and you cannot say which is better. A change that adds one optional field, or that moves code between packages, has one design: no contest. Stop before its Implement phase: you plan, the builder implements.
       In every other case, spawn no design runners. Pick the design yourself and name the one you rejected in one sentence. Say in the plan which case it was.
       You do not decide scope: the spec does. Plan every text and control inside the area the spec names.
       `document` is the plan for the builder:
@@ -117,11 +118,16 @@ stations:
     output: .factory/build.md
     # The `title` of this station's result becomes the pull request title.
     names_pull_request: true
+    # The builder may launch the real editor to measure a layout. It must not stay running.
+    after:
+      - .claude/skills/verify-sketchcast/scripts/cleanup.sh
     prompt: |
       Read the work orders. You lead this stage the pstack way: you own the change, a delegate writes it.
       Give the code and its tests to one `pstack:poteto-agent` subagent on model `opus`. Its brief has the goal from the spec, the file paths, the data shape from the plan and the acceptance criteria. Write a change of a few lines yourself.
       Then read the whole diff yourself. Fix what does not meet the spec or a standing criterion under "Always true". Follow the `no-comments` skill over the comments this change adds: leave the comments and file headers that were there, and update one that the change makes wrong. Run `pnpm check` and fix what it reports until it passes.
-      Do not pass a risk on with "the verify station should look". Settle it in the code. If only the running app can settle it, put it in `notes` with the exact state to look at.
+      Do not pass a risk on with "the verify station should look". Settle it in the code.
+      When a criterion, a problem or an owner comment is about layout, such as what fits or wraps, do not guess from the code or from a test browser with other fonts. Measure it in the real app: launch it with the `verify-sketchcast` skill, bring it to the state, run `.claude/skills/verify-sketchcast/scripts/page-check.mjs shot <name>`, and run the skill's `cleanup.sh` when you are done. Try the smaller fix first, such as shorter words or tighter gaps, before one that changes the layout.
+      When a problem in `.factory/rework.md` is wrong, for example it is the same on `HEAD`, change nothing for it and end with the outcome `blocked` and your proof in `problems`: the owner decides. Do not answer `pass` with unchanged code.
       The outcome is `pass`. `title` is the pull request title: `type(scope): subject`, one line, at most 70 characters, no period at the end.
       `document` is the pull request description, as pstack's "Opening a PR" writes it. Short sentences, few identifiers. Use these `##` headings in this order and drop one that has nothing to say:
       - `## Why`: the problem and the approach, 1 to 3 sentences.
@@ -156,10 +162,13 @@ stations:
       - It breaks an acceptance criterion or a standing criterion under "Always true": keep it. It goes in `problems`.
       - It is real, but the spec names it as out of scope, or no criterion covers it: it goes in `notes`. A real finding is never only dropped.
       - Your run does not show it: drop it.
+      A finding whose command fails in the same way on `HEAD`, without the change, is not a defect of this change: it is a note. So is a failure that needs two writers at the same moment, such as the owner and an agent, unless the spec names that case.
+      From round 2 on, the review does not start again. A problem is then only one of two: a problem of `.factory/rework.md` that is still not fixed, or a failure that the fix of the last round caused. Tell the reviewers so, and give them `.factory/rework.md`. Everything else they find is a note.
+      In round 1, three things are problems and not notes, because the builder fixes them fast: new code that can be broken while every test still passes, a test the plan names that the change does not have, and a criterion that holds only for the data of today.
       Judge scope from `.factory/spec.md` alone. The plan and the build note are not an authority on scope: when they call something out of scope and the spec does not, it is in scope.
       Merge findings with one cause. A finding both reviewers made is the strongest signal.
       Two kinds of finding need no run: an acceptance criterion the change does not meet at all, and a change outside the spec. Check both yourself by reading.
-      Leave out style, naming and taste. A test that cannot fail and a comment the change made wrong are not taste: they go in `notes`. Remove the worktrees when you are done.
+      Leave out style, naming and taste. A comment the change made wrong is not taste: it goes in `notes`. Remove the worktrees when you are done.
       Put each kept finding in `problems`: the title, the command and its output in `detail`, the file and line in `where`.
       `document` is the review: one line per acceptance criterion and per standing criterion with met or not met, then each kept finding with the reviewers that found it, then each note, then the number of dropped findings per reviewer and why.
       The outcome is `rework` when `problems` is not empty, and `pass` when it is.
@@ -181,6 +190,7 @@ stations:
       Drive one journey that shows every acceptance criterion the way a user meets it, and record all of it to `.verify/proof.webm`. Write `.verify/report.md` with one PASS or FAIL line per acceptance criterion and one per standing criterion under "Always true", as the skill says.
       Take every screenshot with `.claude/skills/verify-sketchcast/scripts/page-check.mjs shot <name>`: it takes the picture and measures the screen. Take one in every state the change adds, such as each language. When it prints FAIL, that row of the report is FAIL and the outcome is `rework`, unless the same screen fails in the same way without the change. The line runs the same check after you and sends the work back when a screen failed.
       Read `.factory/notes.md` and every "Verify must check:" line of the plan. Each one gets its own row in the report. You close it with what you saw, or it is a FAIL.
+      When an owner comment or a criterion was met with a tradeoff the owner did not ask for, such as a header that fits because it now takes two rows, the row is PASS only for what was asked, and the tradeoff is a note that names what the owner gets instead.
       You do not decide what is out of scope and you do not excuse a defect. A defect you saw is a FAIL row when a criterion covers it, and an entry in `notes` when none does.
       A change that only touches the CLI still gets a recording: show its result in the editor if it is visible there, and put the CLI output in the report.
       If the change added or changed a user-facing feature, update the matching file in the skill's `features/` folder. That file says how to drive the feature. Never write a defect of this change into it as a gotcha or a workaround.

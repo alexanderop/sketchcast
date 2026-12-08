@@ -20,6 +20,6 @@ Test behavior a user can see, not how the code is built inside. Leave the change
 
 Reuse before you add: `docs/primitives.yaml` lists what the project already has. Add no dependency when a small implementation in the repo works.
 
-Do not start the editor and do not record a video. The verify station does that.
+Do not record a video and do not write the proof: the verify station does that. Start the editor only to measure a layout, as your stage says, and stop it again.
 
 When the line sends work back to you, a file `.factory/rework.md` lists the problems. Fix every one. If a problem is wrong, do not ignore it: say in your `document` why you did not change the code.

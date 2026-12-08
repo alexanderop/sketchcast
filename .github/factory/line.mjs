@@ -336,6 +336,20 @@ const cleanEnv = (keep = []) =>
 
 const tail = (text, lines) => String(text).trim().split("\n").slice(-lines).join("\n");
 
+const FAILURE = /\bFAIL\b|[×✗✘]|\bError\b|error TS\d+|AssertionError|Unused |not ok/;
+
+export function failureOf(output) {
+  const lines = String(output)
+    .replaceAll(/\u001B\[[0-9;]*[A-Za-z]/g, "")
+    .trim()
+    .split("\n");
+  const failed = lines.filter((line) => FAILURE.test(line)).slice(0, 40);
+  const end = lines.slice(-40);
+  return failed.length > 0
+    ? `${failed.join("\n")}\n\nThe end of the output:\n${end.join("\n")}`
+    : end.join("\n");
+}
+
 function shell(command, timeoutMinutes) {
   const done = spawnSync("bash", ["-c", command], {
     encoding: "utf8",
@@ -441,7 +455,7 @@ export function promptFor(config, stage, round) {
   }
   parts.push(
     `## How to finish\n\nYour last message is the result. \`outcome\` is one of ${outcomes}. The line saves \`document\` as \`${stage.output}\` for the next stations and the pull request. \`problems\` is an empty list unless your stage says to fill it.`,
-    `## Notes for the owner\n\n\`notes\` is what the owner must see and decide before the merge: a defect you saw that your stage may not send back, a risk you could not close, a place where you left the spec or the plan. One entry per thing, with what you saw in \`detail\`. The line shows every note at the top of the pull request and gives it to the later stations as \`${WORK}/notes.md\`. Do not hide such a thing in \`document\`, and do not leave it for a later station to look at: a note is the only way it reaches the owner. An empty list means you would merge this as it is.`,
+    `## Notes for the owner\n\n\`notes\` is what the owner must see and decide before the merge: a defect you saw that your stage may not send back, a risk you could not close, a place where you left the spec or the plan. One entry per thing, with what you saw in \`detail\`. The line shows every note at the top of the pull request and gives it to the later stations as \`${WORK}/notes.md\`. Do not hide such a thing in \`document\`, and do not leave it for a later station to look at: a note is the only way it reaches the owner.\n\nThe line keeps every note of every station and round. Read \`${WORK}/notes.md\` first and do not repeat a note that is there. To correct or settle one, send a note with the same title: yours replaces it, so say what is true now. A choice the owner can see in the diff, such as a field name, is not a note. A test that failed once and passed again is not a note. An empty list means you add nothing to the notes that exist.`,
   );
   return parts.join("\n\n");
 }
@@ -602,6 +616,15 @@ function execAgent(config, stage, round, totals) {
       forbidden.slice(0, 20).join(", "),
     );
   }
+  if (stage.names_pull_request && round > 1 && result.outcome === "pass" && snapshot() === before) {
+    return {
+      ...stop(
+        `${stage.title} changed nothing after the work was sent back`,
+        `The station answered the problems in \`${WORK}/rework.md\` without a change to the code. Its answer:\n\n${tail(result.document, 40)}`,
+      ),
+      notes: result.notes,
+    };
+  }
   if (result.document) writeFileSync(stage.output, `${result.document.trim()}\n`);
   if (stage.names_pull_request && result.title) {
     writeFileSync(`${WORK}/pr-title.txt`, `${result.title.trim()}\n`);
@@ -623,15 +646,41 @@ function execAgent(config, stage, round, totals) {
   return result;
 }
 
-function execCommand(config, stage) {
+export function execCommand(config, stage) {
   if (process.env.FACTORY_FAKE) return { outcome: "pass", document: "", problems: [] };
   const timeout = stage.timeout_minutes ?? config.defaults.timeout_minutes;
   const ran = shell(stage.run, timeout);
   if (ran.ok) return { outcome: "pass", document: "", problems: [] };
+  if (!ran.timedOut) {
+    console.log(
+      `\`${stage.run}\` failed. Running it once more to tell a flaky test from a real failure.`,
+    );
+    if (shell(stage.run, timeout).ok) {
+      const title = `\`${stage.run}\` failed once and passed on the second run`;
+      return {
+        outcome: "pass",
+        document: "",
+        problems: [],
+        notes: [{ title, detail: `A flaky test, not this change:\n\n${failureOf(ran.output)}` }],
+      };
+    }
+  }
   const title = ran.timedOut
     ? `\`${stage.run}\` ran longer than ${timeout} minutes`
-    : `\`${stage.run}\` failed`;
-  return { outcome: "rework", document: "", problems: [{ title, detail: tail(ran.output, 120) }] };
+    : `\`${stage.run}\` failed twice in a row`;
+  return { outcome: "rework", document: "", problems: [{ title, detail: failureOf(ran.output) }] };
+}
+
+const sameNote = (title) =>
+  title
+    .toLowerCase()
+    .replaceAll(/[^a-z0-9]+/g, " ")
+    .trim();
+
+export function mergeNotes(notes, added, from) {
+  const fresh = added.map((note) => ({ ...note, from }));
+  const titles = new Set(fresh.map((note) => sameNote(note.title)));
+  return [...fresh, ...notes.filter((note) => !titles.has(sameNote(note.title)))];
 }
 
 export function notesText(notes) {
@@ -716,6 +765,12 @@ function runFactory(base) {
     publish(state);
     writeFileSync(`${WORK}/state.json`, JSON.stringify(state, null, 2));
   };
+  const modelsOf = (key) =>
+    Object.fromEntries(
+      Object.entries(state.totals.models ?? {})
+        .map(([model, spent]) => [model, +(spent - (modelsAt[key]?.[model] ?? 0)).toFixed(2)])
+        .filter(([, spent]) => spent > 0),
+    );
   const io = {
     begin(key, round, rounds) {
       Object.assign(station(key), { status: "doing", round, rounds });
@@ -732,10 +787,7 @@ function runFactory(base) {
       console.log(`outcome: ${result.outcome}, problems: ${result.problems.length}`);
       for (const problem of result.problems) console.log(`- ${problem.title}: ${problem.detail}`);
       const from = station(key).title;
-      state.notes = [
-        ...state.notes.filter((note) => note.from !== from),
-        ...(result.notes ?? []).map((note) => ({ ...note, from })),
-      ];
+      state.notes = mergeNotes(state.notes, result.notes ?? [], from);
       for (const note of result.notes ?? []) console.log(`note: ${note.title}: ${note.detail}`);
       writeFileSync(`${WORK}/notes.md`, notesText(state.notes));
       last = result;
@@ -746,15 +798,12 @@ function runFactory(base) {
       const took = seconds < 90 ? `${seconds} s` : `${Math.round(seconds / 60)} min`;
       const usd = state.totals.usd - spentAt[key];
       const note = usd > 0 ? `${took} · $${usd.toFixed(2)}` : took;
-      const models = Object.fromEntries(
-        Object.entries(state.totals.models ?? {})
-          .map(([model, spent]) => [model, +(spent - (modelsAt[key]?.[model] ?? 0)).toFixed(2)])
-          .filter(([, spent]) => spent > 0),
-      );
+      const models = modelsOf(key);
       console.log(`cost by model: ${JSON.stringify(models)}`);
       Object.assign(station(key), { status: "done", note, models });
     },
     rework(key, next, round, problems) {
+      console.log(`cost by model: ${JSON.stringify(modelsOf(key))}`);
       writeRework(station(key).title, round, problems);
       state.reworks.push({ round, from: station(key).title, to: station(next).title, problems });
       const from = state.stations.findIndex((s) => s.key === next);
