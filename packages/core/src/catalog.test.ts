@@ -1,5 +1,5 @@
 import { expect, it } from "vite-plus/test";
-import { BLOCKS, MOVES, SCENES } from "./catalog.ts";
+import { BLOCKS, describeCatalog, MOVES, SCENES } from "./catalog.ts";
 import { checkVideo } from "./rules.ts";
 import type { Block, Scene } from "./types.ts";
 
@@ -69,4 +69,10 @@ it("the catalogue has an example of every block", () => {
     image: true,
   };
   expect(BLOCKS.map((entry) => entry.example.block).sort()).toEqual(Object.keys(known).sort());
+});
+
+it("the schema lists the target length with its unit and an example", () => {
+  expect(describeCatalog()).toContain(
+    '"targetSeconds" (the length you aim for, in seconds, like 90',
+  );
 });

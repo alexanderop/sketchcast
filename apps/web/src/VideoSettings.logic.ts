@@ -1,3 +1,5 @@
+import { isTargetSeconds } from "@sketchcast/core/limits";
+
 import type { DraftVideo } from "./domain/Draft.ts";
 
 export interface Box {
@@ -48,4 +50,9 @@ export const pronounceWith = (
 ): Readonly<Record<string, string>> => {
   const { [word]: _dropped, ...rest } = pronounce ?? {};
   return spelling === undefined ? rest : { ...rest, [word]: spelling };
+};
+
+export const targetFrom = (value: string): number | undefined => {
+  const seconds = Number(value);
+  return isTargetSeconds(seconds) ? seconds : undefined;
 };

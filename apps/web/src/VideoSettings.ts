@@ -1,6 +1,7 @@
-// The settings of the whole video, behind one gear: the title, sound and music, the words the AI
-// voice needs help with, and the thumbnail and the Short. They open as a popover; Escape, a click
-// outside and leaving the window ask to close it, and the focus goes back to the gear.
+// The settings of the whole video, behind one gear: the title, the target length, sound and
+// music, the words the AI voice needs help with, and the thumbnail and the Short. They open as a
+// popover; Escape, a click outside and leaving the window ask to close it, and the focus goes back
+// to the gear.
 import { UiSchema } from "@effect/ui";
 import { Popover } from "@effect/ui-kit";
 import { Html, HtmlSubscription } from "@effect/ui/html";
@@ -12,7 +13,7 @@ import { MadeAs } from "./domain/Editor.ts";
 import { CAMERA_LOOKS, cameraOfChoice, choiceOfCamera } from "./Place.logic.ts";
 import { wordsIn } from "./scenes.ts";
 import { closeTip, Tip } from "./ui/Tip.ts";
-import { pronounceWith, thumbnailWith } from "./VideoSettings.logic.ts";
+import { pronounceWith, targetFrom, thumbnailWith } from "./VideoSettings.logic.ts";
 import "./VideoSettings.css";
 
 export const VideoSettingsProps = Schema.Struct({
@@ -53,6 +54,7 @@ export const VideoSettingsMessage = UiSchema.TaggedEnum({
   UpdatedTitle: { value: Schema.String },
   ToggledManual: { checked: Schema.Boolean },
   PickedFormat: { value: Schema.String },
+  UpdatedTargetSeconds: { value: Schema.String },
   ToggledSound: { checked: Schema.Boolean },
   PickedCamera: { value: Schema.String },
   ToggledCaptions: { checked: Schema.Boolean },
@@ -121,6 +123,15 @@ export const VideoSettings = Html.component({
             "format",
             format.value === "both" ? undefined : format.value,
           ),
+        }),
+      );
+    },
+    UpdatedTargetSeconds: ($, { value }) => {
+      const target = targetFrom(value);
+      if (target === $.props.draft.targetSeconds) return $.model;
+      return $.emit(
+        VideoSettingsEvents.RequestedChange({
+          draft: setSetting($.props.draft, "targetSeconds", target),
         }),
       );
     },
@@ -231,6 +242,13 @@ export const VideoSettings = Html.component({
                 h.option.key(each.value).attr("value", each.value).children(each.label),
               ),
             ),
+        ),
+        h.label.children(
+          h.span("Target length (seconds)"),
+          h.input
+            .attrs({ type: "number", min: "1", step: "1" })
+            .value(draft.targetSeconds === undefined ? "" : String(draft.targetSeconds))
+            .on("input", ({ value }) => VideoSettingsMessage.UpdatedTargetSeconds({ value })),
         ),
         h.label.class("check").children(
           h.input

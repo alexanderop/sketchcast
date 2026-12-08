@@ -39,3 +39,6 @@ export const LIMITS = {
   // The shortest and the longest a transition may take, in seconds.
   moveFor: [0.1, 3],
 };
+
+export const isTargetSeconds = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value) && value >= 1;

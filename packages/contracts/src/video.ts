@@ -759,6 +759,7 @@ export const Video = Schema.Struct({
   manual: Schema.optionalKey(Schema.Boolean),
   style: Schema.optionalKey(VideoStyle),
   format: Schema.optionalKey(VideoFormat),
+  targetSeconds: Schema.optionalKey(Schema.Number),
   // An article recap retells one article: `source` is its address, the critic then expects
   // screenshots of it and a length that fits a Short.
   source: Schema.optionalKey(Schema.String),

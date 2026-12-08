@@ -23,6 +23,7 @@ export const VideoSettingsCases = Case.make(VideoSettings, {
       ...base,
       draft: {
         ...base.draft,
+        targetSeconds: 90,
         pronounce: { WebMCP: "web M C P", Nuxt: "nukst" },
         music: { file: "music/bed.mp3", volume: 0.2 },
         thumbnail: { text: "Vapor mode is finally here today", kicker: "NEW IN VUE" },

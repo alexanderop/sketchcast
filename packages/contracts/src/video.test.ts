@@ -41,4 +41,16 @@ describe("Video schema", () => {
     });
     expect(result._tag).toBe("Failure");
   });
+
+  it("keeps a target length through decode and encode, written after the format", () => {
+    const raw = {
+      title: "x",
+      format: "short",
+      targetSeconds: 90,
+      parts: [{ name: "p", scenes: [{ type: "keyword", text: "hi", say: "hi" }] }],
+    };
+    const encoded = encode(decode(raw));
+    expect(encoded).toEqual(raw);
+    expect(Object.keys(encoded)).toEqual(["title", "format", "targetSeconds", "parts"]);
+  });
 });
