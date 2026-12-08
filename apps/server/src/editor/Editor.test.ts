@@ -124,6 +124,129 @@ describe("Editor", () => {
     }).pipe(Effect.provide(editorWith(idleAgent))),
   );
 
+  it.effect("a save that changes nothing keeps the step that can be redone", () =>
+    Effect.gen(function* () {
+      const editor = yield* Editor.Editor;
+      const { video } = yield* editor.createVideo({ name: "a", title: "First" });
+      yield* editor.saveScript("a", retitled(video, "Second"));
+      yield* editor.saveScript("a", retitled(video, "Third"));
+      yield* editor.undoEdit("a");
+
+      const tooLong: Video = {
+        ...retitled(video, "Second"),
+        parts: [
+          {
+            name: "The problem",
+            scenes: [{ type: "statement", text: "x", say: Array(40).fill("word").join(" ") }],
+          },
+        ],
+      };
+      const rejected = yield* editor.saveScript("a", tooLong);
+      assert.isAbove(rejected.problems.length, 0);
+      assert.deepStrictEqual(rejected.state.history, { undo: 1, redo: 1 });
+
+      const same = yield* editor.saveScript("a", retitled(video, "Second"));
+      assert.deepStrictEqual(same.state.history, { undo: 1, redo: 1 });
+
+      const redone = yield* editor.redoEdit("a");
+      assert.strictEqual(redone.video.title, "Third");
+      assert.deepStrictEqual(redone.history, { undo: 2, redo: 0 });
+    }).pipe(Effect.provide(editorWith(idleAgent))),
+  );
+
+  it.effect("saving a hand-written script with the same content keeps the redo step", () =>
+    Effect.gen(function* () {
+      const editor = yield* Editor.Editor;
+      const config = yield* ServerConfig.ServerConfig;
+      const fs = yield* FileSystem.FileSystem;
+      const { video } = yield* editor.createVideo({ name: "a", title: "First" });
+      yield* fs
+        .writeFileString(`${config.root}/videos/a/script.json`, JSON.stringify(video))
+        .pipe(Effect.orDie);
+      yield* editor.saveScript("a", retitled(video, "Second"));
+      yield* editor.undoEdit("a");
+
+      const same = yield* editor.saveScript("a", video);
+      assert.deepStrictEqual(same.state.history, { undo: 0, redo: 1 });
+      assert.strictEqual((yield* editor.redoEdit("a")).video.title, "Second");
+    }).pipe(Effect.provide(editorWith(idleAgent))),
+  );
+
+  it.effect("a save that changes the script drops the step that could be redone", () =>
+    Effect.gen(function* () {
+      const editor = yield* Editor.Editor;
+      const { video } = yield* editor.createVideo({ name: "a", title: "First" });
+      yield* editor.saveScript("a", retitled(video, "Second"));
+      yield* editor.undoEdit("a");
+
+      const saved = yield* editor.saveScript("a", retitled(video, "Other"));
+      assert.deepStrictEqual(saved.state.history, { undo: 1, redo: 0 });
+      const nothing = yield* editor.redoEdit("a").pipe(Effect.flip);
+      assert.strictEqual(nothing._tag, "NothingToRestore");
+    }).pipe(Effect.provide(editorWith(idleAgent))),
+  );
+
+  it.effect("a save that only changes what is said drops the step that could be redone", () =>
+    Effect.gen(function* () {
+      const editor = yield* Editor.Editor;
+      const { video } = yield* editor.createVideo({ name: "a", title: "First" });
+      yield* editor.saveScript("a", retitled(video, "Second"));
+      yield* editor.undoEdit("a");
+
+      const reworded: Video = {
+        ...video,
+        parts: [{ name: "The problem", scenes: [{ type: "statement", text: "x", say: "New." }] }],
+      };
+      const saved = yield* editor.saveScript("a", reworded);
+      assert.deepStrictEqual(saved.problems, []);
+      assert.deepStrictEqual(saved.state.history, { undo: 1, redo: 0 });
+    }).pipe(Effect.provide(editorWith(idleAgent))),
+  );
+
+  it.live("with the most undo steps kept, a save that changes nothing keeps every step", () =>
+    Effect.gen(function* () {
+      const editor = yield* Editor.Editor;
+      const { video } = yield* editor.createVideo({ name: "a", title: "T0" });
+      for (let i = 1; i <= 52; i++) yield* editor.saveScript("a", retitled(video, `T${i}`));
+      const full = { undo: 50, redo: 0 };
+      assert.deepStrictEqual((yield* editor.getVideo("a")).history, full);
+
+      const same = yield* editor.saveScript("a", retitled(video, "T52"));
+      assert.deepStrictEqual(same.state.history, full);
+      const tooLong: Video = {
+        ...video,
+        parts: [
+          {
+            name: "The problem",
+            scenes: [{ type: "statement", text: "x", say: Array(40).fill("word").join(" ") }],
+          },
+        ],
+      };
+      const rejected = yield* editor.saveScript("a", tooLong);
+      assert.deepStrictEqual(rejected.state.history, full);
+
+      yield* editor.saveScript("a", retitled(video, "T53"));
+      assert.deepStrictEqual((yield* editor.getVideo("a")).history, full);
+    }).pipe(Effect.provide(editorWith(idleAgent))),
+  );
+
+  it.effect("a chat that changes nothing keeps the step that can be redone", () =>
+    Effect.gen(function* () {
+      const editor = yield* Editor.Editor;
+      const { video } = yield* editor.createVideo({ name: "a", title: "First" });
+      yield* editor.saveScript("a", retitled(video, "Second"));
+      yield* editor.undoEdit("a");
+
+      const events = yield* editor
+        .chat({ name: "a", prompt: "look", model: "sonnet", level: "edit" })
+        .pipe(Stream.runCollect);
+      const last = events.at(-1);
+      assert.isTrue(last?.type === "end" && !last.changed);
+      assert.deepStrictEqual(last?.type === "end" && last.state.history, { undo: 0, redo: 1 });
+      assert.strictEqual((yield* editor.redoEdit("a")).video.title, "Second");
+    }).pipe(Effect.provide(editorWith(idleAgent))),
+  );
+
   it.effect("a script that breaks a rule is reported and not written", () =>
     Effect.gen(function* () {
       const editor = yield* Editor.Editor;
@@ -147,7 +270,9 @@ describe("Editor", () => {
   it.effect("a chat that changes the script ends with the new state and one undo step", () =>
     Effect.gen(function* () {
       const editor = yield* Editor.Editor;
-      yield* editor.createVideo({ name: "a", title: "First" });
+      const { video } = yield* editor.createVideo({ name: "a", title: "First" });
+      yield* editor.saveScript("a", retitled(video, "Second"));
+      yield* editor.undoEdit("a");
       const events = yield* editor
         .chat({ name: "a", prompt: "rename it", model: "sonnet", level: "edit" })
         .pipe(Stream.runCollect);
@@ -158,7 +283,7 @@ describe("Editor", () => {
       );
       assert.isTrue(last?.type === "end" && last.changed);
       assert.isTrue(last?.type === "end" && last.state.video.title === "By the agent");
-      assert.isTrue(last?.type === "end" && last.state.history.undo === 1);
+      assert.deepStrictEqual(last?.type === "end" && last.state.history, { undo: 1, redo: 0 });
     }).pipe(
       Effect.provide(
         editorWith(
@@ -169,6 +294,45 @@ describe("Editor", () => {
               const script = yield* fs.readFileString(file);
               yield* fs.writeFileString(file, script.replace('"First"', '"By the agent"'));
             }).pipe(Effect.orDie),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  it.effect("a chat stopped after the agent changed the script drops the redo steps", () =>
+    Effect.gen(function* () {
+      const editor = yield* Editor.Editor;
+      const { video } = yield* editor.createVideo({ name: "a", title: "First" });
+      yield* editor.saveScript("a", retitled(video, "Second"));
+      yield* editor.undoEdit("a");
+      yield* editor
+        .chat({ name: "a", prompt: "rename it", model: "sonnet", level: "edit" })
+        .pipe(Stream.take(1), Stream.runDrain);
+
+      const state = yield* editor.getVideo("a");
+      assert.strictEqual(state.video.title, "By the agent");
+      assert.deepStrictEqual(state.history, { undo: 1, redo: 0 });
+    }).pipe(
+      Effect.provide(
+        editorWith(
+          Layer.effect(
+            ClaudeCli.ClaudeCli,
+            Effect.gen(function* () {
+              const config = yield* ServerConfig.ServerConfig;
+              const fs = yield* FileSystem.FileSystem;
+              const file = `${config.root}/videos/a/script.json`;
+              const rename = fs.readFileString(file).pipe(
+                Effect.flatMap((script) =>
+                  fs.writeFileString(file, script.replace('"First"', '"By the agent"')),
+                ),
+                Effect.orDie,
+                Effect.as({ type: "text" as const, text: "Renamed it." }),
+              );
+              return ClaudeCli.ClaudeCli.of({
+                run: () => Stream.concat(Stream.fromEffect(rename), Stream.never),
+              });
+            }),
           ),
         ),
       ),

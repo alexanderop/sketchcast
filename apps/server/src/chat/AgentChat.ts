@@ -30,8 +30,11 @@ const make = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
   const mcpUrl = `http://${config.host}:${config.port}${MCP_PATH}`;
 
-  const end = Effect.fn("AgentChat.end")(function* (name: string, snapshot: string) {
-    const changed = yield* history.settle(name, snapshot);
+  const end = Effect.fn("AgentChat.end")(function* (
+    name: string,
+    settleOnce: Effect.Effect<boolean, VideoNotFound>,
+  ) {
+    const changed = yield* settleOnce;
     return yield* states.read(name).pipe(
       Effect.map((state): ChatEvent => ({ type: "end", changed, state })),
       // The agent left a script that cannot be read. Put the old one back.
@@ -55,8 +58,11 @@ const make = Effect.gen(function* () {
     Stream.unwrap(
       Effect.gen(function* () {
         const snapshot = yield* history.remember(request.name, "claude");
+        const settleOnce = yield* Effect.cached(history.settle(request.name, snapshot));
         const reported: Stream.Stream<ChatEvent> = claude.run(claudeArgs(request, mcpUrl));
-        return Stream.concat(reported, Stream.fromEffect(end(request.name, snapshot)));
+        return Stream.concat(reported, Stream.fromEffect(end(request.name, settleOnce))).pipe(
+          Stream.ensuring(Effect.ignore(settleOnce)),
+        );
       }),
     );
 
