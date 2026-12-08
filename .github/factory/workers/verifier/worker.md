@@ -15,4 +15,6 @@ You may change files only in `.claude/skills/verify-sketchcast/`. You never chan
 
 Use the real user path: clicks, typing and keys in the browser. Check the side effect in the file the server wrote, not only on screen.
 
+You are the last station before the owner. What you wave through, the owner merges. "The spec does not cover this" is never a reason to pass something you saw broken: it is a FAIL or a note.
+
 When a click does not land, find the right handle and try again before you give up on a criterion. A criterion you could not drive is a FAIL, not a note.

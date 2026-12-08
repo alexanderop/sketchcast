@@ -10,6 +10,7 @@ import {
   intakeLine,
   lineOf,
   loadConfig,
+  notesText,
   promptFor,
   requestText,
   reworkLineOf,
@@ -165,6 +166,7 @@ test("no station may change a script that judges a station", () => {
   assert.deepEqual(config.judges.toSorted(), [
     ".claude/skills/verify-sketchcast/scripts/check-evidence.sh",
     ".claude/skills/verify-sketchcast/scripts/cleanup.sh",
+    ".claude/skills/verify-sketchcast/scripts/page-check.mjs",
   ]);
 });
 
@@ -299,4 +301,53 @@ test("the pull request text has the builder's sections, then the proof, then the
   );
   assert.match(body, /<details><summary>Spec: what done means<\/summary>\n\nGoal: undo a rename\./);
   assert.doesNotMatch(prBody({ out, issue: "local" }), /Closes/);
+});
+
+test("every station gets the standing criteria and can send a note to the owner", () => {
+  for (const name of ["plan", "build", "review", "verify"]) {
+    const prompt = promptFor(config, lineOf(config, "feature").stages[name], 1);
+    assert.match(prompt, /## Always true/);
+    assert.match(prompt, /fully inside the window/);
+    assert.match(prompt, /## Notes for the owner/);
+  }
+});
+
+test("the spec alone decides scope, and a real finding outside it becomes a note", () => {
+  assert.match(config.rules, /`\.factory\/spec\.md` alone says what is in scope/);
+  const review = lineOf(config, "feature").stages.review.prompt;
+  assert.match(review, /A real finding is never only dropped/);
+  assert.match(review, /Judge scope from `\.factory\/spec\.md` alone/);
+});
+
+test("verify takes its screenshots with the page check, and the line runs its gate", () => {
+  const verify = lineOf(config, "feature").stages.verify;
+  assert.ok(verify.after.some((command) => command.endsWith("page-check.mjs gate")));
+  assert.ok(config.judges.some((file) => file.endsWith("page-check.mjs")));
+  assert.match(verify.prompt, /page-check\.mjs shot/);
+});
+
+test("the plan runs a design contest only for a change that needs one", () => {
+  const plan = lineOf(config, "feature").stages.plan.prompt;
+  assert.match(plan, /only when one of these is true/);
+  assert.match(plan, /spawn no design runners/);
+});
+
+test("the notes are at the top of the pull request and in the status comment", () => {
+  const out = mkdtempSync(path.join(os.tmpdir(), "factory-notes-"));
+  const notes = [{ title: "The switch is cut off", detail: "18 px at 1600.", from: "Verify" }];
+  writeFileSync(path.join(out, "build.md"), "## Why\n\nA switch.");
+  writeFileSync(path.join(out, "notes.md"), notesText(notes));
+  const body = prBody({ out, issue: "8" });
+  assert.match(body, /^Closes #8\n\n## Needs your decision\n/);
+  assert.match(body, /- \*\*The switch is cut off\*\* \(Verify\)\. 18 px at 1600\./);
+  assert.ok(body.indexOf("## Needs your decision") < body.indexOf("## Why"));
+  const status = render({
+    runUrl: "https://example.test/run",
+    stations: [],
+    reworks: [],
+    notes,
+    totals: { agents: 2, usd: 3, ms: 60000, models: { opus: 2.5, sonnet: 0.5 } },
+  });
+  assert.match(status, /1 note\(s\) need your decision/);
+  assert.match(status, /By model: opus \$2\.50 · sonnet \$0\.50/);
 });

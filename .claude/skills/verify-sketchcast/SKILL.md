@@ -99,11 +99,13 @@ ab record start "$PWD/.verify/proof.webm" --cursor
 ab record stop
 ```
 
-Use an absolute path for `record start` and `screenshot`. Take a screenshot before the action and after the result:
+Use an absolute path for `record start`. Take every screenshot with `page-check.mjs shot`, before the action and after the result:
 
 ```bash
-ab screenshot "$PWD/.verify/shots/01-before.png"
+.claude/skills/verify-sketchcast/scripts/page-check.mjs shot 01-before
 ```
+
+It saves `.verify/shots/01-before.png` and measures the screen it shows: a control that is cut off, a page that scrolls sideways, two form fields with one name, and errors the page threw. It prints `OK` or `FAIL` with the cause and exits 1 on `FAIL`. Take one in every state a change adds, such as each language or theme. A `FAIL` is a defect to report, not a thing to work around: do not resize the window or skip the screenshot to get past it.
 
 Proof standards:
 
@@ -111,6 +113,7 @@ Proof standards:
 - Capture the action and the result, not only the final screen.
 - Check the side effect: read `$LIBRARY/$VIDEO/script.json` after each change, and copy the final file to `.verify/script.after.json`.
 - If a journey fails, report FAIL with the reason. Never weaken a check to make it pass.
+- A feature file says how to drive a feature. A defect you find goes in the report, never in a feature file or under Gotchas.
 
 Write `.verify/report.md` in plain words, for example:
 
@@ -134,6 +137,12 @@ Then confirm the evidence is complete and playable:
 
 It ends with `EVIDENCE OK` (exit 0) or `EVIDENCE INCOMPLETE` (exit 1).
 
+```bash
+.claude/skills/verify-sketchcast/scripts/page-check.mjs gate
+```
+
+It ends with `PAGES OK` (exit 0), or with `PAGES FAILED` (exit 1) when a screenshot was taken another way or its screen failed a check.
+
 ## Cleanup
 
 ```bash
@@ -151,6 +160,7 @@ All helpers are in `.claude/skills/verify-sketchcast/scripts/`, run from anywher
 | `launch.sh` | Starts the private editor, waits until a browser shows the seeded video |
 | `doctor.sh` | Read-only health check of that instance |
 | `check-evidence.sh` | Read-only check that `.verify/` holds a playable proof, shots and a verdict |
+| `page-check.mjs` | `shot <name>` takes a screenshot and measures its screen, `gate` fails unless every screenshot passed |
 | `cleanup.sh` | Stops only what `launch.sh` started, keeps the evidence |
 
 ## System requirements

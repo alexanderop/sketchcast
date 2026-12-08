@@ -85,6 +85,21 @@ export function render(state) {
       `${state.totals.agents} agent run(s) · ${minutes(state.totals.ms)} of agent time · about $${state.totals.usd.toFixed(2)} at API prices, paid by the subscription`,
       "",
     );
+    const models = Object.entries(state.totals.models ?? {}).filter(([, usd]) => usd >= 0.005);
+    if (models.length > 1) {
+      out.push(
+        `By model: ${models.map(([model, usd]) => `${model} $${usd.toFixed(2)}`).join(" · ")}`,
+        "",
+      );
+    }
+    const notes = state.notes ?? [];
+    if (notes.length > 0) {
+      out.push(
+        `**${notes.length} note(s) need your decision:**`,
+        ...notes.map((note) => `- ${note.title} (${note.from})`),
+        "",
+      );
+    }
   }
   out.push(`[Open the run log](${state.runUrl})`, "");
   return out.join("\n");

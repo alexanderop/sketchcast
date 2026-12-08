@@ -112,7 +112,11 @@ const status = path.join(out, "status.md");
 if (existsSync(status)) console.log(`\n${readFileSync(status, "utf8")}`);
 console.log(
   [
-    ended === 0 ? "The line shipped." : "The line stopped.",
+    values.only
+      ? "The station ran alone: its outcome is above."
+      : ended === 0
+        ? "The line shipped."
+        : "The line stopped.",
     `Run:            ${dir}`,
     `Change:         ${path.join(out, "change.patch")}`,
     `Pull request:   ${path.join(out, "pr-body.md")}`,

@@ -26,7 +26,7 @@ command -v agent-browser >/dev/null || fail "agent-browser is not on PATH."
 [ -d "$ROOT/node_modules" ] || fail "node_modules is missing. Run: pnpm install --frozen-lockfile"
 
 mkdir -p "$RUN" "$VERIFY/shots"
-rm -f "$VERIFY/proof.webm" "$VERIFY/report.md" "$VERIFY"/shots/*.png "$VERIFY"/*.json "$RUN"/*.log
+rm -f "$VERIFY/proof.webm" "$VERIFY/report.md" "$VERIFY"/shots/*.png "$VERIFY"/*.json "$VERIFY"/*.jsonl "$RUN"/*.log
 
 TMP="${TMPDIR:-/tmp}"
 LIBRARY="$(mktemp -d "${TMP%/}/sketchcast-verify-XXXXXX")"

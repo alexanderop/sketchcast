@@ -20,6 +20,17 @@ export function prBody({ out, issue, mediaUrl, runUrl }) {
   };
   const lines = [];
   if (/^\d+$/.test(String(issue))) lines.push(`Closes #${issue}`, "");
+  const notes = read("notes.md", 6000);
+  if (notes) {
+    lines.push(
+      "## Needs your decision",
+      "",
+      "The stations saw these and could not settle them. Read them before you merge.",
+      "",
+      notes,
+      "",
+    );
+  }
   lines.push(read("build.md", 4000) || "## Why\n\nThe builder wrote no description.", "");
 
   lines.push("## Verification", "");

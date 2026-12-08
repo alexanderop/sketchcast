@@ -10,8 +10,8 @@
   "ignoreBinaries": ["agent-browser", "ffmpeg", "ffprobe", "uv", "uvx"],
   "workspaces": {
     ".": {
-      // Claude Code hooks, run by .claude/settings.json.
-      "entry": [".claude/hooks/*.mjs"],
+      // Claude Code hooks, run by .claude/settings.json, and the scripts the skills run.
+      "entry": [".claude/hooks/*.mjs", ".claude/skills/*/scripts/*.mjs"],
     },
     "apps/web": {
       // `*.cases.ts` are the workbench's entries: the DevTools plugin loads them by glob.

@@ -268,6 +268,9 @@ export function configErrors(config) {
     errors.push("factory.yaml: limits.rework_rounds is a whole number, 0 or more");
   }
   if (!config.defaults?.model) errors.push("factory.yaml: defaults.model is needed");
+  if (!config.always?.trim()) {
+    errors.push("factory.yaml: needs `always`, the standing criteria every change must meet");
+  }
   errors.push(...lineErrors(intakeLine(config), "factory.yaml"));
   const names = Object.keys(config.playbooks);
   if (names.length === 0) errors.push("playbooks/: needs at least one playbook");
@@ -370,7 +373,13 @@ function resultSchema(stage) {
   return {
     type: "object",
     additionalProperties: false,
-    required: ["outcome", "document", "problems", ...(stage.picks_playbook ? ["playbook"] : [])],
+    required: [
+      "outcome",
+      "document",
+      "problems",
+      "notes",
+      ...(stage.picks_playbook ? ["playbook"] : []),
+    ],
     properties: {
       outcome: { type: "string", enum: stage.to.map((route) => route.when) },
       ...(stage.picks_playbook ? { playbook: { type: "string", enum: stage.picks_playbook } } : {}),
@@ -383,6 +392,15 @@ function resultSchema(stage) {
           additionalProperties: false,
           required: ["title", "detail"],
           properties: { title: text, detail: text, where: text },
+        },
+      },
+      notes: {
+        type: "array",
+        items: {
+          type: "object",
+          additionalProperties: false,
+          required: ["title", "detail"],
+          properties: { title: text, detail: text },
         },
       },
     },
@@ -400,6 +418,7 @@ export function promptFor(config, stage, round) {
   parts.push(pstackSection(config, stage));
   parts.push(
     `## Rules for every station\n\n${config.rules.trim()}`,
+    `## Always true\n\nEvery change must meet these standing criteria, whatever its spec says. One that the change breaks counts like a failed acceptance criterion.\n\n${config.always.trim()}`,
     `## Your stage: ${stage.title}\n\n${stage.prompt.trim()}`,
   );
   if (stage.picks_playbook) {
@@ -422,6 +441,7 @@ export function promptFor(config, stage, round) {
   }
   parts.push(
     `## How to finish\n\nYour last message is the result. \`outcome\` is one of ${outcomes}. The line saves \`document\` as \`${stage.output}\` for the next stations and the pull request. \`problems\` is an empty list unless your stage says to fill it.`,
+    `## Notes for the owner\n\n\`notes\` is what the owner must see and decide before the merge: a defect you saw that your stage may not send back, a risk you could not close, a place where you left the spec or the plan. One entry per thing, with what you saw in \`detail\`. The line shows every note at the top of the pull request and gives it to the later stations as \`${WORK}/notes.md\`. Do not hide such a thing in \`document\`, and do not leave it for a later station to look at: a note is the only way it reaches the owner. An empty list means you would merge this as it is.`,
   );
   return parts.join("\n\n");
 }
@@ -457,6 +477,7 @@ function fakeAgent(stage) {
     outcome: "pass",
     document: `## Why\n\nA fake ${stage.title} station wrote this. No agent ran.`,
     title: "feat: fake change",
+    notes: [],
     playbook: process.env.FACTORY_FAKE_PLAYBOOK || stage.picks_playbook?.[0],
     problems: [],
   };
@@ -513,13 +534,17 @@ function runAgent(config, stage, round, totals) {
   totals.agents += 1;
   totals.usd += reply.total_cost_usd ?? 0;
   totals.ms += reply.duration_ms ?? 0;
+  totals.models ??= {};
+  for (const [model, usage] of Object.entries(reply.modelUsage ?? {})) {
+    totals.models[model] = (totals.models[model] ?? 0) + (usage.costUSD ?? 0);
+  }
   if (reply.is_error || !reply.structured_output) {
     return stop(
       `${stage.title}: the agent ended without a result`,
       tail(reply.result ?? reply.subtype ?? "", 8),
     );
   }
-  return { problems: [], ...reply.structured_output };
+  return { problems: [], notes: [], ...reply.structured_output };
 }
 
 function writeChange() {
@@ -609,6 +634,14 @@ function execCommand(config, stage) {
   return { outcome: "rework", document: "", problems: [{ title, detail: tail(ran.output, 120) }] };
 }
 
+export function notesText(notes) {
+  if (notes.length === 0) return "";
+  const body = notes
+    .map((note) => `- **${note.title}** (${note.from}). ${note.detail.trim()}`)
+    .join("\n");
+  return `${body}\n`;
+}
+
 function writeRework(from, round, problems) {
   const body = problems
     .map((p) => `## ${p.title}\n\n${p.where ? `Where: \`${p.where}\`\n\n` : ""}${p.detail}\n`)
@@ -657,7 +690,8 @@ function newState(config, ownerReview) {
     commentId: process.env.COMMENT_ID || undefined,
     stations,
     reworks: [],
-    totals: { agents: 0, usd: 0, ms: 0 },
+    notes: [],
+    totals: { agents: 0, usd: 0, ms: 0, models: {} },
   };
 }
 
@@ -676,6 +710,7 @@ function runFactory(base) {
   const station = (key) => state.stations.find((s) => s.key === key);
   const started = {};
   const spentAt = {};
+  const modelsAt = {};
   let last;
   const save = () => {
     publish(state);
@@ -686,6 +721,7 @@ function runFactory(base) {
       Object.assign(station(key), { status: "doing", round, rounds });
       started[key] = Date.now();
       spentAt[key] = state.totals.usd;
+      modelsAt[key] = { ...state.totals.models };
       console.log(`\n=== ${station(key).title}, round ${round} ===`);
       save();
     },
@@ -695,6 +731,13 @@ function runFactory(base) {
         : execAgent(config, stage, round, state.totals);
       console.log(`outcome: ${result.outcome}, problems: ${result.problems.length}`);
       for (const problem of result.problems) console.log(`- ${problem.title}: ${problem.detail}`);
+      const from = station(key).title;
+      state.notes = [
+        ...state.notes.filter((note) => note.from !== from),
+        ...(result.notes ?? []).map((note) => ({ ...note, from })),
+      ];
+      for (const note of result.notes ?? []) console.log(`note: ${note.title}: ${note.detail}`);
+      writeFileSync(`${WORK}/notes.md`, notesText(state.notes));
       last = result;
       return result;
     },
@@ -703,7 +746,13 @@ function runFactory(base) {
       const took = seconds < 90 ? `${seconds} s` : `${Math.round(seconds / 60)} min`;
       const usd = state.totals.usd - spentAt[key];
       const note = usd > 0 ? `${took} · $${usd.toFixed(2)}` : took;
-      Object.assign(station(key), { status: "done", note });
+      const models = Object.fromEntries(
+        Object.entries(state.totals.models ?? {})
+          .map(([model, spent]) => [model, +(spent - (modelsAt[key]?.[model] ?? 0)).toFixed(2)])
+          .filter(([, spent]) => spent > 0),
+      );
+      console.log(`cost by model: ${JSON.stringify(models)}`);
+      Object.assign(station(key), { status: "done", note, models });
     },
     rework(key, next, round, problems) {
       writeRework(station(key).title, round, problems);
