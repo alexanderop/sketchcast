@@ -57,4 +57,27 @@ describe("VideoSettings in Chromium", () => {
       }),
     ]);
   });
+
+  it("shows the target length field whole and sends what is typed key by key", async () => {
+    await using screen = await render(VideoSettings, { props: settingsOf(true) });
+    const field = page.getByRole("spinbutton", { name: "Target length (seconds)" });
+    await expect.element(field).toBeVisible();
+    await expect.element(field).toHaveValue(null);
+
+    const box = field.element().getBoundingClientRect();
+    expect(box.left).toBeGreaterThanOrEqual(0);
+    expect(box.top).toBeGreaterThanOrEqual(0);
+    expect(box.right).toBeLessThanOrEqual(window.innerWidth);
+    expect(box.bottom).toBeLessThanOrEqual(window.innerHeight);
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+
+    const sent = (targetSeconds: number) =>
+      VideoSettingsEvents.RequestedChange({ draft: { ...draft, targetSeconds } });
+    await userEvent.click(field);
+    await userEvent.keyboard("9");
+    expect(screen.emitted.at(-1)).toEqual(sent(9));
+    await screen.rerender({ ...settingsOf(true), draft: { ...draft, targetSeconds: 9 } });
+    await userEvent.keyboard("0");
+    expect(screen.emitted.at(-1)).toEqual(sent(90));
+  });
 });

@@ -69,6 +69,23 @@ describe("VideoSettings", () => {
     }),
   );
 
+  it.effect("sends the target length, shows it, and clears it", () =>
+    Effect.gen(function* () {
+      const target = HtmlLocator.role("spinbutton", { name: "Target length (seconds)" });
+      const withTarget = { ...draft, targetSeconds: 90 };
+      const s = yield* HtmlScene.make(VideoSettings, settingsOf());
+      s.expect(target)
+        .toHaveValue("")
+        .type(target, "90")
+        .emitted(changed(withTarget))
+        .props(settingsOf({ draft: withTarget }))
+        .expect(target)
+        .toHaveValue("90")
+        .type(target, "")
+        .emitted(changed(draft));
+    }),
+  );
+
   it.effect(
     "sends the format, the camera and the captions, and hides the Short when there is none",
     () =>

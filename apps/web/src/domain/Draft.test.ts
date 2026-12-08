@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
-import { decodeVideoSync } from "@sketchcast/contracts/video";
+import { decodeVideoSync, Video } from "@sketchcast/contracts/video";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  DraftVideo,
   draftOf,
   placeOf,
   replaceSceneAt,
@@ -11,7 +12,6 @@ import {
   setField,
   setSetting,
   updateSceneAt,
-  type DraftVideo,
 } from "./Draft";
 
 const draft: DraftVideo = draftOf({
@@ -38,6 +38,19 @@ describe("draft helpers", () => {
     const edited = { ...draftOf(decodeVideoSync(original)), title: "Another title" };
     expect(decodeVideoSync(edited)).toEqual({ ...original, title: "Another title" });
   });
+  it("keeps the target length through the draft", () => {
+    const original = {
+      title: "Vapor",
+      targetSeconds: 90,
+      parts: [{ name: "One", scenes: [{ type: "statement", say: "First.", text: "HI" }] }],
+    };
+    expect(decodeVideoSync(draftOf(decodeVideoSync(original)))).toEqual(original);
+  });
+
+  it("lists every top-level field of the script, in order", () => {
+    expect(Object.keys(DraftVideo.fields)).toEqual(Object.keys(Video.fields));
+  });
+
   it("finds a scene by its index across parts", () => {
     expect(placeOf(draft, 2)).toEqual({ part: 1, scene: 0 });
     expect(sceneAt(draft, 1)?.say).toBe("Second.");

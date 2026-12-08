@@ -36,6 +36,7 @@ export const DraftVideo = Schema.Struct({
   manual: Schema.optionalKey(Schema.Boolean),
   style: Schema.optionalKey(VideoStyle),
   format: Schema.optionalKey(VideoFormat),
+  targetSeconds: Schema.optionalKey(Schema.Number),
   source: Schema.optionalKey(Schema.String),
   thumbnail: Schema.optionalKey(Thumbnail),
   pronounce: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),

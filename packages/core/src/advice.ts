@@ -1,6 +1,7 @@
 // A built-in critic. The rules in rules.ts decide whether a script can be
 // built. This looks at whether it will make a good video, measured against how
 // LearnVue builds theirs. Advice never blocks a build.
+import { isTargetSeconds } from "./limits.ts";
 import { scenesOf, type Scene, type Video } from "./types.ts";
 
 const words = (text: string) => text.trim().split(/\s+/).filter(Boolean).length;
@@ -182,8 +183,17 @@ export function advise(
     (sum, say) => sum + (report ? words(say) / 3.3 + 0.3 : words(say) / 2.7 + 1),
     0,
   );
-  // A video made only as a Short renders as one, and a Short that holds is under a minute.
-  if (video.format === "short" && seconds > 60) {
+  if (isTargetSeconds(video.targetSeconds)) {
+    const estimate = Math.round(seconds);
+    const target = Math.round(video.targetSeconds);
+    const over = estimate - target;
+    if (over > 0) {
+      advice.push(
+        `This runs about ${estimate} seconds, ${over} ${over === 1 ? "second" : "seconds"} over the ${target}-second target. Cut a side point, or raise the target.`,
+      );
+    }
+  } else if (video.format === "short" && seconds > 60) {
+    // A video made only as a Short renders as one, and a Short that holds is under a minute.
     advice.push(
       `This runs about ${Math.round(seconds)} seconds. It is made only as a Short: keep the hook, the one thing and the result, under a minute. Past three minutes it does not render.`,
     );

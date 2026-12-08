@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { placeBelow, pronounceWith, thumbnailWith } from "./VideoSettings.logic";
+import { placeBelow, pronounceWith, targetFrom, thumbnailWith } from "./VideoSettings.logic";
 
 describe("placeBelow", () => {
   it("opens under the gear and covers only the column the gear sits in", () => {
@@ -54,5 +54,12 @@ describe("pronounceWith", () => {
     expect(pronounceWith({ Nuxt: "nukst", Vue: "view" }, "Nuxt", undefined)).toEqual({
       Vue: "view",
     });
+  });
+});
+
+describe("targetFrom", () => {
+  it("keeps a target of 1 second or more and clears anything else", () => {
+    expect(targetFrom("90")).toBe(90);
+    for (const typed of ["", "0", "-5", "abc", "0.4"]) expect(targetFrom(typed)).toBeUndefined();
   });
 });

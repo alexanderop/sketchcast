@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { layoutSketch } from "./sketch/diagramLayout.ts";
 import { idsOf } from "./sketch/diagrams.ts";
 import { traitsOf } from "./blockKinds.ts";
-import { LIMITS } from "./limits.ts";
+import { isTargetSeconds, LIMITS } from "./limits.ts";
 import {
   scenesOf,
   type CanvasItem,
@@ -301,6 +301,11 @@ export function checkVideo(video: Video, dir?: string, allowEmpty = false): stri
   if (video.speed !== undefined && !(video.speed >= 0.8 && video.speed <= 1.5)) {
     problems.push(
       `"speed" is ${video.speed}. The AI voice can speak from 0.8 to 1.5 times as fast.`,
+    );
+  }
+  if (video.targetSeconds !== undefined && !isTargetSeconds(video.targetSeconds)) {
+    problems.push(
+      `"targetSeconds" is ${JSON.stringify(video.targetSeconds)}. A target length is a number of seconds, 1 or more, like 90.`,
     );
   }
   if (video.thumbnail) {

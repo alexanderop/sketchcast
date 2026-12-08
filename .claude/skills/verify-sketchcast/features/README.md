@@ -51,4 +51,5 @@ Each feature file starts with an H1 title and one paragraph describing what the 
 - [Outline scenes](./outline-scenes.md) covers adding a scene of a chosen type, moving, copying and deleting scenes.
 - [Inspector fields](./inspector-fields.md) covers editing a scene's fields and the refusal of a value that breaks a limit.
 - [New blank video](./new-video-blank.md) covers creating a video without AI from **+ New video**.
+- [Video settings](./video-settings.md) covers the gear panel: Made as and the target length, and the length tip it changes.
 - [CLI check and stills](./cli-check-and-stills.md) covers `pnpm video schema`, `check` and `stills`.

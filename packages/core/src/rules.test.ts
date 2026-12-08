@@ -437,3 +437,84 @@ it("a video made only as a Short is held to under a minute", () => {
   expect(advise(video(5)).join(" ")).not.toMatch(/made only as a Short/);
   expect(advise(video(20)).join(" ")).toMatch(/made only as a Short/);
 });
+
+const spoken = (wordCounts: number[], fields: Partial<Video> = {}): Video => ({
+  title: "Target",
+  ...fields,
+  parts: [
+    {
+      name: "Part",
+      scenes: wordCounts.map((count) => ({
+        type: "statement" as const,
+        text: "One idea.",
+        say: Array(count).fill("word").join(" "),
+      })),
+    },
+  ],
+});
+const lengthTips = (video: Video) =>
+  advise(video).filter((line) => line.startsWith("This runs about"));
+
+it("a target length replaces the length tip and says how much over", () => {
+  const script = spoken([...Array<number>(23).fill(12), 10], { targetSeconds: 90 });
+  expect(lengthTips(script)).toEqual([
+    "This runs about 130 seconds, 40 seconds over the 90-second target. Cut a side point, or raise the target.",
+  ]);
+});
+
+it("a script one second over its target says so in the singular", () => {
+  const script = spoken([...Array<number>(16).fill(12), 5], { targetSeconds: 89 });
+  expect(lengthTips(script)).toEqual([
+    "This runs about 90 seconds, 1 second over the 89-second target. Cut a side point, or raise the target.",
+  ]);
+});
+
+it("a script at its target gets no length tip", () => {
+  expect(lengthTips(spoken([...Array<number>(16).fill(12), 5], { targetSeconds: 90 }))).toEqual([]);
+});
+
+it.each([
+  { style: "Short-only", scenes: 15, fields: { format: "short" }, tip: /made only as a Short/ },
+  {
+    style: "recap",
+    scenes: 30,
+    fields: { source: "https://example.com/post" },
+    tip: /at most two minutes/,
+  },
+  {
+    style: "tutorial",
+    scenes: 70,
+    fields: { style: "tutorial" },
+    tip: /A tutorial is three to five/,
+  },
+  { style: "report", scenes: 100, fields: { style: "report" }, tip: /A report is three to six/ },
+  { style: "explainer", scenes: 40, fields: {}, tip: /One idea fits in one to three/ },
+] satisfies { style: string; scenes: number; fields: Partial<Video>; tip: RegExp }[])(
+  "a target replaces the fixed length of the $style style",
+  ({ scenes, fields, tip }) => {
+    const script = (targetSeconds?: number) =>
+      spoken(Array<number>(scenes).fill(12), {
+        ...fields,
+        ...(targetSeconds === undefined ? {} : { targetSeconds }),
+      });
+
+    expect(advise(script()).join(" ")).toMatch(tip);
+
+    expect(lengthTips(script(1000))).toEqual([]);
+
+    const over = advise(script(30));
+    expect(over.filter((line) => /-second target/.test(line))).toHaveLength(1);
+    expect(over.join(" ")).not.toMatch(tip);
+  },
+);
+
+it("an invalid target is a problem", () => {
+  for (const targetSeconds of [-5, 0, 0.4, "90" as unknown as number]) {
+    expect(checkVideo({ ...video, targetSeconds })).toEqual([
+      expect.stringMatching(
+        /^"targetSeconds" is .+\. A target length is a number of seconds, 1 or more, like 90\.$/,
+      ),
+    ]);
+  }
+  expect(checkVideo({ ...video, targetSeconds: 90 })).toEqual([]);
+});
