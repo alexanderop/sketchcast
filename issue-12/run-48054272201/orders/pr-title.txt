@@ -1,0 +1,1 @@
+feat(settings): let a video set its own target length
