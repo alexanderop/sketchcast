@@ -3,8 +3,7 @@ export const roundTo = (value: number, digits: number) => {
   return Math.round(value * factor) / factor;
 };
 
-// How long a sentence takes to say when no voice exists for it yet.
-export const estimateSeconds = (say: string) => Math.max(1.2, say.trim().split(/\s+/).length / 2.7);
+export { estimateSeconds } from "@sketchcast/core/sentence";
 
 // The preview is out of date when the script or any voice clip is newer than the last render.
 export const isStale = (renderedAt: number, sourceTimes: ReadonlyArray<number>) =>

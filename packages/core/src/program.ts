@@ -9,6 +9,7 @@ import { boxStyle, cameraFileOf, cameraOf, splitBox } from "./camera.ts";
 import { factsOf, seconds } from "./facts.ts";
 import { dirOf } from "./pipeline.ts";
 import { esc } from "./scenes/shared.ts";
+import { estimateSeconds } from "./sentence.ts";
 import { placeSound } from "./sound.ts";
 import { linesOf } from "./speech.ts";
 import { paceOf, theme, withFormat, withHeight } from "./theme.ts";
@@ -42,8 +43,6 @@ const cameraUrl = (name: string, recorded: string) => {
     : {};
 };
 
-const estimate = (say: string) => Math.max(1.2, say.trim().split(/\s+/).length / 2.7);
-
 /** The live page, in the wide shape of the video or the tall shape of a Short. */
 export const buildProgram = (name: string, video: Video, format: "wide" | "tall" = "wide") =>
   withFormat(format, () => program(name, video, format === "tall"));
@@ -59,7 +58,7 @@ async function program(name: string, video: Video, short: boolean): Promise<Prog
     // Filmed footage is its own voice: no clip, and as long as the footage.
     if (scene.type === "clip" && scene.sound) return { src: "", length: filmed[n]!.length };
     return voice.source === "none"
-      ? { src: "", length: estimate(line.say) }
+      ? { src: "", length: estimateSeconds(line.say) }
       : {
           // A take recorded again has the same address. The time it was written makes it a new
           // one, so the browser does not play the take before it from its cache.

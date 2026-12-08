@@ -105,6 +105,15 @@ describe("SceneForm", () => {
   });
 
   describe("given a code scene", () => {
+    it.effect("has a say field, where a stepped scene has none of its own", () =>
+      Effect.gen(function* () {
+        const stepped = yield* scene(propsFor(diagram));
+        stepped.expect(field("say")).toBeAbsent();
+        const s = yield* scene(propsFor(code));
+        s.expect(field("say")).toExist();
+      }),
+    );
+
     it.effect("asks for the new sentence, code and language", () =>
       Effect.gen(function* () {
         const s = yield* scene(propsFor(code));

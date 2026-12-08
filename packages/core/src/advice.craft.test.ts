@@ -60,3 +60,25 @@ it("a voice with no connectors reads as a list", () => {
   const carried = flat.map((scene, i) => (i % 2 ? card("So it follows.") : scene));
   expect(has(video(carried), "reads as a list")).toBe(false);
 });
+
+it("judges each step sentence of a diagram on its own", () => {
+  const long = Array.from({ length: 19 }, () => "word").join(" ");
+  const diagram: Scene = {
+    type: "diagram",
+    diagram: {
+      kind: "sequence",
+      actors: [
+        { id: "a", text: "A" },
+        { id: "b", text: "B" },
+      ],
+      messages: [{ id: "ask", from: "a", to: "b", text: "ask" }],
+    },
+    steps: [
+      { show: ["a", "b"], say: "Two actors." },
+      { show: ["ask"], say: long },
+    ],
+  };
+  expect(has(video([diagram]), "Scene 1: a sentence of 19 words holds the picture still")).toBe(
+    true,
+  );
+});

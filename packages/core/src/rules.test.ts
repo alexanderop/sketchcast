@@ -1,6 +1,6 @@
 import { expect, it } from "vite-plus/test";
 import { advise } from "./advice.ts";
-import { checkVideo } from "./rules.ts";
+import { checkVideo, LIMITS } from "./rules.ts";
 import { linesOf, toSpeech } from "./speech.ts";
 import { placeSound, SOUNDS } from "./sound.ts";
 import { plan } from "./timeline.ts";
@@ -436,4 +436,60 @@ it("a video made only as a Short is held to under a minute", () => {
 
   expect(advise(video(5)).join(" ")).not.toMatch(/made only as a Short/);
   expect(advise(video(20)).join(" ")).toMatch(/made only as a Short/);
+});
+
+it("gives every step of a stepped scene its own line", () => {
+  const lines = linesOf({
+    title: "Steps",
+    parts: [
+      {
+        name: "Part",
+        scenes: [
+          {
+            type: "sketch",
+            rows: [[{ id: "a", text: "A" }], [{ id: "b", text: "B" }]],
+            lines: [{ from: "a", to: "b" }],
+            steps: [
+              { show: ["a"], say: "First A." },
+              { show: ["a-b", "b"], say: "Then B." },
+            ],
+          },
+          { type: "statement", text: "Done.", say: "That is all." },
+        ],
+      },
+    ],
+  });
+
+  expect(lines.map(({ scene, step, say }) => ({ scene, step, say }))).toEqual([
+    { scene: 0, step: 0, say: "First A." },
+    { scene: 0, step: 1, say: "Then B." },
+    { scene: 1, step: 0, say: "That is all." },
+  ]);
+});
+
+it("holds each step's say to the word limit", () => {
+  const long = Array.from({ length: LIMITS.sayWords + 1 }, () => "word").join(" ");
+  const limit = `Keep a "say" to ${LIMITS.sayWords} words`;
+  const blocks: Video = {
+    title: "Long",
+    parts: [
+      {
+        name: "Part",
+        scenes: [
+          {
+            type: "blocks",
+            blocks: [{ id: "a", block: "text", text: "A" }],
+            steps: [{ say: "Short." }, { say: long }],
+          },
+        ],
+      },
+    ],
+  };
+  const statement: Video = {
+    title: "Long",
+    parts: [{ name: "Part", scenes: [{ type: "statement", text: "A.", say: long }] }],
+  };
+
+  expect(checkVideo(blocks).join(" ")).toContain(limit);
+  expect(checkVideo(statement).join(" ")).toContain(limit);
 });

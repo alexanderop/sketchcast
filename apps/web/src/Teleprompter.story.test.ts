@@ -255,6 +255,12 @@ describe("counting in", () => {
     }),
   );
 
+  it("paces a sentence with no measured voice at no less than 1.2 seconds", () => {
+    assert.strictEqual(draftSeconds({ say: "Hi", seconds: 0 }), 1.2);
+    assert.strictEqual(draftSeconds({ say: " a b ", seconds: 0 }), 1.2);
+    assert.strictEqual(draftSeconds({ say: "Hi", seconds: 0.4 }), 0.4);
+  });
+
   it.effect("stops the voice that plays before it counts in", () =>
     Effect.gen(function* () {
       const s = yield* Story.make(TeleprompterNoDeps, props);

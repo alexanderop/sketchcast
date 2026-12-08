@@ -2,6 +2,7 @@
 // emits `RequestedChange({ scene })` and the owner passes the new scene back. Key it by the scene's
 // index. Pass `slots: { actions: [chips], layers: [list] }` as arrays: TypeScript 6 finds a bare
 // element there "excessively deep". Needs no Layers: Camera provides its own.
+import { hasSteps } from "@sketchcast/core/sentence";
 import { BlocksForm } from "./BlocksForm.ts";
 import { cutsFields } from "./SceneForm.cuts.ts";
 import type { SceneData } from "./domain/Draft.ts";
@@ -151,11 +152,7 @@ export const SceneForm = SceneFormDef.make({
           .class("note", note.kind)
           .children(note.text),
       ),
-      type !== "sketch" &&
-        type !== "diagram" &&
-        type !== "blocks" &&
-        type !== "canvas" &&
-        sayField(h),
+      !hasSteps(type) && sayField(h),
       type === "keyword" && keywordField(h),
       type === "statement" && statementField(h),
       (type === "keyword" || type === "statement") && kickerField(h),
