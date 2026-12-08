@@ -48,10 +48,10 @@ const steps: ReadonlyArray<Step> = [
 
 // Each case is at /__workbench/Steps/<key> while `pnpm exec vp dev` runs.
 export const StepsCases = Case.make(Steps, {
-  recording: { props: { steps, busy: false } },
-  busy: { props: { steps, busy: true } },
+  recording: { props: { steps, busy: false, language: "en" } },
+  busy: { props: { steps, busy: true, language: "en" } },
   tooltip: {
-    props: { steps, busy: false },
+    props: { steps, busy: false, language: "en" },
     messages: [StepsMessage.RequestedOpenTip({ key: "record" })],
   },
 });

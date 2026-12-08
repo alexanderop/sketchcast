@@ -24,6 +24,7 @@ import type { DraftPart, DraftVideo, SceneData } from "./domain/Draft.ts";
 import type { Action, ActionId, Note, Notice, PartView, ShownNotice } from "./domain/Editor.ts";
 import type { LineState, Program, VideoState, VideoStyle } from "./domain/State.ts";
 import type { Step } from "./domain/Steps.ts";
+import { textsOf, type Language, type Texts } from "./i18n/texts.ts";
 import { clampSize, INSPECTOR, SCENE_LIST, TIMELINE, type Limits } from "./Resizer.logic.ts";
 
 // Playback. The monitor plays at this many frames per second.
@@ -249,19 +250,6 @@ export const placedUpload = (
 };
 
 // Jobs and the notes they leave.
-const LABELS: { readonly [Tag in Job["_tag"]]: string } = {
-  Load: "Loading",
-  Voice: "Generating the AI voice. This takes about as long as the audio itself",
-  Render: "Rendering the video",
-  Thumbnail: "Making the thumbnail",
-  Short: "Making the vertical Short",
-  Discard: "Removing your recording",
-  Undo: "Undoing",
-  Redo: "Redoing",
-  Use: "Switching to your recording",
-  RemoveTake: "Deleting your recording of this sentence",
-  Create: "Creating the video",
-};
 
 // The jobs that take minutes. Only they say that they are done: the quick ones show their result.
 const SLOW: { readonly [Tag in Job["_tag"]]: boolean } = {
@@ -355,25 +343,25 @@ export const addedNotice = (
 ): ReadonlyArray<ShownNotice> => [...notices, { id, notice }].slice(-MAX_NOTICES);
 
 /** What the header says while a job runs, or nothing. */
-export const busyLabel = (activity: Activity): string => {
+export const busyLabel = (activity: Activity, texts: Texts): string => {
   if (activity._tag === "Idle") return "";
   const { job } = activity;
-  return job._tag === "Use" && job.source === "ai" ? "Switching to the AI draft" : LABELS[job._tag];
+  return job._tag === "Use" && job.source === "ai" ? texts.toAiDraft : texts.jobs[job._tag];
 };
 
 /** The seconds the running job has taken, for the header. */
 export const waitedOf = (activity: Activity) => (activity._tag === "Idle" ? 0 : activity.waited);
 
 /** What the header says about the draft. */
-export const savedLabel = (model: {
-  readonly problems: ReadonlyArray<string>;
-  readonly saving: SavePhase;
-}): string =>
+export const savedLabel = (
+  model: { readonly problems: ReadonlyArray<string>; readonly saving: SavePhase },
+  texts: Texts,
+): string =>
   model.problems.length
-    ? "not saved: fix the marked fields"
+    ? texts.notSaved
     : model.saving._tag === "Saved"
-      ? "saved"
-      : "saving…";
+      ? texts.saved
+      : texts.saving;
 
 // These jobs read the script from disk, so the draft is saved before they start.
 export const needsSave = (job: Job) =>
@@ -577,15 +565,21 @@ export const nextToRecord = (parts: ReadonlyArray<PartView>) =>
 
 export const nextPartOf = (model: EditorModel) => nextToRecord(partsOf(model));
 
-export const stepsOfModel = (model: EditorModel): ReadonlyArray<Step> =>
-  stepsOf({
-    manual: model.draft?.manual === true,
-    lines: model.state?.lines ?? [],
-    rendered: model.state?.rendered ?? 0,
-    stale: model.state?.stale ?? false,
-    problems: model.problems.length + (model.state?.lines.length === 0 ? 1 : 0),
-    nextPart: nextPartOf(model),
-  });
+export const stepsOfModel = (
+  model: EditorModel,
+  language: Language = model.language,
+): ReadonlyArray<Step> =>
+  stepsOf(
+    {
+      manual: model.draft?.manual === true,
+      lines: model.state?.lines ?? [],
+      rendered: model.state?.rendered ?? 0,
+      stale: model.state?.stale ?? false,
+      problems: model.problems.length + (model.state?.lines.length === 0 ? 1 : 0),
+      nextPart: nextPartOf(model),
+    },
+    textsOf(language),
+  );
 
 export const actionsOfModel = (model: EditorModel): ReadonlyArray<Action> => {
   const scene = selectedSceneOf(model);
@@ -599,7 +593,7 @@ export const actionsOfModel = (model: EditorModel): ReadonlyArray<Action> => {
     tab: model.tab,
     tall: tallOf(model),
     oneShape: model.draft?.format !== undefined,
-    steps: model.state ? stepsOfModel(model) : [],
+    steps: model.state ? stepsOfModel(model, "en") : [],
     scene: scene ? { index: model.selectedScene, total: scenesOf(model.draft).length } : undefined,
   });
 };

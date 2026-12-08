@@ -10,6 +10,8 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
+import { Language } from "../i18n/texts.ts";
+
 export interface PreferencesShape {
   readonly read: (key: string) => Effect.Effect<Option.Option<string>>;
   // Every stored key that starts with `prefix`, without the prefix.
@@ -129,6 +131,7 @@ const Tab = Schema.Literals(["edit", "transitions", "media", "chat"]);
 // Every key the editor stores. The names never change, so nothing a person set is lost.
 export const Preference = {
   tab: oneOf("sketchcast-tab", Tab, "edit"),
+  language: oneOf("sketchcast-language", Language, "en"),
   // `null`: never resized; the panel uses its own default and limits.
   sceneListWidth: decimal("sketchcast-scene-list", null),
   inspectorWidth: decimal("sketchcast-inspector", null),
@@ -176,6 +179,7 @@ const DRAFT_PREFIX = "sketchcast-draft-";
 // Everything the editor remembers, as the seed props of its root.
 export const InitialPreferences = Schema.Struct({
   tab: Tab,
+  language: Language,
   sceneListWidth: Schema.NullOr(Schema.Number),
   inspectorWidth: Schema.NullOr(Schema.Number),
   timelineHeight: Schema.NullOr(Schema.Number),
@@ -213,6 +217,7 @@ export const readInitialPreferences: Effect.Effect<InitialPreferences, never, Pr
     }
     return {
       tab: yield* readPreference(Preference.tab),
+      language: yield* readPreference(Preference.language),
       sceneListWidth: yield* readPreference(Preference.sceneListWidth),
       inspectorWidth: yield* readPreference(Preference.inspectorWidth),
       timelineHeight: yield* readPreference(Preference.timelineHeight),

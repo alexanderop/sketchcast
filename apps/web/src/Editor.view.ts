@@ -10,6 +10,7 @@ import { clock60 } from "./App.logic.ts";
 import { keysOf } from "./actions.logic.ts";
 import { EditorDef, EditorMessage, type EditorModel } from "./Editor.def.ts";
 import { inspector } from "./Editor.inspector.ts";
+import { LANGUAGES, textsOf } from "./i18n/texts.ts";
 import {
   actionsOfModel,
   busyLabel,
@@ -72,17 +73,18 @@ const headerTip = <B extends View.PartTarget<"button" | "a">>(
 const header = EditorDef.fragment((h, model: EditorModel) => {
   const { state } = model;
   const busy = isBusy(model);
-  const busyText = busyLabel(model.activity);
+  const t = textsOf(model.language);
+  const busyText = busyLabel(model.activity, t);
   const names = namesOf(h.queries.videos);
   return h.header.children(
     h.button
       .attr("type", "button")
       .class("brand")
-      .attr("aria-label", "All videos")
+      .attr("aria-label", t.allVideos)
       .on("click", EditorMessage.ClickedLibrary())
       .children("← sketchcast"),
     h.select
-      .attr("aria-label", "Video")
+      .attr("aria-label", t.video)
       .value(state?.name ?? names[0] ?? "")
       .disabled(busy)
       .on("change", ({ value }) => EditorMessage.ChangedVideoSelect({ name: value }))
@@ -91,56 +93,56 @@ const header = EditorDef.fragment((h, model: EditorModel) => {
       h,
       model,
       "palette",
-      "Go to a scene, or run a command",
+      t.goToTip,
       h.button
         .class("find")
         .attr("data-tour", "keys")
-        .attr("aria-label", "Go to a scene, or run a command")
+        .attr("aria-label", t.goToTip)
         .attr("aria-keyshortcuts", "Meta+K Control+K")
         .on("click", EditorMessage.ClickedPaletteButton())
-        .children("Go to", Kbd(h, "meta"), Kbd(h, "k")),
+        .children(t.goTo, Kbd(h, "meta"), Kbd(h, "k")),
     ),
     headerTip(
       h,
       model,
       "newVideo",
-      "Start a new video from an idea",
+      t.newVideoTip,
       h.button
         .class("btn", "ghost")
         .disabled(busy)
         .on("click", EditorMessage.RequestedNewVideo())
-        .children("+ New video"),
+        .children(`+ ${t.newVideo}`),
       { describes: true },
     ),
     headerTip(
       h,
       model,
       "undo",
-      "Undo",
+      t.undo,
       h.button
         .class("btn", "ghost")
         .disabled(busy || !state?.history.undo)
-        .attr("aria-label", "Undo")
+        .attr("aria-label", t.undo)
         .on("click", EditorMessage.ClickedUndo())
-        .children("↶", h.span.class("word").children(" Undo")),
+        .children("↶", h.span.class("word").children(` ${t.undo}`)),
       { kbds: keysOf("undo") },
     ),
     headerTip(
       h,
       model,
       "redo",
-      "Redo",
+      t.redo,
       h.button
         .class("btn", "ghost")
         .disabled(busy || !state?.history.redo)
-        .attr("aria-label", "Redo")
+        .attr("aria-label", t.redo)
         .on("click", EditorMessage.ClickedRedo())
-        .children("↷", h.span.class("word").children(" Redo")),
+        .children("↷", h.span.class("word").children(` ${t.redo}`)),
       { kbds: keysOf("redo") },
     ),
     h.span
       .class("meta", "saved", model.problems.length > 0 && "bad")
-      .children(state === null ? "" : savedLabel(model)),
+      .children(state === null ? "" : savedLabel(model, t)),
     h.span.class("grow"),
     busyText !== "" &&
       h.span.class("meta", "working").children(`${busyText}… ${waitedOf(model.activity)} s`),
@@ -148,12 +150,12 @@ const header = EditorDef.fragment((h, model: EditorModel) => {
       h,
       model,
       "review",
-      "Claude looks at every scene and fixes what looks wrong",
+      t.reviewTip,
       h.button
         .class("btn", "ghost")
         .disabled(busy || state === null || model.drafting.agentWorking)
         .on("click", EditorMessage.ClickedReview())
-        .children("Review"),
+        .children(t.review),
       { describes: true },
     ),
     // In a box of its own, so the tour can point at it.
@@ -163,10 +165,20 @@ const header = EditorDef.fragment((h, model: EditorModel) => {
         .attr("data-tour", "steps")
         .children(
           Steps(h, {
-            props: { steps: stepsOfModel(model), busy },
+            props: { steps: stepsOfModel(model), busy, language: model.language },
             onEmit: { Chose: ({ id }) => EditorMessage.ChoseStep({ id }) },
           }),
         ),
+    h.select
+      .class("language")
+      .attr("aria-label", t.language)
+      .value(model.language)
+      .on("change", ({ value }) => EditorMessage.ChangedLanguageSelect({ value }))
+      .children(
+        LANGUAGES.map((language) =>
+          h.option.key(language).attr("value", language).children(textsOf(language).name),
+        ),
+      ),
   );
 });
 

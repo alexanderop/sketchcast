@@ -31,6 +31,7 @@ import {
   ViewCommand,
 } from "./domain/State.ts";
 import { StepId } from "./domain/Steps.ts";
+import { Language } from "./i18n/texts.ts";
 import { ListSummaries, ListVideos, type RefreshVideos } from "./queries/ListVideos.ts";
 import { AppRoute } from "./routes.ts";
 import { InitialPreferences, type WritePreference } from "./services/Preferences.ts";
@@ -177,6 +178,7 @@ export const EditorModel = Schema.Struct({
   selectedLine: Schema.NullOr(Schema.Number),
   picked: Schema.NullOr(Picked),
   tab: Tab,
+  language: Language,
   // Playback, owned here: the monitor shows `time` and plays while `playing`.
   time: Schema.Number,
   playing: Schema.Boolean,
@@ -237,6 +239,7 @@ export const EditorMessage = UiSchema.TaggedEnum({
   PressedShortcut: { id: ActionId },
   // The header.
   ChangedVideoSelect: { name: Schema.String },
+  ChangedLanguageSelect: { value: Schema.String },
   ClickedPaletteButton: {},
   ClickedUndo: {},
   ClickedRedo: {},

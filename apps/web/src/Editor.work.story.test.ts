@@ -14,7 +14,10 @@ import { EditorNoDeps } from "./Editor.ts";
 import { draftOf, type DraftVideo, type SceneData } from "./domain/Draft.ts";
 import type { Notice } from "./domain/Editor.ts";
 import type { VideoState } from "./domain/State.ts";
+import { textsOf } from "./i18n/texts.ts";
 
+const english = textsOf("en");
+const deutsch = textsOf("de");
 const onDisk = stateOf("vapor", undefined, { version: 4 });
 const changedScene: SceneData = { type: "statement", text: "Changed", say: "Changed." };
 const edit = EditorMessage.RequestedChangeSceneForm({ scene: changedScene });
@@ -43,13 +46,14 @@ describe("saving after an edit", () => {
   it.effect("waits for a pause, then saves and shows the saved state", () =>
     Effect.gen(function* () {
       const s = (yield* start()).send(edit);
-      assert.strictEqual(savedLabel(s.model), "saving…");
+      assert.strictEqual(savedLabel(s.model, english), "saving…");
+      assert.strictEqual(savedLabel(s.model, deutsch), "speichert…");
       assert.include(s.subscriptions, pause(1));
       s.expectNone();
 
       s.subscription(pause(1), waited).expectExact(saveOf(s.model));
       s.resolve(SaveScript, saved());
-      assert.strictEqual(savedLabel(s.model), "saved");
+      assert.strictEqual(savedLabel(s.model, english), "saved");
       assert.strictEqual(s.model.state, onDisk);
       s.expectNone();
     }),
@@ -109,8 +113,12 @@ describe("saving after an edit", () => {
   it.effect("keeps a draft that breaks a rule, with the reasons", () =>
     Effect.gen(function* () {
       const s = (yield* start()).send(rearrange).resolve(SaveScript, saved(["Scene 2: too long"]));
-      assert.strictEqual(savedLabel(s.model), "not saved: fix the marked fields");
+      assert.strictEqual(savedLabel(s.model, english), "not saved: fix the marked fields");
       assert.deepStrictEqual(s.model.problems, ["Scene 2: too long"]);
+      assert.strictEqual(
+        savedLabel(s.model, deutsch),
+        "nicht gespeichert: markierte Felder korrigieren",
+      );
       // The draft stays as you made it; the server's state is not taken.
       assert.strictEqual(s.model.state?.version, 3);
       s.expectNone();
@@ -122,11 +130,11 @@ describe("saving after an edit", () => {
       const s = (yield* start(
         opened(undefined, { saving: { _tag: "Unsaved" }, problems: ["Scene 2: too long"] }),
       )).send(edit);
-      assert.strictEqual(savedLabel(s.model), "not saved: fix the marked fields");
+      assert.strictEqual(savedLabel(s.model, english), "not saved: fix the marked fields");
 
       s.subscription(pause(1), waited).resolve(SaveScript, saved());
       assert.deepStrictEqual(s.model.problems, []);
-      assert.strictEqual(savedLabel(s.model), "saved");
+      assert.strictEqual(savedLabel(s.model, english), "saved");
     }),
   );
 
@@ -206,7 +214,7 @@ describe("a slow job", () => {
   it.effect("shows what it does and counts the seconds until it ends", () =>
     Effect.gen(function* () {
       const s = (yield* start()).send(EditorMessage.ClickedUndo());
-      assert.strictEqual(busyLabel(s.model.activity), "Undoing");
+      assert.strictEqual(busyLabel(s.model.activity, english), "Undoing");
       s.expectExact(runJob(undo));
       assert.include(s.subscriptions, "jobClock");
 
@@ -216,7 +224,7 @@ describe("a slow job", () => {
 
       const undone = stateOf("vapor", [["none"]], { version: 2 });
       s.resolve(RunJob, EditorMessage.SucceededRunJob({ result: { state: undone } }));
-      assert.strictEqual(busyLabel(s.model.activity), "");
+      assert.strictEqual(busyLabel(s.model.activity, english), "");
       assert.notInclude(s.subscriptions, "jobClock");
       assert.strictEqual(s.model.state, undone);
       assert.deepStrictEqual(s.model.draft, draftOf(undone.video));
@@ -228,10 +236,12 @@ describe("a slow job", () => {
       const menu = (source: "ai" | "recorded") =>
         EditorMessage.ChoseTimelineMenu({ does: { _tag: "UseVoice", line: 3, source } });
       const toAi = (yield* start()).send(menu("ai"));
-      assert.strictEqual(busyLabel(toAi.model.activity), "Switching to the AI draft");
+      assert.strictEqual(busyLabel(toAi.model.activity, english), "Switching to the AI draft");
+      assert.strictEqual(busyLabel(toAi.model.activity, deutsch), "Wechsel zum KI-Entwurf");
       toAi.resolve(RunJob, EditorMessage.FailedRunJob({ message: "late" }));
       const toYours = (yield* start()).send(menu("recorded"));
-      assert.strictEqual(busyLabel(toYours.model.activity), "Switching to your recording");
+      assert.strictEqual(busyLabel(toYours.model.activity, english), "Switching to your recording");
+      assert.strictEqual(busyLabel(toYours.model.activity, deutsch), "Wechsel zu deiner Aufnahme");
       toYours.resolve(RunJob, EditorMessage.FailedRunJob({ message: "late" }));
     }),
   );
@@ -364,7 +374,7 @@ describe("a job that reads the script from disk", () => {
   it.effect("saves the draft first and renders once the save answered", () =>
     Effect.gen(function* () {
       const s = (yield* start()).send(edit).send(EditorMessage.ClickedRenderAgain());
-      assert.strictEqual(busyLabel(s.model.activity), "Rendering the video");
+      assert.strictEqual(busyLabel(s.model.activity, english), "Rendering the video");
       assert.notInclude(s.subscriptions, pause(1));
       s.expectExact(SaveScript);
 

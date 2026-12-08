@@ -5,6 +5,7 @@ import { Html } from "@effect/ui/html";
 import * as Schema from "effect/Schema";
 
 import { Step, StepId } from "./domain/Steps.ts";
+import { Language, textsOf, type Texts } from "./i18n/texts.ts";
 import { closeTip, Tip } from "./ui/Tip.ts";
 import "./Steps.css";
 
@@ -12,6 +13,7 @@ const StepsProps = Schema.Struct({
   steps: Schema.Array(Step),
   // A slow job runs: every step waits, and the details make room for its label.
   busy: Schema.Boolean,
+  language: Language,
 });
 export type StepsProps = typeof StepsProps.Type;
 
@@ -28,8 +30,10 @@ export const StepsMessage = UiSchema.TaggedEnum({
 export const StepsEvents = UiSchema.TaggedEnum({ Chose: { id: StepId } });
 export type StepsEvents = typeof StepsEvents.Type;
 
-const nameOf = (step: Step) =>
-  [step.label, step.says, step.done && "done", step.next && "next step"].filter(Boolean).join(", ");
+const nameOf = (step: Step, texts: Texts) =>
+  [step.label, step.says, step.done && texts.done, step.next && texts.nextStep]
+    .filter(Boolean)
+    .join(", ");
 
 export const Steps = Html.component({
   name: "Steps",
@@ -45,11 +49,12 @@ export const Steps = Html.component({
     RequestedOpenTip: ($, { key }) => $.evolve({ tip: key }),
     RequestedCloseTip: ($, { key }) => $.evolve({ tip: (tip) => closeTip(tip, key) }),
   },
-  view: (h, model) =>
-    h.ol
+  view: (h, model) => {
+    const texts = textsOf(h.props.language);
+    return h.ol
       .attr("data-c", "Steps")
       .class(h.props.busy && "busy")
-      .attr("aria-label", "Steps")
+      .attr("aria-label", texts.steps)
       .children(
         h.props.steps.map((step) =>
           h.li.key(step.id).children(
@@ -57,7 +62,7 @@ export const Steps = Html.component({
               h,
               h.button
                 .class("btn", step.next ? "solid" : "ghost")
-                .attr("aria-label", nameOf(step))
+                .attr("aria-label", nameOf(step, texts))
                 .attr("aria-current", step.next ? "step" : undefined)
                 .disabled(h.props.busy || step.blocked)
                 .on("click", StepsMessage.ClickedStep({ id: step.id }))
@@ -77,5 +82,6 @@ export const Steps = Html.component({
             ),
           ),
         ),
-      ),
+      );
+  },
 });

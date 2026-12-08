@@ -21,7 +21,7 @@ const steps = [step("voice", "Voice", { done: true }), step("record", "Record", 
 
 describe("Steps in Chromium", () => {
   it("shows a step's tooltip on hover and hides it when the pointer leaves", async () => {
-    await using screen = await render(Steps, { props: { steps, busy: false } });
+    await using screen = await render(Steps, { props: { steps, busy: false, language: "en" } });
     const record = screen.getByRole("button", { name: /^Record/ });
 
     await userEvent.hover(record);
@@ -32,14 +32,14 @@ describe("Steps in Chromium", () => {
   });
 
   it("asks its owner to run the clicked step", async () => {
-    await using screen = await render(Steps, { props: { steps, busy: false } });
+    await using screen = await render(Steps, { props: { steps, busy: false, language: "en" } });
     await screen.getByRole("button", { name: /^Voice/ }).click();
     expect(screen.emitted).toEqual([StepsEvents.Chose({ id: "voice" })]);
   });
 
   it("takes new props from its owner", async () => {
-    await using screen = await render(Steps, { props: { steps, busy: false } });
-    await screen.rerender({ steps, busy: true });
+    await using screen = await render(Steps, { props: { steps, busy: false, language: "en" } });
+    await screen.rerender({ steps, busy: true, language: "en" });
     await expect.element(screen.getByRole("button", { name: /^Record/ })).toBeDisabled();
   });
 });
