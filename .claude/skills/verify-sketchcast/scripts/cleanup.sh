@@ -39,4 +39,4 @@ esac
 
 rm -f "$PIDFILE"
 echo "evidence kept in $ROOT/.verify:"
-ls -la "$ROOT/.verify" "$ROOT/.verify/shots" 2>/dev/null
+ls -la "$ROOT/.verify" "$ROOT/.verify/shots" 2>/dev/null || echo "(nothing was recorded yet)"

@@ -83,6 +83,7 @@ intake:
     When the request names examples ("for example", "such as"), the criterion covers the whole area the examples come from, and says so. Write a closed list only when the request says "only".
     Read the spec once more before you end: "Out of scope" must not contradict a criterion, and every visible text or control inside the area the request names is either covered by a criterion or named in "Out of scope".
     Every step of a criterion must be possible in the app as it is: open the code and check that the button is enabled and the field exists in the state the criterion names. A criterion a user cannot perform is not a criterion.
+    Your `notes` are only for a part of the request that you left out of the spec. A guess at the cause or at the design is not a note: the next station finds that out.
     Do not write "`pnpm check` passes" as a criterion: the line runs it on every change.
     If the request is unclear, is several changes, or is not possible in this project, the outcome is `blocked` and each open question is one entry in `problems`.
 
