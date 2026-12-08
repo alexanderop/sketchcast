@@ -48,6 +48,7 @@ jobs:
           npm ci --prefix .github/factory
           export PATH="$PWD/.github/factory/node_modules/.bin:$PATH"
           agent-browser install --with-deps
+          pnpm --filter @sketchcast/web exec playwright install --with-deps --only-shell chromium
           npx --yes "hyperframes@$(node -p "require('./package.json').config.hyperframes")" browser ensure
 
       - name: Check the factory
