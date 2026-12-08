@@ -1,0 +1,1 @@
+refactor(core): share word count, length estimate and stepped types
