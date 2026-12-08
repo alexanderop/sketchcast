@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
-import type { Spoken, Video } from "./types.ts";
+import { spokenOf } from "./sentence.ts";
+import type { Video } from "./types.ts";
 
 export interface Line {
   /** Part index, scene index in the whole video, and step index inside a sketch scene. */
@@ -43,14 +44,7 @@ export function linesOf(video: Video): Line[] {
   let scene = 0;
   video.parts.forEach((part, partIndex) => {
     for (const item of part.scenes) {
-      const spoken: ReadonlyArray<Spoken> =
-        item.type === "sketch" ||
-        item.type === "diagram" ||
-        item.type === "blocks" ||
-        item.type === "canvas"
-          ? item.steps
-          : [item];
-      spoken.forEach((sentence, step) => {
+      spokenOf(item).forEach((sentence, step) => {
         const text = sentence.speak ?? toSpeech(sentence.say, video.pronounce);
         lines.push({
           part: partIndex,

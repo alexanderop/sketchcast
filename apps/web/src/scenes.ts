@@ -1,9 +1,10 @@
 // What the editor knows about each kind of scene: its name, and what a new one starts as.
 import { LIMITS } from "@sketchcast/core/limits";
+import { wordsIn } from "@sketchcast/core/sentence";
 import type { SceneData } from "./domain/Draft.ts";
 import type { Look } from "./ui/KindLook.ts";
 
-export { LIMITS };
+export { LIMITS, wordsIn };
 
 // The picker shows the kinds in these sections, in this order.
 export const KIND_GROUPS = [
@@ -332,7 +333,6 @@ export const labelOf = (type: string) =>
       : type === "diagram"
         ? "Diagram"
         : (KINDS.find((kind) => kind.type === type)?.label ?? type);
-export const wordsIn = (text: string) => text.trim().split(/\s+/).filter(Boolean).length;
 /** The sentences a scene speaks: one, or one per step of a diagram. */
 export const sentencesOf = (scene: SceneData): string[] =>
   scene.steps ? scene.steps.map((step) => step.say) : [scene.say ?? ""];

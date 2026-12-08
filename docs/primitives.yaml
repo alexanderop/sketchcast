@@ -72,10 +72,11 @@ primitives:
   - id: voice
     name: Voice, recording and timing
     group: audio
-    summary: speech.ts splits a script into lines and hashes each one to name its clip. voice.ts picks the recorded or the AI clip per line, facts.ts caches clip length and word times next to the clip. record.ts and align.ts cut one take into a clip per sentence with Whisper, follow.ts follows the speaker in the teleprompter, camera.ts is the on-camera picture filmed with a sentence. timeline.ts makes every scene as long as its sentence. The picture always follows the voice.
+    summary: speech.ts splits a script into lines and hashes each one to name its clip. voice.ts picks the recorded or the AI clip per line, facts.ts caches clip length and word times next to the clip. record.ts and align.ts cut one take into a clip per sentence with Whisper, follow.ts follows the speaker in the teleprompter, camera.ts is the on-camera picture filmed with a sentence. timeline.ts makes every scene as long as its sentence. sentence.ts counts a sentence's words, estimates its length before there is a voice, and names the scene types that speak one sentence per step. The picture always follows the voice.
     code:
       [
         packages/core/src/speech.ts,
+        packages/core/src/sentence.ts,
         packages/core/src/voice.ts,
         packages/core/src/facts.ts,
         packages/core/src/record.ts,

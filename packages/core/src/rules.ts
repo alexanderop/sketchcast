@@ -4,6 +4,7 @@ import { layoutSketch } from "./sketch/diagramLayout.ts";
 import { idsOf } from "./sketch/diagrams.ts";
 import { traitsOf } from "./blockKinds.ts";
 import { LIMITS } from "./limits.ts";
+import { spokenOf, wordsIn } from "./sentence.ts";
 import {
   scenesOf,
   type CanvasItem,
@@ -14,8 +15,6 @@ import {
 } from "./types.ts";
 
 export { LIMITS };
-
-const words = (text: string) => text.trim().split(/\s+/).filter(Boolean).length;
 
 // A colour of a canvas item is a name of the palette or one of its own as "#rrggbb".
 const badColor = (color: string | undefined) =>
@@ -211,9 +210,9 @@ function graphicProblems(graphic: Graphic, dir?: string): string[] {
         `"lit" names the cells that light up, from ${from} to ${from + graphic.count - 1}.`,
       );
     }
-    if (graphic.label !== undefined && words(graphic.label) > LIMITS.itemWords) {
+    if (graphic.label !== undefined && wordsIn(graphic.label) > LIMITS.itemWords) {
       problems.push(
-        `the grid's label has ${words(graphic.label)} words. Use at most ${LIMITS.itemWords}.`,
+        `the grid's label has ${wordsIn(graphic.label)} words. Use at most ${LIMITS.itemWords}.`,
       );
     }
   }
@@ -231,7 +230,7 @@ function graphicProblems(graphic: Graphic, dir?: string): string[] {
         `every point and the band lie between ${graphic.from} and ${graphic.to}, and a point has a label.`,
       );
     }
-    if (graphic.points.some((point) => words(point.label) > LIMITS.labelWords)) {
+    if (graphic.points.some((point) => wordsIn(point.label) > LIMITS.labelWords)) {
       problems.push(`a point's label has at most ${LIMITS.labelWords} words.`);
     }
   }
@@ -259,20 +258,22 @@ function graphicProblems(graphic: Graphic, dir?: string): string[] {
     if (graphic.joiner !== undefined && graphic.logos.length !== 2) {
       problems.push(`a "joiner" stands between exactly two logos.`);
     }
-    if (graphic.label !== undefined && words(graphic.label) > LIMITS.itemWords) {
+    if (graphic.label !== undefined && wordsIn(graphic.label) > LIMITS.itemWords) {
       problems.push(
-        `the label has ${words(graphic.label)} words. Use at most ${LIMITS.itemWords}.`,
+        `the label has ${wordsIn(graphic.label)} words. Use at most ${LIMITS.itemWords}.`,
       );
     }
   }
   if (graphic.kind === "quote") {
-    if (!graphic.text.trim() || words(graphic.text) > LIMITS.quoteWords) {
-      problems.push(`the quote has ${words(graphic.text)} words. Quote 1 to ${LIMITS.quoteWords}.`);
+    if (!graphic.text.trim() || wordsIn(graphic.text) > LIMITS.quoteWords) {
+      problems.push(
+        `the quote has ${wordsIn(graphic.text)} words. Quote 1 to ${LIMITS.quoteWords}.`,
+      );
     }
     if (graphic.mark !== undefined && !graphic.text.includes(graphic.mark)) {
       problems.push(`"mark" is not part of the quote. Copy the words from "text" exactly.`);
     }
-    if (!graphic.by.trim() || words(graphic.by) > LIMITS.itemWords) {
+    if (!graphic.by.trim() || wordsIn(graphic.by) > LIMITS.itemWords) {
       problems.push(`"by" names who said it, in at most ${LIMITS.itemWords} words.`);
     }
   }
@@ -304,9 +305,9 @@ export function checkVideo(video: Video, dir?: string, allowEmpty = false): stri
     );
   }
   if (video.thumbnail) {
-    if (!video.thumbnail.text?.trim() || words(video.thumbnail.text) > LIMITS.thumbnailWords) {
+    if (!video.thumbnail.text?.trim() || wordsIn(video.thumbnail.text) > LIMITS.thumbnailWords) {
       problems.push(
-        `The thumbnail text has ${words(video.thumbnail.text ?? "")} words. A thumbnail is read in a second: use 1 to ${LIMITS.thumbnailWords}.`,
+        `The thumbnail text has ${wordsIn(video.thumbnail.text ?? "")} words. A thumbnail is read in a second: use 1 to ${LIMITS.thumbnailWords}.`,
       );
     }
     if ((video.thumbnail.kicker?.length ?? 0) > LIMITS.kickerChars) {
@@ -331,19 +332,12 @@ export function checkVideo(video: Video, dir?: string, allowEmpty = false): stri
   scenesOf(video).forEach((scene, i) => {
     const at = `Scene ${i + 1} (${scene.type})`;
     cameraPlace(scene.camera, at);
-    const spoken =
-      scene.type === "sketch" ||
-      scene.type === "diagram" ||
-      scene.type === "blocks" ||
-      scene.type === "canvas"
-        ? scene.steps
-        : [scene];
-    for (const item of spoken) {
+    for (const item of spokenOf(scene)) {
       if (!item.say.trim()) {
         problems.push(`${at}: a "say" is empty. Every scene and step needs one sentence.`);
-      } else if (words(item.say) > LIMITS.sayWords) {
+      } else if (wordsIn(item.say) > LIMITS.sayWords) {
         problems.push(
-          `${at}: "${item.say.slice(0, 40)}…" has ${words(item.say)} words. Keep a "say" to ${LIMITS.sayWords} words or split the scene.`,
+          `${at}: "${item.say.slice(0, 40)}…" has ${wordsIn(item.say)} words. Keep a "say" to ${LIMITS.sayWords} words or split the scene.`,
         );
       }
     }
@@ -352,9 +346,9 @@ export function checkVideo(video: Video, dir?: string, allowEmpty = false): stri
         `${at}: "${scene.text}" is ${scene.text.length} characters. A keyword is one identifier, at most ${LIMITS.keywordChars}.`,
       );
     }
-    if (scene.type === "statement" && words(scene.text) > LIMITS.statementWords) {
+    if (scene.type === "statement" && wordsIn(scene.text) > LIMITS.statementWords) {
       problems.push(
-        `${at}: the statement has ${words(scene.text)} words. Use at most ${LIMITS.statementWords}.`,
+        `${at}: the statement has ${wordsIn(scene.text)} words. Use at most ${LIMITS.statementWords}.`,
       );
     }
     if (
@@ -392,9 +386,9 @@ export function checkVideo(video: Video, dir?: string, allowEmpty = false): stri
           `${at}: there is no file ${scene.image || "yet"}. Capture the page at 1600 x 900 and save it there.`,
         );
       }
-      if (scene.label && words(scene.label) > LIMITS.labelWords) {
+      if (scene.label && wordsIn(scene.label) > LIMITS.labelWords) {
         problems.push(
-          `${at}: the label has ${words(scene.label)} words. Use at most ${LIMITS.labelWords}.`,
+          `${at}: the label has ${wordsIn(scene.label)} words. Use at most ${LIMITS.labelWords}.`,
         );
       }
       const { x = 0, y = 0, w = 1, h = 1 } = scene.focus ?? {};
@@ -410,9 +404,9 @@ export function checkVideo(video: Video, dir?: string, allowEmpty = false): stri
           `${at}: there is no file ${scene.video}. Record it with \`agent-browser record start\` and save it there.`,
         );
       }
-      if (scene.label && words(scene.label) > LIMITS.labelWords) {
+      if (scene.label && wordsIn(scene.label) > LIMITS.labelWords) {
         problems.push(
-          `${at}: the label has ${words(scene.label)} words. Use at most ${LIMITS.labelWords}.`,
+          `${at}: the label has ${wordsIn(scene.label)} words. Use at most ${LIMITS.labelWords}.`,
         );
       }
     }
@@ -452,18 +446,18 @@ export function checkVideo(video: Video, dir?: string, allowEmpty = false): stri
           ["caption", cut.caption],
           ["tag", cut.tag],
         ] as const) {
-          if (text !== undefined && (!text.trim() || words(text) > LIMITS.labelWords)) {
+          if (text !== undefined && (!text.trim() || wordsIn(text) > LIMITS.labelWords)) {
             problems.push(
-              `${picture}: the ${name} has ${words(text)} words. Use 1 to ${LIMITS.labelWords}.`,
+              `${picture}: the ${name} has ${wordsIn(text)} words. Use 1 to ${LIMITS.labelWords}.`,
             );
           }
         }
         if (
           cut.header !== undefined &&
-          (!cut.header.trim() || words(cut.header) > LIMITS.labelWords)
+          (!cut.header.trim() || wordsIn(cut.header) > LIMITS.labelWords)
         ) {
           problems.push(
-            `${picture}: the header has ${words(cut.header)} words. Use 1 to ${LIMITS.labelWords}.`,
+            `${picture}: the header has ${wordsIn(cut.header)} words. Use 1 to ${LIMITS.labelWords}.`,
           );
         }
         if ((cut.notes?.length ?? 0) > LIMITS.notes) {
@@ -487,7 +481,7 @@ export function checkVideo(video: Video, dir?: string, allowEmpty = false): stri
           if (note.note === "sticker" && !note.text.trim()) {
             problems.push(`${picture}: a sticker needs its words in "text".`);
           }
-          if (text !== undefined && words(text) > LIMITS.labelWords) {
+          if (text !== undefined && wordsIn(text) > LIMITS.labelWords) {
             problems.push(
               `${picture}: the words of a ${note.note} have at most ${LIMITS.labelWords} words.`,
             );
@@ -604,13 +598,13 @@ export function checkVideo(video: Video, dir?: string, allowEmpty = false): stri
         }
       }
       for (const block of scene.blocks) {
-        if (block.block === "text" && words(block.text) > LIMITS.statementWords)
+        if (block.block === "text" && wordsIn(block.text) > LIMITS.statementWords)
           problems.push(
-            `${at}: the text "${block.id}" has ${words(block.text)} words. Use at most ${LIMITS.statementWords}.`,
+            `${at}: the text "${block.id}" has ${wordsIn(block.text)} words. Use at most ${LIMITS.statementWords}.`,
           );
-        if (block.block === "verdict" && words(block.text) > LIMITS.itemWords)
+        if (block.block === "verdict" && wordsIn(block.text) > LIMITS.itemWords)
           problems.push(
-            `${at}: the verdict "${block.id}" has ${words(block.text)} words. Use at most ${LIMITS.itemWords}.`,
+            `${at}: the verdict "${block.id}" has ${wordsIn(block.text)} words. Use at most ${LIMITS.itemWords}.`,
           );
         if (
           block.block === "image" &&
@@ -648,7 +642,7 @@ export function checkVideo(video: Video, dir?: string, allowEmpty = false): stri
         if (
           block.block === "list" &&
           (block.items.length > LIMITS.listItems ||
-            block.items.some((item) => words(item) > LIMITS.itemWords))
+            block.items.some((item) => wordsIn(item) > LIMITS.itemWords))
         ) {
           problems.push(
             `${at}: the list "${block.id}" holds at most ${LIMITS.listItems} items of ${LIMITS.itemWords} words.`,
@@ -695,10 +689,10 @@ export function checkVideo(video: Video, dir?: string, allowEmpty = false): stri
         }
         if (
           (item.is === "text" || item.is === "rect" || item.is === "ellipse") &&
-          words(item.text ?? "") > LIMITS.statementWords
+          wordsIn(item.text ?? "") > LIMITS.statementWords
         ) {
           problems.push(
-            `${at}: ${name} has ${words(item.text ?? "")} words. Use at most ${LIMITS.statementWords}.`,
+            `${at}: ${name} has ${wordsIn(item.text ?? "")} words. Use at most ${LIMITS.statementWords}.`,
           );
         }
         if (item.is === "code") {
@@ -928,7 +922,7 @@ export function checkVideo(video: Video, dir?: string, allowEmpty = false): stri
       if (d.rows.length > 3 || d.rows.some((row) => !row.length || row.length > 4)) {
         problems.push(`${at}: a C4 diagram has at most 3 rows of 1 to 4 elements.`);
       }
-      if (d.rows.flat().some((element) => words(element.about ?? "") > 8)) {
+      if (d.rows.flat().some((element) => wordsIn(element.about ?? "") > 8)) {
         problems.push(`${at}: what an element is "about" has at most 8 words.`);
       }
       for (const link of d.links) {

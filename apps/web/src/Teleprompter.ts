@@ -8,6 +8,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
+import { estimateSeconds } from "@sketchcast/core/sentence";
 
 import { PartView } from "./domain/Editor.ts";
 import { LineState, TakeResult, VideoState } from "./domain/State.ts";
@@ -137,7 +138,7 @@ const CLOCK_MS = 100;
 
 /** How long a sentence takes in the draft voice, in seconds. */
 export const draftSeconds = (line: Pick<LineState, "say" | "seconds">) =>
-  line.seconds || line.say.split(/\s+/).length / 2.7;
+  line.seconds || estimateSeconds(line.say);
 
 /** The booth waits for you, so you can move, listen and start a take. */
 const isIdle = (booth: Booth) =>

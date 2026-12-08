@@ -4,6 +4,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { wordsIn } from "./sentence.ts";
 
 export interface FoundVideo {
   id: string;
@@ -147,7 +148,7 @@ export function measured(
   text: string,
   cuts: number,
 ): Reference {
-  const words = text.split(/\s+/).filter(Boolean).length;
+  const words = wordsIn(text);
   return {
     ...video,
     words,

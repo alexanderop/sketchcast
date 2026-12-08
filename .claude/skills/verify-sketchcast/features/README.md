@@ -52,3 +52,4 @@ Each feature file starts with an H1 title and one paragraph describing what the 
 - [Inspector fields](./inspector-fields.md) covers editing a scene's fields and the refusal of a value that breaks a limit.
 - [New blank video](./new-video-blank.md) covers creating a video without AI from **+ New video**.
 - [CLI check and stills](./cli-check-and-stills.md) covers `pnpm video schema`, `check` and `stills`.
+- [Teleprompter](./teleprompter.md) covers opening the teleprompter on a part and counting in, with a fake microphone.

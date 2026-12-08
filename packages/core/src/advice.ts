@@ -1,9 +1,8 @@
 // A built-in critic. The rules in rules.ts decide whether a script can be
 // built. This looks at whether it will make a good video, measured against how
 // LearnVue builds theirs. Advice never blocks a build.
+import { spokenOf, WORDS_PER_SECOND, wordsIn } from "./sentence.ts";
 import { scenesOf, type Scene, type Video } from "./types.ts";
-
-const words = (text: string) => text.trim().split(/\s+/).filter(Boolean).length;
 
 /** What would make this script a better video. An empty list means the critic has nothing to add. */
 export function advise(
@@ -18,14 +17,7 @@ export function advise(
   const scenes = scenesOf(video);
   if (!scenes.length) return [];
   const advice: string[] = [];
-  const sentences = scenes.flatMap((scene) =>
-    scene.type === "sketch" ||
-    scene.type === "diagram" ||
-    scene.type === "blocks" ||
-    scene.type === "canvas"
-      ? scene.steps.map((step) => step.say)
-      : [scene.say],
-  );
+  const sentences = scenes.flatMap((scene) => spokenOf(scene).map((step) => step.say));
 
   // About two thirds of a LearnVue video is real material. Below a third, a video looks generated.
   const real = scenes.filter(
@@ -92,19 +84,13 @@ export function advise(
     );
   }
   scenes.forEach((scene, i) => {
-    const said =
-      scene.type === "sketch" ||
-      scene.type === "diagram" ||
-      scene.type === "blocks" ||
-      scene.type === "canvas"
-        ? scene.steps.map((step) => step.say)
-        : [scene.say];
+    const said = spokenOf(scene).map((step) => step.say);
     // Several pictures share the sentence, so each one holds for its share of the words.
     const pictures = scene.type === "cuts" ? Math.max(1, scene.cuts.length) : 1;
     for (const say of said) {
-      if (words(say) / pictures > 18)
+      if (wordsIn(say) / pictures > 18)
         advice.push(
-          `Scene ${i + 1}: a sentence of ${words(say)} words holds the picture still for too long. Split it, or cut it to about 12.`,
+          `Scene ${i + 1}: a sentence of ${wordsIn(say)} words holds the picture still for too long. Split it, or cut it to about 12.`,
         );
     }
   });
@@ -147,7 +133,7 @@ export function advise(
       (sum, scene) => sum + (scene.type === "cuts" ? scene.cuts.length : 1),
       0,
     );
-    const spoken = sentences.reduce((sum, say) => sum + words(say), 0);
+    const spoken = sentences.reduce((sum, say) => sum + wordsIn(say), 0);
     const hold = spoken / 3.3 / pictures;
     if (scenes.length >= 6 && hold > 4) {
       advice.push(
@@ -179,7 +165,7 @@ export function advise(
   }
   advice.push(...craft(video, scenes, sentences, report));
   const seconds = sentences.reduce(
-    (sum, say) => sum + (report ? words(say) / 3.3 + 0.3 : words(say) / 2.7 + 1),
+    (sum, say) => sum + (report ? wordsIn(say) / 3.3 + 0.3 : wordsIn(say) / WORDS_PER_SECOND + 1),
     0,
   );
   // A video made only as a Short renders as one, and a Short that holds is under a minute.
@@ -206,7 +192,7 @@ export function advise(
   }
   if (reference && scenes.length >= 6) {
     // The AI voice speaks about 170 words a minute at speed 1, with the pauses of the style.
-    const spoken = sentences.reduce((sum, say) => sum + words(say), 0);
+    const spoken = sentences.reduce((sum, say) => sum + wordsIn(say), 0);
     const pace = Math.round(170 * (video.speed ?? 1));
     if (
       reference.wordsPerMinute > 0 &&

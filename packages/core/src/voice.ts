@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { cameraFileOf } from "./camera.ts";
 import { factsOf, seconds } from "./facts.ts";
 import { ensureWords } from "./record.ts";
+import { estimateSeconds } from "./sentence.ts";
 import type { Line } from "./speech.ts";
 import { LEAD, TAIL } from "./theme.ts";
 import type { Clip } from "./timeline.ts";
@@ -121,7 +122,7 @@ export function draftVoice(dir: string, lines: Line[]): Clip[] {
   return lines.map((line) => {
     const voice = voiceOf(dir, line);
     if (voice.source === "none") {
-      return { file: "", length: Math.max(1.2, line.say.trim().split(/\s+/).length / 2.7) };
+      return { file: "", length: estimateSeconds(line.say) };
     }
     const camera = voice.source === "recorded" ? cameraFileOf(voice.file) : undefined;
     return { file: voice.file, ...factsOf(voice.file), ...(camera ? { camera } : {}) };
