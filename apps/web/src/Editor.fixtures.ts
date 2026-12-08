@@ -15,6 +15,7 @@ export const props: EditorProps = {
   route: AppRoute.Video({ params: { name: "vapor" }, search: { scene: 1 } }),
   initialPreferences: {
     tab: "edit",
+    language: "en",
     sceneListWidth: null,
     inspectorWidth: null,
     timelineHeight: null,

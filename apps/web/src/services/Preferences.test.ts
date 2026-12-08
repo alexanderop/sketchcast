@@ -40,6 +40,20 @@ describe("Preferences", () => {
     ),
   );
 
+  it.effect.each([
+    { when: "nothing is stored", stored: {}, language: "en" },
+    {
+      when: "an unknown language is stored",
+      stored: { "sketchcast-language": "fr" },
+      language: "en",
+    },
+    { when: "German is stored", stored: { "sketchcast-language": "de" }, language: "de" },
+  ])("when $when, the language is $language", ({ stored, language }) =>
+    Effect.gen(function* () {
+      assert.strictEqual((yield* readInitialPreferences).language, language);
+    }).pipe(Effect.provide(Preferences.layerMemory(stored))),
+  );
+
   it.effect("writes an encoded value, and removes the key for a cleared flag", () =>
     Effect.gen(function* () {
       const preferences = yield* Preferences;

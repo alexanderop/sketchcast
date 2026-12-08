@@ -1,8 +1,13 @@
 // The keys, the palette, the shortcuts sheet, the tour and the panel sizes.
+import * as Schema from "effect/Schema";
+
 import { EditorDef } from "./Editor.def.ts";
 import { closeTip } from "./ui/Tip.ts";
 import { ranPaletteItem, runAction } from "./Editor.steps.ts";
+import { Language } from "./i18n/texts.ts";
 import { Preference, writePreference } from "./services/Preferences.ts";
+
+const isLanguage = Schema.is(Language);
 
 export const overlaysUpdate = {
   PressedShortcut: EditorDef.update("PressedShortcut", ($, { id }) => runAction($, id)),
@@ -28,6 +33,11 @@ export const overlaysUpdate = {
   // Once, the first time a video is open and nothing else waits for you.
   ReadyForTour: EditorDef.update("ReadyForTour", ($) =>
     $.model.tourSeen ? $.model : $.evolve({ touring: true }),
+  ),
+  ChangedLanguageSelect: EditorDef.update("ChangedLanguageSelect", ($, { value }) =>
+    !isLanguage(value) || value === $.model.language
+      ? $.model
+      : $.evolve({ language: value }).run(writePreference(Preference.language, value)),
   ),
   RequestedOpenTour: EditorDef.update("RequestedOpenTour", ($) => $.evolve({ touring: true })),
   RequestedCloseTour: EditorDef.update("RequestedCloseTour", ($) => $.evolve({ touring: false })),

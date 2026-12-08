@@ -332,6 +332,19 @@ describe("the keys", () => {
   });
 });
 
+describe("the palette in German", () => {
+  it("keeps the steps' labels English, as the rest of the palette", () => {
+    const actions = actionsOfModel(opened(undefined, { language: "de" }));
+    const labelOf = (id: string) => actions.find((action) => action.id === id)?.label;
+    expect(["voice", "record", "render", "export"].map(labelOf)).toEqual([
+      "Generate AI voice",
+      "Start recording",
+      "Render",
+      "Render, then export MP4",
+    ]);
+  });
+});
+
 describe("the shape of the picture", () => {
   const made = (format?: "full" | "short") => {
     const state = stateOf();

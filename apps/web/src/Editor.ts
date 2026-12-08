@@ -98,6 +98,7 @@ export const initialModel = ({
   selectedLine: null,
   picked: null,
   tab: remembered.tab,
+  language: remembered.language,
   time: 0,
   playing: false,
   program: null,

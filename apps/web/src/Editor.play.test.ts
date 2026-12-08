@@ -20,7 +20,7 @@ import type { DraftVideo } from "./domain/Draft.ts";
 import { AppRoute } from "./routes.ts";
 import type { ViewCommand } from "./domain/State.ts";
 import { EditorClient } from "./services/EditorClient.ts";
-import { Preference, Preferences } from "./services/Preferences.ts";
+import { Preference, Preferences, readInitialPreferences } from "./services/Preferences.ts";
 
 const vapor = stateOf("vapor");
 const voiced = stateOf("vapor", [
@@ -188,6 +188,63 @@ describe("an open video", () => {
         yield* play.click(HtmlLocator.role("button", { name: "Redo" }));
         yield* play.expect(Locator.tag("h1")).toHaveText("Video vapor");
         assert.deepStrictEqual([log.undone, log.redone], [1, 1]);
+      }),
+    );
+
+    it.effect("switches the header and the tabs to German, and remembers it", () =>
+      Effect.gen(function* () {
+        const play = yield* open;
+        const language = HtmlLocator.role("combobox", { name: "Editor language" });
+        yield* play.expect(language).toHaveValue("en");
+        yield* play.expect(HtmlLocator.role("button", { name: "Undo" })).toExist();
+        yield* play.expect(HtmlLocator.role("button", { name: "Inspector" })).toExist();
+
+        yield* play.change(language, "de");
+        yield* play
+          .expect(HtmlLocator.role("combobox", { name: "Editor-Sprache" }))
+          .toHaveValue("de");
+        for (const name of ["Rückgängig", "Wiederholen", "Prüfen"]) {
+          yield* play.expect(HtmlLocator.role("button", { name })).toExist();
+        }
+        yield* play.expect(Locator.text("+ Neues Video")).toExist();
+        for (const name of [
+          /^KI-Stimme, 0 von 4 Sätzen haben eine Stimme, nächster Schritt$/,
+          /^Aufnehmen, 0 von 4 Sätzen aufgenommen$/,
+          /^Rendern, noch nicht gerendert$/,
+          /^Exportieren, wird zuerst gerendert$/,
+        ]) {
+          yield* play.expect(HtmlLocator.role("button", { name })).toExist();
+        }
+        yield* play.expect(Locator.text("gespeichert")).toExist();
+        for (const name of ["Inspektor", "Übergänge", "Medien", "Claude fragen"]) {
+          yield* play.expect(HtmlLocator.role("button", { name })).toExist();
+        }
+
+        const stored = yield* (yield* Preferences).read(Preference.language.key);
+        assert.deepStrictEqual(stored, Option.some("de"));
+        assert.strictEqual((yield* readInitialPreferences).language, "de");
+      }),
+    );
+
+    it.effect("opens in the remembered German, and switches back to English", () =>
+      Effect.gen(function* () {
+        const play = yield* HtmlPlay.make(EditorTest, {
+          ...remembered,
+          initialPreferences: { ...remembered.initialPreferences, language: "de" },
+        });
+        yield* play.expect(Locator.tag("h1")).toHaveText("Video vapor");
+        const sprache = HtmlLocator.role("combobox", { name: "Editor-Sprache" });
+        yield* play.expect(sprache).toHaveValue("de");
+        yield* play.expect(HtmlLocator.role("button", { name: "Rückgängig" })).toExist();
+
+        yield* play.change(sprache, "en");
+        yield* play
+          .expect(HtmlLocator.role("combobox", { name: "Editor language" }))
+          .toHaveValue("en");
+        yield* play.expect(HtmlLocator.role("button", { name: "Undo" })).toExist();
+        yield* play.expect(HtmlLocator.role("button", { name: "Inspector" })).toExist();
+        const stored = yield* (yield* Preferences).read(Preference.language.key);
+        assert.deepStrictEqual(stored, Option.some("en"));
       }),
     );
 

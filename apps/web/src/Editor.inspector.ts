@@ -28,6 +28,7 @@ import { INSPECTOR } from "./Resizer.logic.ts";
 import { stepAt } from "./Monitor.logic.ts";
 import { SceneForm } from "./SceneForm.ts";
 import { Transitions } from "./Transitions.ts";
+import { textsOf } from "./i18n/texts.ts";
 import type { SceneData } from "./domain/Draft.ts";
 import type { LineState, VideoState } from "./domain/State.ts";
 
@@ -280,6 +281,7 @@ export const inspector = EditorDef.fragment((h, model: EditorModel, state: Video
   const scene = selectedSceneOf(model);
   const { seed, seedHeld } = model.drafting;
   const remembered = h.props.initialPreferences;
+  const t = textsOf(model.language);
   return h.aside
     .class("panel", "right")
     .onMount(TrackInspectorWidth())
@@ -292,19 +294,19 @@ export const inspector = EditorDef.fragment((h, model: EditorModel, state: Video
           h.button
             .class("tab", model.tab === "edit" && "on")
             .on("click", EditorMessage.ClickedEditTab())
-            .children("Inspector"),
+            .children(t.inspector),
           h.button
             .class("tab", model.tab === "transitions" && "on")
             .on("click", EditorMessage.ClickedTransitionsTab())
-            .children("Transitions"),
+            .children(t.transitions),
           h.button
             .class("tab", model.tab === "media" && "on")
             .on("click", EditorMessage.ClickedMediaTab())
-            .children("Media"),
+            .children(t.media),
           h.button
             .class("tab", model.tab === "chat" && "on")
             .on("click", EditorMessage.ClickedChatTab())
-            .children("Ask Claude", agentWorking && h.span.class("dot", "live")),
+            .children(t.askClaude, agentWorking && h.span.class("dot", "live")),
         ),
       h.div
         .class("scroll", "pad")

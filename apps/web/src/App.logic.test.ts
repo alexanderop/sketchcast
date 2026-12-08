@@ -12,6 +12,7 @@ import {
   type Progress,
 } from "./App.logic.ts";
 import type { Note } from "./domain/Editor.ts";
+import { textsOf } from "./i18n/texts.ts";
 
 describe("notes by scene", () => {
   const problem = (text: string): Note => ({ kind: "problem", text });
@@ -140,9 +141,9 @@ describe("the steps of a video", () => {
     problems,
     nextPart: 1,
   });
-  const nextOf = (input: Progress) => stepsOf(input).filter((step) => step.next);
+  const nextOf = (input: Progress) => stepsOf(input, textsOf("en")).filter((step) => step.next);
   const doneOf = (input: Progress) =>
-    stepsOf(input)
+    stepsOf(input, textsOf("en"))
       .filter((step) => step.done)
       .map((step) => step.id);
 
@@ -190,7 +191,7 @@ describe("the steps of a video", () => {
   });
 
   it("counts the sentences with a voice and the ones recorded", () => {
-    const [voice, record] = stepsOf(progress({ recorded: 1, ai: 2 }));
+    const [voice, record] = stepsOf(progress({ recorded: 1, ai: 2 }), textsOf("en"));
     expect(voice?.detail).toBe("3/4");
     expect(record?.detail).toBe("1/4");
     expect(record?.says).toBe("1 of 4 sentences recorded");
@@ -201,7 +202,7 @@ describe("the steps of a video", () => {
     { recorded: 2, action: "Continue recording with part 2" },
     { recorded: 4, action: "Record again" },
   ])("with $recorded recorded, the Record step says $action", ({ recorded, action }) => {
-    const record = stepsOf(progress({ recorded, ai: 4 - recorded }))[1];
+    const record = stepsOf(progress({ recorded, ai: 4 - recorded }), textsOf("en"))[1];
     expect(record?.action).toBe(action);
   });
 
@@ -210,13 +211,40 @@ describe("the steps of a video", () => {
     { rendered: 5, stale: true, action: "Render" },
     { rendered: 5, stale: false, action: "Show render" },
   ])("a render made at $rendered, stale $stale, offers $action", ({ rendered, stale, action }) => {
-    expect(stepsOf(progress({ ai: 4, rendered, stale }))[2]?.action).toBe(action);
+    expect(stepsOf(progress({ ai: 4, rendered, stale }), textsOf("en"))[2]?.action).toBe(action);
   });
 
   it("blocks rendering and exporting while the check finds problems", () => {
-    const blocked = stepsOf(progress({ ai: 4, problems: 2 }))
+    const blocked = stepsOf(progress({ ai: 4, problems: 2 }), textsOf("en"))
       .filter((step) => step.blocked)
       .map((step) => step.id);
     expect(blocked).toEqual(["render", "export"]);
+  });
+
+  it.each([
+    { language: "en", labels: ["AI voice", "Record", "Render", "Export"] },
+    { language: "de", labels: ["KI-Stimme", "Aufnehmen", "Rendern", "Exportieren"] },
+  ] as const)("names the steps in $language", ({ language, labels }) => {
+    expect(stepsOf(progress({}), textsOf(language)).map((step) => step.label)).toEqual(labels);
+  });
+
+  it("says the details, the counts and what a click does in German", () => {
+    const steps = (input: Progress) =>
+      stepsOf(input, textsOf("de")).map(({ detail, says, action }) => [detail, says, action]);
+    expect(steps(progress({ recorded: 1, ai: 3 }))).toEqual([
+      ["4/4", "4 von 4 Sätzen haben eine Stimme", "KI-Stimme erzeugen"],
+      ["1/4", "1 von 4 Sätzen aufgenommen", "Aufnahme mit Teil 2 fortsetzen"],
+      ["fehlt", "noch nicht gerendert", "Rendern"],
+      ["MP4", "wird zuerst gerendert", "Rendern, dann MP4 exportieren"],
+    ]);
+    expect(steps(progress({ recorded: 4, rendered: 1, stale: true })).slice(1, 3)).toEqual([
+      ["4/4", "4 von 4 Sätzen aufgenommen", "Erneut aufnehmen"],
+      ["veraltet", "veraltet", "Rendern"],
+    ]);
+    expect(steps(progress({ ai: 4, rendered: 1 })).slice(1)).toEqual([
+      ["0/4", "0 von 4 Sätzen aufgenommen", "Aufnahme starten"],
+      ["aktuell", "aktuell", "Gerendertes Video zeigen"],
+      ["MP4", "MP4 bereit zum Speichern", "MP4 exportieren"],
+    ]);
   });
 });

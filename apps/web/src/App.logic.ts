@@ -1,6 +1,7 @@
 import type { Note } from "./domain/Editor.ts";
 import type { LineState } from "./domain/State.ts";
 import type { Step, StepId } from "./domain/Steps.ts";
+import type { Texts } from "./i18n/texts.ts";
 
 // The video the editor opens when it starts: the one you had open last, if it still exists.
 export const videoToOpen = (videos: ReadonlyArray<string>, last: string | null) =>
@@ -17,22 +18,18 @@ export interface Progress {
   nextPart: number;
 }
 
-const recordAction = (recorded: number, total: number, part: number) => {
-  if (total > 0 && recorded === total) return "Record again";
-  return recorded ? `Continue recording with part ${part + 1}` : "Start recording";
+const recordAction = (recorded: number, total: number, part: number, texts: Texts) => {
+  if (total > 0 && recorded === total) return texts.recordAgain;
+  return recorded ? texts.continueRecording(part + 1) : texts.startRecording;
 };
 
 // Exactly one step is next: AI voice until every sentence has a voice, then Record while
 // recording is started but unfinished (a video may go out with the AI voice alone, so an
 // unstarted recording is skipped), then Render until the render is current, then Export.
-export const stepsOf = ({
-  lines,
-  rendered,
-  stale,
-  problems,
-  nextPart,
-  manual,
-}: Progress): Step[] => {
+export const stepsOf = (
+  { lines, rendered, stale, problems, nextPart, manual }: Progress,
+  texts: Texts,
+): Step[] => {
   const total = lines.length;
   const voiced = lines.filter((line) => line.source !== "none").length;
   const recorded = lines.filter((line) => line.source === "recorded").length;
@@ -51,31 +48,31 @@ export const stepsOf = ({
     fields: Pick<Step, "detail" | "says" | "action" | "done" | "blocked">,
   ): Step => ({ id, label, ...fields, next: id === next });
   return [
-    step("voice", "AI voice", {
+    step("voice", texts.aiVoice, {
       detail: `${voiced}/${total}`,
-      says: `${voiced} of ${total} sentences have a voice`,
-      action: "Generate AI voice",
+      says: texts.voiced(voiced, total),
+      action: texts.generateVoice,
       done: total > 0 && voiced === total,
       blocked: false,
     }),
-    step("record", "Record", {
+    step("record", texts.record, {
       detail: `${recorded}/${total}`,
-      says: `${recorded} of ${total} sentences recorded`,
-      action: recordAction(recorded, total, nextPart),
+      says: texts.recorded(recorded, total),
+      action: recordAction(recorded, total, nextPart, texts),
       done: total > 0 && recorded === total,
       blocked: false,
     }),
-    step("render", "Render", {
-      detail: current ? "current" : rendered ? "stale" : "none",
-      says: current ? "up to date" : rendered ? "out of date" : "not rendered yet",
-      action: current ? "Show render" : "Render",
+    step("render", texts.render, {
+      detail: current ? texts.current : rendered ? texts.stale : texts.none,
+      says: current ? texts.upToDate : rendered ? texts.outOfDate : texts.notRendered,
+      action: current ? texts.showRender : texts.render,
       done: current,
       blocked: problems > 0,
     }),
-    step("export", "Export", {
+    step("export", texts.export, {
       detail: "MP4",
-      says: current ? "MP4 ready to save" : "renders first",
-      action: current ? "Export MP4" : "Render, then export MP4",
+      says: current ? texts.mp4Ready : texts.rendersFirst,
+      action: current ? texts.exportMp4 : texts.renderThenExport,
       done: false,
       blocked: problems > 0,
     }),

@@ -8,14 +8,18 @@ import {
   keysOf,
   type ActionState,
 } from "./actions.logic.ts";
+import { textsOf } from "./i18n/texts.ts";
 
-const steps = stepsOf({
-  lines: [{ source: "ai" }, { source: "none" }],
-  rendered: 0,
-  stale: false,
-  problems: 0,
-  nextPart: 0,
-});
+const steps = stepsOf(
+  {
+    lines: [{ source: "ai" }, { source: "none" }],
+    rendered: 0,
+    stale: false,
+    problems: 0,
+    nextPart: 0,
+  },
+  textsOf("en"),
+);
 const open: ActionState = {
   hasVideo: true,
   busy: false,
@@ -71,7 +75,10 @@ describe("actionsOf", () => {
 
   it("names the steps the way the header does, and blocks render while the check finds problems", () => {
     expect(find(open, "voice").label).toBe("Generate AI voice");
-    const blocked = stepsOf({ lines: [], rendered: 0, stale: false, problems: 1, nextPart: 0 });
+    const blocked = stepsOf(
+      { lines: [], rendered: 0, stale: false, problems: 1, nextPart: 0 },
+      textsOf("en"),
+    );
     expect(find({ ...open, steps: blocked }, "render").disabled).toBe(true);
   });
 

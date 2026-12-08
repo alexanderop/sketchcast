@@ -607,3 +607,24 @@ describe("the panels", () => {
     }),
   );
 });
+
+describe("the language", () => {
+  it.effect("changes and is remembered, and leaves the video as it was", () =>
+    Effect.gen(function* () {
+      const s = yield* start();
+      const { draft, state } = s.model;
+      s.send(EditorMessage.ChangedLanguageSelect({ value: "de" }));
+      assert.strictEqual(s.model.language, "de");
+      s.expectExact(writePreference(Preference.language, "de"));
+      assert.deepStrictEqual(s.model.draft, draft);
+      assert.deepStrictEqual(s.model.state, state);
+      wrote(s);
+
+      s.send(EditorMessage.ChangedLanguageSelect({ value: "de" }));
+      s.expectNone();
+      s.send(EditorMessage.ChangedLanguageSelect({ value: "fr" }));
+      s.expectNone();
+      assert.strictEqual(s.model.language, "de");
+    }),
+  );
+});
