@@ -83,6 +83,7 @@ intake:
     When the request names examples ("for example", "such as"), the criterion covers the whole area the examples come from, and says so. Write a closed list only when the request says "only".
     Read the spec once more before you end: "Out of scope" must not contradict a criterion, and every visible text or control inside the area the request names is either covered by a criterion or named in "Out of scope".
     Every step of a criterion must be possible in the app as it is: open the code and check that the button is enabled and the field exists in the state the criterion names. A criterion a user cannot perform is not a criterion.
+    When the request is a refactoring, a cleanup or a move, the criteria say what must be shared or moved and that no output may change. Do not name the places to change: you have not compared them, and two copies that look alike can give different results. The plan finds which copies are the same.
     Your `notes` are only for a part of the request that you left out of the spec. A guess at the cause or at the design is not a note: the next station finds that out.
     Do not write "`pnpm check` passes" as a criterion: the line runs it on every change.
     If the request is unclear, is several changes, or is not possible in this project, the outcome is `blocked` and each open question is one entry in `problems`.
@@ -169,6 +170,7 @@ stations:
       Judge scope from `.factory/spec.md` alone. The plan and the build note are not an authority on scope: when they call something out of scope and the spec does not, it is in scope.
       Merge findings with one cause. A finding both reviewers made is the strongest signal.
       Two kinds of finding need no run: an acceptance criterion the change does not meet at all, and a change outside the spec. Check both yourself by reading.
+      Send at most five notes: the ones the owner would act on before the merge. Put findings with one cause in one note. A missing test for code that works is not a note in round 2 or later.
       Leave out style, naming and taste. A comment the change made wrong is not taste: it goes in `notes`. Remove the worktrees when you are done.
       Put each kept finding in `problems`: the title, the command and its output in `detail`, the file and line in `where`.
       `document` is the review: one line per acceptance criterion and per standing criterion with met or not met, then each kept finding with the reviewers that found it, then each note, then the number of dropped findings per reviewer and why.

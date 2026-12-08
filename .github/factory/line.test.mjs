@@ -404,3 +404,13 @@ test("a check that fails once and then passes is a pass with a note, and one tha
   assert.equal(failed.outcome, "rework");
   assert.match(failed.problems[0].title, /failed twice in a row/);
 });
+
+test("in a refactoring no criterion can ask for a changed output", () => {
+  const line = lineOf(config, "refactoring");
+  assert.match(
+    line.stages.plan.prompt,
+    /"No output may change" is stronger than any other criterion/,
+  );
+  assert.match(line.stages.review.prompt, /the spec cannot ask for new behavior/);
+  assert.match(config.intake.prompt, /Do not name the places to change/);
+});
