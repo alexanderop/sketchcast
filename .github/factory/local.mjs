@@ -5,6 +5,7 @@ import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { parse as parseYaml } from "yaml";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, "../..");
@@ -16,6 +17,8 @@ const HELP = `Run the factory line on this machine. No issue, no push, no pull r
   pnpm factory "When I rename a part and press Undo, the old name comes back."
   pnpm factory --file request.md
   pnpm factory --fake "anything"            no agent runs: tests the line's own plumbing in seconds
+  pnpm factory --size small "Rename the Save button to Store."
+                                            pick the size yourself, like a factory:small label
   pnpm factory --run <dir> --from review    continue an earlier run at one station
   pnpm factory --run <dir> --only verify    run one station of an earlier run and stop
   pnpm factory --run <dir> --rework "Make the switch smaller."
@@ -61,6 +64,7 @@ const { values, positionals } = parseArgs({
     from: { type: "string" },
     only: { type: "string" },
     rework: { type: "string" },
+    size: { type: "string" },
   },
 });
 
@@ -73,6 +77,9 @@ if (values.help || (!request.trim() && !resumes)) {
 if (resumes && !values.run)
   fail("--from, --only and --rework continue an earlier run: add --run <dir>");
 if (values.run && !resumes) fail("--run needs --from, --only or --rework");
+
+const sizes = Object.keys(parseYaml(readFileSync(path.join(HERE, "factory.yaml"), "utf8")).sizes);
+if (values.size && !sizes.includes(values.size)) fail(`--size is one of: ${sizes.join(", ")}`);
 
 const dir = values.run ? path.resolve(values.run) : newRun();
 const tree = path.join(dir, "tree");
@@ -90,6 +97,7 @@ if (values.fake) env.FACTORY_FAKE = "1";
 if (values.from ?? values.only) env.FACTORY_FROM = values.from ?? values.only;
 if (values.only) env.FACTORY_ONLY = "1";
 if (values.rework) env.TRIGGER = "factory:rework";
+if (values.size) env.ISSUE_LABELS = `factory:${values.size}`;
 
 const line = (args) => run("node", [LINE, ...args], { cwd: tree, env });
 if (line(["pstack"]) !== 0) process.exit(1);

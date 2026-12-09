@@ -3,7 +3,7 @@ import { writeFileSync } from "node:fs";
 
 const BOT_EMAIL = "41898282+github-actions[bot]@users.noreply.github.com";
 const MEDIA_BRANCH = "factory-media";
-const ORDERS = ["spec.md", "repro.md", "plan.md", "playbook.txt", "rework-history.md"];
+const ORDERS = ["spec.md", "repro.md", "plan.md", "playbook.txt", "size.txt", "rework-history.md"];
 
 const QUERY = `
 query ($owner: String!, $name: String!, $head: String!) {

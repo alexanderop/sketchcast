@@ -15,11 +15,13 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { parse as parseYaml } from "yaml";
 import { prBody } from "./pr.mjs";
 import { restore } from "./rework.mjs";
-import { publish, render } from "./status.mjs";
+import { publish, render, sizeLines } from "./status.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ENDS = new Set(["ship", "blocked"]);
-const OUTCOMES = ["pass", "rework", "blocked"];
+const GROW = "bigger";
+const OUTCOMES = ["pass", "rework", "blocked", GROW];
+const SKIP = "skip";
 const WORK = ".factory";
 const SECRETS = new Set(["GH_TOKEN", "GITHUB_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"]);
 const REWORK_LABEL = "factory:rework";
@@ -82,7 +84,12 @@ function resolveStage(stage, stations) {
   const { use, add, ...own } = stage;
   const base = stations[use];
   if (!base) return { ...own, unknownStation: use };
-  return { ...base, ...own, prompt: [base.prompt, add].filter(Boolean).join("\n") };
+  return {
+    ...base,
+    ...own,
+    sizes: { ...base.sizes, ...own.sizes },
+    prompt: [base.prompt, add].filter(Boolean).join("\n"),
+  };
 }
 
 function readFolder(dir, extension) {
@@ -141,6 +148,7 @@ export function loadConfig(dir = HERE) {
   const intake = {
     ...config.intake,
     picks_playbook: Object.keys(playbooks),
+    picks_size: Object.keys(config.sizes ?? {}),
     to: [
       { when: "pass", stage: "ship" },
       { when: "blocked", stage: "blocked" },
@@ -185,16 +193,69 @@ export const intakeLine = (config) => ({
   stages: { intake: config.intake },
 });
 
-export const lineOf = (config, name) => ({
-  ...config,
-  start: config.playbooks[name].start,
-  stages: config.playbooks[name].stages,
-});
+export const sizesOf = (config) => Object.keys(config.sizes ?? {});
 
-export const reworkLineOf = (config, name) => ({
-  ...lineOf(config, name),
-  start: config.playbooks[name].rework,
-});
+export const fullSize = (config) => sizesOf(config).at(-1);
+
+export function labelSize(config, labels) {
+  const asked = String(labels ?? "")
+    .split(",")
+    .map((label) => label.trim());
+  return sizesOf(config).findLast((size) => asked.includes(`factory:${size}`));
+}
+
+export function lineOf(config, name, size = fullSize(config)) {
+  const playbook = config.playbooks[name];
+  const sizes = sizesOf(config);
+  const bigger = sizes[sizes.indexOf(size) + 1];
+  const skipped = (key) => playbook.stages[key]?.sizes?.[size] === SKIP;
+  const landing = (key) => {
+    const seen = new Set();
+    let at = key;
+    while (skipped(at) && !seen.has(at)) {
+      seen.add(at);
+      at = playbook.stages[at].to?.find((route) => route.when === "pass")?.stage;
+    }
+    return at;
+  };
+  const stages = {};
+  for (const [key, stage] of Object.entries(playbook.stages)) {
+    if (skipped(key)) continue;
+    const { sizes: variants, ...rest } = stage;
+    const add = variants?.[size]?.add;
+    const routes = Array.isArray(stage.to) ? stage.to : [];
+    stages[key] = {
+      ...rest,
+      ...(add ? { prompt: [stage.prompt, add].filter(Boolean).join("\n") } : {}),
+      to: routes
+        .filter((route) => route.when !== GROW || bigger)
+        .map((route) => (route.when === GROW ? route : { ...route, stage: landing(route.stage) })),
+    };
+  }
+  return {
+    ...config,
+    size,
+    start: landing(playbook.start),
+    rework: landing(playbook.rework),
+    stages,
+    grow: bigger ? () => lineOf(config, name, bigger) : undefined,
+  };
+}
+
+export function reworkLineOf(config, name, size) {
+  const line = lineOf(config, name, size);
+  return { ...line, start: line.rework };
+}
+
+export function sizeEffects(config, name, size) {
+  const stages = Object.values(config.playbooks[name].stages);
+  return {
+    skipped: stages.filter((stage) => stage.sizes?.[size] === SKIP).map((stage) => stage.title),
+    changed: stages
+      .filter((stage) => stage.sizes?.[size]?.note)
+      .map((stage) => ({ title: stage.title, note: stage.sizes[size].note })),
+  };
+}
 
 function stageErrors(key, stage, config, label) {
   const errors = [];
@@ -242,7 +303,13 @@ function stageErrors(key, stage, config, label) {
     if (stage.run && route.when === "blocked") {
       errors.push(`${at}: a command ends with pass or rework, never blocked`);
     }
-    if (!names.includes(route.stage) && !ENDS.has(route.stage)) {
+    if (route.when === GROW) {
+      if (!config.grow?.().stages[route.stage]) {
+        errors.push(
+          `${at}: "${GROW}" goes to "${route.stage}", which is no stage of the next size`,
+        );
+      }
+    } else if (!names.includes(route.stage) && !ENDS.has(route.stage)) {
       errors.push(`${at}: route to "${route.stage}", which is no stage and no end`);
     }
   }
@@ -259,7 +326,9 @@ function reachable(config) {
     const key = open.pop();
     if (seen.has(key)) continue;
     seen.add(key);
-    for (const route of config.stages[key]?.to ?? []) open.push(route.stage);
+    for (const route of config.stages[key]?.to ?? []) {
+      if (route.when !== GROW) open.push(route.stage);
+    }
   }
   return seen;
 }
@@ -282,6 +351,40 @@ function lineErrors(line, label) {
   return errors;
 }
 
+function sizeErrors(config) {
+  const sizes = sizesOf(config);
+  if (sizes.length === 0) {
+    return ["factory.yaml: needs `sizes`, the sizes intake picks from, the full line last"];
+  }
+  const errors = [];
+  for (const size of sizes) {
+    if (typeof config.sizes[size] !== "string" || !config.sizes[size].trim()) {
+      errors.push(`factory.yaml: sizes.${size} needs a description, intake picks the size by it`);
+    }
+  }
+  for (const [name, playbook] of Object.entries(config.playbooks)) {
+    for (const [key, stage] of Object.entries(playbook.stages)) {
+      const at = `playbooks/${name}.yaml: stages.${key}: sizes`;
+      for (const [size, variant] of Object.entries(stage.sizes ?? {})) {
+        if (!sizes.includes(size)) {
+          errors.push(`${at}.${size}: is no size in factory.yaml`);
+        } else if (size === sizes.at(-1)) {
+          errors.push(`${at}.${size}: the last size is the full line, it changes no stage`);
+        } else if (variant === SKIP) {
+          if (!stage.to?.some((route) => route.when === "pass")) {
+            errors.push(`${at}.${size}: a skipped stage needs a "pass" route, the line takes it`);
+          }
+        } else if (!variant?.note || !variant?.add) {
+          errors.push(
+            `${at}.${size}: is "${SKIP}", or "note" (words for the owner) and "add" (sentences for the agent)`,
+          );
+        }
+      }
+    }
+  }
+  return errors;
+}
+
 export function configErrors(config) {
   if (!config.pstack?.repo || !config.pstack?.sha) {
     return ["factory.yaml: pstack needs repo and sha, the pinned plugin the stations work by"];
@@ -297,6 +400,7 @@ export function configErrors(config) {
   if (!config.always?.trim()) {
     errors.push("factory.yaml: needs `always`, the standing criteria every change must meet");
   }
+  errors.push(...sizeErrors(config));
   errors.push(...lineErrors(intakeLine(config), "factory.yaml"));
   const names = Object.keys(config.playbooks);
   if (names.length === 0) errors.push("playbooks/: needs at least one playbook");
@@ -305,7 +409,11 @@ export function configErrors(config) {
     if (!config.playbooks[name].description) {
       errors.push(`${label}: needs a description, intake picks the playbook by it`);
     }
-    errors.push(...lineErrors(lineOf(config, name), label));
+    const full = lineErrors(lineOf(config, name), label);
+    errors.push(...full);
+    for (const size of full.length === 0 ? sizesOf(config).slice(0, -1) : []) {
+      errors.push(...lineErrors(lineOf(config, name, size), `${label}, size ${size}`));
+    }
     if (!config.playbooks[name].stages[config.playbooks[name].rework]) {
       errors.push(`${label}: needs "rework", the stage the owner's review comments go back to`);
     }
@@ -313,13 +421,14 @@ export function configErrors(config) {
   return [...new Set(errors)];
 }
 
-export function runLine(config, io) {
-  const order = Object.keys(config.stages);
-  const maxRounds = config.limits.rework_rounds + 1;
-  let key = config.start;
+export function runLine(first, io) {
+  let line = first;
+  const maxRounds = line.limits.rework_rounds + 1;
+  let key = line.start;
   let round = 1;
   while (!ENDS.has(key)) {
-    const stage = config.stages[key];
+    const stage = line.stages[key];
+    const order = Object.keys(line.stages);
     io.begin(key, round, maxRounds);
     const result = io.exec(key, stage, round);
     const next = stage.to.find((route) => route.when === result.outcome)?.stage;
@@ -334,6 +443,12 @@ export function runLine(config, io) {
     if (next === "blocked") {
       io.blocked(key, `${stage.title} needs you.`, result.problems);
       return "blocked";
+    }
+    if (result.outcome === GROW) {
+      line = line.grow();
+      io.grew(key, next, line, result.problems);
+      key = next;
+      continue;
     }
     const goesBack = next !== "ship" && order.indexOf(next) <= order.indexOf(key);
     if (goesBack && round >= maxRounds) {
@@ -419,10 +534,14 @@ function resultSchema(stage) {
       "problems",
       "notes",
       ...(stage.picks_playbook ? ["playbook"] : []),
+      ...(stage.picks_size ? ["size", "size_reason"] : []),
     ],
     properties: {
       outcome: { type: "string", enum: stage.to.map((route) => route.when) },
       ...(stage.picks_playbook ? { playbook: { type: "string", enum: stage.picks_playbook } } : {}),
+      ...(stage.picks_size
+        ? { size: { type: "string", enum: stage.picks_size }, size_reason: text }
+        : {}),
       document: text,
       title: text,
       problems: {
@@ -469,6 +588,14 @@ export function promptFor(config, stage, round) {
       `## Pick the playbook\n\n\`playbook\` names the line this request runs on. Pick the one that fits best:\n\n${list}`,
     );
   }
+  if (stage.picks_size) {
+    const list = stage.picks_size
+      .map((name) => `- \`${name}\`: ${config.sizes[name].trim()}`)
+      .join("\n");
+    parts.push(
+      `## Pick the size\n\n\`size\` says how much of the line this request gets. A smaller size skips stations or makes them lighter. Go through the list from the top and pick the first size whose description is fully true:\n\n${list}\n\nWhen you are not sure, pick the later one: a station too many costs minutes, a station too few costs a wrong change. \`size_reason\` is one short sentence for the owner: what in the request and the code made it this size.`,
+    );
+  }
   if (config.ownerReview) {
     parts.push(
       `## The owner sent this pull request back\n\nAn earlier run of the line made this change and opened a pull request. The owner read it and wants it changed. The change from that run is in the working tree. \`${WORK}/owner-review.md\` has the owner's comments. Each comment counts like an acceptance criterion: the change is not done until every one is dealt with.`,
@@ -512,6 +639,15 @@ function stop(title, detail) {
 }
 
 function fakeAgent(stage) {
+  if (process.env.FACTORY_FAKE_BIGGER && stage.to.some((route) => route.when === GROW)) {
+    const title = `A fake ${stage.title} station found the change bigger`;
+    return {
+      outcome: GROW,
+      document: "",
+      notes: [],
+      problems: [{ title, detail: "No agent ran" }],
+    };
+  }
   if (stage.names_pull_request) writeFileSync("factory-fake.txt", `fake change, ${Date.now()}\n`);
   return {
     outcome: "pass",
@@ -519,6 +655,8 @@ function fakeAgent(stage) {
     title: "feat: fake change",
     notes: [],
     playbook: process.env.FACTORY_FAKE_PLAYBOOK || stage.picks_playbook?.[0],
+    size: stage.picks_size?.at(-1),
+    size_reason: "A fake intake picked the full line",
     problems: [],
   };
 }
@@ -640,6 +778,12 @@ function execAgent(config, stage, round, totals) {
     return stop(
       `${stage.title} changed files it may not change`,
       forbidden.slice(0, 20).join(", "),
+    );
+  }
+  if (result.outcome === GROW && snapshot() !== before) {
+    return stop(
+      `${stage.title} asked for a bigger line and changed files`,
+      "A station that finds the change bigger leaves the working tree as it was.",
     );
   }
   if (stage.names_pull_request && round > 1 && result.outcome === "pass" && snapshot() === before) {
@@ -776,6 +920,13 @@ function storedPlaybook(config) {
   return config.playbooks[name] ? name : undefined;
 }
 
+function storedSize(config) {
+  const file = `${WORK}/size.txt`;
+  if (!existsSync(file)) return undefined;
+  const [name, ...why] = readFileSync(file, "utf8").trim().split("\n");
+  return config.sizes[name] ? { name, why: why.join(" ").trim() } : undefined;
+}
+
 function runFactory(base) {
   const ownerReview = process.env.TRIGGER === REWORK_LABEL;
   const config = { ...base, ownerReview };
@@ -828,6 +979,13 @@ function runFactory(base) {
       console.log(`cost by model: ${JSON.stringify(models)}`);
       Object.assign(station(key), { status: "done", note, models });
     },
+    grew(key, next, line, problems) {
+      const from = state.size.name;
+      const why = problems[0]?.title ?? "it gave no reason";
+      console.log(`${station(key).title} found the change bigger than ${from}: ${why}`);
+      setSize(line.size, `started as ${from}`, { by: station(key).title, from, why });
+      show(line, next);
+    },
     rework(key, next, round, problems) {
       console.log(`cost by model: ${JSON.stringify(modelsOf(key))}`);
       writeRework(station(key).title, round, problems);
@@ -839,6 +997,27 @@ function runFactory(base) {
       station(key).status = "failed";
       state.blocked = { reason, problems };
     },
+  };
+  let shownKeys = [];
+  const show = (line, start) => {
+    const shown = stationsOf(line.stages);
+    const fresh = shown.slice(shown.findIndex((s) => s.key === start));
+    const kept = state.stations.filter((s) => !shownKeys.includes(s.key));
+    kept.splice(-1, 0, ...fresh);
+    shownKeys = fresh.map((s) => s.key);
+    state.stations = kept;
+  };
+  const setSize = (size, why, grew) => {
+    state.size = {
+      name: size,
+      why,
+      full: fullSize(config),
+      ...sizeEffects(config, state.playbook.name, size),
+      ...(grew ? { grew } : {}),
+    };
+    writeFileSync(`${WORK}/size.txt`, `${size}\n${why}\n`);
+    const lines = [`Playbook: **${state.playbook.name}**`, ...sizeLines(state.size)];
+    writeFileSync(`${WORK}/route.md`, `${lines.join("\n\n")}\n`);
   };
   const finish = (ended) => {
     let end = ended;
@@ -880,24 +1059,34 @@ function runFactory(base) {
     state.stations = state.stations.filter((s) => s.key !== "restore" || s.status === "done");
     name = storedPlaybook(config);
   }
+  let picked = storedSize(config);
   if (name) {
     state.stations = state.stations.filter((s) => s.key !== "intake");
   } else {
     if (runLine(intakeLine(config), io) === "blocked") return finish("blocked");
     name = last.playbook;
     writeFileSync(`${WORK}/playbook.txt`, `${name}\n`);
+    picked = config.sizes[last.size] ? { name: last.size, why: last.size_reason ?? "" } : undefined;
   }
-  const line = ownerReview ? reworkLineOf(config, name) : lineOf(config, name);
+  const asked = labelSize(config, process.env.ISSUE_LABELS);
+  const size = asked ?? picked?.name ?? fullSize(config);
+  const overruled = asked && picked && picked.name !== asked;
+  const label = `your \`factory:${asked}\` label`;
+  const why = overruled ? `${label}. Intake picked ${picked.name}: ${picked.why}` : label;
+  const line = ownerReview ? reworkLineOf(config, name, size) : lineOf(config, name, size);
+  if (from && !line.stages[from]) {
+    throw new Error(`--from ${from}: the ${name} playbook does not run that stage at size ${size}`);
+  }
   if (from) line.start = from;
   if (process.env.FACTORY_ONLY) {
     const only = line.stages[line.start];
     const to = only.to.map((r) => ({ ...r, stage: r.stage === "blocked" ? "blocked" : "ship" }));
     line.stages = { ...line.stages, [line.start]: { ...only, to } };
   }
-  const shown = stationsOf(line.stages);
   state.playbook = { name, description: config.playbooks[name].description.trim() };
-  state.stations.splice(-1, 0, ...shown.slice(shown.findIndex((s) => s.key === line.start)));
-  console.log(`\nPlaybook: ${name}`);
+  setSize(size, asked ? why : (picked?.why ?? ""));
+  show(line, line.start);
+  console.log(`\nPlaybook: ${name}, size: ${size}`);
   return finish(runLine(line, io));
 }
 
@@ -988,10 +1177,23 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     );
   } else if (command === "check") {
     console.log(
-      "The factory config is fine. Every request goes through intake, then one playbook:",
+      "The factory config is fine. Every request goes through intake. Intake picks a playbook and a size:",
     );
-    for (const [name, playbook] of Object.entries(config.playbooks)) {
-      console.log(`- ${name}: ${Object.keys(playbook.stages).join(" → ")} → ship`);
+    const wide = (text, width) => text.padEnd(width);
+    const names = Object.keys(config.playbooks);
+    const nameWidth = Math.max(...names.map((name) => name.length));
+    const sizeWidth = Math.max(...sizesOf(config).map((size) => size.length));
+    for (const name of names) {
+      for (const size of sizesOf(config)) {
+        const stages = lineOf(config, name, size).stages;
+        const lighter = config.playbooks[name].stages;
+        const stations = Object.keys(stages).map((key) =>
+          lighter[key].sizes?.[size]?.note ? `${key} (${lighter[key].sizes[size].note})` : key,
+        );
+        console.log(
+          `- ${wide(name, nameWidth)}  ${wide(size, sizeWidth)}  ${stations.join(" → ")} → ship`,
+        );
+      }
     }
   } else if (command === "run") {
     process.exit(runFactory(config) === "ship" ? 0 : 1);

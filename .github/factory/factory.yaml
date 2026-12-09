@@ -1,7 +1,9 @@
 # The factory: how one issue becomes a pull request with a proof video.
 #
-# Every request goes through intake. Intake writes the spec and picks a playbook.
+# Every request goes through intake. Intake writes the spec and picks a playbook and a size.
 # A playbook is one line of stations for one kind of work. They are in playbooks/*.yaml.
+# The size says how much of that line a request gets: a small change skips stations or makes them lighter.
+# A stage names what a size changes under `sizes`. `node .github/factory/line.mjs check` prints every route.
 # A station is either one fresh agent (`worker`) or one command (`run`).
 # The stations that several playbooks share are defined once here, under `stations`.
 # What an agent is and may touch is in workers/<name>/worker.md.
@@ -58,6 +60,19 @@ rules: |
   `.factory/spec.md` alone says what is in scope. A plan, a build note or a review does not make the scope smaller. If you treat something as out of scope, quote the sentence of the spec that says so. If there is no such sentence, it is in scope.
   The Checks station runs `pnpm check` on the whole change after every build. A later station does not run all of it again: run only the test that proves your point.
   Write plain, simple English in short sentences.
+
+# How much of the line a request gets. Intake picks the first size whose description is fully true.
+# The last one is the full line: it runs every stage of the playbook as written.
+# A stage changes for a smaller size with `sizes: {<size>: skip}`, or with a `note` for the owner
+# and an `add` for the agent. A stage that can find the size wrong has a route for the outcome
+# `bigger`: the line then goes on at the next size, from the stage that route names.
+# The owner overrules intake with a label on the issue: `factory:small` or `factory:standard`.
+sizes:
+  small: >-
+    Every one of these is true. The change is in one area of one package. It adds no type, no saved
+    field and no new control. One design is obvious: nobody has to choose between two. Examples: a
+    text, a color, a spacing, a default value, one condition.
+  standard: Everything else, and every request you are not sure about.
 
 # What every change must meet, whatever its spec says. Review and Verify treat a broken one like a
 # failed acceptance criterion. `page-check.mjs` measures the first three on every screenshot of the proof.
@@ -154,6 +169,11 @@ stations:
     skills: [interrogate]
     output: .factory/review.md
     timeout_minutes: 45
+    sizes:
+      small:
+        note: one reviewer instead of two
+        add: |
+          This is a small change. Spawn one reviewer, not two: the one on `opus`. It gets both briefs in one: first the acceptance criteria and the logic, then the surroundings, each standing criterion under "Always true" and the strength of the tests. Where the stage speaks of two reviewers, read it as this one.
     prompt: |
       Read the work orders. Run the `interrogate` skill on the change, with these changes:
       - The scope is `git diff HEAD` plus the new files in `git status --short`. The same change is in `.factory/change.patch`.

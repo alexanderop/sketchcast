@@ -8,7 +8,7 @@ const ORDERS = [
   ["Reproduction: the bug in the real app", "repro.md"],
   ["Plan", "plan.md"],
   ["Your review: what you sent back", "owner-review.md"],
-  ["Review: what two adversaries could and could not break", "review.md"],
+  ["Review: what the adversaries could and could not break", "review.md"],
   ["Rework: what was sent back to the builder", "rework-history.md"],
   ["Verify report", "report.md"],
 ];
@@ -45,11 +45,13 @@ export function prBody({ out, issue, mediaUrl, runUrl }) {
   lines.push(
     "- The verify station drove the change in the real editor and recorded it. Its report is below.",
     "- `pnpm check` passed on the line.",
-    "- Two reviewers on different models tried to break the change. Every finding that a run proved was fixed.",
+    "- The review station tried to break the change. Every finding that a run proved was fixed.",
     "",
     "## How it was made",
     "",
   );
+  const route = read("route.md", 2000);
+  if (route) lines.push(route, "");
   for (const [title, file] of ORDERS) {
     const text = read(file, 12000);
     if (text) lines.push(`<details><summary>${title}</summary>`, "", text, "", "</details>", "");

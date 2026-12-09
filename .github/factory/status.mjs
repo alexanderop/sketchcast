@@ -48,10 +48,34 @@ function stationLine(station) {
   return `- ${mark} ${station.title}${note}`;
 }
 
+export function sizeLines(size) {
+  const lines = [`Size: **${size.name}**${size.why ? ` · ${clip(size.why, 240)}` : ""}`];
+  if (size.grew) {
+    lines.push(
+      `↗︎ **${size.grew.by}** found the change bigger than ${size.grew.from}: ${clip(size.grew.why, 240)}`,
+    );
+  }
+  if (size.skipped.length > 0) lines.push(`Not run at this size: ${size.skipped.join(", ")}`);
+  if (size.changed.length > 0) {
+    const changed = size.changed.map((stage) => `${stage.title} (${stage.note})`);
+    lines.push(`Lighter at this size: ${changed.join(" · ")}`);
+  }
+  return lines;
+}
+
 export function render(state) {
   const out = ["<!-- factory-status -->", "### 🏭 Factory run", ""];
   if (state.playbook) {
     out.push(`Playbook: **${state.playbook.name}** · ${clip(state.playbook.description, 160)}`, "");
+  }
+  if (state.size) {
+    for (const line of sizeLines(state.size)) out.push(line, "");
+    if (state.size.name !== state.size.full) {
+      out.push(
+        `For the full line, add the \`factory:${state.size.full}\` label before you start the line again.`,
+        "",
+      );
+    }
   }
   out.push(...state.stations.map(stationLine), "");
 

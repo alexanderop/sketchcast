@@ -8,6 +8,7 @@ import {
   configErrors,
   fetchPstack,
   intakeLine,
+  labelSize,
   lineOf,
   execCommand,
   failureOf,
@@ -20,6 +21,7 @@ import {
   reworkLineOf,
   runLine,
   secretsIn,
+  sizeEffects,
 } from "./line.mjs";
 import { prBody } from "./pr.mjs";
 import { ownerReview } from "./rework.mjs";
@@ -41,6 +43,7 @@ function drive(line, outcomes) {
     },
     done: () => {},
     rework: (key, next, round) => events.push(`rework ${key}->${next} after ${round}`),
+    grew: (key, next, line) => events.push(`${key} grew the line to ${line.size}, on at ${next}`),
     blocked: (key, reason) => events.push(`blocked at ${key}: ${reason}`),
   };
   return { end: runLine(line, io), visits, events };
@@ -434,4 +437,143 @@ test("in a refactoring no criterion can ask for a changed output", () => {
   );
   assert.match(line.stages.review.prompt, /the spec cannot ask for new behavior/);
   assert.match(config.intake.prompt, /Do not name the places to change/);
+});
+
+test("a small feature has no plan, and the other small lines keep every station", () => {
+  const small = (name) => drive(lineOf(config, name, "small"), {}).visits;
+  assert.deepEqual(small("feature"), ["build#1", "checks#1", "review#1", "verify#1"]);
+  assert.deepEqual(small("bug-fix"), [
+    "reproduce#1",
+    "build#1",
+    "checks#1",
+    "review#1",
+    "verify#1",
+  ]);
+  assert.deepEqual(small("refactoring"), ["plan#1", "build#1", "checks#1", "review#1", "verify#1"]);
+});
+
+test("a builder that finds a small feature bigger sends it to the plan of the full line", () => {
+  const { end, visits, events } = drive(lineOf(config, "feature", "small"), { build: ["bigger"] });
+  assert.equal(end, "ship");
+  assert.deepEqual(events, ["build grew the line to standard, on at plan"]);
+  assert.deepEqual(visits, ["build#1", "plan#1", "build#1", "checks#1", "review#1", "verify#1"]);
+});
+
+test("only a stage of a small line can answer bigger, and the full line cannot grow", () => {
+  const outcomes = (stage) => stage.to.map((route) => route.when);
+  assert.deepEqual(outcomes(lineOf(config, "feature", "small").stages.build), [
+    "pass",
+    "blocked",
+    "bigger",
+  ]);
+  assert.deepEqual(outcomes(feature.stages.build), ["pass", "blocked"]);
+  assert.match(promptFor(config, lineOf(config, "feature", "small").stages.build, 1), /`bigger`/);
+  const { end, events } = drive(feature, { build: ["bigger"] });
+  assert.equal(end, "blocked");
+  assert.match(events[0], /ended with "bigger", and no route takes that/);
+});
+
+test("a small change is reviewed by one reviewer, and its builder works from the spec", () => {
+  const small = lineOf(config, "bug-fix", "small").stages;
+  assert.match(small.review.prompt, /Spawn one reviewer, not two/);
+  assert.match(small.review.prompt, /Also send it back when the fix hides the symptom/);
+  assert.doesNotMatch(feature.stages.review.prompt, /Spawn one reviewer/);
+  assert.match(lineOf(config, "feature", "small").stages.build.prompt, /There is no plan/);
+  assert.doesNotMatch(feature.stages.build.prompt, /There is no plan/);
+});
+
+test("intake picks a size with a reason, from the sizes of the config", () => {
+  const prompt = promptFor(config, config.intake, 1);
+  assert.match(prompt, /## Pick the size/);
+  assert.match(prompt, /- `small`: Every one of these is true/);
+  assert.match(prompt, /When you are not sure, pick the later one/);
+  const args = agentArgs(config, config.intake, 1);
+  const schema = JSON.parse(args[args.indexOf("--json-schema") + 1]);
+  assert.deepEqual(schema.properties.size.enum, ["small", "standard"]);
+  assert.ok(schema.required.includes("size_reason"));
+  const build = agentArgs(config, feature.stages.build, 1);
+  assert.equal("size" in JSON.parse(build[build.indexOf("--json-schema") + 1]).properties, false);
+});
+
+test("the owner's size label overrules intake, and the biggest label wins", () => {
+  assert.equal(labelSize(config, "bug,factory:go,factory:small"), "small");
+  assert.equal(labelSize(config, "factory:small, factory:standard"), "standard");
+  assert.equal(labelSize(config, "factory:go,factory:huge"), undefined);
+  assert.equal(labelSize(config, undefined), undefined);
+});
+
+test("the owner's review of a small feature goes back to build, and still has no plan", () => {
+  const { visits } = drive(reworkLineOf(config, "feature", "small"), {});
+  assert.deepEqual(visits, ["build#1", "checks#1", "review#1", "verify#1"]);
+});
+
+test("the status comment says what a size skips, what it makes lighter and how to get the full line", () => {
+  const state = {
+    runUrl: "https://example.test/run",
+    playbook: { name: "feature", description: "A new capability." },
+    size: {
+      name: "small",
+      why: "One label in the inspector, no new shape.",
+      full: "standard",
+      ...sizeEffects(config, "feature", "small"),
+    },
+    stations: [],
+    reworks: [],
+    totals: { agents: 0, usd: 0, ms: 0 },
+  };
+  const body = render(state);
+  assert.match(body, /Size: \*\*small\*\* · One label in the inspector, no new shape\./);
+  assert.match(body, /Not run at this size: Plan/);
+  assert.match(
+    body,
+    /Lighter at this size: Build \(builds from the spec, with no plan\) · Review \(one reviewer instead of two\)/,
+  );
+  assert.match(body, /For the full line, add the `factory:standard` label/);
+  state.size = {
+    name: "standard",
+    why: "started as small",
+    full: "standard",
+    ...sizeEffects(config, "feature", "standard"),
+    grew: { by: "Build", from: "small", why: "It needs a new saved field" },
+  };
+  const grown = render(state);
+  assert.match(
+    grown,
+    /\*\*Build\*\* found the change bigger than small: It needs a new saved field/,
+  );
+  assert.doesNotMatch(grown, /Not run at this size|For the full line/);
+});
+
+test("a size that breaks a line is reported with the playbook, the stage and the size", () => {
+  const broken = structuredClone(config);
+  broken.playbooks.feature.stages.build.sizes = { tiny: "skip", standard: "skip" };
+  broken.playbooks.feature.stages.checks.sizes = { small: { add: "Run less." } };
+  broken.playbooks["bug-fix"].stages.build.to.push({ when: "bigger", stage: "plan" });
+  broken.playbooks.refactoring.stages.verify.sizes = { small: "skip" };
+  const errors = configErrors(broken).join("\n");
+  assert.match(errors, /feature\.yaml: stages\.build: sizes\.tiny: is no size in factory\.yaml/);
+  assert.match(errors, /stages\.build: sizes\.standard: the last size is the full line/);
+  assert.match(errors, /stages\.checks: sizes\.small: is "skip", or "note"/);
+  assert.match(
+    errors,
+    /bug-fix\.yaml, size small: stages\.build: "bigger" goes to "plan", which is no stage of the next size/,
+  );
+  assert.equal(
+    configErrors(broken).some((error) => /refactoring/.test(error)),
+    false,
+  );
+  delete broken.sizes;
+  assert.match(configErrors(broken).join("\n"), /factory\.yaml: needs `sizes`/);
+});
+
+test("the pull request says which route the change took", () => {
+  const out = mkdtempSync(path.join(os.tmpdir(), "factory-route-"));
+  writeFileSync(path.join(out, "build.md"), "## Why\n\nA label.");
+  writeFileSync(
+    path.join(out, "route.md"),
+    "Playbook: **feature**\n\nSize: **small** · One label.",
+  );
+  const body = prBody({ out, issue: "9" });
+  assert.ok(body.indexOf("## How it was made") < body.indexOf("Size: **small** · One label."));
+  assert.doesNotMatch(body, /Two reviewers/);
 });
