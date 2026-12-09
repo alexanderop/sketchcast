@@ -20,7 +20,9 @@
     "shiki": "^4.6.0"
   },
   "devDependencies": {
+    "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
+    "effect": "catalog:",
     "vite-plus": "catalog:"
   }
 }

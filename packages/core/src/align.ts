@@ -126,20 +126,18 @@ export function alignSentences(sentences: string[], heard: HeardWord[]): (Cut | 
     return found < MIN_FOUND ? undefined : { first: hit[0]!, last: hit.at(-1)!, found };
   });
 
+  // The last heard word the sentences so far have taken, grown ones included.
+  let taken = -1;
   return anchors.map((anchor, index) => {
     if (!anchor) {
       return undefined;
     }
-    const previous = anchors.slice(0, index).findLast(Boolean);
     const next = anchors.slice(index + 1).find(Boolean);
     // The first or last word may be one Whisper misheard, so it has no match. Grow
     // the sentence over neighbouring words until there is a pause, without
     // reaching a word that belongs to another sentence.
     let first = anchor.first;
-    while (
-      first > (previous ? previous.last + 1 : 0) &&
-      heard[first]!.start - heard[first - 1]!.end < PAUSE
-    ) {
+    while (first > taken + 1 && heard[first]!.start - heard[first - 1]!.end < PAUSE) {
       first--;
     }
     let last = anchor.last;
@@ -149,6 +147,7 @@ export function alignSentences(sentences: string[], heard: HeardWord[]): (Cut | 
     ) {
       last++;
     }
+    taken = last;
     const start = heard[first]!.start;
     const end = heard[last]!.end;
     return {

@@ -235,17 +235,20 @@ export function snapMove(input: {
 }): Snapped {
   const { box, lines, boxes, near } = input;
   const moved = { ...box, left: box.left + input.x, top: box.top + input.y };
-  const pick = (axis: Axis) => {
-    const [lo, hi] = spanOf(moved, axis);
+  // Equal gaps on one axis count only the boxes beside it across the axis, so each axis snaps
+  // from where the other one has already put it.
+  const pick = (axis: Axis, from: Box) => {
+    const [lo, hi] = spanOf(from, axis);
     let best = nearestOn([lo, (lo + hi) / 2, hi], axis === "x" ? lines.xs : lines.ys, near);
-    for (const place of spacingsOn(axis, moved, boxes)) {
+    for (const place of spacingsOn(axis, from, boxes)) {
       const push = place.start - lo;
       if (Math.abs(push) <= near && (best === null || Math.abs(push) < Math.abs(best) - 1e-6))
         best = push;
     }
     return best ?? 0;
   };
-  const [dx, dy] = [pick("x"), pick("y")];
+  const dx = pick("x", { ...moved, top: moved.top + pick("y", moved) });
+  const dy = pick("y", { ...moved, left: moved.left + dx });
   const at = { ...moved, left: moved.left + dx, top: moved.top + dy };
   const guides: Array<Guide> = [];
   const gaps: Array<Gap> = [];

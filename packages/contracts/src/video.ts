@@ -36,8 +36,8 @@ export const CameraMask = Schema.Literals(["circle", "round"]);
 export type CameraMask = typeof CameraMask.Type;
 export const CameraLook = Schema.Struct({
   size: Schema.optionalKey(CameraSize),
-  x: Schema.optionalKey(Schema.Number),
-  y: Schema.optionalKey(Schema.Number),
+  x: Schema.optionalKey(Schema.Finite),
+  y: Schema.optionalKey(Schema.Finite),
   mask: Schema.optionalKey(CameraMask),
 });
 export interface CameraLook extends Schema.Schema.Type<typeof CameraLook> {}
@@ -83,7 +83,7 @@ export const CodeScene = Schema.Struct({
   lang: Schema.String,
   code: Schema.String,
   // Lines that stay bright, counted from 1.
-  focus: Schema.optionalKey(Schema.Array(Schema.Number)),
+  focus: Schema.optionalKey(Schema.Array(Schema.Finite)),
   verdict: Schema.optionalKey(Verdict),
   ...Spoken,
 });
@@ -158,12 +158,12 @@ export const Diagram = Schema.Union([
   Schema.Struct({
     kind: Schema.tag("gantt"),
     unit: Schema.optionalKey(Schema.String),
-    bars: Schema.Array(Schema.Struct({ ...Named, from: Schema.Number, to: Schema.Number })),
+    bars: Schema.Array(Schema.Struct({ ...Named, from: Schema.Finite, to: Schema.Finite })),
   }),
   // How a whole splits.
   Schema.Struct({
     kind: Schema.tag("pie"),
-    slices: Schema.Array(Schema.Struct({ ...Named, value: Schema.Number })),
+    slices: Schema.Array(Schema.Struct({ ...Named, value: Schema.Finite })),
   }),
   // How an idea branches: the idea, its branches, and a few leaves on each.
   Schema.Struct({
@@ -179,7 +179,7 @@ export const Diagram = Schema.Union([
     kind: Schema.tag("quadrant"),
     x: Schema.Tuple([Schema.String, Schema.String]),
     y: Schema.Tuple([Schema.String, Schema.String]),
-    points: Schema.Array(Schema.Struct({ ...Named, x: Schema.Number, y: Schema.Number })),
+    points: Schema.Array(Schema.Struct({ ...Named, x: Schema.Finite, y: Schema.Finite })),
   }),
   // What records hold and how they point at each other. A step shows a link as `from-to`.
   Schema.Struct({
@@ -258,10 +258,10 @@ export interface DiagramScene extends Schema.Schema.Type<typeof DiagramScene> {}
 
 // Shares of the image: 0 is the left or top edge, 1 the right or bottom.
 export const Focus = Schema.Struct({
-  x: Schema.Number,
-  y: Schema.Number,
-  w: Schema.Number,
-  h: Schema.Number,
+  x: Schema.Finite,
+  y: Schema.Finite,
+  w: Schema.Finite,
+  h: Schema.Finite,
 });
 export interface Focus extends Schema.Schema.Type<typeof Focus> {}
 
@@ -281,7 +281,7 @@ export const ClipScene = Schema.Struct({
   into: Into,
   camera: OnCamera,
   video: Schema.String,
-  from: Schema.optionalKey(Schema.Number),
+  from: Schema.optionalKey(Schema.Finite),
   label: Schema.optionalKey(Schema.String),
   // Filmed footage keeps its own sound, gets no voice, and lasts as long as the footage.
   sound: Schema.optionalKey(Schema.Boolean),
@@ -294,19 +294,19 @@ export const Graphic = Schema.Union([
   // Cells numbered from `from`, some of them lit: "these, out of all of those".
   Schema.Struct({
     kind: Schema.tag("grid"),
-    count: Schema.Number,
-    from: Schema.optionalKey(Schema.Number),
-    lit: Schema.Array(Schema.Number),
+    count: Schema.Finite,
+    from: Schema.optionalKey(Schema.Finite),
+    lit: Schema.Array(Schema.Finite),
     label: Schema.optionalKey(Schema.String),
   }),
   // A line of numbers or dates with points on it, and an optional stretch that is shaded.
   Schema.Struct({
     kind: Schema.tag("line"),
-    from: Schema.Number,
-    to: Schema.Number,
-    points: Schema.Array(Schema.Struct({ at: Schema.Number, label: Schema.String })),
+    from: Schema.Finite,
+    to: Schema.Finite,
+    points: Schema.Array(Schema.Struct({ at: Schema.Finite, label: Schema.String })),
     band: Schema.optionalKey(
-      Schema.Struct({ from: Schema.Number, to: Schema.Number, label: Schema.String }),
+      Schema.Struct({ from: Schema.Finite, to: Schema.Finite, label: Schema.String }),
     ),
     label: Schema.optionalKey(Schema.String),
   }),
@@ -314,13 +314,13 @@ export const Graphic = Schema.Union([
   Schema.Struct({
     kind: Schema.tag("compare"),
     bars: Schema.Array(
-      Schema.Struct({ label: Schema.String, value: Schema.Number, text: Schema.String }),
+      Schema.Struct({ label: Schema.String, value: Schema.Finite, text: Schema.String }),
     ),
   }),
   // One number that counts up.
   Schema.Struct({
     kind: Schema.tag("count"),
-    to: Schema.Number,
+    to: Schema.Finite,
     prefix: Schema.optionalKey(Schema.String),
     unit: Schema.String,
   }),
@@ -342,7 +342,7 @@ export const Graphic = Schema.Union([
 ]);
 export type Graphic = typeof Graphic.Type;
 
-const Point = { x: Schema.Number, y: Schema.Number };
+const Point = { x: Schema.Finite, y: Schema.Finite };
 
 // Something drawn onto a picture by hand, as shares of the picture like a region.
 export const Note = Schema.Union([
@@ -354,14 +354,14 @@ export const Note = Schema.Union([
     text: Schema.optionalKey(Schema.String),
   }),
   // A red outline around a region.
-  Schema.Struct({ note: Schema.tag("box"), ...Point, w: Schema.Number, h: Schema.Number }),
+  Schema.Struct({ note: Schema.tag("box"), ...Point, w: Schema.Finite, h: Schema.Finite }),
   // A coloured label stuck on at an angle. `turn` is in degrees.
   Schema.Struct({
     note: Schema.tag("sticker"),
     text: Schema.String,
     ...Point,
     color: Schema.optionalKey(Schema.Literals(["red", "yellow", "green"])),
-    turn: Schema.optionalKey(Schema.Number),
+    turn: Schema.optionalKey(Schema.Finite),
   }),
   // A pointer that lands next to a spot and nudges at it.
   Schema.Struct({
@@ -380,7 +380,7 @@ export const Cut = Schema.Struct({
   graphic: Schema.optionalKey(Graphic),
   // The page floats at an angle on the dark ground, in place of filling the frame.
   tilt: Schema.optionalKey(Schema.Boolean),
-  from: Schema.optionalKey(Schema.Number),
+  from: Schema.optionalKey(Schema.Finite),
   // The word of `say` on which this picture comes in. Left out, the pictures share the sentence
   // evenly. The first picture is there from the start.
   on: Schema.optionalKey(Schema.String),
@@ -425,7 +425,7 @@ const Id = Schema.String;
 const Side = Schema.optionalKey(Schema.Literals(["left", "right"]));
 // How far a block is pushed from where the layout puts it, as shares of the picture. It is set by
 // dragging the block on the picture, and the vertical Short ignores it.
-export const Nudge = Schema.Struct({ x: Schema.Number, y: Schema.Number });
+export const Nudge = Schema.Struct({ x: Schema.Finite, y: Schema.Finite });
 export interface Nudge extends Schema.Schema.Type<typeof Nudge> {}
 const Placed = { side: Side, nudge: Schema.optionalKey(Nudge) };
 
@@ -479,7 +479,7 @@ export const Block = Schema.Union([
     block: Schema.tag("chart"),
     unit: Schema.optionalKey(Schema.String),
     best: Schema.optionalKey(Schema.Literals(["low", "high"])),
-    bars: Schema.Array(Schema.Struct({ label: Schema.String, value: Schema.Number })),
+    bars: Schema.Array(Schema.Struct({ label: Schema.String, value: Schema.Finite })),
     ...Placed,
   }),
   Schema.Struct({
@@ -569,13 +569,13 @@ export type CanvasColor = typeof CanvasColor.Type;
 // `opacity` are shares of the usual. Only an item of a canvas takes `w` and `h`, its new size as
 // shares of the picture like its own, and `color`, its new colour.
 export const Place = Schema.Struct({
-  x: Schema.optionalKey(Schema.Number),
-  y: Schema.optionalKey(Schema.Number),
-  w: Schema.optionalKey(Schema.Number),
-  h: Schema.optionalKey(Schema.Number),
-  scale: Schema.optionalKey(Schema.Number),
-  turn: Schema.optionalKey(Schema.Number),
-  opacity: Schema.optionalKey(Schema.Number),
+  x: Schema.optionalKey(Schema.Finite),
+  y: Schema.optionalKey(Schema.Finite),
+  w: Schema.optionalKey(Schema.Finite),
+  h: Schema.optionalKey(Schema.Finite),
+  scale: Schema.optionalKey(Schema.Finite),
+  turn: Schema.optionalKey(Schema.Finite),
+  opacity: Schema.optionalKey(Schema.Finite),
   color: Schema.optionalKey(CanvasColor),
 });
 export interface Place extends Schema.Schema.Type<typeof Place> {}
@@ -586,7 +586,7 @@ export const Move = Schema.Struct({
   // `morph`: the code the block changes into.
   to: Schema.optionalKey(Schema.String),
   // `highlight`: lines that stay bright, counted from 1.
-  lines: Schema.optionalKey(Schema.Array(Schema.Number)),
+  lines: Schema.optionalKey(Schema.Array(Schema.Finite)),
   // `swap`: the item that takes its place.
   with: Schema.optionalKey(Schema.String),
   // `enter`, `leave` and `swap`: the transition.
@@ -594,9 +594,9 @@ export const Move = Schema.Struct({
   // `move`: where it goes.
   place: Schema.optionalKey(Place),
   // Seconds after the sentence starts. Left out, the move happens as the sentence starts.
-  after: Schema.optionalKey(Schema.Number),
+  after: Schema.optionalKey(Schema.Finite),
   // How long the transition takes, in seconds. Left out, each kind has its own length.
-  for: Schema.optionalKey(Schema.Number),
+  for: Schema.optionalKey(Schema.Finite),
   ease: Schema.optionalKey(Ease),
 });
 export interface Move extends Schema.Schema.Type<typeof Move> {}
@@ -656,16 +656,16 @@ export type CanvasMask = typeof CanvasMask.Type;
 export const CanvasItem = Schema.Struct({
   id: Id,
   is: CanvasKind,
-  x: Schema.Number,
-  y: Schema.Number,
-  w: Schema.Number,
-  h: Schema.Number,
+  x: Schema.Finite,
+  y: Schema.Finite,
+  w: Schema.Finite,
+  h: Schema.Finite,
   // The words of a text, the words inside a rect or an ellipse, or the code.
   text: Schema.optionalKey(Schema.String),
   lang: Schema.optionalKey(Schema.String),
   image: Schema.optionalKey(Schema.String),
   // A pen stroke: x and y in turn, as shares of the item's own box.
-  points: Schema.optionalKey(Schema.Array(Schema.Number)),
+  points: Schema.optionalKey(Schema.Array(Schema.Finite)),
   color: Schema.optionalKey(CanvasColor),
   // A rect or an ellipse filled with pen lines (`true`), or one of those, or a pen, filled flat.
   fill: Schema.optionalKey(Schema.Union([Schema.Boolean, Schema.Literals(["solid"])])),
@@ -684,9 +684,9 @@ export const CanvasItem = Schema.Struct({
   weight: Schema.optionalKey(Schema.Literals(["bold"])),
   align: Schema.optionalKey(CanvasAlign),
   // How much of it shows, from 0.1 to 1, before any move dims or fades it.
-  opacity: Schema.optionalKey(Schema.Number),
+  opacity: Schema.optionalKey(Schema.Finite),
   // Degrees it is turned by.
-  turn: Schema.optionalKey(Schema.Number),
+  turn: Schema.optionalKey(Schema.Finite),
   // A soft shadow under it, and a gentle bob all the time it is on the picture.
   shadow: Schema.optionalKey(Schema.Boolean),
   float: Schema.optionalKey(Schema.Boolean),
@@ -767,12 +767,12 @@ export const Video = Schema.Struct({
   pronounce: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
   // How fast the AI voice speaks: 1 is as generated, 1.2 is a fifth faster. Your own recording
   // is never changed.
-  speed: Schema.optionalKey(Schema.Number),
+  speed: Schema.optionalKey(Schema.Finite),
   sound: Schema.optionalKey(Schema.Boolean),
   // A Short shows each spoken sentence as a caption; false leaves them out.
   captions: Schema.optionalKey(Schema.Boolean),
   music: Schema.optionalKey(
-    Schema.Struct({ file: Schema.String, volume: Schema.optionalKey(Schema.Number) }),
+    Schema.Struct({ file: Schema.String, volume: Schema.optionalKey(Schema.Finite) }),
   ),
   // How the camera looks on every scene that does not say otherwise; "off" hides it everywhere.
   camera: OnCamera,
