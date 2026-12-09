@@ -18,6 +18,7 @@ import { restore } from "./rework.mjs";
 import { publish, render, sizeLines } from "./status.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+const CONFIG = process.env.FACTORY_CONFIG ? path.resolve(process.env.FACTORY_CONFIG) : HERE;
 const ENDS = new Set(["ship", "blocked"]);
 const GROW = "bigger";
 const OUTCOMES = ["pass", "rework", "blocked", GROW];
@@ -132,7 +133,7 @@ function readSkill(dir, name) {
     .trim();
 }
 
-export function loadConfig(dir = HERE) {
+export function loadConfig(dir = CONFIG) {
   const config = parseYaml(readFileSync(path.join(dir, "factory.yaml"), "utf8"));
   const playbooks = {};
   for (const [name, text] of readFolder(path.join(dir, "playbooks"), ".yaml")) {
@@ -470,7 +471,7 @@ export function runLine(first, io) {
   return "ship";
 }
 
-const cleanEnv = (keep = []) =>
+export const cleanEnv = (keep = []) =>
   Object.fromEntries(
     Object.entries(process.env).filter(([name]) => !SECRETS.has(name) || keep.includes(name)),
   );
@@ -1148,7 +1149,7 @@ function ready(out) {
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   if (process.argv[2] === "pstack") {
-    const raw = parseYaml(readFileSync(path.join(HERE, "factory.yaml"), "utf8"));
+    const raw = parseYaml(readFileSync(path.join(CONFIG, "factory.yaml"), "utf8"));
     console.log(`pstack is at ${fetchPstack(raw)}`);
     process.exit(0);
   }

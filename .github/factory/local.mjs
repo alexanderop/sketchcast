@@ -23,6 +23,9 @@ const HELP = `Run the factory line on this machine. No issue, no push, no pull r
   pnpm factory --run <dir> --only verify    run one station of an earlier run and stop
   pnpm factory --run <dir> --rework "Make the switch smaller."
                                             send an earlier run back with a review comment
+  pnpm factory --at <commit> "..."          start from that commit instead of the last one
+  pnpm factory --config <dir> "..."         read factory.yaml, playbooks and workers from <dir>
+  pnpm factory --dir <dir> "..."            keep the run in <dir>
 
 The line works in a fresh clone of the last commit under ${RUNS}.
 Changes you have not committed are not in it. The factory config is read from this checkout,
@@ -40,14 +43,16 @@ function run(command, args, options = {}) {
   return done.status ?? 1;
 }
 
-function newRun() {
+function newRun({ at = "HEAD", into, install }) {
   const stamp = new Date().toISOString().replaceAll(/[-:]/g, "").slice(0, 15);
-  const dir = path.join(RUNS, stamp);
+  const dir = into ? path.resolve(into) : path.join(RUNS, stamp);
   const tree = path.join(dir, "tree");
+  if (existsSync(tree)) fail(`${dir} already holds a run: continue it with --run`);
   mkdirSync(dir, { recursive: true });
-  console.log(`A fresh clone of the last commit: ${tree}`);
+  console.log(`A fresh clone at ${at}: ${tree}`);
   if (run("git", ["clone", "-q", "--local", "--no-checkout", REPO, tree]) !== 0) process.exit(1);
-  if (run("git", ["checkout", "-q", "--detach", "HEAD"], { cwd: tree }) !== 0) process.exit(1);
+  if (run("git", ["checkout", "-q", "--detach", at], { cwd: tree }) !== 0) process.exit(1);
+  if (!install) return dir;
   console.log("Installing the project in the clone.");
   const installed = run("pnpm", ["install", "--frozen-lockfile", "--silent"], { cwd: tree });
   if (installed !== 0) process.exit(1);
@@ -65,6 +70,9 @@ const { values, positionals } = parseArgs({
     only: { type: "string" },
     rework: { type: "string" },
     size: { type: "string" },
+    at: { type: "string" },
+    config: { type: "string" },
+    dir: { type: "string" },
   },
 });
 
@@ -77,11 +85,15 @@ if (values.help || (!request.trim() && !resumes)) {
 if (resumes && !values.run)
   fail("--from, --only and --rework continue an earlier run: add --run <dir>");
 if (values.run && !resumes) fail("--run needs --from, --only or --rework");
+if (values.run && (values.at ?? values.dir)) fail("--at and --dir start a new run: drop --run");
 
-const sizes = Object.keys(parseYaml(readFileSync(path.join(HERE, "factory.yaml"), "utf8")).sizes);
+const config = values.config ? path.resolve(values.config) : HERE;
+const sizes = Object.keys(parseYaml(readFileSync(path.join(config, "factory.yaml"), "utf8")).sizes);
 if (values.size && !sizes.includes(values.size)) fail(`--size is one of: ${sizes.join(", ")}`);
 
-const dir = values.run ? path.resolve(values.run) : newRun();
+const dir = values.run
+  ? path.resolve(values.run)
+  : newRun({ at: values.at, into: values.dir, install: !values.fake });
 const tree = path.join(dir, "tree");
 const out = path.join(dir, "out");
 if (!existsSync(path.join(tree, ".git"))) fail(`${dir} is no factory run: it has no tree/`);
@@ -94,6 +106,7 @@ const env = {
   RUN_URL: dir,
 };
 if (values.fake) env.FACTORY_FAKE = "1";
+if (values.config) env.FACTORY_CONFIG = config;
 if (values.from ?? values.only) env.FACTORY_FROM = values.from ?? values.only;
 if (values.only) env.FACTORY_ONLY = "1";
 if (values.rework) env.TRIGGER = "factory:rework";

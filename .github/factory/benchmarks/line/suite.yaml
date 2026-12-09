@@ -1,0 +1,27 @@
+# A benchmark suite: the same tasks, run through the whole line under each configuration.
+# Run it: pnpm factory:bench line        Check it: pnpm factory:bench check
+#
+# A configuration with only a name is the factory as this checkout has it. It can change:
+#   size: small                          like a factory:small label on the issue
+#   defaults: {model, effort, timeout_minutes, max_usd}
+#   workers: {builder: {model, effort}}  one worker of workers/
+#   ref: main                            factory.yaml, playbooks and workers as that commit has them,
+#                                        to compare an edit you have not committed with what was there
+# Change one thing per configuration, or the result does not say which change did it.
+
+description: Does the line still get a bug fix, a refactoring and a small feature right, and what does each cost?
+
+# How often each task runs under each configuration. One run says little: agents vary.
+repetitions: 1
+
+configurations:
+  - name: baseline
+  - name: sonnet-builder
+    workers:
+      builder:
+        model: sonnet
+
+tasks:
+  - one-word-counter
+  - scene-count-in-outline
+  - redo-after-unsaved-edit

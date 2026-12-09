@@ -55,6 +55,7 @@ jobs:
         run: |
           node .github/factory/line.mjs pstack
           node .github/factory/line.mjs check
+          node .github/factory/bench.mjs check
           node --test .github/factory/
 
       - name: Check the project

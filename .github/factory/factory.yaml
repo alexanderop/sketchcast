@@ -12,6 +12,8 @@
 #
 # Check the config after a change: node .github/factory/line.mjs check
 # Run the line on your machine, with no issue and no push: pnpm factory --help
+# Compare two configurations of the line on the same fixed tasks, right against cost: pnpm factory:bench
+# The suites are in benchmarks/, the judge of a trial is scorers/correctness/scorer.md.
 
 name: sketchcast
 
