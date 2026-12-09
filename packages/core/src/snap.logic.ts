@@ -131,14 +131,15 @@ export function spanOf(box: Box, axis: Axis): readonly [number, number, number, 
 }
 
 /**
- * Where `box` would start on an axis to stand at equal gaps: between its nearest neighbours on
- * either side, or beyond one neighbour at the gap that neighbour keeps from the next. Only boxes
- * beside it across the axis count. Each place comes with the two gaps it shows.
+ * Where `box` would start on an axis to stand at equal gaps between its nearest neighbours, or
+ * beyond one at the gap it keeps from the next, with the two gaps. Only boxes beside it across the
+ * axis count, and a place only if the box, moved there, finds it again and so draws its gaps.
  */
 export function spacingsOn(
   axis: Axis,
   box: Box,
   boxes: ReadonlyArray<Box>,
+  settled = false,
 ): Array<{ readonly start: number; readonly gaps: ReadonlyArray<Gap> }> {
   const [lo, hi, c0, c1] = spanOf(box, axis);
   const size = hi - lo;
@@ -217,7 +218,13 @@ export function spacingsOn(
       });
     }
   }
-  return places;
+  if (settled) return places;
+  return places.filter((place) => {
+    const there = axis === "x" ? { ...box, left: place.start } : { ...box, top: place.start };
+    return spacingsOn(axis, there, boxes, true).some(
+      (again) => Math.abs(again.start - place.start) < 0.5,
+    );
+  });
 }
 
 /**
@@ -247,8 +254,16 @@ export function snapMove(input: {
     }
     return best ?? 0;
   };
-  const dx = pick("x", { ...moved, top: moved.top + pick("y", moved) });
-  const dy = pick("y", { ...moved, left: moved.left + dx });
+  // Until both agree: a y snap can bring the x snap's neighbours, and that x snap can take the
+  // y snap away again.
+  let [dx, dy] = [Number.NaN, pick("y", moved)];
+  for (let round = 0; round < 3; round++) {
+    const x = pick("x", { ...moved, top: moved.top + dy });
+    const y = pick("y", { ...moved, left: moved.left + x });
+    const agreed = x === dx && y === dy;
+    [dx, dy] = [x, y];
+    if (agreed) break;
+  }
   const at = { ...moved, left: moved.left + dx, top: moved.top + dy };
   const guides: Array<Guide> = [];
   const gaps: Array<Gap> = [];

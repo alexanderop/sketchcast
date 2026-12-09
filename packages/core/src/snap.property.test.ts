@@ -3,7 +3,7 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "@effect/vitest";
 
-import { type Box, snapLines, snapMove, snapPoint } from "./snap.logic.ts";
+import { type Box, snapLines, snapMove, snapPoint, spacingsOn } from "./snap.logic.ts";
 
 // A thrown error is a defect the checker does not shrink, so it counts as a failed run instead.
 const holds = <A>(
@@ -79,16 +79,30 @@ describe("snapping a drag, for any boxes and any drag", () => {
 
   // Each axis used to snap from where the drag left it, before the other axis had snapped, so
   // a box that the y snap moved into a new row missed the equal gaps of that row.
-  // Under a pixel is one place, as it is for the guides. The seed keeps the check repeatable.
-  it.effect("stays within a pixel when a snapped selection is snapped again", () => {
+  // The seed keeps the check repeatable.
+  it.effect("does not move a selection that already snapped when it is snapped again", () => {
     return holds(
       drags,
       (d) => {
         const first = moveOf(d);
         const again = moveOf({ ...d, x: first.x, y: first.y });
-        return Math.abs(again.x - first.x) < 1 && Math.abs(again.y - first.y) < 1;
+        return Math.abs(again.x - first.x) < 1e-6 && Math.abs(again.y - first.y) < 1e-6;
       },
       { runs: 2000, seed: 1 },
+    );
+  });
+
+  it.effect("finds every place at equal gaps again once the box stands there", () => {
+    return holds(drags, (d) =>
+      (["x", "y"] as const).every((axis) =>
+        spacingsOn(axis, d.box, d.others).every((place) => {
+          const there =
+            axis === "x" ? { ...d.box, left: place.start } : { ...d.box, top: place.start };
+          return spacingsOn(axis, there, d.others).some(
+            (again) => Math.abs(again.start - place.start) < 0.5,
+          );
+        }),
+      ),
     );
   });
 
@@ -110,10 +124,10 @@ describe("snapping a drag, for any boxes and any drag", () => {
     expect(moveOf({ ...d, x: first.x, y: first.y })).toMatchObject({ x: first.x, y: first.y });
   });
 
-  // Known bug: the equal gaps a box snaps to are found from its neighbours before and after its
-  // middle, and that middle moves with the snap. Here it lands on equal gaps that are no longer
-  // found there, so no gaps are drawn and the next snap pulls it 5.5 up to a line.
-  it.fails("draws the equal gaps it snapped to", () => {
+  // Its neighbours before and after are found from its middle, which moves with the snap. Here
+  // the equal gaps 6.5 down are not found from there, so it used to land on gaps it did not
+  // draw, and the next snap pulled it 5.5 up to a line.
+  it("does not snap to equal gaps it would not find once there", () => {
     const d = {
       box: { left: 9, top: 0, width: 36, height: 36 },
       others: [
@@ -128,8 +142,8 @@ describe("snapping a drag, for any boxes and any drag", () => {
       near: 9,
     };
     const first = moveOf(d);
-    expect(first.y).toBe(72.5);
-    expect(first.gaps.some((gap) => gap.axis === "y")).toBe(true);
+    expect(first.y).toBe(66);
+    expect(moveOf({ ...d, x: first.x, y: first.y })).toMatchObject({ x: first.x, y: first.y });
   });
 });
 
