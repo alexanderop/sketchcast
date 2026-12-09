@@ -7,6 +7,7 @@ import { measureReference, readReference } from "./reference.ts";
 import { makeShort, renderShortOnly, shortStills } from "./short.ts";
 import { makeThumbnail } from "./thumbnail.ts";
 import { paceOf } from "./theme.ts";
+import { folderFiles } from "./files.node.ts";
 import { plan } from "./timeline.ts";
 import {
   buildVideo,
@@ -114,7 +115,7 @@ function fail(title: string, problems: string[]): never {
 
 // 1. The script has to follow the format before anything slow runs.
 const video = loadVideo(name);
-const problems = checkVideo(video, dirOf(name));
+const problems = checkVideo(video, folderFiles(dirOf(name)));
 if (problems.length) {
   fail(`videos/${name}/script.json breaks ${problems.length} rule(s):`, problems);
 }

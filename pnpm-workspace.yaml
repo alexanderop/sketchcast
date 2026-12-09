@@ -3,6 +3,7 @@ packages:
   - packages/*
   - oxlint-plugin-sketchcast
   - scripts
+  - fitness
   - videos/effect-ui/demo
   - videos/effect-ui-save/demo
 

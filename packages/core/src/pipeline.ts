@@ -17,6 +17,7 @@ import { normalize } from "./align.ts";
 import { buildProject } from "./build.ts";
 import { factsOf } from "./facts.ts";
 import { ensureWords } from "./record.ts";
+import { folderFiles } from "./files.node.ts";
 import { checkVideo } from "./rules.ts";
 import { cutTimes } from "./scenes/cuts.ts";
 import { linesOf, type Line } from "./speech.ts";
@@ -43,7 +44,7 @@ export function loadVideo(name: string): Video {
 
 /** Saves a script, unless it breaks a rule. Returns the problems. */
 export function saveVideo(name: string, video: Video): string[] {
-  const problems = checkVideo(video, dirOf(name));
+  const problems = checkVideo(video, folderFiles(dirOf(name)));
   if (!problems.length) {
     writeFileSync(join(dirOf(name), "script.json"), `${JSON.stringify(video, null, 2)}\n`);
   }

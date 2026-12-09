@@ -1,0 +1,18 @@
+{
+  "apps/web/src/Monitor.ts": 2271,
+  "apps/web/src/Timeline.ts": 1411,
+  "apps/web/src/BlocksForm.ts": 1317,
+  "apps/web/src/Place.logic.ts": 1187,
+  "apps/web/src/Editor.steps.ts": 1036,
+  "packages/core/src/program.ts": 1035,
+  "packages/core/src/rules.ts": 991,
+  "apps/web/src/Teleprompter.ts": 954,
+  "apps/web/src/Chat.ts": 948,
+  "packages/core/src/scenes/canvas.ts": 896,
+  "apps/web/src/finish/editor.ts": 886,
+  "packages/contracts/src/video.ts": 785,
+  "apps/web/src/Monitor.logic.ts": 762,
+  "packages/core/src/sketch/diagrams.ts": 747,
+  "apps/web/src/BlocksForm.logic.ts": 740,
+  "apps/web/src/Editor.logic.ts": 649
+}

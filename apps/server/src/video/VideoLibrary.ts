@@ -1,5 +1,6 @@
 import { ScriptUnreadable, VideoNameRejected, VideoNotFound } from "@sketchcast/contracts/errors";
 import { Video, type VideoFormat } from "@sketchcast/contracts/video";
+import { folderFiles } from "@sketchcast/core/files.node";
 import { checkVideo } from "@sketchcast/core/rules";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -84,7 +85,7 @@ const make = Effect.gen(function* () {
 
   const save = Effect.fn("VideoLibrary.save")(function* (name: string, video: Video) {
     const dir = yield* dirOf(name);
-    const problems = checkVideo(video, dir, video.manual === true);
+    const problems = checkVideo(video, folderFiles(dir), video.manual === true);
     if (problems.length === 0) yield* write(path.join(dir, "script.json"), video);
     return problems;
   });

@@ -1,5 +1,6 @@
 import { expect, it } from "vite-plus/test";
 import { advise } from "./advice.ts";
+import { filesOf } from "./files.ts";
 import { checkVideo } from "./rules.ts";
 import { linesOf, toSpeech } from "./speech.ts";
 import { placeSound, SOUNDS } from "./sound.ts";
@@ -33,6 +34,20 @@ const video: Video = {
 
 it("a valid script has no problems", () => {
   expect(checkVideo(video)).toEqual([]);
+});
+
+it("a shot names a file that must be in the video's folder", () => {
+  const shot: Video = {
+    title: "Shot",
+    parts: [
+      {
+        name: "Proof",
+        scenes: [{ type: "shot", image: "shots/page.png", say: "Here is the page." }],
+      },
+    ],
+  };
+  expect(checkVideo(shot, filesOf(["shots/page.png"]))).toEqual([]);
+  expect(checkVideo(shot, filesOf([]))[0]).toMatch(/there is no file shots\/page.png/);
 });
 
 it("code longer than five lines is rejected", () => {

@@ -1,0 +1,16 @@
+[
+  "packages/core/src/build.ts",
+  "packages/core/src/camera.ts",
+  "packages/core/src/capture.ts",
+  "packages/core/src/facts.ts",
+  "packages/core/src/mix.ts",
+  "packages/core/src/pipeline.ts",
+  "packages/core/src/program.ts",
+  "packages/core/src/publish.ts",
+  "packages/core/src/record.ts",
+  "packages/core/src/reference.ts",
+  "packages/core/src/segments.ts",
+  "packages/core/src/short.ts",
+  "packages/core/src/thumbnail.ts",
+  "packages/core/src/voice.ts"
+]

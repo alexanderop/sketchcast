@@ -1,8 +1,7 @@
-import { existsSync } from "node:fs";
-import { join } from "node:path";
 import { layoutSketch } from "./sketch/diagramLayout.ts";
 import { idsOf } from "./sketch/diagrams.ts";
 import { traitsOf } from "./blockKinds.ts";
+import { noFiles, type Files } from "./files.ts";
 import { LIMITS } from "./limits.ts";
 import {
   scenesOf,
@@ -199,7 +198,7 @@ function orderProblems(steps: ReadonlyArray<{ readonly moves?: ReadonlyArray<Mov
 }
 
 /** What is wrong with a drawn picture, in the limits that keep it readable. */
-function graphicProblems(graphic: Graphic, dir?: string): string[] {
+function graphicProblems(graphic: Graphic, files: Files): string[] {
   const problems: string[] = [];
   if (graphic.kind === "grid") {
     const from = graphic.from ?? 1;
@@ -253,8 +252,7 @@ function graphicProblems(graphic: Graphic, dir?: string): string[] {
       problems.push(`${graphic.logos.length} logos. Show 1 to ${LIMITS.logos}.`);
     }
     for (const logo of graphic.logos) {
-      if (!logo || (dir && !existsSync(join(dir, logo))))
-        problems.push(`there is no file ${logo}.`);
+      if (!logo || !files.has(logo)) problems.push(`there is no file ${logo}.`);
     }
     if (graphic.joiner !== undefined && graphic.logos.length !== 2) {
       problems.push(`a "joiner" stands between exactly two logos.`);
@@ -279,8 +277,8 @@ function graphicProblems(graphic: Graphic, dir?: string): string[] {
   return problems;
 }
 
-/** Problems with a script. An empty list means it can be built. With `dir`, files the script names are checked too. */
-export function checkVideo(video: Video, dir?: string, allowEmpty = false): string[] {
+/** Problems with a script. An empty list means it can be built. With `files`, files the script names are checked too. */
+export function checkVideo(video: Video, files: Files = noFiles, allowEmpty = false): string[] {
   const problems: string[] = [];
   if (!video.parts?.length || (!allowEmpty && !scenesOf(video).length)) {
     problems.push(
@@ -312,7 +310,7 @@ export function checkVideo(video: Video, dir?: string, allowEmpty = false): stri
     if ((video.thumbnail.kicker?.length ?? 0) > LIMITS.kickerChars) {
       problems.push(`The thumbnail's small line is longer than ${LIMITS.kickerChars} characters.`);
     }
-    if (video.thumbnail.image && dir && !existsSync(join(dir, video.thumbnail.image))) {
+    if (video.thumbnail.image && !files.has(video.thumbnail.image)) {
       problems.push(`The thumbnail names ${video.thumbnail.image}, which does not exist.`);
     }
   }
@@ -387,7 +385,7 @@ export function checkVideo(video: Video, dir?: string, allowEmpty = false): stri
       }
     }
     if (scene.type === "shot") {
-      if (!scene.image || (dir && !existsSync(join(dir, scene.image)))) {
+      if (!scene.image || !files.has(scene.image)) {
         problems.push(
           `${at}: there is no file ${scene.image || "yet"}. Capture the page at 1600 x 900 and save it there.`,
         );
@@ -405,7 +403,7 @@ export function checkVideo(video: Video, dir?: string, allowEmpty = false): stri
       }
     }
     if (scene.type === "clip") {
-      if (!scene.video || (dir && !existsSync(join(dir, scene.video)))) {
+      if (!scene.video || !files.has(scene.video)) {
         problems.push(
           `${at}: there is no file ${scene.video}. Record it with \`agent-browser record start\` and save it there.`,
         );
@@ -435,17 +433,17 @@ export function checkVideo(video: Video, dir?: string, allowEmpty = false): stri
           );
         } else if (cut.graphic !== undefined) {
           problems.push(
-            ...graphicProblems(cut.graphic, dir).map((problem) => `${picture}: ${problem}`),
+            ...graphicProblems(cut.graphic, files).map((problem) => `${picture}: ${problem}`),
           );
           if (cut.zoom !== undefined || cut.marks !== undefined || cut.tilt !== undefined) {
             problems.push(
               `${picture}: "zoom", "marks" and "tilt" work on an image, not a graphic.`,
             );
           }
-        } else if (file && dir && !existsSync(join(dir, file))) {
+        } else if (file && !files.has(file)) {
           problems.push(`${picture}: there is no file ${file}.`);
         }
-        if (cut.cutout && dir && !existsSync(join(dir, cut.cutout))) {
+        if (cut.cutout && !files.has(cut.cutout)) {
           problems.push(`${picture}: there is no file ${cut.cutout}.`);
         }
         for (const [name, text] of [
@@ -612,10 +610,7 @@ export function checkVideo(video: Video, dir?: string, allowEmpty = false): stri
           problems.push(
             `${at}: the verdict "${block.id}" has ${words(block.text)} words. Use at most ${LIMITS.itemWords}.`,
           );
-        if (
-          block.block === "image" &&
-          (!block.image || (dir && !existsSync(join(dir, block.image))))
-        )
+        if (block.block === "image" && (!block.image || !files.has(block.image)))
           problems.push(`${at}: there is no file ${block.image}.`);
         if (
           block.block === "terminal" &&
@@ -713,7 +708,7 @@ export function checkVideo(video: Video, dir?: string, allowEmpty = false): stri
             );
           }
         }
-        if (item.is === "image" && (!item.image || (dir && !existsSync(join(dir, item.image))))) {
+        if (item.is === "image" && (!item.image || !files.has(item.image))) {
           problems.push(`${at}: there is no file ${item.image ?? ""} for ${name}.`);
         }
         if (item.is === "pen") {

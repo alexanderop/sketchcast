@@ -1,6 +1,7 @@
 import type { ScriptUnreadable, VideoNotFound } from "@sketchcast/contracts/errors";
 import type { VideoState, VideoSummary } from "@sketchcast/contracts/state";
 import { advise } from "@sketchcast/core/advice";
+import { folderFiles } from "@sketchcast/core/files.node";
 import { checkVideo } from "@sketchcast/core/rules";
 import { readReference } from "@sketchcast/core/reference";
 import { linesOf } from "@sketchcast/core/speech";
@@ -146,7 +147,7 @@ const make = Effect.gen(function* () {
     const state: VideoState = {
       name,
       video,
-      problems: checkVideo(video, dir),
+      problems: checkVideo(video, folderFiles(dir)),
       advice: advise(video, readReference(dir)),
       clips: clips.filter((clip) => /\.(webm|mp4|mov)$/i.test(clip)).toSorted(),
       shots: shots.filter(isPicture).toSorted(),
@@ -206,7 +207,7 @@ const make = Effect.gen(function* () {
       recap: video.source !== undefined,
       scenes: scenesOf(video).length,
       seconds: Math.round(script.reduce((sum, line) => sum + estimateSeconds(line.say), 0)),
-      problems: checkVideo(video, dir).length,
+      problems: checkVideo(video, folderFiles(dir)).length,
       voiced: script.length > 0 && voices.every((voice) => voice.source !== "none"),
       parts: video.parts.length,
       recordedParts: recordedParts(

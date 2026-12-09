@@ -30,6 +30,8 @@ primitives:
         packages/core/src/limits.ts,
         packages/core/src/advice.ts,
         packages/core/src/catalog.ts,
+        packages/core/src/files.ts,
+        packages/core/src/files.node.ts,
       ]
     docs: [.claude/skills/new-video/SKILL.md]
     adrs: []
@@ -148,4 +150,11 @@ primitives:
     summary: Tests that start the real server and editor against a disposable video library. scenarios/sketchcast.ts is the shared harness for Playwright scenarios, bombadil/ holds the property-based editor runs. Both share ports, so run them one after the other.
     code: [scripts/scenarios, scripts/bombadil]
     docs: [scripts/bombadil/README.md]
+    adrs: []
+  - id: fitness
+    name: Fitness functions
+    group: tooling
+    summary: Tests that hold the shape of the repo, not one feature. They check that this map matches the code, that every saved video passes the rules, that files and dependencies only shrink unless someone signs off, that every lint rule is tested and turned on, that every RPC is called, and that the showcase stills look the same and render within budget. A rule about the repo as a whole goes here.
+    code: [fitness]
+    docs: []
     adrs: []
