@@ -154,12 +154,25 @@ test("the status comment shows the playbook, the round, the rework and the stop 
   };
   const body = render(state);
   assert.match(body, /Playbook: \*\*bug-fix\*\* · Something works wrong\./);
-  assert.match(body, /✅ Build · 4 min/);
-  assert.match(body, /🔄 \*\*Review\*\* · round 2 of 3 · reading/);
+  assert.match(body, /^### 🏭 Factory run · `bug-fix` · 🔄 Review$/m);
+  assert.match(body, /^\| ✅ \| Build \| {2}\| 4 min \|$/m);
+  assert.match(body, /^\| 🔄 \| \*\*Review\*\* \| round 2 of 3 · reading \| \|$/m);
   assert.match(body, /Round 1: \*\*Review\*\* sent 1 problem\(s\) back to \*\*Build\*\*/);
   assert.match(body, /4 agent run\(s\) · 10 min of agent time · about \$2\.50/);
   state.blocked = { reason: "Review needs you.", problems: [{ title: "Unclear", detail: "Why?" }] };
-  assert.match(render(state), /\*\*Stopped\. Review needs you\.\*\*/);
+  const stopped = render(state);
+  assert.match(stopped, /^### 🏭 Factory run · `bug-fix` · ❌ Stopped$/m);
+  assert.match(stopped, /^> \[!CAUTION\]\n> \*\*Stopped\. Review needs you\.\*\*$/m);
+  assert.match(stopped, /^> 1\. \*\*Unclear\*\*: Why\?$/m);
+  state.blocked = undefined;
+  state.prUrl = "https://example.test/pr/1";
+  const ready = render(state);
+  assert.match(ready, /· ✅ Ready for review$/m);
+  assert.match(ready, /^> \[!TIP\]\n> \*\*Ready for review:\*\* https:\/\/example\.test\/pr\/1$/m);
+  assert.match(
+    ready,
+    /^<sub>4 agent run\(s\) .* · \[Open the run log\]\(https:\/\/example\.test\/run\)<\/sub>$/m,
+  );
 });
 
 test("the request the agents read has no text the owner could not see", () => {

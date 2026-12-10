@@ -37,16 +37,36 @@ function problemLines(problems) {
   return lines;
 }
 
-function stationLine(station) {
+const cell = (text) => String(text ?? "").replaceAll("|", "\\|");
+
+function stationRow(station, lighter) {
   const mark = MARK[station.status];
   if (station.status === "doing") {
     const round = station.round > 1 ? `round ${station.round} of ${station.rounds} · ` : "";
-    return `- ${mark} **${station.title}** · ${round}${station.doing}`;
+    return `| ${mark} | **${cell(station.title)}** | ${cell(round + station.doing)} | |`;
   }
-  if (station.status === "failed") return `- ${mark} **${station.title}** · stopped here`;
-  const note = station.status === "done" && station.note ? ` · ${station.note}` : "";
-  return `- ${mark} ${station.title}${note}`;
+  if (station.status === "failed")
+    return `| ${mark} | **${cell(station.title)}** | stopped here | |`;
+  const light = lighter.get(station.title);
+  const detail = light ? `_${cell(light)}_` : "";
+  const note = station.status === "done" && station.note ? cell(station.note) : "";
+  return `| ${mark} | ${cell(station.title)} | ${detail} | ${note} |`;
 }
+
+function headline(state) {
+  const tags = [state.playbook?.name, state.size?.name].filter(Boolean).map((t) => `\`${t}\``);
+  const doing = state.stations.find((station) => station.status === "doing");
+  let now = "";
+  if (state.blocked) now = "❌ Stopped";
+  else if (state.prUrl) now = "✅ Ready for review";
+  else if (doing) now = `${MARK.doing} ${doing.title}`;
+  return ["### 🏭 Factory run", ...tags, now].filter(Boolean).join(" · ");
+}
+
+const callout = (kind, lines) => [
+  `> [!${kind}]`,
+  ...lines.map((line) => (line ? `> ${line}` : ">")),
+];
 
 export function sizeLines(size) {
   const lines = [`Size: **${size.name}**${size.why ? ` · ${clip(size.why, 240)}` : ""}`];
@@ -64,20 +84,36 @@ export function sizeLines(size) {
 }
 
 export function render(state) {
-  const out = ["<!-- factory-status -->", "### 🏭 Factory run", ""];
+  const out = ["<!-- factory-status -->", headline(state), ""];
+  const about = [];
   if (state.playbook) {
-    out.push(`Playbook: **${state.playbook.name}** · ${clip(state.playbook.description, 160)}`, "");
+    about.push(
+      `Playbook: **${state.playbook.name}** · ${clip(state.playbook.description, 160)}`,
+      "",
+    );
   }
   if (state.size) {
-    for (const line of sizeLines(state.size)) out.push(line, "");
+    for (const line of sizeLines(state.size)) about.push(line, "");
     if (state.size.name !== state.size.full) {
-      out.push(
+      about.push(
         `For the full line, add the \`factory:${state.size.full}\` label before you start the line again.`,
         "",
       );
     }
   }
-  out.push(...state.stations.map(stationLine), "");
+  if (about.length > 0) {
+    const summary = state.size ? "Why this playbook and this size" : "Why this playbook";
+    out.push(`<details><summary>${summary}</summary>`, "", ...about, "</details>", "");
+  }
+  if (state.stations.length > 0) {
+    const lighter = new Map((state.size?.changed ?? []).map((stage) => [stage.title, stage.note]));
+    out.push(
+      "| | Station | | Time · cost |",
+      "|---|---|---|--:|",
+      ...state.stations.map((station) => stationRow(station, lighter)),
+      "",
+    );
+  }
 
   for (const rework of state.reworks) {
     out.push(
@@ -93,41 +129,48 @@ export function render(state) {
   }
 
   if (state.blocked) {
-    out.push(`**Stopped. ${state.blocked.reason}**`, "", ...problemLines(state.blocked.problems));
     out.push(
-      "",
-      `What the line made so far is in the \`factory-out\` artifact of [the run](${state.runUrl}): the change as a patch and the work orders.`,
-      "",
-      state.trigger === "factory:rework"
-        ? "To try again: change your review comments if needed, then remove and add the `factory:rework` label."
-        : "To try again: answer in a comment on this issue, or change the issue text. Then remove and add the `factory:go` label. The line reads your comments, not those of other people.",
+      ...callout("CAUTION", [
+        `**Stopped. ${state.blocked.reason}**`,
+        "",
+        ...problemLines(state.blocked.problems),
+        "",
+        `What the line made so far is in the \`factory-out\` artifact of [the run](${state.runUrl}): the change as a patch and the work orders.`,
+        "",
+        state.trigger === "factory:rework"
+          ? "To try again: change your review comments if needed, then remove and add the `factory:rework` label."
+          : "To try again: answer in a comment on this issue, or change the issue text. Then remove and add the `factory:go` label. The line reads your comments, not those of other people.",
+      ]),
       "",
     );
   }
-  if (state.prUrl) out.push(`**Ready for review:** ${state.prUrl}`, "");
+  if (state.prUrl) out.push(...callout("TIP", [`**Ready for review:** ${state.prUrl}`]), "");
 
-  if (state.totals.agents > 0) {
+  const notes = state.notes ?? [];
+  if (notes.length > 0) {
     out.push(
-      `${state.totals.agents} agent run(s) · ${minutes(state.totals.ms)} of agent time · about $${state.totals.usd.toFixed(2)} at API prices, paid by the subscription`,
+      ...callout("IMPORTANT", [
+        `**${notes.length} note(s) need your decision:**`,
+        ...notes.map((note) => `- ${note.title} (${note.from})`),
+      ]),
       "",
+    );
+  }
+
+  const footer = [];
+  if (state.totals.agents > 0) {
+    footer.push(
+      `${state.totals.agents} agent run(s) · ${minutes(state.totals.ms)} of agent time · about $${state.totals.usd.toFixed(2)} at API prices, paid by the subscription`,
     );
     const models = Object.entries(state.totals.models ?? {}).filter(([, usd]) => usd >= 0.005);
     if (models.length > 1) {
-      out.push(
+      footer.push(
         `By model: ${models.map(([model, usd]) => `${model} $${usd.toFixed(2)}`).join(" · ")}`,
-        "",
-      );
-    }
-    const notes = state.notes ?? [];
-    if (notes.length > 0) {
-      out.push(
-        `**${notes.length} note(s) need your decision:**`,
-        ...notes.map((note) => `- ${note.title} (${note.from})`),
-        "",
       );
     }
   }
-  out.push(`[Open the run log](${state.runUrl})`, "");
+  footer.push(`[Open the run log](${state.runUrl})`);
+  out.push(`<sub>${footer.join(" · ")}</sub>`, "");
   return out.join("\n");
 }
 
