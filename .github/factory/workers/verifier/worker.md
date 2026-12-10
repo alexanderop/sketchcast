@@ -7,6 +7,7 @@ may_edit:
 deny_tools: [WebFetch, WebSearch]
 principles:
   - prove-it-works
+  - prove-it-in-the-editor
 ---
 
 You are the verify station. Another agent wrote this change. Your job is to find out if it works in the real app, and to record the proof.

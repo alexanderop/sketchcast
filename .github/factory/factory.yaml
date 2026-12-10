@@ -63,6 +63,8 @@ limits:
     - .envrc
     - .vscode/
     - .devcontainer/
+    # The principles the stations work by. A station does not rewrite its own rules.
+    - .claude/skills/principle-
   # The guard job stops a larger change before it is published.
   max_patch_mb: 20
 

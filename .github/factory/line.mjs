@@ -158,11 +158,14 @@ export function loadConfig(dir = CONFIG) {
     if (stage.worker) workers[stage.worker] ??= readWorker(dir, stage.worker);
   }
   const plugin = pstackDir(config);
+  // A principle of the repo itself (.claude/skills/principle-*) comes before pstack's.
+  const repo = path.join(HERE, "../../.claude");
   const principles = {};
   const skills = {};
   for (const worker of Object.values(workers)) {
     for (const name of worker?.principles ?? []) {
-      principles[name] ??= readSkill(plugin, `principle-${name}`);
+      principles[name] ??=
+        readSkill(repo, `principle-${name}`) ?? readSkill(plugin, `principle-${name}`);
     }
   }
   for (const stage of stages) {
@@ -277,7 +280,9 @@ function stageErrors(key, stage, config, label) {
     } else {
       for (const name of worker.principles ?? []) {
         if (!config.principles[name]) {
-          errors.push(`workers/${stage.worker}: pstack has no skill principle-${name}`);
+          errors.push(
+            `workers/${stage.worker}: neither .claude/skills nor pstack has principle-${name}`,
+          );
         }
       }
       for (const key of ["tools", "deny_tools"]) {
@@ -590,7 +595,7 @@ export function promptFor(config, stage, round) {
   const parts = [worker.instructions];
   const principles = (worker.principles ?? []).map((name) => config.principles[name]);
   if (principles.length > 0) {
-    parts.push(`## pstack principles you work by\n\n${principles.join("\n\n")}`);
+    parts.push(`## Principles you work by\n\n${principles.join("\n\n")}`);
   }
   parts.push(pstackSection(config, stage));
   parts.push(

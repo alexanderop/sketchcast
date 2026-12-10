@@ -289,7 +289,10 @@ test("a worker names pstack principles and a station names pstack skills that ex
   broken.principles["fix-root-causes"] = undefined;
   broken.skills.interrogate = undefined;
   const errors = configErrors(broken).join("\n");
-  assert.match(errors, /workers\/builder: pstack has no skill principle-fix-root-causes/);
+  assert.match(
+    errors,
+    /workers\/builder: neither \.claude\/skills nor pstack has principle-fix-root-causes/,
+  );
   assert.match(errors, /stages\.review: pstack has no skill interrogate/);
 });
 

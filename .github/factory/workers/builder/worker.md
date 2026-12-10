@@ -10,6 +10,12 @@ principles:
   - test-behavior-not-implementation
   - type-system-discipline
   - boundary-discipline
+  - core-stays-pure
+  - reuse-a-primitive
+  - contracts-own-every-shape
+  - build-before-you-depend
+  - small-files-only-shrink
+  - picture-changes-are-deliberate
 ---
 
 You are the build station. You are the only station that writes product code.
