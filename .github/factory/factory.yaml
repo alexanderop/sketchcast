@@ -52,6 +52,32 @@ limits:
   # The line adds every script a station's `after` runs: a station must not rewrite its own check.
   protected:
     - .github/
+    # These run code on the owner's machine or in CI without a review of that code.
+    - .claude/settings.json
+    - .claude/settings.local.json
+    - .claude/hooks/
+    - .codex/
+    - .mcp.json
+    - .husky/
+    - .npmrc
+    - .envrc
+    - .vscode/
+    - .devcontainer/
+  # The guard job stops a larger change before it is published.
+  max_patch_mb: 20
+
+# On CI every agent and every station command runs in a network sandbox (sandbox.sh).
+# Its only way out is HTTPS to these hosts. `*.example.com` allows the hosts under example.com.
+# The run summary lists each host the sandbox refused.
+network:
+  allowed:
+    - api.anthropic.com # Claude Code
+    - registry.npmjs.org # npx of a pinned tool
+    - fonts.googleapis.com # the editor's fonts
+    - fonts.gstatic.com
+    - cdn.jsdelivr.net # what a rendered video loads
+    - hyperframes.heygen.com
+    - raw.githubusercontent.com
 
 # Every agent on the line gets these rules.
 rules: |

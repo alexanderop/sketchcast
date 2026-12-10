@@ -218,6 +218,14 @@ const STEPS = {
     };
     return state;
   },
+  refused(state) {
+    state.stations.at(-1).status = "failed";
+    state.blocked = {
+      reason: "The guard stopped the change before it was published.",
+      problems: JSON.parse(process.env.PROBLEMS || "[]"),
+    };
+    return state;
+  },
   shipping(state) {
     state.stations.at(-1).status = "doing";
     return state;

@@ -15,7 +15,10 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { parse as parseYaml } from "yaml";
 import { prBody } from "./pr.mjs";
 import { restore } from "./rework.mjs";
+import { secretsIn } from "./secrets.mjs";
 import { publish, render, sizeLines } from "./status.mjs";
+
+export { secretsIn };
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CONFIG = process.env.FACTORY_CONFIG ? path.resolve(process.env.FACTORY_CONFIG) : HERE;
@@ -27,12 +30,6 @@ const WORK = ".factory";
 const SECRETS = new Set(["GH_TOKEN", "GITHUB_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"]);
 const REWORK_LABEL = "factory:rework";
 const SECRET_FOUND = `${WORK}/secret-found`;
-const SECRET_SHAPES = [
-  ["an Anthropic key or token", /sk-ant-[A-Za-z0-9_-]{20,}/],
-  ["a GitHub token", /\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})/],
-  ["a private key", /-----BEGIN [A-Z ]*PRIVATE KEY-----/],
-  ["an AWS access key", /\bAKIA[0-9A-Z]{16}\b/],
-];
 const HIDDEN_COMMENT = /<!--[\s\S]*?(?:-->|$)/g;
 const INVISIBLE = /[\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF\u{E0000}-\u{E007F}]/gu;
 
@@ -397,6 +394,11 @@ export function configErrors(config) {
   if (!Number.isInteger(config.limits?.rework_rounds) || config.limits.rework_rounds < 0) {
     errors.push("factory.yaml: limits.rework_rounds is a whole number, 0 or more");
   }
+  const hosts = config.network?.allowed;
+  const hostName = /^(\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)+$/;
+  if (!Array.isArray(hosts) || hosts.length === 0 || !hosts.every((h) => hostName.test(h))) {
+    errors.push("factory.yaml: network.allowed is a list of host names, like api.anthropic.com");
+  }
   if (!config.defaults?.model) errors.push("factory.yaml: defaults.model is needed");
   if (!config.always?.trim()) {
     errors.push("factory.yaml: needs `always`, the standing criteria every change must meet");
@@ -492,8 +494,18 @@ export function failureOf(output) {
     : end.join("\n");
 }
 
+// On CI, FACTORY_SANDBOX names sandbox.sh: every agent and every command of a station then runs
+// in a network namespace whose only way out is the allowlist in factory.yaml, with no sudo.
+export function sandboxed(command, args, sandbox = process.env.FACTORY_SANDBOX) {
+  if (!sandbox) return [command, args];
+  return [
+    "sudo",
+    ["-n", "-E", "env", `PATH=${process.env.PATH}`, sandbox, "exec", "--", command, ...args],
+  ];
+}
+
 function shell(command, timeoutMinutes) {
-  const done = spawnSync("bash", ["-c", command], {
+  const done = spawnSync(...sandboxed("bash", ["-c", command]), {
     encoding: "utf8",
     env: cleanEnv(),
     timeout: timeoutMinutes * 60000,
@@ -692,7 +704,7 @@ export function agentArgs(config, stage, round) {
 function runAgent(config, stage, round, totals) {
   if (process.env.FACTORY_FAKE) return fakeAgent(stage);
   const timeout = stage.timeout_minutes ?? config.defaults.timeout_minutes;
-  const done = spawnSync("claude", agentArgs(config, stage, round), {
+  const done = spawnSync(...sandboxed("claude", agentArgs(config, stage, round)), {
     encoding: "utf8",
     env: cleanEnv(["CLAUDE_CODE_OAUTH_TOKEN"]),
     timeout: timeout * 60000,
@@ -736,17 +748,6 @@ function writeChange() {
   if (done.stdout) writeFileSync(file, done.stdout);
   else rmSync(file, { force: true });
   return done.stdout ?? "";
-}
-
-export function secretsIn(text, values = []) {
-  const found = new Set();
-  for (const line of String(text).split("\n")) {
-    for (const value of values) {
-      if (value && value.length >= 12 && line.includes(value)) found.add("a token of this run");
-    }
-    for (const [name, shape] of SECRET_SHAPES) if (shape.test(line)) found.add(name);
-  }
-  return [...found];
 }
 
 function secretProblems() {
