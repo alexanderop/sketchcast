@@ -1,0 +1,2 @@
+small
+Three existing buttons in one file (apps/web/src/BlocksForm.ts) need a tooltip. It adds no type, no field and no control, and the design is obvious.

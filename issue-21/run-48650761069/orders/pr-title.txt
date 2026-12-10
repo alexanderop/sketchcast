@@ -1,0 +1,1 @@
+feat(web): show tooltips on a block's move and remove buttons
