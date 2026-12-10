@@ -1,0 +1,2 @@
+small
+It changes one accessible-name text on one existing button in one package, with no new control, type or saved field.

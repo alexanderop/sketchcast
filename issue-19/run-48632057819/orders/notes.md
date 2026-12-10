@@ -1,0 +1,1 @@
+- **"Notes panel" read as the notices panel** (Intake). The request says "notes panel". The code has no such panel. The only × button named "Close" on a per-item panel is in apps/web/src/Notices.ts (the notices panel), so the spec targets that one.
