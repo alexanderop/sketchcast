@@ -1,0 +1,1 @@
+fix(web): say "Ask for a change to the video…" in the empty chat box

@@ -1,0 +1,2 @@
+small
+Only one placeholder string in apps/web/src/Chat.ts changes, with no new type, field or control.
