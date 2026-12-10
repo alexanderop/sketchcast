@@ -19,10 +19,10 @@ Covered code (the model's labels name the step of each):
 | `apps/server/src/video/VideoLibrary.ts` | `save` writes only a script without problems |
 | `apps/web/src/Editor.commands.ts` | `SaveScript` and `RunJob` are two separate `mode: "queue"` commands: one save at a time, one undo/redo at a time, but a save and an undo can run at once |
 
-**Sync commit: `5ad42cc`.** At this commit the model was confirmed to describe the code above. To see whether it still does:
+**Sync commit: `e7ccdbb`.** At this commit the model was confirmed to describe the code above. To see whether it still does:
 
 ```sh
-git diff 5ad42cc -- apps/server/src/history/ScriptHistory.ts apps/server/src/editor/Editor.ts apps/server/src/chat/AgentChat.ts apps/server/src/video/VideoLibrary.ts apps/web/src/Editor.commands.ts
+git diff e7ccdbb -- apps/server/src/history/ScriptHistory.ts apps/server/src/editor/Editor.ts apps/server/src/chat/AgentChat.ts apps/server/src/video/VideoLibrary.ts apps/web/src/Editor.commands.ts
 ```
 
 Anything in that diff that adds, removes or reorders a `yield*`, a file operation, a `baselines` update or a `PubSub.publish`, or that changes a queue's `mode`, changes the model. Comments, spans and renames do not.
