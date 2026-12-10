@@ -75,6 +75,12 @@ export class ScriptHistory extends Context.Service<
       name: string,
       by: Author,
     ) => Effect.Effect<ReadonlyArray<ScriptEdit>, VideoNotFound | NothingToRestore>;
+    // Puts one snapshot from `remember` back, however many were taken after it, as an undo would.
+    readonly revert: (
+      name: string,
+      snapshot: string,
+      by: Author,
+    ) => Effect.Effect<ReadonlyArray<ScriptEdit>, VideoNotFound | NothingToRestore>;
   }
 >()("@sketchcast/server/history/ScriptHistory") {}
 
@@ -182,21 +188,46 @@ const make = Effect.gen(function* () {
     return { undo: undo.length, redo: redo.length };
   });
 
+  // Copies `from/last` over the script, keeping the script it replaces in `to`.
+  const putBack = Effect.fnUntraced(function* (
+    name: string,
+    by: Author,
+    [from, to, label]: readonly [string, string, string],
+    last: string,
+  ) {
+    const { script } = yield* folders(name);
+    const before = yield* read(script);
+    // The undo is told from the script as it is now, whoever wrote it last.
+    baselines.set(name, before);
+    yield* push(to, script, label);
+    yield* pop(from, script, last);
+    const after = yield* read(script);
+    yield* announce(name, by, after);
+    return editsBetween(before, after);
+  });
+
   const restore = (direction: "undo" | "redo") =>
     Effect.fn(`ScriptHistory.${direction}`)(function* (name: string, by: Author) {
-      const { script, past, future } = yield* folders(name);
-      const [from, to] = direction === "undo" ? [past, future] : [future, past];
-      const last = (yield* snapshots(from)).at(-1);
+      const { past, future } = yield* folders(name);
+      const way =
+        direction === "undo" ? ([past, future, "redo"] as const) : ([future, past, "you"] as const);
+      const last = (yield* snapshots(way[0])).at(-1);
       if (last === undefined) return yield* new NothingToRestore({ direction });
-      const before = yield* read(script);
-      // The undo is told from the script as it is now, whoever wrote it last.
-      baselines.set(name, before);
-      yield* push(to, script, direction === "undo" ? "redo" : "you");
-      yield* pop(from, script, last);
-      const after = yield* read(script);
-      yield* announce(name, by, after);
-      return editsBetween(before, after);
+      return yield* putBack(name, by, way, last);
     });
+
+  const revert = Effect.fn("ScriptHistory.revert")(function* (
+    name: string,
+    snapshot: string,
+    by: Author,
+  ) {
+    const { past, future } = yield* folders(name);
+    const last = path.basename(snapshot);
+    if (path.dirname(snapshot) !== past || !(yield* snapshots(past)).includes(last)) {
+      return yield* new NothingToRestore({ direction: "undo" });
+    }
+    return yield* putBack(name, by, [past, future, "redo"], last);
+  });
 
   return ScriptHistory.of({
     remember,
@@ -207,6 +238,7 @@ const make = Effect.gen(function* () {
     steps,
     undo: restore("undo"),
     redo: restore("redo"),
+    revert,
   });
 });
 

@@ -207,6 +207,37 @@ describe("Editor", () => {
     ),
   );
 
+  it.effect(
+    "a broken chat gets the script from before it back, though the owner saved meanwhile",
+    () =>
+      Effect.gen(function* () {
+        const editor = yield* Editor.Editor;
+        yield* editor.createVideo({ name: "a", title: "First" });
+        const before = yield* scriptOf("a");
+        const events = yield* editor
+          .chat({ name: "a", prompt: "break it", model: "sonnet", level: "edit" })
+          .pipe(Stream.runCollect);
+        const last = events.at(-1);
+        assert.isTrue(last?.type === "end" && last.reverted !== undefined);
+        assert.strictEqual(yield* scriptOf("a"), before);
+      }).pipe(
+        Effect.provide(
+          editorWith(
+            agentThat((root) =>
+              Effect.gen(function* () {
+                const fs = yield* FileSystem.FileSystem;
+                const dir = `${root}/videos/a`;
+                // The owner's save during the turn leaves the newest snapshot in .history.
+                const unreadable = "{ not json";
+                yield* fs.writeFileString(`${dir}/script.json`, unreadable);
+                yield* fs.writeFileString(`${dir}/.history/9999999999999-you.json`, unreadable);
+              }).pipe(Effect.orDie),
+            ),
+          ),
+        ),
+      ),
+  );
+
   it.effect("the editor hears every change with who made it: the agent's and the owner's", () =>
     Effect.gen(function* () {
       const editor = yield* Editor.Editor;

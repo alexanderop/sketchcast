@@ -7,6 +7,7 @@ Turns `videos/<name>/script.json` into a narrated explainer video.
 - Before adding or changing code, open `docs/primitives.yaml`: reuse an existing primitive, and read its `adrs` first (`reuse-a-primitive`).
 - Code changes: `pnpm check` must pass.
 - `pnpm factory --help`: run the issue-to-pull-request line of `.github/factory` on this machine. `--fake` tests its plumbing without agents.
+- `pnpm verify:history`: model-checks undo, redo, saves and the chat agent's edits to `script.json` in every order they can run. Before and after changing `ScriptHistory.ts`, `Editor.saveScript` or `AgentChat`: read `.claude/skills/verify-script-history/SKILL.md`.
 - `pnpm factory:bench`: before a change to the factory's models, sizes or prompts, compare it with the baseline on the fixed tasks of `.github/factory/benchmarks`. It prints how often each configuration is right next to what it costs.
 
 ## Principles

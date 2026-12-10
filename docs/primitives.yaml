@@ -123,7 +123,7 @@ primitives:
     group: editor
     summary: Effect services behind the editor, one folder per service (editor, history, media, video, voice, render, pipeline jobs, chat with the Claude CLI, MCP tools for the agent, image maker, view channel). server.ts composes the Layers and rpc.ts implements the contracts' RPCs. Pure decisions live in `*.logic.ts` next to the service.
     code: [apps/server/src]
-    docs: []
+    docs: [.claude/skills/verify-script-history/SKILL.md]
     adrs: []
   - id: editor-web
     name: Editor web app

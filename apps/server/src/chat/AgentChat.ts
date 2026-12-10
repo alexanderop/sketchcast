@@ -39,10 +39,11 @@ const make = Effect.gen(function* () {
         ...(changed ? { edits } : {}),
         state,
       })),
-      // The agent left a script that cannot be read. Put the old one back.
+      // The agent left a script that cannot be read. Put back the one from before the turn,
+      // not the newest snapshot: the owner may have saved during the turn.
       Effect.catchTags({
         ScriptUnreadable: (error) =>
-          history.undo(name, "claude").pipe(
+          history.revert(name, snapshot, "claude").pipe(
             Effect.orDie,
             Effect.andThen(states.read(name)),
             Effect.map((state): ChatEvent => ({
