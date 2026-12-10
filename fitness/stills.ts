@@ -45,12 +45,17 @@ const stills = readdirSync(stillsDir).filter((file) => file.endsWith(".png"));
 const ffmpeg = (...args: string[]) =>
   execFileSync("ffmpeg", ["-v", "info", "-nostdin", ...args], { encoding: "utf8", stdio: "pipe" });
 
+// A baseline and the still it is compared with are scaled by the same command. Scaling inside the
+// comparison takes another path through ffmpeg, which on Linux alone costs a few points of PSNR.
+const scaledDir = join(library, "scaled");
+mkdirSync(scaledDir, { recursive: true });
+for (const still of stills) {
+  ffmpeg("-i", join(stillsDir, still), "-vf", "scale=480:270", join(scaledDir, still));
+}
+
 if (update) {
   rmSync(BASELINES, { recursive: true, force: true });
-  mkdirSync(BASELINES, { recursive: true });
-  for (const still of stills) {
-    ffmpeg("-i", join(stillsDir, still), "-vf", "scale=480:270", join(BASELINES, still));
-  }
+  cpSync(scaledDir, BASELINES, { recursive: true });
   console.log(`Wrote ${stills.length} baselines to ${SHOWN} (${seconds.toFixed(1)} s).`);
   rmSync(library, { recursive: true, force: true });
   process.exit(0);
@@ -66,7 +71,7 @@ const psnrOf = (baseline: string, still: string) => {
       "-i",
       still,
       "-lavfi",
-      "[0]scale=480:270,format=gray[a];[1]scale=480:270,format=gray[b];[a][b]psnr",
+      "[0]format=gray[a];[1]format=gray[b];[a][b]psnr",
       "-f",
       "null",
       "-",
@@ -85,7 +90,7 @@ if (baselines.join() !== stills.join()) {
   problems.push(`stills ${stills.join(", ")} do not match baselines ${baselines.join(", ")}`);
 }
 for (const still of stills.filter((file) => baselines.includes(file))) {
-  const psnr = psnrOf(join(BASELINES, still), join(stillsDir, still));
+  const psnr = psnrOf(join(BASELINES, still), join(scaledDir, still));
   if (!(psnr >= MIN_PSNR)) {
     problems.push(`${still} looks different (PSNR ${psnr.toFixed(1)} < ${MIN_PSNR})`);
   }
@@ -97,10 +102,7 @@ if (seconds > BUDGET_SECONDS) {
 if (problems.length) {
   const out = process.env.STILLS_OUT;
   if (out) {
-    mkdirSync(out, { recursive: true });
-    for (const still of stills) {
-      ffmpeg("-y", "-i", join(stillsDir, still), "-vf", "scale=480:270", join(out, still));
-    }
+    cpSync(scaledDir, out, { recursive: true });
   }
   console.error(`\nThe ${VIDEO} stills changed:\n${problems.map((p) => `  - ${p}`).join("\n")}`);
   console.error(`\nNew stills: ${stillsDir}\nBaselines:  ${BASELINES}`);
