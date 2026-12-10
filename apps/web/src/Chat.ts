@@ -890,7 +890,7 @@ export const ChatNoDeps = ChatDef.make({
               h.textarea
                 .attrs({
                   "aria-label": "Ask Claude",
-                  placeholder: "Change the video…",
+                  placeholder: "Ask for a change to the video…",
                   rows: "1",
                 })
                 .value(model.input)
