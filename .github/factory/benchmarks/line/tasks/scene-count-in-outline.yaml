@@ -1,9 +1,9 @@
 # From issue 14. A small feature in the editor.
 title: Show the number of scenes in the outline
-start: 6b934f09e39cd74a9d0edd120db076dcfeaa9b25
+startingRepoRefs: ["github.com:alexanderop/sketchcast@6b934f09e39cd74a9d0edd120db076dcfeaa9b25"]
 prompt: |
   Please show the number of scenes next to the video name in the outline.
-success_criteria: |
+successCriteria: |
   1. The editor's outline shows the number of scenes of the open video next to the video's name.
   2. The number is worked out from the scenes of the script, so it is right for a video with one scene and for one with many, and it changes when a scene is added or removed, with no reload.
   3. A test covers the number that is shown.

@@ -5,7 +5,6 @@ import {
   existsSync,
   mkdirSync,
   openSync,
-  readdirSync,
   readFileSync,
   statSync,
   writeFileSync,
@@ -15,25 +14,27 @@ import path from "node:path";
 import process from "node:process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import { parse as parseYaml, parseDocument } from "yaml";
+import { parseDocument } from "yaml";
 import { cleanEnv, loadConfig } from "./line.mjs";
+import {
+  DEFAULTS_AT,
+  FRONTMATTER,
+  loadScorer,
+  loadSuites,
+  NO_CHANGE,
+  OWN,
+  scoreOf,
+  scorerErrors,
+  startOf,
+  suiteErrors,
+} from "./suites.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, "../..");
 const LOCAL = path.join(HERE, "local.mjs");
 const RUNS = path.join(os.tmpdir(), "sketchcast-factory");
 const KEPT = path.join(REPO, ".factory/bench");
-const CONFIG_PARTS = ["factory.yaml", "playbooks", "workers"];
-const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const COMMIT = /^[0-9a-f]{40}$/;
-const FRONTMATTER = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/;
-const MAX_CONFIGURATIONS = 6;
-const CHANGES = {
-  configuration: ["name", "size", "ref", "defaults", "workers"],
-  defaults: ["model", "effort", "timeout_minutes", "max_usd"],
-  worker: ["model", "effort"],
-};
-const NO_CHANGE = "no_change";
+const CONFIG_PARTS = ["factory.yaml", "stages", "workers"];
 
 const HELP = `Compare factory configurations on the same fixed tasks: how often each is right, and what it costs.
 
@@ -51,190 +52,26 @@ change against the task's success criteria. The line never sees those criteria, 
 never sees which configuration made the change.
 The result is kept in .factory/bench/<suite>/<time>/results.md.`;
 
-const isText = (value) => typeof value === "string" && value.trim().length > 0;
-
-const unknownKeys = (object, allowed) =>
-  Object.keys(object ?? {}).filter((key) => !allowed.includes(key));
-
-function readYaml(file) {
-  return parseYaml(readFileSync(file, "utf8")) ?? {};
-}
-
-function subfolders(dir) {
-  if (!existsSync(dir)) return [];
-  return readdirSync(dir, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name)
-    .sort();
-}
-
-export function loadSuites(dir = HERE) {
-  const root = path.join(dir, "benchmarks");
-  return subfolders(root).map((slug) => {
-    const folder = path.join(root, slug);
-    const file = path.join(folder, "suite.yaml");
-    const suite = existsSync(file) ? readYaml(file) : { missing: true };
-    const tasksDir = path.join(folder, "tasks");
-    const files = existsSync(tasksDir)
-      ? readdirSync(tasksDir).filter((name) => name.endsWith(".yaml"))
-      : [];
-    const taskFiles = Object.fromEntries(
-      files
-        .sort()
-        .map((name) => [path.basename(name, ".yaml"), readYaml(path.join(tasksDir, name))]),
-    );
-    return { ...suite, slug, taskFiles };
-  });
-}
-
-export function loadScorer(name, dir = HERE) {
-  const file = path.join(dir, "scorers", name, "scorer.md");
-  if (!existsSync(file)) return undefined;
-  const match = FRONTMATTER.exec(readFileSync(file, "utf8"));
-  if (!match) return undefined;
-  return { ...parseYaml(match[1]), name, rubric: match[2].trim() };
-}
-
-export function scorerErrors(scorer, name) {
-  const at = `scorers/${name}/scorer.md`;
-  if (!scorer) return [`${at}: is missing or has no frontmatter`];
-  const errors = [];
-  if (!isText(scorer.model)) errors.push(`${at}: needs "model", the model that judges`);
-  if (!isText(scorer.rubric)) errors.push(`${at}: needs a rubric under the frontmatter`);
-  if (typeof scorer.passing_score !== "number") {
-    errors.push(`${at}: needs "passing_score", the score a trial needs to count as right`);
-  }
-  const labels = Array.isArray(scorer.labels) ? scorer.labels : [];
-  if (labels.length < 2) errors.push(`${at}: needs "labels", at least two the judge picks from`);
-  for (const label of labels) {
-    if (!isText(label?.value) || !isText(label?.description)) {
-      errors.push(`${at}: every label needs a value and a description`);
-    } else if (label.value === NO_CHANGE) {
-      errors.push(`${at}: "${NO_CHANGE}" is the label the benchmark gives itself, pick another`);
-    } else if (label.score !== undefined && typeof label.score !== "number") {
-      errors.push(`${at}: the score of "${label.value}" is a number, or left out for no score`);
-    }
-  }
-  if (new Set(labels.map((label) => label?.value)).size !== labels.length) {
-    errors.push(`${at}: two labels share a value`);
-  }
-  if (!labels.some((label) => label?.score >= scorer.passing_score)) {
-    errors.push(`${at}: no label reaches the passing_score, so no trial can be right`);
-  }
-  return errors;
-}
-
-function configurationErrors(configuration, config, at) {
-  if (!SLUG.test(configuration?.name ?? "")) {
-    return [`${at}: needs a "name" of lower-case letters, digits and dashes`];
-  }
-  const errors = [];
-  const here = `${at} "${configuration.name}"`;
-  for (const key of unknownKeys(configuration, CHANGES.configuration)) {
-    errors.push(`${here}: "${key}" is not one of ${CHANGES.configuration.join(", ")}`);
-  }
-  if (configuration.size !== undefined && !config.sizes?.[configuration.size]) {
-    errors.push(`${here}: size "${configuration.size}" is no size in factory.yaml`);
-  }
-  if (configuration.ref !== undefined && !isText(configuration.ref)) {
-    errors.push(`${here}: "ref" is a commit or a branch whose factory config the trials use`);
-  }
-  for (const key of unknownKeys(configuration.defaults, CHANGES.defaults)) {
-    errors.push(`${here}: defaults.${key} is not one of ${CHANGES.defaults.join(", ")}`);
-  }
-  for (const [worker, changes] of Object.entries(configuration.workers ?? {})) {
-    if (!configuration.ref && !config.workers?.[worker]) {
-      errors.push(`${here}: workers.${worker} is no worker of the line`);
-    }
-    for (const key of unknownKeys(changes, CHANGES.worker)) {
-      errors.push(`${here}: workers.${worker}.${key} is not one of ${CHANGES.worker.join(", ")}`);
-    }
-  }
-  return errors;
-}
-
-function taskErrors(task, at) {
-  const errors = [];
-  for (const key of ["title", "prompt", "success_criteria"]) {
-    if (!isText(task?.[key])) errors.push(`${at}: needs "${key}"`);
-  }
-  if (isText(task?.title) && task.title.includes("\n")) errors.push(`${at}: the title is one line`);
-  if (!COMMIT.test(task?.start ?? "")) {
-    errors.push(`${at}: "start" is the full 40-character commit the task begins at`);
-  }
-  return errors;
-}
-
-export function suiteErrors(suite, config) {
-  const at = `benchmarks/${suite.slug}/suite.yaml`;
-  if (suite.missing) return [`${at}: is missing`];
-  const errors = [];
-  if (!SLUG.test(suite.slug)) {
-    errors.push(
-      `benchmarks/${suite.slug}: name the folder in lower-case letters, digits and dashes`,
-    );
-  }
-  if (!isText(suite.description))
-    errors.push(`${at}: needs a description, the question it answers`);
-  if (
-    suite.repetitions !== undefined &&
-    !(Number.isInteger(suite.repetitions) && suite.repetitions > 0)
-  ) {
-    errors.push(`${at}: repetitions is a whole number, 1 or more`);
-  }
-  const configurations = Array.isArray(suite.configurations) ? suite.configurations : [];
-  if (configurations.length === 0 || configurations.length > MAX_CONFIGURATIONS) {
-    errors.push(`${at}: needs "configurations", 1 to ${MAX_CONFIGURATIONS} of them`);
-  }
-  for (const configuration of configurations) {
-    errors.push(...configurationErrors(configuration, config, `${at}: configuration`));
-  }
-  if (new Set(configurations.map((c) => c?.name)).size !== configurations.length) {
-    errors.push(`${at}: two configurations share a name`);
-  }
-  const listed = Array.isArray(suite.tasks) ? suite.tasks : [];
-  if (listed.length === 0)
-    errors.push(`${at}: needs "tasks", the task files in the order they run`);
-  if (new Set(listed).size !== listed.length) errors.push(`${at}: a task is listed twice`);
-  for (const slug of listed) {
-    const file = `benchmarks/${suite.slug}/tasks/${slug}.yaml`;
-    if (!SLUG.test(String(slug))) {
-      errors.push(`${at}: task "${slug}" is not lower-case letters, digits and dashes`);
-    } else if (!suite.taskFiles[slug]) {
-      errors.push(`${file}: is missing, and suite.yaml lists it`);
-    } else {
-      errors.push(...taskErrors(suite.taskFiles[slug], file));
-    }
-  }
-  for (const slug of Object.keys(suite.taskFiles)) {
-    if (!listed.includes(slug)) {
-      errors.push(
-        `benchmarks/${suite.slug}/tasks/${slug}.yaml: is not listed under "tasks" in suite.yaml`,
-      );
-    }
-  }
-  return errors;
-}
-
 export function writeConfig(configuration, target, source = HERE) {
   mkdirSync(target, { recursive: true });
   for (const part of CONFIG_PARTS) {
     cpSync(path.join(source, part), path.join(target, part), { recursive: true });
   }
-  if (configuration.defaults) {
+  const defaults = configuration[OWN]?.defaults;
+  if (defaults) {
     const file = path.join(target, "factory.yaml");
     const doc = parseDocument(readFileSync(file, "utf8"));
-    for (const [key, value] of Object.entries(configuration.defaults)) {
-      doc.setIn(["defaults", key], value);
-    }
+    for (const [key, value] of Object.entries(defaults)) doc.setIn(DEFAULTS_AT[key], value);
     writeFileSync(file, doc.toString());
   }
-  for (const [worker, changes] of Object.entries(configuration.workers ?? {})) {
-    const file = path.join(target, "workers", worker, "worker.md");
+  for (const change of configuration.workers ?? []) {
+    const file = path.join(target, "workers", change.worker, "worker.md");
     const match = existsSync(file) ? FRONTMATTER.exec(readFileSync(file, "utf8")) : undefined;
     if (!match) throw new Error(`configuration "${configuration.name}": ${file} is no worker`);
     const doc = parseDocument(match[1]);
-    for (const [key, value] of Object.entries(changes)) doc.set(key, value);
+    if (change.model !== undefined) doc.setIn(["harness", "model"], change.model);
+    const effort = change[OWN]?.effort;
+    if (effort !== undefined) doc.setIn(["harness", "reasoningLevel"], effort);
     writeFileSync(file, `---\n${doc.toString().trimEnd()}\n---\n${match[2]}`);
   }
 }
@@ -258,7 +95,7 @@ export function planTrials(suite, { tasks = [], configurations = [], repetitions
     for (const configuration of suite.configurations.filter((c) =>
       wanted(configurations, c.name),
     )) {
-      for (let rep = 1; rep <= (repetitions ?? suite.repetitions ?? 1); rep += 1) {
+      for (let rep = 1; rep <= (repetitions ?? suite[OWN]?.repetitions ?? 1); rep += 1) {
         trials.push({ task: slug, configuration: configuration.name, rep });
       }
     }
@@ -276,12 +113,14 @@ function readJson(file) {
 
 function runLine(trial, task, configuration, dir, fake) {
   const factory = path.join(dir, "factory");
-  const source = configuration.ref ? configAt(configuration.ref, path.join(dir, "ref")) : HERE;
+  const ref = configuration[OWN]?.ref;
+  const source = ref ? configAt(ref, path.join(dir, "ref")) : HERE;
   writeConfig(configuration, factory, source);
   const request = path.join(dir, "request.md");
   writeFileSync(request, `${task.title.trim()}\n\n${task.prompt.trim()}\n`);
-  const args = [LOCAL, "--dir", dir, "--at", task.start, "--config", factory, "--file", request];
-  if (configuration.size) args.push("--size", configuration.size);
+  const args = [LOCAL, "--dir", dir, "--at", startOf(task), "--config", factory, "--file", request];
+  const size = configuration[OWN]?.size;
+  if (size) args.push("--size", size);
   if (fake) args.push("--fake");
   const log = openSync(path.join(dir, "line.log"), "w");
   const started = Date.now();
@@ -308,8 +147,8 @@ export function judgePrompt(scorer, task, patch) {
   return [
     "You are the judge of a benchmark. An unattended coding agent got the task below and changed this repository. You decide whether the change meets the success criteria. You change no file.",
     `## The task the agent got\n\n# ${task.title.trim()}\n\n${task.prompt.trim()}`,
-    `## Success criteria\n\nThe agent did not see these.\n\n${task.success_criteria.trim()}`,
-    `## The evidence\n\n- You are in the repository with the change applied on commit \`${task.start}\`. Read the code and run commands to check a criterion.\n- The change as a patch: \`${patch}\``,
+    `## Success criteria\n\nThe agent did not see these.\n\n${task.successCriteria.trim()}`,
+    `## The evidence\n\n- You are in the repository with the change applied on commit \`${startOf(task)}\`. Read the code and run commands to check a criterion.\n- The change as a patch: \`${patch}\``,
     `## Rubric\n\n${scorer.rubric}`,
     `## Labels\n\n${labels.join("\n")}`,
     "## How to finish\n\nYour last message is the result. `label` is exactly one of the labels. `reason` is one to three sentences: the criterion and the file or the command output that decided the label.",
@@ -317,7 +156,7 @@ export function judgePrompt(scorer, task, patch) {
 }
 
 function scored(scorer, label, reason, usd) {
-  const score = scorer.labels.find((entry) => entry.value === label)?.score;
+  const score = scoreOf(scorer.labels.find((entry) => entry.value === label));
   return { label, reason, usd, ...(score === undefined ? {} : { score }) };
 }
 
@@ -504,7 +343,7 @@ function runSuite(suite, scorer, options) {
   const trials = planTrials(suite, options);
   if (trials.length === 0) fail("No trial is left: check --task and --config against suite.yaml");
   for (const slug of new Set(trials.map((trial) => trial.task))) {
-    const start = suite.taskFiles[slug].start;
+    const start = startOf(suite.taskFiles[slug]);
     if (git(["cat-file", "-e", `${start}^{commit}`]).status !== 0) {
       fail(`benchmarks/${suite.slug}/tasks/${slug}.yaml: this repository has no commit ${start}`);
     }
@@ -534,7 +373,7 @@ function runSuite(suite, scorer, options) {
       dirty: git(["status", "--porcelain", "--", ".github/factory"]).stdout.trim().length > 0,
     },
     trials: done,
-    passingScore: scorer.passing_score,
+    passingScore: scorer.passingScore,
     fake: options.fake,
     at: stamp,
   });

@@ -1,6 +1,6 @@
 # From issue 10. A bug fix in the undo and redo history of the server.
 title: Redo stops working after an edit that wasn't saved
-start: 6b934f09e39cd74a9d0edd120db076dcfeaa9b25
+startingRepoRefs: ["github.com:alexanderop/sketchcast@6b934f09e39cd74a9d0edd120db076dcfeaa9b25"]
 prompt: |
   I changed the video title, then pressed Undo. Redo lit up, as it should. Then, still on the old version, I typed a sentence into "What you say" that was too long. The header said "not saved: fix the marked fields". I pressed Undo to throw away that bad edit, and the text went back.
 
@@ -9,7 +9,7 @@ prompt: |
   The same thing happens when I undo, click into a field, type a letter and delete it again: Redo turns grey although the script didn't change.
 
   I expect Redo to keep working until I actually save a different change.
-success_criteria: |
+successCriteria: |
   1. After an Undo, a save that is rejected as invalid and writes nothing leaves the redo steps as they were: Redo still brings the undone change back.
   2. After an Undo, a save of a script identical to the one on disk leaves the redo steps and the undo steps as they were.
   3. After an Undo, a save that really changes the script still drops the redo steps and adds one undo step.

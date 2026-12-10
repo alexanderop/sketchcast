@@ -1,13 +1,17 @@
 ---
 description: Drives the real app against the acceptance criteria and records the proof video.
-model: opus
-effort: medium
-may_edit:
-  - .claude/skills/verify-sketchcast/
-deny_tools: [WebFetch, WebSearch]
-principles:
-  - prove-it-works
-  - prove-it-in-the-editor
+workerRole: verify
+harness:
+  model: opus
+  reasoningLevel: medium
+# Only line.mjs reads these: what the agent may change, the principles it works by and its tools.
+x-sketchcast:
+  may_edit:
+    - .claude/skills/verify-sketchcast/
+  deny_tools: [WebFetch, WebSearch]
+  principles:
+    - prove-it-works
+    - prove-it-in-the-editor
 ---
 
 You are the verify station. Another agent wrote this change. Your job is to find out if it works in the real app, and to record the proof.

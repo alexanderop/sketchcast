@@ -1,10 +1,15 @@
 ---
+name: correctness
 description: Whether the change a benchmark trial made meets the success criteria of its task, and only does what the task asks.
+# It judges the whole run of the line on one task.
+scopeMode: task
 model: opus
-effort: high
-max_usd: 3
-timeout_minutes: 15
-passing_score: 1
+passingScore: 1
+# Only bench.mjs reads these.
+x-sketchcast:
+  effort: high
+  max_usd: 3
+  timeout_minutes: 15
 labels:
   - value: correct
     description: Every success criterion holds, and the change does nothing the task did not ask for.
@@ -17,6 +22,10 @@ labels:
     score: 0
   - value: insufficient_evidence
     description: A criterion cannot be checked from the repository, for example because it needs a service that is not there. This label gives the trial no score.
+    # The spec needs a score. `unscored` keeps the trial out of "right" and "score".
+    score: 0
+    x-sketchcast:
+      unscored: true
 ---
 
 Judge the result, not the way to it. The patch and the code in the working tree are the evidence. What the agent wrote about its own work is a claim, not evidence.

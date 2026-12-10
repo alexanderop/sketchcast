@@ -101,15 +101,15 @@ test("an unclear request stops at intake", () => {
   assert.deepEqual(visits, ["intake#1"]);
 });
 
-test("a broken playbook is reported in words, with its file", () => {
+test("a broken playbook is reported in words, with the blueprint stage", () => {
   const broken = structuredClone(config);
   broken.playbooks.feature.stages.review.to = [{ when: "pass", stage: "nowhere" }];
   delete broken.playbooks["bug-fix"].stages.checks.run;
   delete broken.playbooks.refactoring.description;
   const errors = configErrors(broken).join("\n");
-  assert.match(errors, /playbooks\/feature\.yaml: stages\.review: route to "nowhere"/);
-  assert.match(errors, /playbooks\/bug-fix\.yaml: stages\.checks: needs exactly one of "worker"/);
-  assert.match(errors, /playbooks\/refactoring\.yaml: needs a description/);
+  assert.match(errors, /playbook feature: stages\.feature-review: route to "nowhere"/);
+  assert.match(errors, /playbook bug-fix: stages\.bug-fix-checks: needs exactly one of "worker"/);
+  assert.match(errors, /playbook refactoring: needs a description/);
 });
 
 test("the intake prompt lists the playbooks to pick from", () => {
@@ -293,7 +293,7 @@ test("a worker names pstack principles and a station names pstack skills that ex
     errors,
     /workers\/builder: neither \.claude\/skills nor pstack has principle-fix-root-causes/,
   );
-  assert.match(errors, /stages\.review: pstack has no skill interrogate/);
+  assert.match(errors, /stages\.feature-review: pstack has no skill interrogate/);
 });
 
 test("intake has no shell, no network and no subagents, and every station has a spend cap", () => {
@@ -581,19 +581,19 @@ test("a size that breaks a line is reported with the playbook, the stage and the
   broken.playbooks["bug-fix"].stages.build.to.push({ when: "bigger", stage: "plan" });
   broken.playbooks.refactoring.stages.verify.sizes = { small: "skip" };
   const errors = configErrors(broken).join("\n");
-  assert.match(errors, /feature\.yaml: stages\.build: sizes\.tiny: is no size in factory\.yaml/);
-  assert.match(errors, /stages\.build: sizes\.standard: the last size is the full line/);
-  assert.match(errors, /stages\.checks: sizes\.small: is "skip", or "note"/);
+  assert.match(errors, /stages\.feature-build: x-sketchcast\.sizes\.tiny: is no size/);
+  assert.match(errors, /stages\.feature-build: x-sketchcast\.sizes\.standard: the last size is/);
+  assert.match(errors, /stages\.feature-checks: x-sketchcast\.sizes\.small: is "skip", or "note"/);
   assert.match(
     errors,
-    /bug-fix\.yaml, size small: stages\.build: "bigger" goes to "plan", which is no stage of the next size/,
+    /playbook bug-fix, size small: stages\.bug-fix-build: "bigger" goes to "plan", which is no stage of the next size/,
   );
   assert.equal(
     configErrors(broken).some((error) => /refactoring/.test(error)),
     false,
   );
   delete broken.sizes;
-  assert.match(configErrors(broken).join("\n"), /factory\.yaml: needs `sizes`/);
+  assert.match(configErrors(broken).join("\n"), /factory\.yaml: needs `x-sketchcast\.sizes`/);
 });
 
 test("the pull request says which route the change took", () => {

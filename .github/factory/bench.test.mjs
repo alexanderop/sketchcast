@@ -3,17 +3,8 @@ import { test } from "node:test";
 import { mkdtempSync, readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import {
-  judgePrompt,
-  loadScorer,
-  loadSuites,
-  planTrials,
-  report,
-  scorerErrors,
-  suiteErrors,
-  summarize,
-  writeConfig,
-} from "./bench.mjs";
+import { judgePrompt, planTrials, report, summarize, writeConfig } from "./bench.mjs";
+import { loadScorer, loadSuites, scorerErrors, startOf, suiteErrors } from "./suites.mjs";
 import { fetchPstack, loadConfig } from "./line.mjs";
 
 fetchPstack(loadConfig());
@@ -24,8 +15,8 @@ const START = "a".repeat(40);
 const task = (changes = {}) => ({
   title: "A task",
   prompt: "Do it.",
-  success_criteria: "1. It is done.",
-  start: START,
+  successCriteria: "1. It is done.",
+  startingRepoRefs: [`github.com:alexanderop/sketchcast@${START}`],
   ...changes,
 });
 
@@ -69,12 +60,24 @@ test("a valid suite has no problem", () => {
 
 test("a task needs a prompt, success criteria and a full commit", () => {
   const errors = suiteErrors(
-    suite({ taskFiles: { one: task({ success_criteria: " ", start: "6b934f0" }) } }),
+    suite({
+      taskFiles: {
+        one: task({ successCriteria: " ", startingRepoRefs: ["github.com:a/b@6b934f0"] }),
+      },
+    }),
     config,
   );
   assert.equal(errors.length, 2);
-  assert.match(errors[0], /tasks\/one\.yaml: needs "success_criteria"/);
+  assert.match(errors[0], /tasks\/one\.yaml: needs "successCriteria"/);
   assert.match(errors[1], /40-character commit/);
+});
+
+test("a task starts at the commit of its one pinned repository", () => {
+  assert.equal(startOf(task()), START);
+  const object = { codeForge: "github", owner: "alexanderop", repo: "sketchcast", ref: START };
+  assert.equal(startOf(task({ startingRepoRefs: [object] })), START);
+  assert.equal(startOf(task({ startingRepoRefs: [] })), undefined);
+  assert.equal(startOf(task({ startingRepoRefs: [object, object] })), undefined);
 });
 
 test("the task list and the task files must name the same tasks", () => {
@@ -89,18 +92,26 @@ test("the task list and the task files must name the same tasks", () => {
 test("a configuration can change only what the line can take", () => {
   const configurations = [
     { name: "baseline" },
-    { name: "baseline", size: "huge" },
+    { name: "baseline", "x-sketchcast": { size: "huge" } },
     { name: "Fast One" },
-    { name: "odd", defaults: { speed: 2 }, workers: { nobody: { model: "opus", mood: "calm" } } },
-    { name: "extra", prompt: "be quick" },
+    {
+      name: "odd",
+      "x-sketchcast": { defaults: { speed: 2 } },
+      workers: [{ worker: "nobody", model: "opus", mood: "calm", "x-sketchcast": { pace: 1 } }],
+    },
+    { name: "extra", prompt: "be quick", "x-sketchcast": { size: "small", speed: 2 } },
+    { name: "map", workers: { builder: { model: "sonnet" } } },
   ];
   const errors = suiteErrors(suite({ configurations }), config).join("\n");
   assert.match(errors, /size "huge" is no size/);
   assert.match(errors, /needs a "name" of lower-case/);
   assert.match(errors, /defaults\.speed is not one of/);
-  assert.match(errors, /workers\.nobody is no worker/);
-  assert.match(errors, /workers\.nobody\.mood is not one of/);
+  assert.match(errors, /workers nobody is no worker/);
+  assert.match(errors, /workers nobody: mood is not one of/);
+  assert.match(errors, /workers nobody: x-sketchcast\.pace is not one of/);
   assert.match(errors, /"prompt" is not one of/);
+  assert.match(errors, /x-sketchcast\.speed is not one of size, ref, defaults/);
+  assert.match(errors, /"workers" is a list of \{worker, model\}/);
   assert.match(errors, /two configurations share a name/);
 });
 
@@ -110,22 +121,31 @@ test("a suite takes at most six configurations", () => {
 });
 
 test("a judge needs a label that can pass", () => {
-  const errors = scorerErrors({ ...scorer, passing_score: 2 }, "correctness");
-  assert.match(errors[0], /no label reaches the passing_score/);
+  const errors = scorerErrors({ ...scorer, passingScore: 2 }, "correctness");
+  assert.match(errors[0], /no label reaches the passingScore/);
   assert.match(scorerErrors(undefined, "gone")[0], /scorers\/gone\/scorer\.md: is missing/);
 });
 
 test("a configuration writes its own copy of the factory config", () => {
   const target = mkdtempSync(path.join(os.tmpdir(), "bench-config-"));
   writeConfig(
-    { name: "cheap", defaults: { max_usd: 5 }, workers: { builder: { model: "sonnet" } } },
+    {
+      name: "cheap",
+      "x-sketchcast": { defaults: { max_usd: 5, effort: "medium" } },
+      workers: [
+        { worker: "builder", model: "sonnet" },
+        { worker: "planner", model: "opus", "x-sketchcast": { effort: "low" } },
+      ],
+    },
     target,
   );
   const changed = loadConfig(target);
   assert.equal(changed.defaults.max_usd, 5);
+  assert.equal(changed.defaults.effort, "medium");
   assert.equal(changed.defaults.model, config.defaults.model);
   assert.equal(changed.workers.builder.model, "sonnet");
   assert.equal(changed.workers.builder.effort, config.workers.builder.effort);
+  assert.equal(changed.workers.planner.effort, "low");
   assert.equal(changed.workers.builder.instructions, config.workers.builder.instructions);
   assert.equal(changed.workers.reviewer.model, config.workers.reviewer.model);
   assert.deepEqual(Object.keys(changed.playbooks), Object.keys(config.playbooks));
@@ -134,7 +154,7 @@ test("a configuration writes its own copy of the factory config", () => {
 test("a baseline configuration copies the factory config unchanged", () => {
   const target = mkdtempSync(path.join(os.tmpdir(), "bench-config-"));
   writeConfig({ name: "baseline" }, target);
-  for (const file of ["factory.yaml", "workers/builder/worker.md"]) {
+  for (const file of ["factory.yaml", "workers/builder/worker.md", "stages/build.md"]) {
     assert.equal(
       readFileSync(path.join(target, file), "utf8"),
       readFileSync(path.join(import.meta.dirname, file), "utf8"),
@@ -146,7 +166,7 @@ test("a suite plans one trial per task, configuration and repetition", () => {
   const two = suite({
     configurations: [{ name: "baseline" }, { name: "cheap" }],
     tasks: ["one", "two"],
-    repetitions: 2,
+    "x-sketchcast": { repetitions: 2 },
   });
   const all = planTrials(two);
   assert.equal(all.length, 8);
@@ -160,8 +180,9 @@ test("a suite plans one trial per task, configuration and repetition", () => {
 });
 
 test("the judge reads the criteria and never the configuration", () => {
-  const prompt = judgePrompt(scorer, task({ success_criteria: "1. Redo stays lit." }), "/p.patch");
+  const prompt = judgePrompt(scorer, task({ successCriteria: "1. Redo stays lit." }), "/p.patch");
   assert.match(prompt, /1\. Redo stays lit\./);
+  assert.match(prompt, new RegExp(`on commit \`${START}\``));
   assert.match(prompt, /`\/p\.patch`/);
   for (const label of scorer.labels) assert.ok(prompt.includes(`\`${label.value}\``));
   assert.doesNotMatch(prompt, /baseline|configuration/);

@@ -1,0 +1,10 @@
+Read `.factory/spec.md`. Follow the `verify-sketchcast` skill in `.claude/skills/verify-sketchcast/SKILL.md` from Launch to Cleanup.
+Drive one journey that shows every acceptance criterion the way a user meets it, and record all of it to `.verify/proof.webm`. Write `.verify/report.md` with one PASS or FAIL line per acceptance criterion and one per standing criterion under "Always true", as the skill says.
+Take every screenshot with `.claude/skills/verify-sketchcast/scripts/page-check.mjs shot <name>`: it takes the picture and measures the screen. Take one in every state the change adds, such as each language. When it prints FAIL, that row of the report is FAIL and the outcome is `rework`, unless the same screen fails in the same way without the change. The line runs the same check after you and sends the work back when a screen failed.
+Read `.factory/notes.md` and every "Verify must check:" line of the plan. Each one gets its own row in the report. You close it with what you saw, or it is a FAIL.
+When an owner comment or a criterion was met with a tradeoff the owner did not ask for, such as a header that fits because it now takes two rows, the row is PASS only for what was asked, and the tradeoff is a note that names what the owner gets instead.
+You do not decide what is out of scope and you do not excuse a defect. A defect you saw is a FAIL row when a criterion covers it, and an entry in `notes` when none does.
+A change that only touches the CLI still gets a recording: show its result in the editor if it is visible there, and put the CLI output in the report.
+If the change added or changed a user-facing feature, update the matching file in the skill's `features/` folder. That file says how to drive the feature. Never write a defect of this change into it as a gotcha or a workaround.
+The outcome is `pass` when every criterion passed in the real app. It is `rework` when one failed: put each failed criterion in `problems` with what you saw. It is `blocked` when the app cannot be started or driven at all.
+`document` is a copy of the report.

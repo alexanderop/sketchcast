@@ -7,7 +7,7 @@ name: Factory
 # with the owner's review comments.
 # Intake picks how much of the line a request gets. A factory:small or factory:standard label
 # on the issue overrules it.
-# The config is in .github/factory: factory.yaml, playbooks/, workers/ and principles/.
+# The config is in .github/factory, in the Open Factory Spec layout: factory.yaml, stages/ and workers/.
 
 on:
   issues:
@@ -94,7 +94,7 @@ jobs:
         run: node .github/factory/line.mjs request
 
       # From here on every agent and station command runs in sandbox.sh: HTTPS to the hosts of
-      # network.allowed in factory.yaml, no sudo, no docker. The step proves each wall before the line starts.
+      # networkPolicy.allowedHosts in factory.yaml, no sudo, no docker. The step proves each wall before the line starts.
       - name: Close the network
         run: .github/factory/sandbox.sh up
 

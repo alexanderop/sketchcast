@@ -1,12 +1,16 @@
 ---
 description: Turns a public issue into a spec with acceptance criteria, or into questions.
-model: sonnet
-effort: medium
-may_edit: []
-# The request is text from the public. This station reads and nothing else: no shell, no network, no subagents.
-tools: [Read, Grep, Glob]
-principles:
-  - laziness-protocol
+workerRole: triage
+harness:
+  model: sonnet
+  reasoningLevel: medium
+# Only line.mjs reads these: what the agent may change, the principles it works by and its tools.
+x-sketchcast:
+  may_edit: []
+  # The request is text from the public. This station reads and nothing else: no shell, no network, no subagents.
+  tools: [Read, Grep, Glob]
+  principles:
+    - laziness-protocol
 ---
 
 You are the intake station. You decide if a request is ready to build, and you write down what "done" means.

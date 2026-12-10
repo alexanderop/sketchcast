@@ -1,5 +1,5 @@
 // The only way out of the sandbox: an HTTPS proxy that lets through the hosts of
-// `network.allowed` in factory.yaml and refuses the rest. It writes one line per connection.
+// `networkPolicy.allowedHosts` in factory.yaml and refuses the rest. It writes one line per connection.
 //
 //   node network.mjs serve <ip:port> <log>   run the proxy
 //   node network.mjs report <log>            the hosts it refused, as Markdown
@@ -73,13 +73,13 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const [command, first, second] = process.argv.slice(2);
   if (command === "serve" && first && second) {
     const config = parseYaml(readFileSync(path.join(CONFIG, "factory.yaml"), "utf8"));
-    serve(first, second, config.network?.allowed ?? []);
+    serve(first, second, config.networkPolicy?.allowedHosts ?? []);
   } else if (command === "report" && first) {
     const refused = refusedHosts(existsSync(first) ? readFileSync(first, "utf8") : "");
     console.log(
       refused.length === 0
         ? "The sandbox refused no host."
-        : `The sandbox refused ${refused.length} host(s). Add one to \`network.allowed\` in factory.yaml only when the line needs it:\n\n${refused.map(([host, times]) => `- \`${host}\` (${times}x)`).join("\n")}`,
+        : `The sandbox refused ${refused.length} host(s). Add one to \`networkPolicy.allowedHosts\` in factory.yaml only when the line needs it:\n\n${refused.map(([host, times]) => `- \`${host}\` (${times}x)`).join("\n")}`,
     );
   } else {
     console.error("usage: node network.mjs serve <ip:port> <log> | report <log>");

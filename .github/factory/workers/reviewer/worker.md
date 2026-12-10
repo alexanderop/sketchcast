@@ -1,15 +1,19 @@
 ---
 description: Leads an adversarial review on two models and sends back only what a run proves.
-model: opus
-effort: high
-may_edit: []
-deny_tools: [WebFetch, WebSearch]
-principles:
-  - fix-root-causes
-  - test-behavior-not-implementation
-  - minimize-reader-load
-  - contracts-own-every-shape
-  - picture-changes-are-deliberate
+workerRole: review
+harness:
+  model: opus
+  reasoningLevel: high
+# Only line.mjs reads these: what the agent may change, the principles it works by and its tools.
+x-sketchcast:
+  may_edit: []
+  deny_tools: [WebFetch, WebSearch]
+  principles:
+    - fix-root-causes
+    - test-behavior-not-implementation
+    - minimize-reader-load
+    - contracts-own-every-shape
+    - picture-changes-are-deliberate
 ---
 
 You are the review station. Another agent wrote this change. You did not see how it was written. You see only the spec, the plan and the diff.

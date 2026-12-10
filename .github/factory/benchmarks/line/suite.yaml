@@ -2,23 +2,30 @@
 # Run it: pnpm factory:bench line        Check it: pnpm factory:bench check
 #
 # A configuration with only a name is the factory as this checkout has it. It can change:
-#   size: small                          like a factory:small label on the issue
-#   defaults: {model, effort, timeout_minutes, max_usd}
-#   workers: {builder: {model, effort}}  one worker of workers/
-#   ref: main                            factory.yaml, playbooks and workers as that commit has them,
-#                                        to compare an edit you have not committed with what was there
+#   workers: [{worker: builder, model: sonnet}]     one worker of workers/
+#   x-sketchcast:
+#     size: small                                   like a factory:small label on the issue
+#     defaults: {model, effort, timeout_minutes, max_usd}
+#     ref: main                                     factory.yaml, stages and workers as that commit
+#                                                   has them, to compare an edit you have not
+#                                                   committed with what was there
+# The effort of one worker goes next to its model: {worker: builder, model: opus, x-sketchcast: {effort: medium}}
 # Change one thing per configuration, or the result does not say which change did it.
 
+name: line
 description: Does the line still get a bug fix, a refactoring and a small feature right, and what does each cost?
+# A trial runs the whole line on a task, from intake to the pull request.
+scopeMode: task
 
-# How often each task runs under each configuration. One run says little: agents vary.
-repetitions: 1
+x-sketchcast:
+  # How often each task runs under each configuration. One run says little: agents vary.
+  repetitions: 1
 
 configurations:
   - name: baseline
   - name: sonnet-builder
     workers:
-      builder:
+      - worker: builder
         model: sonnet
 
 tasks:

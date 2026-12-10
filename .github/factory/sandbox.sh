@@ -7,7 +7,7 @@
 #   sandbox.sh down                       stop the proxy and say which hosts it refused
 #
 # Inside, a command has its own network with no route out: only the proxy of network.mjs is
-# reachable, and it lets through the hosts of `network.allowed` in factory.yaml. There is no DNS.
+# reachable, and it lets through the hosts of `networkPolicy.allowedHosts` in factory.yaml. There is no DNS.
 # It has no sudo and no docker (no_new_privs, no groups), and its own process tree, so it
 # cannot read the environment of line.mjs and nothing it starts outlives it.
 set -euo pipefail

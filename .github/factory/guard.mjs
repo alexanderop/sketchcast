@@ -103,10 +103,11 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     process.exit(2);
   }
   const config = parseYaml(readFileSync(path.join(CONFIG, "factory.yaml"), "utf8"));
+  const limits = config["x-sketchcast"]?.limits;
   const problems = guardProblems({
     ...readOut(path.resolve(dir)),
-    protectedPaths: config.limits?.protected ?? [],
-    maxPatchMb: config.limits?.max_patch_mb ?? 20,
+    protectedPaths: limits?.protected ?? [],
+    maxPatchMb: limits?.max_patch_mb ?? 20,
   });
   if (process.env.GITHUB_OUTPUT) {
     appendFileSync(process.env.GITHUB_OUTPUT, `problems=${JSON.stringify(problems)}\n`);

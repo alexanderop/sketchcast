@@ -60,7 +60,8 @@ export default defineConfig({
     "*": ["vp fmt --no-error-on-unmatched-pattern", "vp lint --no-error-on-unmatched-pattern"],
   },
   fmt: {
-    ignorePatterns: [...IGNORED, "**/*.md"],
+    // A copy of the Open Factory Spec's schemas, kept byte for byte as upstream has them.
+    ignorePatterns: [...IGNORED, "**/*.md", ".github/factory/open-factory-spec/**"],
     sortPackageJson: {},
   },
   lint: {

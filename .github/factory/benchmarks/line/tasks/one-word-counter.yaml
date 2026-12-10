@@ -1,11 +1,11 @@
 # From issue 6. A refactoring: no output may change.
 title: One word counter in core instead of two copies
-start: 6b934f09e39cd74a9d0edd120db076dcfeaa9b25
+startingRepoRefs: ["github.com:alexanderop/sketchcast@6b934f09e39cd74a9d0edd120db076dcfeaa9b25"]
 prompt: |
   `packages/core/src/rules.ts` and `packages/core/src/advice.ts` each define the same helper: `const words = (text: string) => text.trim().split(/\s+/).filter(Boolean).length`. Keep one definition and use it in both places. Nothing should look or behave differently: the word limits and the critic's advice count words exactly as before.
 
   `pnpm video <name> check` prints the same result as before for a script that is fine and for one with a claim that is too long. In the editor, a claim over the word limit is still refused with the same message.
-success_criteria: |
+successCriteria: |
   1. Exactly one definition of the word counter `text.trim().split(/\s+/).filter(Boolean).length` exists in `packages/core/src`. `rules.ts` and `advice.ts` both use it, and neither has its own copy.
   2. The counter gives the same number as before for every input: `""` gives 0, `"  a  b "` gives 2, `"one two\nthree"` gives 3.
   3. No message, word limit or advice text changed. The tests of `packages/core` pass.

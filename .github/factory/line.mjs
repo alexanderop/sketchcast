@@ -12,17 +12,18 @@ import {
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { parse as parseYaml } from "yaml";
 import { prBody } from "./pr.mjs";
 import { restore } from "./rework.mjs";
 import { secretsIn } from "./secrets.mjs";
+import { specErrors } from "./spec.mjs";
 import { publish, render, sizeLines } from "./status.mjs";
+import { ENDS as END_STAGES, intakeErrors, OWN, readTree, readYaml } from "./tree.mjs";
 
 export { secretsIn };
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CONFIG = process.env.FACTORY_CONFIG ? path.resolve(process.env.FACTORY_CONFIG) : HERE;
-const ENDS = new Set(["ship", "blocked"]);
+const ENDS = new Set(END_STAGES);
 const GROW = "bigger";
 const OUTCOMES = ["pass", "rework", "blocked", GROW];
 const SKIP = "skip";
@@ -69,35 +70,6 @@ function issueComments(repo, issue) {
   return JSON.parse(asked.stdout).flat();
 }
 
-function readWorker(dir, name) {
-  const file = path.join(dir, "workers", name, "worker.md");
-  if (!existsSync(file)) return undefined;
-  const match = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(readFileSync(file, "utf8"));
-  if (!match) return undefined;
-  return { ...parseYaml(match[1]), instructions: match[2].trim() };
-}
-
-function resolveStage(stage, stations) {
-  if (!stage.use) return stage;
-  const { use, add, ...own } = stage;
-  const base = stations[use];
-  if (!base) return { ...own, unknownStation: use };
-  return {
-    ...base,
-    ...own,
-    sizes: { ...base.sizes, ...own.sizes },
-    prompt: [base.prompt, add].filter(Boolean).join("\n"),
-  };
-}
-
-function readFolder(dir, extension) {
-  if (!existsSync(dir)) return [];
-  return readdirSync(dir)
-    .filter((file) => file.endsWith(extension))
-    .sort()
-    .map((file) => [path.basename(file, extension), readFileSync(path.join(dir, file), "utf8")]);
-}
-
 export function pstackDir(config) {
   if (process.env.FACTORY_PSTACK) return path.resolve(process.env.FACTORY_PSTACK);
   return path.join(HERE, "../../.factory", `pstack-${String(config.pstack?.sha).slice(0, 12)}`);
@@ -131,18 +103,8 @@ function readSkill(dir, name) {
 }
 
 export function loadConfig(dir = CONFIG) {
-  const config = parseYaml(readFileSync(path.join(dir, "factory.yaml"), "utf8"));
-  const playbooks = {};
-  for (const [name, text] of readFolder(path.join(dir, "playbooks"), ".yaml")) {
-    const playbook = parseYaml(text);
-    const stages = Object.fromEntries(
-      Object.entries(playbook.stages ?? {}).map(([key, stage]) => [
-        key,
-        resolveStage(stage, config.stations ?? {}),
-      ]),
-    );
-    playbooks[name] = { ...playbook, stages };
-  }
+  const config = readTree(dir);
+  const { playbooks, workers } = config;
   const intake = {
     ...config.intake,
     picks_playbook: Object.keys(playbooks),
@@ -153,10 +115,6 @@ export function loadConfig(dir = CONFIG) {
     ],
   };
   const stages = [intake, ...Object.values(playbooks).flatMap((p) => Object.values(p.stages))];
-  const workers = {};
-  for (const stage of stages) {
-    if (stage.worker) workers[stage.worker] ??= readWorker(dir, stage.worker);
-  }
   const plugin = pstackDir(config);
   // A principle of the repo itself (.claude/skills/principle-*) comes before pstack's.
   const repo = path.join(HERE, "../../.claude");
@@ -178,8 +136,6 @@ export function loadConfig(dir = CONFIG) {
   return {
     ...config,
     intake,
-    playbooks,
-    workers,
     principles,
     skills,
     judges: [...new Set(judges)],
@@ -190,6 +146,7 @@ export function loadConfig(dir = CONFIG) {
 
 export const intakeLine = (config) => ({
   ...config,
+  prefix: "",
   start: "intake",
   stages: { intake: config.intake },
 });
@@ -236,6 +193,7 @@ export function lineOf(config, name, size = fullSize(config)) {
   return {
     ...config,
     size,
+    prefix: playbook.prefix,
     start: landing(playbook.start),
     rework: landing(playbook.rework),
     stages,
@@ -260,16 +218,15 @@ export function sizeEffects(config, name, size) {
 
 function stageErrors(key, stage, config, label) {
   const errors = [];
-  const at = `${label}: stages.${key}`;
+  const at = `${label}: stages.${config.prefix ?? ""}${key}`;
   const names = Object.keys(config.stages);
-  if (stage.unknownStation) {
-    return [`${at}: uses "${stage.unknownStation}", which is no station in factory.yaml`];
-  }
   if (ENDS.has(key)) errors.push(`${at}: "${key}" is the name of an end, pick another`);
-  if (!stage.title) errors.push(`${at}: needs a title`);
-  if (!stage.doing) errors.push(`${at}: needs "doing", the words the status comment shows`);
+  if (!stage.title) errors.push(`${at}: needs a displayName`);
+  if (!stage.doing) errors.push(`${at}: needs a description, the words the status comment shows`);
   if (Boolean(stage.worker) === Boolean(stage.run)) {
-    errors.push(`${at}: needs exactly one of "worker" (an agent) or "run" (a command)`);
+    errors.push(
+      `${at}: needs exactly one of "worker" (an agent) or "worker: ${config.foreman}" with "${OWN}.run" (a command)`,
+    );
   }
   if (stage.worker) {
     const worker = config.workers[stage.worker];
@@ -295,10 +252,12 @@ function stageErrors(key, stage, config, label) {
       if (!config.skills[name]) errors.push(`${at}: pstack has no skill ${name}`);
     }
     if (!stage.prompt) errors.push(`${at}: an agent stage needs a prompt`);
-    if (!stage.output?.startsWith(`${WORK}/`)) errors.push(`${at}: output is a file in ${WORK}/`);
+    if (!stage.output?.startsWith(`${WORK}/`)) {
+      errors.push(`${at}: ${OWN}.output is a file in ${WORK}/`);
+    }
   }
   const routes = Array.isArray(stage.to) ? stage.to : [];
-  if (routes.length === 0) errors.push(`${at}: needs "to", a list of {when, stage}`);
+  if (routes.length === 0) errors.push(`${at}: needs "to", a list of {stage, when}`);
   for (const route of routes) {
     if (!OUTCOMES.includes(route.when)) {
       errors.push(`${at}: when "${route.when}" is not one of ${OUTCOMES.join(", ")}`);
@@ -313,7 +272,9 @@ function stageErrors(key, stage, config, label) {
         );
       }
     } else if (!names.includes(route.stage) && !ENDS.has(route.stage)) {
-      errors.push(`${at}: route to "${route.stage}", which is no stage and no end`);
+      errors.push(
+        `${at}: route to "${route.stage}", which is no stage of this playbook and no end`,
+      );
     }
   }
   if (new Set(routes.map((r) => r.when)).size !== routes.length) {
@@ -338,7 +299,7 @@ function reachable(config) {
 
 function lineErrors(line, label) {
   if (!line.stages || !line.stages[line.start]) {
-    return [`${label}: start "${line.start}" is not a stage`];
+    return [`${label}: start "${line.start}" is not a stage of it`];
   }
   const errors = Object.entries(line.stages).flatMap(([key, stage]) =>
     stageErrors(key, stage, line, label),
@@ -346,7 +307,7 @@ function lineErrors(line, label) {
   if (errors.length > 0) return errors;
   const seen = reachable(line);
   for (const key of Object.keys(line.stages)) {
-    if (!seen.has(key)) errors.push(`${label}: stages.${key}: no route leads here`);
+    if (!seen.has(key)) errors.push(`${label}: stages.${line.prefix}${key}: no route leads here`);
   }
   if (!seen.has("ship")) {
     errors.push(`${label}: no route leads to "ship", so no pull request can open`);
@@ -357,20 +318,24 @@ function lineErrors(line, label) {
 function sizeErrors(config) {
   const sizes = sizesOf(config);
   if (sizes.length === 0) {
-    return ["factory.yaml: needs `sizes`, the sizes intake picks from, the full line last"];
+    return [
+      `factory.yaml: needs \`${OWN}.sizes\`, the sizes intake picks from, the full line last`,
+    ];
   }
   const errors = [];
   for (const size of sizes) {
     if (typeof config.sizes[size] !== "string" || !config.sizes[size].trim()) {
-      errors.push(`factory.yaml: sizes.${size} needs a description, intake picks the size by it`);
+      errors.push(
+        `factory.yaml: ${OWN}.sizes.${size} needs a description, intake picks the size by it`,
+      );
     }
   }
-  for (const [name, playbook] of Object.entries(config.playbooks)) {
+  for (const playbook of Object.values(config.playbooks)) {
     for (const [key, stage] of Object.entries(playbook.stages)) {
-      const at = `playbooks/${name}.yaml: stages.${key}: sizes`;
+      const at = `factory.yaml: blueprint.stages.${playbook.prefix}${key}: ${OWN}.sizes`;
       for (const [size, variant] of Object.entries(stage.sizes ?? {})) {
         if (!sizes.includes(size)) {
-          errors.push(`${at}.${size}: is no size in factory.yaml`);
+          errors.push(`${at}.${size}: is no size of ${OWN}.sizes`);
         } else if (size === sizes.at(-1)) {
           errors.push(`${at}.${size}: the last size is the full line, it changes no stage`);
         } else if (variant === SKIP) {
@@ -389,31 +354,38 @@ function sizeErrors(config) {
 }
 
 export function configErrors(config) {
+  if (config.treeErrors.length > 0) return config.treeErrors;
   if (!config.pstack?.repo || !config.pstack?.sha) {
-    return ["factory.yaml: pstack needs repo and sha, the pinned plugin the stations work by"];
+    return [`factory.yaml: ${OWN}.pstack needs repo and sha, the pinned plugin the stages work by`];
   }
   if (!config.pstackFetched) {
     return [`pstack is not at ${config.pstackDir}. Fetch it: node .github/factory/line.mjs pstack`];
   }
   const errors = [];
   if (!Number.isInteger(config.limits?.rework_rounds) || config.limits.rework_rounds < 0) {
-    errors.push("factory.yaml: limits.rework_rounds is a whole number, 0 or more");
+    errors.push(`factory.yaml: ${OWN}.limits.rework_rounds is a whole number, 0 or more`);
   }
   const hosts = config.network?.allowed;
   const hostName = /^(\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)+$/;
   if (!Array.isArray(hosts) || hosts.length === 0 || !hosts.every((h) => hostName.test(h))) {
-    errors.push("factory.yaml: network.allowed is a list of host names, like api.anthropic.com");
+    errors.push(
+      "factory.yaml: networkPolicy.allowedHosts is a list of host names, like api.anthropic.com",
+    );
   }
-  if (!config.defaults?.model) errors.push("factory.yaml: defaults.model is needed");
+  if (!config.defaults?.model) errors.push("factory.yaml: workerDefaults.harness.model is needed");
   if (!config.always?.trim()) {
-    errors.push("factory.yaml: needs `always`, the standing criteria every change must meet");
+    errors.push(
+      `factory.yaml: needs \`${OWN}.always\`, the standing criteria every change must meet`,
+    );
   }
   errors.push(...sizeErrors(config));
-  errors.push(...lineErrors(intakeLine(config), "factory.yaml"));
+  errors.push(...lineErrors(intakeLine(config), "factory.yaml: blueprint"));
   const names = Object.keys(config.playbooks);
-  if (names.length === 0) errors.push("playbooks/: needs at least one playbook");
+  if (names.length === 0) {
+    errors.push(`factory.yaml: blueprint.${OWN}.playbooks needs at least one playbook`);
+  }
   for (const name of names) {
-    const label = `playbooks/${name}.yaml`;
+    const label = `factory.yaml: playbook ${name}`;
     if (!config.playbooks[name].description) {
       errors.push(`${label}: needs a description, intake picks the playbook by it`);
     }
@@ -426,6 +398,8 @@ export function configErrors(config) {
       errors.push(`${label}: needs "rework", the stage the owner's review comments go back to`);
     }
   }
+  if (errors.length === 0)
+    errors.push(...intakeErrors(config, (name, size) => lineOf(config, name, size).start));
   return [...new Set(errors)];
 }
 
@@ -1160,12 +1134,17 @@ function ready(out) {
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   if (process.argv[2] === "pstack") {
-    const raw = parseYaml(readFileSync(path.join(CONFIG, "factory.yaml"), "utf8"));
-    console.log(`pstack is at ${fetchPstack(raw)}`);
+    const own = readYaml(path.join(CONFIG, "factory.yaml"))[OWN] ?? {};
+    console.log(`pstack is at ${fetchPstack(own)}`);
     process.exit(0);
   }
   const config = loadConfig();
-  const errors = configErrors(config);
+  const errors = [
+    ...configErrors(config),
+    ...(process.argv[2] === "check"
+      ? specErrors(CONFIG, path.join(HERE, "open-factory-spec"))
+      : []),
+  ];
   if (errors.length > 0) {
     console.error(`The factory config has ${errors.length} problem(s):\n- ${errors.join("\n- ")}`);
     process.exit(2);

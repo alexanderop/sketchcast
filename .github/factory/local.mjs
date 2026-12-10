@@ -24,7 +24,7 @@ const HELP = `Run the factory line on this machine. No issue, no push, no pull r
   pnpm factory --run <dir> --rework "Make the switch smaller."
                                             send an earlier run back with a review comment
   pnpm factory --at <commit> "..."          start from that commit instead of the last one
-  pnpm factory --config <dir> "..."         read factory.yaml, playbooks and workers from <dir>
+  pnpm factory --config <dir> "..."         read factory.yaml, stages and workers from <dir>
   pnpm factory --dir <dir> "..."            keep the run in <dir>
 
 The line works in a fresh clone of the last commit under ${RUNS}.
@@ -88,7 +88,8 @@ if (values.run && !resumes) fail("--run needs --from, --only or --rework");
 if (values.run && (values.at ?? values.dir)) fail("--at and --dir start a new run: drop --run");
 
 const config = values.config ? path.resolve(values.config) : HERE;
-const sizes = Object.keys(parseYaml(readFileSync(path.join(config, "factory.yaml"), "utf8")).sizes);
+const factory = parseYaml(readFileSync(path.join(config, "factory.yaml"), "utf8"));
+const sizes = Object.keys(factory["x-sketchcast"]?.sizes ?? {});
 if (values.size && !sizes.includes(values.size)) fail(`--size is one of: ${sizes.join(", ")}`);
 
 const dir = values.run

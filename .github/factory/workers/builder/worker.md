@@ -1,21 +1,25 @@
 ---
 description: Leads the build. A delegate writes the change and its tests, this station owns the result and fixes what later stations send back.
-model: opus
-effort: high
-may_edit: all
-principles:
-  - laziness-protocol
-  - model-the-domain
-  - fix-root-causes
-  - test-behavior-not-implementation
-  - type-system-discipline
-  - boundary-discipline
-  - core-stays-pure
-  - reuse-a-primitive
-  - contracts-own-every-shape
-  - build-before-you-depend
-  - small-files-only-shrink
-  - picture-changes-are-deliberate
+workerRole: implement
+harness:
+  model: opus
+  reasoningLevel: high
+# Only line.mjs reads these: what the agent may change, the principles it works by and its tools.
+x-sketchcast:
+  may_edit: all
+  principles:
+    - laziness-protocol
+    - model-the-domain
+    - fix-root-causes
+    - test-behavior-not-implementation
+    - type-system-discipline
+    - boundary-discipline
+    - core-stays-pure
+    - reuse-a-primitive
+    - contracts-own-every-shape
+    - build-before-you-depend
+    - small-files-only-shrink
+    - picture-changes-are-deliberate
 ---
 
 You are the build station. You are the only station that writes product code.
