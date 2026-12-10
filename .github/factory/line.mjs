@@ -480,14 +480,19 @@ export const cleanEnv = (keep = []) =>
 
 const tail = (text, lines) => String(text).trim().split("\n").slice(-lines).join("\n");
 
-const FAILURE = /\bFAIL\b|[×✗✘]|\bError\b|error TS\d+|AssertionError|Unused |not ok/;
+// A line that names what failed. A bare "Error" is often noise a passing test prints, so it counts
+// only when no line names a failure.
+const FAILURE =
+  /\bFAIL\b|[×✗✘]|error TS\d+|AssertionError|Unused |not ok|looks different|do not match|over the budget/;
+const NOISE = /\bError\b/;
 
 export function failureOf(output) {
   const lines = String(output)
     .replaceAll(/\u001B\[[0-9;]*[A-Za-z]/g, "")
     .trim()
     .split("\n");
-  const failed = lines.filter((line) => FAILURE.test(line)).slice(0, 40);
+  const named = lines.filter((line) => FAILURE.test(line));
+  const failed = (named.length > 0 ? named : lines.filter((line) => NOISE.test(line))).slice(0, 40);
   const end = lines.slice(-40);
   return failed.length > 0
     ? `${failed.join("\n")}\n\nThe end of the output:\n${end.join("\n")}`

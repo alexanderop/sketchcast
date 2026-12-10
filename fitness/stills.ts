@@ -1,14 +1,17 @@
 // `node fitness/stills.ts` renders the showcase stills from its committed files and compares them
-// with fitness/stills/. `--update` writes new baselines after a change to the picture you meant.
+// with fitness/stills/<platform>/: macOS and Linux draw text differently, so each has its own.
+// `--update` writes new baselines after a change to the picture you meant. A failed check on CI
+// copies its stills to $STILLS_OUT, the source of the Linux baselines.
 import { execFileSync, spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { platform, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 import { repoFiles, ROOT } from "./repo.ts";
 
 const VIDEO = "showcase";
-const BASELINES = join(ROOT, "fitness/stills");
+const BASELINES = join(ROOT, "fitness/stills", platform());
+const SHOWN = `fitness/stills/${platform()}/`;
 const BUDGET_SECONDS = 30;
 // Peak signal-to-noise of the grey 480x270 frames. Two renders score about 60, one changed letter
 // about 42, so anything under 50 is a real change.
@@ -48,7 +51,7 @@ if (update) {
   for (const still of stills) {
     ffmpeg("-i", join(stillsDir, still), "-vf", "scale=480:270", join(BASELINES, still));
   }
-  console.log(`Wrote ${stills.length} baselines to fitness/stills/ (${seconds.toFixed(1)} s).`);
+  console.log(`Wrote ${stills.length} baselines to ${SHOWN} (${seconds.toFixed(1)} s).`);
   rmSync(library, { recursive: true, force: true });
   process.exit(0);
 }
@@ -92,14 +95,21 @@ if (seconds > BUDGET_SECONDS) {
 }
 
 if (problems.length) {
+  const out = process.env.STILLS_OUT;
+  if (out) {
+    mkdirSync(out, { recursive: true });
+    for (const still of stills) {
+      ffmpeg("-y", "-i", join(stillsDir, still), "-vf", "scale=480:270", join(out, still));
+    }
+  }
   console.error(`\nThe ${VIDEO} stills changed:\n${problems.map((p) => `  - ${p}`).join("\n")}`);
   console.error(`\nNew stills: ${stillsDir}\nBaselines:  ${BASELINES}`);
   console.error(
-    "If the change is meant, run `pnpm fitness:stills --update` and commit fitness/stills/.",
+    `If the change is meant, run \`pnpm fitness:stills --update\` and commit ${SHOWN}.`,
   );
   process.exit(1);
 }
 rmSync(library, { recursive: true, force: true });
 console.log(
-  `Stills ok: ${stills.length} match fitness/stills/, ${seconds.toFixed(1)} s of ${BUDGET_SECONDS} s.`,
+  `Stills ok: ${stills.length} match ${SHOWN}, ${seconds.toFixed(1)} s of ${BUDGET_SECONDS} s.`,
 );

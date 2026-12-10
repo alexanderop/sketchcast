@@ -420,6 +420,20 @@ test("a failed check is reported by its failing lines, without colour codes", ()
   assert.doesNotMatch(detail, /\u001B/);
 });
 
+test("a failure names the failing still, not the errors a passing test prints", () => {
+  const output = [
+    "Error: connect ECONNREFUSED 127.0.0.1:4184",
+    "[Error: ResizeObserver loop completed with undelivered notifications.]",
+    " Test Files  17 passed (17)",
+    "The showcase stills changed:",
+    "  - 01.png looks different (PSNR 40.1 < 50)",
+  ].join("\n");
+  const detail = failureOf(output);
+  assert.match(detail, /^ {2}- 01\.png looks different \(PSNR 40\.1 < 50\)\n/);
+  assert.doesNotMatch(detail.split("\n\nThe end of the output:")[0], /ECONNREFUSED|ResizeObserver/);
+  assert.match(failureOf("Error: boom\nexit 1"), /^Error: boom\n/);
+});
+
 test("a later review round may not move the target, and a refactoring may not change an output", () => {
   const review = lineOf(config, "refactoring").stages.review.prompt;
   assert.match(review, /From round 2 on, the review does not start again/);
