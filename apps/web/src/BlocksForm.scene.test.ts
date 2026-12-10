@@ -80,6 +80,18 @@ describe("BlocksForm", () => {
       }),
     );
 
+    it.effect("shows the name of each move and remove button as its tooltip", () =>
+      Effect.gen(function* () {
+        const s = yield* form(code);
+        s.expect(nth(button("Move block up"), 1))
+          .toHaveAttribute("title", "Move block up")
+          .expect(nth(button("Move block down"), 0))
+          .toHaveAttribute("title", "Move block down")
+          .expect(nth(button("Remove block"), 1))
+          .toHaveAttribute("title", "Remove block");
+      }),
+    );
+
     it.effect("moves, renames and removes a block", () =>
       Effect.gen(function* () {
         const s = yield* form(code);
