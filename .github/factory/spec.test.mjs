@@ -1,15 +1,24 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cpSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { parse as parseYaml, stringify } from "yaml";
 import { configErrors, fetchPstack, loadConfig } from "./line.mjs";
 import { specErrors } from "./spec.mjs";
+import { readFrontmatter } from "./tree.mjs";
 
 const HERE = import.meta.dirname;
 const SCHEMAS = path.join(HERE, "open-factory-spec");
-const PARTS = ["factory.yaml", "stages", "workers", "scorers", "benchmarks"];
+const PARTS = ["factory.yaml", "stages", "workers", "automations", "scorers", "benchmarks"];
 
 fetchPstack(loadConfig());
 
@@ -138,6 +147,65 @@ test("a scorer needs a passing and a failing label, and a suite lists each task 
   assert.match(errors, /scene-count-in-outline\.yaml: is not listed once/);
   assert.match(errors, /suite\.yaml: two configurations share a name/);
   assert.match(errors, /one-word-counter\.yaml \$\.startingRepoRefs\[0\]/);
+});
+
+test("an automation names a real stage, one unnamed schedule at most, and a declared repository", () => {
+  const dir = copy();
+  const go = path.join(dir, "automations/go/automation.md");
+  writeFileSync(
+    go,
+    readFileSync(go, "utf8").replace(
+      "triggers:",
+      [
+        "stage: feature-nowhere",
+        "triggers:",
+        '  - { provider: schedule, event: cron_fired, schedule: { cron: "0 3 * * *" } }',
+        '  - { provider: schedule, event: cron_fired, schedule: { cron: "0 4 * * *" } }',
+      ].join("\n"),
+    ),
+  );
+  const rework = path.join(dir, "automations/rework/automation.md");
+  writeFileSync(
+    rework,
+    readFileSync(rework, "utf8").replace(
+      "triggers:",
+      "worker: architect\nrequiredRepos:\n  - { owner: nobody, name: nothing }\ntriggers:",
+    ),
+  );
+  const planner = path.join(dir, "workers/planner/worker.md");
+  writeFileSync(
+    planner,
+    readFileSync(planner, "utf8").replace(
+      "workerRole: spec",
+      "workerRole: spec\nrequiredRepos:\n  - { owner: alexanderop, name: sketchcast, codeForge: gitlab }",
+    ),
+  );
+  mkdirSync(path.join(dir, "automations/empty"));
+  const errors = errorsOf(dir);
+  assert.match(errors, /go\/automation\.md: stage "feature-nowhere" is no stage of the blueprint/);
+  assert.match(errors, /go\/automation\.md: 2 schedules have no name/);
+  assert.match(errors, /rework\/automation\.md: worker "architect" is no folder in workers\//);
+  assert.match(errors, /rework\/automation\.md: requiredRepos nobody\/nothing is no repository/);
+  assert.match(
+    errors,
+    /planner\/worker\.md: requiredRepos alexanderop\/sketchcast is no repository/,
+  );
+  assert.match(errors, /automations\/empty\/automation\.md: is missing/);
+});
+
+test("the workflow starts on the labels the automations name, with the secrets factory.yaml lists", () => {
+  const workflow = readFileSync(path.join(HERE, "../workflows/factory.yml"), "utf8");
+  const found = (pattern) => [...new Set([...workflow.matchAll(pattern)].map((m) => m[1]))].sort();
+  const declared = readdirSync(path.join(HERE, "automations"))
+    .flatMap(
+      (name) =>
+        readFrontmatter(path.join(HERE, "automations", name, "automation.md")).data.triggers,
+    )
+    .flatMap((trigger) => trigger.filter.labels.in)
+    .sort();
+  assert.deepEqual(declared, found(/github\.event\.label\.name == '([^']+)'/g));
+  const factory = parseYaml(readFileSync(path.join(HERE, "factory.yaml"), "utf8"));
+  assert.deepEqual(factory.secrets.toSorted(), found(/secrets\.([A-Z0-9_]+)/g));
 });
 
 test("the line needs an end stage pair, intake's ways in and one playbook per stage name", () => {

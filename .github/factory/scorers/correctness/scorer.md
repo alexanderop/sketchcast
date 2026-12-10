@@ -5,6 +5,8 @@ description: Whether the change a benchmark trial made meets the success criteri
 scopeMode: task
 model: opus
 passingScore: 1
+# The line does not score its own runs. Only `pnpm factory:bench` calls this judge.
+samplingRate: 0
 # Only bench.mjs reads these.
 x-sketchcast:
   effort: high

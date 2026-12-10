@@ -22,6 +22,7 @@
 # Run the line on your machine, with no issue and no push: pnpm factory --help
 # Compare two configurations of the line on the same fixed tasks, right against cost: pnpm factory:bench
 # The suites are in benchmarks/, the judge of a trial is scorers/correctness/scorer.md.
+# What starts a run is in automations/: one file per label the owner adds to an issue.
 
 schemaVersion: "0.1"
 name: sketchcast
@@ -32,16 +33,26 @@ repositories:
   - owner: alexanderop
     name: sketchcast
 
+# The names of the secrets the workflow hands to the line. The values are in the `factory`
+# environment on GitHub. spec.test.mjs fails when the workflow uses one that is not listed here.
+secrets:
+  - CLAUDE_CODE_OAUTH_TOKEN
+
 # The model and effort of every agent, unless its worker.md says otherwise.
 workerDefaults:
   harness:
     type: claude-code
     model: opus
     reasoningLevel: high
+  # Every agent needs it to reach its model. An agent gets no other secret.
+  secrets:
+    - CLAUDE_CODE_OAUTH_TOKEN
 
 # The judge of a benchmark trial.
 scorerDefaults:
   model: opus
+  secrets:
+    - CLAUDE_CODE_OAUTH_TOKEN
 
 # On CI every agent and every stage command runs in a network sandbox (sandbox.sh).
 # Its only way out is HTTPS to these hosts. `*.example.com` allows the hosts under example.com.

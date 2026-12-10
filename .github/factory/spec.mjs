@@ -203,6 +203,51 @@ function suiteRules(root, slug, suite, workers, stages, errors, schemas) {
     errors.push(`${at}: worker "${suite.worker}" is no folder in workers/`);
 }
 
+// SPEC.md §5.1: a worker or an automation asks only for a repository factory.yaml declares.
+function repoErrors(required, factory, at) {
+  const errors = [];
+  const forgeOf = (repo) => repo?.codeForge ?? factory.codeForges?.[0];
+  for (const entry of Array.isArray(required) ? required : []) {
+    const label = `${entry?.owner}/${entry?.name}`;
+    const same = (factory.repositories ?? []).filter(
+      (repo) => repo?.owner === entry?.owner && repo?.name === entry?.name,
+    );
+    const fits = (repo) =>
+      !entry?.codeForge || forgeOf(repo) === undefined || forgeOf(repo) === entry.codeForge;
+    if (same.length > 1 && !entry?.codeForge) {
+      errors.push(`${at}: requiredRepos ${label} is on several forges and needs codeForge`);
+    } else if (!same.some(fits)) {
+      errors.push(`${at}: requiredRepos ${label} is no repository of factory.yaml`);
+    }
+  }
+  return errors;
+}
+
+function runnerErrors(runner, root, at) {
+  if (!runner || existsSync(path.join(root, "runners", `${runner}.yaml`))) return [];
+  return [`${at}: runner "${runner}" has no runners/${runner}.yaml`];
+}
+
+// The automation rules of SPEC.md §5.4 that span files or triggers.
+function automationRules(data, at, workers, stages, factory, root) {
+  const errors = [
+    ...repoErrors(data.requiredRepos, factory, at),
+    ...runnerErrors(data.runner, root, at),
+  ];
+  if (data.stage !== undefined && !stages.has(data.stage)) {
+    errors.push(`${at}: stage "${data.stage}" is no stage of the blueprint`);
+  }
+  if (typeof data.worker === "string" && !workers[data.worker]) {
+    errors.push(`${at}: worker "${data.worker}" is no folder in workers/`);
+  }
+  const triggers = Array.isArray(data.triggers) ? data.triggers : [];
+  const unnamed = triggers.filter((trigger) => trigger?.schedule && !trigger.schedule.name).length;
+  if (unnamed > 1) {
+    errors.push(`${at}: ${unnamed} schedules have no name, and at most one may have none`);
+  }
+  return errors;
+}
+
 function allStages(stages, into = new Set()) {
   for (const [name, stage] of Object.entries(stages ?? {})) {
     into.add(name);
@@ -248,10 +293,8 @@ export function specErrors(root, schemaDir) {
     if (factory.blueprint && worker.data.spawnableBy !== undefined) {
       errors.push(`${file}: spawnableBy is not allowed when factory.yaml has a blueprint`);
     }
-    const runner = worker.data.runner;
-    if (runner && !existsSync(path.join(root, "runners", `${runner}.yaml`))) {
-      errors.push(`${file}: runner "${runner}" has no runners/${runner}.yaml`);
-    }
+    errors.push(...runnerErrors(worker.data.runner, root, file));
+    errors.push(...repoErrors(worker.data.requiredRepos, factory, file));
   }
   if (Object.keys(workers).length === 0) errors.push("workers/: needs at least one worker");
   const foremen = Object.keys(workers).filter((name) => workers[name].workerRole === "foreman");
@@ -315,10 +358,14 @@ export function specErrors(root, schemaDir) {
   }
   for (const name of folders(path.join(root, "automations"))) {
     const file = path.join("automations", name, "automation.md");
-    if (!existsSync(path.join(root, file))) continue;
+    if (!existsSync(path.join(root, file))) {
+      errors.push(`${file}: is missing`);
+      continue;
+    }
     const automation = readMarkdown(root, file, errors);
-    if (automation)
-      errors.push(...validate(schemas, "automation.schema.json", automation.data, file));
+    if (!automation) continue;
+    errors.push(...validate(schemas, "automation.schema.json", automation.data, file));
+    errors.push(...automationRules(automation.data, file, workers, stages, factory, root));
   }
   return errors;
 }
