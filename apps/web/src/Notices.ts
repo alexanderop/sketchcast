@@ -260,7 +260,7 @@ export const NoticesNoDeps = NoticesDef.make({
                   ),
                 h.button
                   .class("close")
-                  .attrs({ type: "button", "aria-label": "Close" })
+                  .attrs({ type: "button", "aria-label": "Close note" })
                   .on("click", NoticesMessage.ClickedClose({ id }))
                   .children(
                     h.svg

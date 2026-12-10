@@ -37,9 +37,10 @@ describe("Notices", () => {
   it.effect("closes a note from its button", () =>
     Effect.gen(function* () {
       const s = yield* HtmlScene.make(Notices, { notices: [failed] });
-      s.click(HtmlLocator.role("button", { name: "Close" })).emitted(
-        NoticesEvents.Dismissed({ id: 2 }),
-      );
+      s.expect(HtmlLocator.role("button", { name: "Close" }))
+        .toBeAbsent()
+        .click(HtmlLocator.role("button", { name: "Close note" }))
+        .emitted(NoticesEvents.Dismissed({ id: 2 }));
     }),
   );
 
