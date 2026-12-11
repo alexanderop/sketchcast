@@ -50,5 +50,6 @@ Each feature file starts with an H1 title and one paragraph describing what the 
 - [Edit and undo](./edit-and-undo.md) covers saving an edit to `script.json`, Undo, Redo and the keyboard shortcuts. Proven end to end with a recording.
 - [Outline scenes](./outline-scenes.md) covers adding a scene of a chosen type, moving, copying and deleting scenes.
 - [Inspector fields](./inspector-fields.md) covers editing a scene's fields and the refusal of a value that breaks a limit.
+- [Blocks form](./blocks-form.md) covers moving and removing blocks of a blocks scene, and the tooltips of their icon buttons.
 - [New blank video](./new-video-blank.md) covers creating a video without AI from **+ New video**.
 - [CLI check and stills](./cli-check-and-stills.md) covers `pnpm video schema`, `check` and `stills`.

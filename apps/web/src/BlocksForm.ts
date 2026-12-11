@@ -78,7 +78,7 @@ import {
 import { LANGS } from "./SceneForm.logic.ts";
 import { LIMITS, wordsIn } from "./scenes.ts";
 import "./BlocksForm.css";
-import { Icon } from "./ui/Icon.ts";
+import { Icon, type IconName } from "./ui/Icon.ts";
 
 const BlocksFormProps = Schema.Struct({
   scene: SceneData,
@@ -228,29 +228,25 @@ const header = BlocksFormDef.fragment((h, block: AnyBlock, at: number, count: nu
           h.option.attr("value", "right").children("right"),
         ),
     h.span.class("grow"),
-    h.button
-      .attr("type", "button")
-      .class("icon")
-      .attr("aria-label", "Move block up")
+    iconButton(h, "Move block up", "up")
       .disabled(at === 0)
-      .on("click", BlocksFormMessage.ClickedMoveBlockUp({ id: block.id }))
-      .children(Icon(h, "up")),
-    h.button
-      .attr("type", "button")
-      .class("icon")
-      .attr("aria-label", "Move block down")
+      .on("click", BlocksFormMessage.ClickedMoveBlockUp({ id: block.id })),
+    iconButton(h, "Move block down", "down")
       .disabled(at === count - 1)
-      .on("click", BlocksFormMessage.ClickedMoveBlockDown({ id: block.id }))
-      .children(Icon(h, "down")),
-    h.button
-      .attr("type", "button")
-      .class("icon")
-      .attr("aria-label", "Remove block")
+      .on("click", BlocksFormMessage.ClickedMoveBlockDown({ id: block.id })),
+    iconButton(h, "Remove block", "close")
       .disabled(count === 1)
-      .on("click", BlocksFormMessage.ClickedRemoveBlock({ id: block.id }))
-      .children(Icon(h, "close")),
+      .on("click", BlocksFormMessage.ClickedRemoveBlock({ id: block.id })),
   ),
 );
+
+const iconButton = <M>(h: Html.H<M>, label: string, icon: IconName) =>
+  h.button
+    .attr("type", "button")
+    .class("icon")
+    .attr("aria-label", label)
+    .attr("title", label)
+    .children(Icon(h, icon));
 
 // A textarea that holds one row per line: a list's items, a terminal's or a tree's lines.
 const rowsArea = BlocksFormDef.fragment(

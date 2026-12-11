@@ -1,7 +1,7 @@
 {
   "apps/web/src/Monitor.ts": 2271,
   "apps/web/src/Timeline.ts": 1411,
-  "apps/web/src/BlocksForm.ts": 1317,
+  "apps/web/src/BlocksForm.ts": 1313,
   "apps/web/src/Place.logic.ts": 1187,
   "apps/web/src/Editor.steps.ts": 1036,
   "packages/core/src/program.ts": 1035,
