@@ -280,7 +280,11 @@ const chatContext = (model: EditorModel, scene: SceneData | undefined) =>
   scene === undefined
     ? {}
     : {
-        context: `The owner has scene ${model.selectedScene + 1} (${scene.type}) selected in the editor.`,
+        context:
+          `The owner has scene ${model.selectedScene + 1} (${scene.type}) selected in the editor.` +
+          (model.picked?.scene === model.selectedScene && model.picked.edit
+            ? ` Selected element: ${model.picked.edit}.`
+            : ""),
       };
 
 // One tab of the right panel. Only the open one is a stop of Tab: the arrows reach the others.
@@ -318,7 +322,6 @@ export const inspector = EditorDef.fragment((h, model: EditorModel, state: Video
       bars(h, model),
       h.div
         .class("tabs")
-        .attr("data-tour", "edit")
         .attrs({ role: "tablist", "aria-label": "Right panel" })
         // The arrows, Home and End open the tab they move to; the page's own keys wait.
         .on(

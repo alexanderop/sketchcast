@@ -97,7 +97,7 @@ export class TabTitle extends Context.Service<TabTitle, TabTitleShape>()(
 // Marks the title with how a job ended. `plain` is the title before an earlier mark, if the tab
 // is marked already, so a second note does not mark the mark.
 export class MarkTabTitle extends Command.Service<MarkTabTitle>()("notices/MarkTabTitle", {
-  args: { plain: Schema.NullOr(Schema.String), tone: Schema.Literals(["done", "failed"]) },
+  args: { plain: Schema.NullOr(Schema.String), tone: Schema.Literals(["done", "failed", "tip"]) },
   success: NoticesMessage,
 }) {
   static readonly layer = this.toLayer(
@@ -189,11 +189,11 @@ export const NoticesNoDeps = NoticesDef.make({
         ? Subscription.make("shown", id, (id) => Stream.make(NoticesMessage.ShowedNotice({ id })))
         : false,
     ),
-    // One timer per done note while nothing holds the notes. A pause starts it over.
+    // One timer per done note or tip while nothing holds the notes. A pause starts it over.
     ...(paused(model)
       ? []
       : props.notices.map(({ id, notice }) =>
-          notice.tone === "done"
+          notice.tone !== "failed"
             ? Subscription.make("timeout", id, (id) =>
                 Stream.fromEffect(
                   Effect.as(Effect.sleep(DONE_MS), NoticesMessage.TimedOutNotice({ id })),

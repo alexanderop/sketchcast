@@ -13,7 +13,11 @@ export const ON_THE_PICTURE: ReadonlyArray<PointerRow> = [
   { how: "Click", does: "Select the scene and open its field" },
   { how: "Double-click text", does: "Edit the text on the picture" },
   { how: "Double-click a box or an ellipse", does: "Write the words inside it" },
-  { how: "⌥-click a code line", does: "Keep the line bright, or let it dim" },
+  {
+    how: "⌥-click a line of code or of a file tree",
+    does: "Highlight it in this sentence: it stays bright, the rest dims. Again to undo",
+  },
+  { how: "Click a sentence in the script list", does: "Edit it there" },
   { how: "⇧-click a thing", does: "Add it to the selection, or take it out" },
   { how: "Drag on an empty spot", does: "Select every item the box touches" },
   { how: "Right-click a thing", does: "Its menu: ways in and out, colour, order, copy, delete" },
@@ -51,6 +55,7 @@ const ELSEWHERE: ReadonlyArray<{
     rows: [
       ...rowsOf(KEYMAP.field),
       ...rowsOf(KEYMAP.outline),
+      ...rowsOf(KEYMAP.sentence),
       ...rowsOf(KEYMAP.timeline),
       ...rowsOf(KEYMAP.tabs),
       ...rowsOf(KEYMAP.tools),

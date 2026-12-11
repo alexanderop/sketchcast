@@ -83,6 +83,9 @@ export const describeTool = (
   if (tool === "Read") return `Read ${file}`;
   if (tool === "Bash") return `Ran ${relative(text(input.command)).slice(0, 90)}`;
   const editorTool = /^mcp__sketchcast__(.+)$/.exec(tool)?.[1];
+  if (editorTool === "edit_script" || editorTool === "write_script") {
+    return `Edited videos/${text(input.video)}/script.json`;
+  }
   if (editorTool) return EDITOR_TOOL_NOTES[editorTool] ?? `Used ${editorTool}`;
   if (tool === "Glob" || tool === "Grep") {
     return `Searched for ${text(input.pattern).slice(0, 60)}`;

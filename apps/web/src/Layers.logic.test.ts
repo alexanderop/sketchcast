@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import type { SceneData } from "./domain/Draft.ts";
 import { blocks, board, timing } from "./Layers.cases.ts";
-import { layersOf, timingOf } from "./Layers.logic.ts";
+import { firstSeenAt, layersOf, timingOf } from "./Layers.logic.ts";
 
 const row = (scene: SceneData, id: string, time: number, picked?: string) => {
   const found = layersOf(scene, timing, time, picked).find((each) => each.id === id);
@@ -156,5 +156,44 @@ describe("timingOf", () => {
     ];
     expect(timingOf(program, scenes, 1)).toEqual({ starts: [4, 7], end: 10 });
     expect(timingOf(null, scenes, 1)).toBeUndefined();
+  });
+});
+
+describe("firstSeenAt", () => {
+  const times = { starts: [10, 14], end: 20 };
+  const terminal = (moves: ReadonlyArray<object>) =>
+    ({
+      type: "blocks",
+      blocks: [{ id: "t", block: "terminal", lines: ["$ ls", "a"] }],
+      steps: [{ say: "One.", moves }, { say: "Two." }],
+    }) as unknown as SceneData;
+
+  it("moves past an empty first frame to the first revealed row", () => {
+    const reveal = [
+      { on: "t", do: "reveal" },
+      { on: "t", do: "reveal", after: 1 },
+    ];
+    expect(firstSeenAt(terminal(reveal), times, 10.03)).toBeCloseTo(10.8);
+  });
+
+  it("stays when something can be seen, or when nothing ever is", () => {
+    expect(firstSeenAt(terminal([]), times, 10.03)).toBeUndefined();
+    const code = {
+      type: "blocks",
+      blocks: [{ id: "c", block: "code", code: "a" }],
+      steps: [{ say: "One." }],
+    } as unknown as SceneData;
+    expect(firstSeenAt(code, times, 10.03)).toBeUndefined();
+    expect(firstSeenAt({ type: "statement", text: "A", say: "A." }, times, 10)).toBeUndefined();
+    expect(firstSeenAt(terminal([{ on: "t", do: "reveal" }]), undefined, 10)).toBeUndefined();
+  });
+
+  it("goes to the second a block that comes in later is seen", () => {
+    const later = {
+      type: "blocks",
+      blocks: [{ id: "c", block: "code", code: "a" }],
+      steps: [{ say: "One." }, { say: "Two.", moves: [{ on: "c", do: "enter" }] }],
+    } as unknown as SceneData;
+    expect(firstSeenAt(later, times, 10.03)).toBeGreaterThan(14);
   });
 });

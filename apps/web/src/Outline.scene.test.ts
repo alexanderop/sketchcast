@@ -5,7 +5,8 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 
 import { outlineProps } from "./Outline.cases.ts";
-import { KeepSelectedInView, Outline, OutlineEvents, type OutlineProps } from "./Outline.ts";
+import { OutlineEvents, type OutlineProps } from "./Outline.def.ts";
+import { KeepSelectedInView, Outline } from "./Outline.ts";
 import { RightMenu, RightMenuEvents } from "./RightMenu.ts";
 
 const button = (name: string | RegExp) => HtmlLocator.role("button", { name });
@@ -17,6 +18,34 @@ const inPart = (part: number, locator: Locator.Locator) =>
 const scene = (props: OutlineProps) => HtmlScene.make(Outline, props);
 
 describe("Outline", () => {
+  it.effect("highlights and seeks the timed word at the clip speed", () =>
+    Effect.gen(function* () {
+      const props = outlineProps({ selected: 0 });
+      const lines = props.state.lines.map((line) =>
+        line.index === 0
+          ? {
+              ...line,
+              words: [
+                { word: "Signals", at: 0 },
+                { word: "are", at: 1 },
+              ],
+            }
+          : line,
+      );
+      const s = yield* scene({
+        ...props,
+        state: { ...props.state, lines },
+        activeLine: 0,
+        wordTime: 4.5,
+        voiceClips: [{ line: 0, start: 4, rate: 2 }],
+      });
+      s.expectMount(KeepSelected(0))
+        .expect(button("are"))
+        .toHaveAttribute("class", "spoken-word current")
+        .click(button("are"))
+        .emitted(OutlineEvents.RequestedWord({ line: 0, time: 4.5 }));
+    }),
+  );
   it.effect("asks to select a scene on a click or Enter", () =>
     Effect.gen(function* () {
       const s = yield* scene(outlineProps({ selected: 0 }));
@@ -188,6 +217,57 @@ describe("Outline", () => {
       );
       expect(s.current.emitted).toEqual([]);
       s.resolve(HtmlCommand.Focus, { found: true }).resolve(HtmlCommand.Select, { found: true });
+    }),
+  );
+
+  it.effect("edits a sentence in place: Enter keeps it, Escape puts it back", () =>
+    Effect.gen(function* () {
+      const s = yield* scene(outlineProps({ selected: 0 }));
+      const field = HtmlLocator.role("textbox", { name: "Sentence 2 of scene 4" });
+      // One click selects the scene and opens the sentence together.
+      s.expectMount(KeepSelected(0))
+        .click(Locator.text("The view comes out."))
+        .emitted(OutlineEvents.RequestedSelect({ scene: 3 }))
+        .resolve(HtmlCommand.Focus, { found: true })
+        .props(outlineProps({ selected: 3 }))
+        .expectMount(KeepSelected(3))
+        .expect(field)
+        .toHaveValue("The view comes out.")
+        .type(field, "The view comes out fast.")
+        .keydown(field, "Enter")
+        .emitted(
+          OutlineEvents.RequestedEditSentence({
+            scene: 3,
+            sentence: 1,
+            text: "The view comes out fast.",
+          }),
+        )
+        .expect(field)
+        .toBeAbsent()
+        .click(Locator.text("State goes in."))
+        .resolve(HtmlCommand.Focus, { found: true })
+        .type(HtmlLocator.role("textbox", { name: "Sentence 1 of scene 4" }), "Gone")
+        .keydown(HtmlLocator.role("textbox", { name: "Sentence 1 of scene 4" }), "Escape")
+        .check(({ emitted }) => expect(emitted).toEqual([]))
+        .expect(Locator.text("State goes in."))
+        .toExist();
+    }),
+  );
+
+  it.effect("keeps a typed sentence when the field loses the focus, and Backspace only types", () =>
+    Effect.gen(function* () {
+      const s = yield* scene(outlineProps({ selected: 0 }));
+      const field = HtmlLocator.role("textbox", { name: "Sentence 1 of scene 1" });
+      s.expectMount(KeepSelected(0))
+        .click(Locator.text("Signals are back in Vue."))
+        .resolve(HtmlCommand.Focus, { found: true })
+        .keydown(field, "Backspace")
+        .expectIgnored()
+        .type(field, "Signals are back.")
+        .blur(field)
+        .emitted(
+          OutlineEvents.RequestedEditSentence({ scene: 0, sentence: 0, text: "Signals are back." }),
+        );
     }),
   );
 });

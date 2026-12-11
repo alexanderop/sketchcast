@@ -42,11 +42,19 @@ describe("claudeArgs", () => {
     expect(after(args, "--disallowedTools")).toContain("mcp__sketchcast__render_video");
   });
 
-  it("only a run that may spend can start slow work, and nothing is refused", () => {
+  it("only a run that may spend can start slow work, and only writing the script by hand is refused", () => {
     const args = argsFor("spend");
     expect(args).toContain("--dangerously-skip-permissions");
-    expect(args).not.toContain("--disallowedTools");
+    expect(after(args, "--disallowedTools")).toEqual(["Edit(videos/*/script.json)"]);
     expect(args).not.toContain("--allowedTools");
+  });
+
+  it("a run that may edit changes the script only through the editor's tools", () => {
+    const args = argsFor("edit");
+    expect(after(args, "--disallowedTools")).toContain("Edit(videos/*/script.json)");
+    expect(after(args, "--disallowedTools")).not.toContain("mcp__sketchcast__edit_script");
+    const brief = args[args.indexOf("--append-system-prompt") + 1] ?? "";
+    expect(brief).toContain("only with the sketchcast tools edit_script");
   });
 
   it("points the agent at the editor's own tools and nothing else", () => {

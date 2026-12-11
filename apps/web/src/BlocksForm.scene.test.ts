@@ -5,7 +5,8 @@ import { describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 
 import { blockScenes } from "./BlocksForm.cases.ts";
-import { BlocksForm, BlocksFormEvents } from "./BlocksForm.ts";
+import { BlocksFormEvents } from "./BlocksForm.def.ts";
+import { BlocksForm } from "./BlocksForm.ts";
 import type { SceneData } from "./domain/Draft.ts";
 
 const field = (name: string) => Locator.attr("data-field", name);
@@ -316,16 +317,16 @@ describe("BlocksForm", () => {
       Effect.gen(function* () {
         const s = yield* form(morph);
         const [first, second, third] = morph.steps;
-        s.type(HtmlLocator.role("textbox", { name: "Step 1 says" }), "Start here.")
+        s.type(HtmlLocator.role("textbox", { name: "Sentence 1" }), "Start here.")
           .emitted(changed({ ...morph, steps: [{ say: "Start here." }, second!, third!] }))
-          .click(button("+ step"))
+          .click(button("+ sentence"))
           .emitted(
             changed({
               ...morph,
               steps: [first!, second!, third!, { say: "Say what happens now." }],
             }),
           )
-          .click(nth(button("Remove step"), 0))
+          .click(nth(button("Remove sentence"), 0))
           .emitted(changed({ ...morph, steps: [second!, third!] }));
       }),
     );
@@ -349,9 +350,12 @@ describe("BlocksForm", () => {
     it.effect("offers each block only the moves it can do", () =>
       Effect.gen(function* () {
         const s = yield* form(text);
-        s.expect(HtmlLocator.role("option", { name: "reveal" }))
+        s.childEmit(Select, "kind-0-0", SelectEvents.RequestedOpen({ reason: "trigger-press" }))
+          .expect(HtmlLocator.role("option", { name: /^reveal/ }))
           .toBeAbsent()
-          .expect(HtmlLocator.role("option", { name: "pop" }))
+          .expect(HtmlLocator.role("option", { name: /^pop/ }))
+          .toExist()
+          .expect(HtmlLocator.role("option", { name: /^undim Undoes a dim/ }))
           .toExist();
       }),
     );
@@ -374,7 +378,11 @@ describe("BlocksForm", () => {
         let current = s;
         for (const kind of ["enter", "pop", "dim", "bright", "leave", "reveal"]) {
           current = current
-            .change(nth(combobox("What it does"), 0), kind)
+            .childEmit(
+              Select,
+              "kind-0-0",
+              SelectEvents.Picked({ value: kind, reason: "item-press" }),
+            )
             .emitted(changed(step(kind)));
         }
       }),
@@ -384,7 +392,11 @@ describe("BlocksForm", () => {
       Effect.gen(function* () {
         const s = yield* form(morph);
         const [first, second, third] = morph.steps;
-        s.change(nth(combobox("What it does"), 0), "highlight")
+        s.childEmit(
+          Select,
+          "kind-1-0",
+          SelectEvents.Picked({ value: "highlight", reason: "item-press" }),
+        )
           .emitted(
             changed({
               ...morph,
@@ -413,7 +425,11 @@ describe("BlocksForm", () => {
       Effect.gen(function* () {
         const s = yield* form(morph);
         const [first, second, third] = morph.steps;
-        s.change(nth(combobox("What it does"), 1), "morph")
+        s.childEmit(
+          Select,
+          "kind-2-0",
+          SelectEvents.Picked({ value: "morph", reason: "item-press" }),
+        )
           .emitted(
             changed({
               ...morph,

@@ -39,6 +39,9 @@
   .note.failed {
     border-left-color: var(--rec);
   }
+  .note.tip {
+    border-left-color: var(--accent);
+  }
   .wrapper {
     display: flex;
     flex: 1;

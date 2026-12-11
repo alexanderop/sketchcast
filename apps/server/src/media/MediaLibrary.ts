@@ -130,17 +130,34 @@ const make = Effect.gen(function* () {
     }
   }, Effect.orDie);
 
+  // The first free name of "clip.webm", "clip-2.webm", "clip-3.webm"... with the bytes in it.
+  // Creating the file fails when the name is taken, so two uploads never share a file and a new
+  // upload never replaces one a scene uses.
+  const claim = Effect.fnUntraced(function* (folder: string, wanted: string, bytes: Uint8Array) {
+    const dot = wanted.lastIndexOf(".");
+    const [stem, extension] = dot > 0 ? [wanted.slice(0, dot), wanted.slice(dot)] : [wanted, ""];
+    for (let n = 1; ; n++) {
+      const name = n === 1 ? wanted : `${stem}-${n}${extension}`;
+      const created = yield* fs.writeFile(path.join(folder, name), bytes, { flag: "wx" }).pipe(
+        Effect.as(true),
+        Effect.catchReason("PlatformError", "AlreadyExists", () => Effect.succeed(false)),
+      );
+      if (created) return name;
+    }
+  }, Effect.orDie);
+
   const add = Effect.fn("MediaLibrary.add")(function* (input: {
     readonly video: string;
     readonly fileName: string;
     readonly bytes: Uint8Array;
   }) {
     const dir = yield* library.dirOf(input.video);
-    const name = input.fileName.replace(/[^\w.-]/g, "-");
-    const folder = uploadFolderOf(name);
-    const file = path.join(dir, folder, name);
+    // No hidden names: ".fixed-" files are addLength's own.
+    const wanted = input.fileName.replace(/[^\w.-]/g, "-").replace(/^\.+/, "") || "file";
+    const folder = uploadFolderOf(wanted);
     yield* fs.makeDirectory(path.join(dir, folder), { recursive: true }).pipe(Effect.orDie);
-    yield* fs.writeFile(file, input.bytes).pipe(Effect.orDie);
+    const name = yield* claim(path.join(dir, folder), wanted, input.bytes);
+    const file = path.join(dir, folder, name);
     if (folder === "clips" && name.endsWith(".webm")) yield* addLength(file);
     // Footage filmed in the editor is listened to once, so its caption starts as what was said.
     const said =

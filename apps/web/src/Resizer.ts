@@ -28,7 +28,13 @@ const Limits = Schema.Struct({
 });
 
 // The three sizes the editor remembers, by their name in `Preference`.
-const SizePreference = Schema.Literals(["sceneListWidth", "inspectorWidth", "timelineHeight"]);
+const SizePreference = Schema.Literals([
+  "sceneListWidth",
+  "inspectorWidth",
+  "compactHeight",
+  "timingHeight",
+  "timelineHeight",
+]);
 export type SizePreference = typeof SizePreference.Type;
 
 export const ResizerProps = Schema.Struct({
@@ -166,7 +172,10 @@ const ResizerNoDeps = ResizerDef.make({
   view: (h, model) =>
     h.div
       .attr("data-c", "Resizer")
-      .attr("data-edge", h.props.preference)
+      .attr(
+        "data-edge",
+        h.props.orientation === "horizontal" ? "timelineHeight" : h.props.preference,
+      )
       .class(h.props.orientation, model.drag !== null && "dragging")
       .attrs({
         role: "separator",

@@ -1,4 +1,5 @@
 import type {
+  EditNotApplied,
   LineNotFound,
   NothingToRestore,
   PipelineFailed,
@@ -30,6 +31,7 @@ import * as Stream from "effect/Stream";
 import type { ChatRequest } from "../chat/agentBrief.logic.ts";
 import * as AgentChat from "../chat/AgentChat.ts";
 import * as ScriptHistory from "../history/ScriptHistory.ts";
+import { editsBetween } from "../history/scriptDiff.logic.ts";
 import * as ImageMaker from "../image/ImageMaker.ts";
 import * as MediaLibrary from "../media/MediaLibrary.ts";
 import { runPipeline } from "../pipeline.ts";
@@ -72,6 +74,13 @@ export class Editor extends Context.Service<
       { readonly problems: ReadonlyArray<string>; readonly state: VideoState },
       LibraryError
     >;
+    // The agent's way to change the script: `revise` turns the text on disk into the new one,
+    // which must decode. One change of the history, so no undo or save lands in the middle.
+    readonly reviseScript: (
+      name: string,
+      by: Author,
+      revise: (text: string) => Effect.Effect<string, EditNotApplied>,
+    ) => Effect.Effect<ReadonlyArray<ScriptEdit>, LibraryError | EditNotApplied>;
     readonly scriptVersion: (name: string) => Effect.Effect<number, VideoNotFound>;
     // `by` is who asked: the owner's undo is never shown as the agent's change.
     readonly undoEdit: (
@@ -171,10 +180,17 @@ const make = Effect.gen(function* () {
   });
 
   const saveScript = Effect.fn("Editor.saveScript")(function* (name: string, video: Video) {
-    const snapshot = yield* history.remember(name, "you");
-    const problems = yield* library.save(name, video);
-    yield* history.settle(name, snapshot);
+    const problems = yield* history.change(name, "you", library.save(name, video));
     return { problems, state: yield* states.read(name) };
+  });
+
+  const reviseScript = Effect.fn("Editor.reviseScript")(function* (
+    name: string,
+    by: Author,
+    revise: (text: string) => Effect.Effect<string, EditNotApplied>,
+  ) {
+    const { before, after } = yield* history.change(name, by, library.rewrite(name, revise));
+    return editsBetween(before, after);
   });
 
   const recordTake = Effect.fn("Editor.recordTake")(function* (input: {
@@ -238,6 +254,7 @@ const make = Effect.gen(function* () {
     createVideo,
     getVideo: states.read,
     saveScript,
+    reviseScript,
     scriptVersion: library.version,
     undoEdit: restore("Editor.undoEdit", history.undo),
     redoEdit: restore("Editor.redoEdit", history.redo),

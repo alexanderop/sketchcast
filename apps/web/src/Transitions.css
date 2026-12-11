@@ -4,6 +4,27 @@
     flex-direction: column;
     gap: 18px;
   }
+  .motion {
+    display: flex;
+    gap: 6px;
+  }
+  .motion label {
+    flex: 1;
+    min-width: 0;
+    color: var(--dim);
+    font-size: var(--text-sm);
+  }
+  .motion :is(input, select) {
+    display: block;
+    width: 100%;
+    margin-top: 4px;
+    padding: 5px;
+    font: inherit;
+  }
+  .motion [aria-pressed="true"] {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
   .lead,
   .hint {
     margin: 0;

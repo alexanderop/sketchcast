@@ -15,6 +15,10 @@
       // `*.cases.ts` are the workbench's entries: the DevTools plugin loads them by glob.
       "entry": ["index.html", "src/**/*.cases.ts"],
     },
+    "apps/server": {
+      // `*.tear.ts` are tear model tests: `tear test` loads them (test:tear).
+      "entry": ["src/**/*.tear.ts"],
+    },
     // The factory line has its own package.json and npm lockfile, so it is a workspace for knip
     // only. Its entries are the scripts the workflows, publish.sh, sandbox.sh and package.json run.
     ".github/factory": {

@@ -2,9 +2,13 @@
 import { Component } from "@effect/ui";
 import { HtmlCommand } from "@effect/ui/html";
 
-import { removeMove } from "./BlocksForm.logic.ts";
-import { updateSceneAt } from "./domain/Draft.ts";
+import { blockStepsOf, removeMove } from "./BlocksForm.logic.ts";
+import { RevealMove } from "./Editor.commands.ts";
+import { replaceSceneAt, updateSceneAt } from "./domain/Draft.ts";
 import { EditorDef, TabButton } from "./Editor.def.ts";
+import { scenesOf } from "./Editor.logic.ts";
+import { altClicked, cannotHighlightNotice, glowTimeOf, toggledNotice } from "./Highlight.logic.ts";
+import { stepAt } from "./Monitor.logic.ts";
 import {
   act,
   addPart,
@@ -13,6 +17,7 @@ import {
   changedScene,
   copyScene,
   moveScene,
+  notify,
   pick,
   placeScene,
   removePart,
@@ -24,6 +29,7 @@ import {
   selectScene,
   withTab,
 } from "./Editor.steps.ts";
+import { splitSentence, mergeSentence, moveSentence, withSentence } from "./Outline.logic.ts";
 import { retimeMove, setInto, setMoveFor } from "./Place.logic.ts";
 
 export const selectionUpdate = {
@@ -41,16 +47,20 @@ export const selectionUpdate = {
   PressedTabsKey: EditorDef.update("PressedTabsKey", ($, { tab }) =>
     withTab($, tab).run(HtmlCommand.focus(TabButton[tab], () => Component.noop)),
   ),
-  ClickedChatTab: EditorDef.update("ClickedChatTab", ($) => withTab($, "chat")),
+  ClickedChatTab: EditorDef.update("ClickedChatTab", ($) =>
+    withTab($.evolve({ hideInspector: false }), "chat"),
+  ),
   ClickedTransitionsTab: EditorDef.update("ClickedTransitionsTab", ($) =>
-    withTab($, "transitions"),
+    withTab($.evolve({ hideInspector: false }), "transitions"),
   ),
   RequestedChangeTransitions: EditorDef.update("RequestedChangeTransitions", ($, { scene }) =>
     changedScene($, scene),
   ),
-  ClickedMediaTab: EditorDef.update("ClickedMediaTab", ($) => withTab($, "media")),
+  ClickedMediaTab: EditorDef.update("ClickedMediaTab", ($) =>
+    withTab($.evolve({ hideInspector: false }), "media"),
+  ),
   RequestedMediaTabMonitor: EditorDef.update("RequestedMediaTabMonitor", ($) =>
-    withTab($, "media"),
+    withTab($.evolve({ hideInspector: false }), "media"),
   ),
   RequestedChangeMedia: EditorDef.update("RequestedChangeMedia", ($, { scene }) =>
     changedScene($, scene),
@@ -72,9 +82,30 @@ export const selectionUpdate = {
             ),
           ),
   ),
-  PickedMonitorTarget: EditorDef.update("PickedMonitorTarget", ($, { _tag: _, ...hit }) =>
-    pick($, hit),
-  ),
+  // An ⌥-click on a line highlights it: the playhead goes where it glows, a note says in which
+  // sentence, and its move comes into view in the inspector.
+  PickedMonitorTarget: EditorDef.update("PickedMonitorTarget", ($, { _tag: _, alt, ...hit }) => {
+    const next = pick($, hit);
+    const { draft, program, time } = next.model;
+    const target = scenesOf(draft)[hit.scene];
+    if (!alt || target === undefined || draft === null) return next;
+    const done = altClicked(target, hit, stepAt(program, draft, hit.scene, time).step);
+    if (done._tag === "CannotHighlight")
+      return notify(next, cannotHighlightNotice(done.kind, hit.scene));
+    if (done._tag === "Nothing") return next;
+    const edited = notify(
+      changedDraft(next, replaceSceneAt(draft, hit.scene, done.scene)),
+      toggledNotice(done, hit.scene),
+    );
+    if (done.id === undefined || done.step === undefined || !done.lit) return edited;
+    const scenes = scenesOf(edited.model.draft);
+    const glow = glowTimeOf(program, scenes, hit.scene, done.step, done.id);
+    const index = blockStepsOf(done.scene)[done.step]?.moves?.findLastIndex(
+      (move) => move.on === done.id && move.do === "highlight",
+    );
+    const shown = glow === undefined ? edited : seek(edited, glow);
+    return index === undefined ? shown : shown.run(RevealMove.make({ step: done.step, index }));
+  }),
   RequestedChangeMonitor: EditorDef.update("RequestedChangeMonitor", ($, { video }) =>
     changedDraft($, video),
   ),
@@ -130,6 +161,44 @@ export const selectionUpdate = {
       edit: place,
       quiet: true,
     }),
+  ),
+  // A sentence typed in the script list: its scene is selected, and it changes as from the form.
+  MovedOutlineSentence: EditorDef.update("MovedOutlineSentence", ($, { from, at, to, before }) => {
+    const draft = $.model.draft;
+    if (
+      !draft ||
+      $.model.state?.lines.some(
+        (line) => (line.scene === from || line.scene === to) && line.hasRecorded,
+      )
+    )
+      return $;
+    const next = moveSentence(draft, from, at, to, before);
+    return next === draft ? $ : changedDraft(selectScene($, to), next);
+  }),
+  MergedOutlineSentence: EditorDef.update(
+    "MergedOutlineSentence",
+    ($, { scene, sentence, text }) => {
+      const data = scenesOf($.model.draft)[scene];
+      return !data || $.model.state?.lines.some((line) => line.scene === scene && line.hasRecorded)
+        ? $
+        : changedScene(selectScene($, scene), mergeSentence(data, sentence, text));
+    },
+  ),
+  EditedOutlineSentence: EditorDef.update(
+    "EditedOutlineSentence",
+    ($, { scene, sentence, text }) => {
+      const data = scenesOf($.model.draft)[scene];
+      if (data === undefined) return $;
+      const selected = $.model.selectedScene === scene ? $ : selectScene($, scene);
+      if (
+        $.model.workspace === "script" &&
+        data.steps &&
+        text.includes("\n") &&
+        !$.model.state?.lines.some((line) => line.scene === scene && line.hasRecorded)
+      )
+        return changedScene(selected, splitSentence(data, sentence, text));
+      return changedScene(selected, withSentence(data, sentence, text));
+    },
   ),
   RequestedAddOutlineScene: EditorDef.update("RequestedAddOutlineScene", ($, { part, at, kind }) =>
     addScene($, part, at, kind),

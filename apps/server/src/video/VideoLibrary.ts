@@ -36,6 +36,14 @@ export class VideoLibrary extends Context.Service<
       name: string,
       video: Video,
     ) => Effect.Effect<ReadonlyArray<string>, VideoNotFound>;
+    // Turns the script's text on disk into `revise`'s and writes it, if it decodes. Answers both.
+    readonly rewrite: <E>(
+      name: string,
+      revise: (text: string) => Effect.Effect<string, E>,
+    ) => Effect.Effect<
+      { readonly before: string; readonly after: string },
+      VideoNotFound | ScriptUnreadable | E
+    >;
     readonly create: (input: {
       readonly name: string;
       readonly title: string;
@@ -77,9 +85,12 @@ const make = Effect.gen(function* () {
     );
   });
 
+  // Written beside the script and renamed over it: an undo at the same time never leaves half
+  // of each.
   const write = (file: string, video: Video) =>
     encodeScript(video).pipe(
-      Effect.flatMap((text) => fs.writeFileString(file, `${text}\n`)),
+      Effect.flatMap((text) => fs.writeFileString(`${file}.saving`, `${text}\n`)),
+      Effect.andThen(fs.rename(`${file}.saving`, file)),
       Effect.orDie,
     );
 
@@ -88,6 +99,21 @@ const make = Effect.gen(function* () {
     const problems = checkVideo(video, folderFiles(dir), video.manual === true);
     if (problems.length === 0) yield* write(path.join(dir, "script.json"), video);
     return problems;
+  });
+
+  const rewrite = Effect.fn("VideoLibrary.rewrite")(function* <E>(
+    name: string,
+    revise: (text: string) => Effect.Effect<string, E>,
+  ) {
+    const file = yield* scriptFile(name);
+    const before = yield* fs.readFileString(file).pipe(Effect.orDie);
+    const after = yield* revise(before);
+    yield* decodeScript(after).pipe(
+      Effect.mapError((error) => new ScriptUnreadable({ video: name, detail: error.message })),
+    );
+    yield* fs.writeFileString(`${file}.saving`, after).pipe(Effect.orDie);
+    yield* fs.rename(`${file}.saving`, file).pipe(Effect.orDie);
+    return { before, after };
   });
 
   const create = Effect.fn("VideoLibrary.create")(function* (input: {
@@ -131,7 +157,7 @@ const make = Effect.gen(function* () {
     return Option.match(info.mtime, { onNone: () => 0, onSome: (time) => time.getTime() });
   });
 
-  return VideoLibrary.of({ list, dirOf, scriptFile, load, save, create, version });
+  return VideoLibrary.of({ list, dirOf, scriptFile, load, save, rewrite, create, version });
 });
 
 export const layer = Layer.effect(VideoLibrary, make);

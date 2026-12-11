@@ -3,7 +3,8 @@ import { Locator } from "@effect/ui/testing";
 import { describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 
-import { BlocksForm, BlocksFormEvents } from "./BlocksForm.ts";
+import { BlocksFormEvents } from "./BlocksForm.def.ts";
+import { BlocksForm } from "./BlocksForm.ts";
 import { Camera, CameraEvents } from "./Camera.ts";
 import type { SceneData } from "./domain/Draft.ts";
 import { FileDrop, FileDropEvents } from "./FileDrop.ts";
@@ -98,7 +99,7 @@ describe("SceneForm", () => {
           .toExist()
           .expect(Locator.text("A sequence diagram. Ask the agent to change what it draws."))
           .toExist()
-          .type(HtmlLocator.role("textbox", { name: "Step 1 says" }), "New words.")
+          .type(HtmlLocator.role("textbox", { name: "Sentence 1" }), "New words.")
           .emitted(changed({ ...diagram, steps: [{ ...diagram.steps[0]!, say: "New words." }] }));
       }),
     );
@@ -396,7 +397,7 @@ describe("SceneForm", () => {
       Effect.gen(function* () {
         const s = yield* scene(propsFor(sketch));
         const [first, second] = sketch.steps;
-        s.type(HtmlLocator.role("textbox", { name: "Step 1 says" }), "Hello.")
+        s.type(HtmlLocator.role("textbox", { name: "Sentence 1" }), "Hello.")
           .emitted(changed({ ...sketch, steps: [{ ...first!, say: "Hello." }, second!] }))
           .click(nth(button("Agent"), 0))
           .emitted(
@@ -408,14 +409,14 @@ describe("SceneForm", () => {
               ],
             }),
           )
-          .click(button("+ step"))
+          .click(button("+ sentence"))
           .emitted(
             changed({
               ...sketch,
               steps: [first!, second!, { show: [], say: "Say what appears now." }],
             }),
           )
-          .click(nth(button("Remove step"), 1))
+          .click(nth(button("Remove sentence"), 1))
           .emitted(
             changed({ ...sketch, steps: [{ ...first!, show: ["page", "page-agent", "agent"] }] }),
           );

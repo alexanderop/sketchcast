@@ -44,6 +44,8 @@ const make = Effect.gen(function* () {
       Effect.catchTags({
         ScriptUnreadable: (error) =>
           history.revert(name, snapshot, "claude").pipe(
+            // The owner undid past the turn's start meanwhile: that undo already put it back.
+            Effect.catchTags({ NothingToRestore: () => Effect.void }),
             Effect.orDie,
             Effect.andThen(states.read(name)),
             Effect.map((state): ChatEvent => ({
@@ -62,7 +64,9 @@ const make = Effect.gen(function* () {
       Effect.gen(function* () {
         const snapshot = yield* history.remember(request.name, "claude");
         // The agent also writes the script itself: each write is shown as it lands.
-        yield* Effect.forkScoped(history.follow(request.name, "claude"));
+        yield* Effect.forkScoped(history.follow(request.name, "claude"), {
+          startImmediately: true,
+        });
         const reported: Stream.Stream<ChatEvent> = claude.run(claudeArgs(request, mcpUrl));
         return Stream.concat(reported, Stream.fromEffect(end(request.name, snapshot)));
       }),

@@ -1,6 +1,6 @@
 // The diagram fields of SceneForm: its nodes by row, its lines, and the steps that draw them.
 import { SceneFormDef, SceneFormMessage } from "./SceneForm.def.ts";
-import { counted } from "./SceneForm.fields.ts";
+import { counted, sayCount } from "./SceneForm.fields.ts";
 import {
   lineId,
   linesOf,
@@ -10,7 +10,7 @@ import {
   type SketchLine,
   type SketchNode,
 } from "./SceneForm.logic.ts";
-import { LIMITS, wordsIn } from "./scenes.ts";
+import { LIMITS } from "./scenes.ts";
 import { Icon } from "./ui/Icon.ts";
 
 const firstLine = (node: SketchNode) => node.text.split("\n")[0] ?? "";
@@ -154,11 +154,12 @@ export const sketchFields = SceneFormDef.fragment((h) => {
     ),
     h.div.class("field").children(
       h.span(
-        "Steps ",
+        "Sentences ",
         counted(
           h,
           steps.length > LIMITS.sketchSteps,
-          `${steps.length} / ${LIMITS.sketchSteps}, one sentence each`,
+          `${steps.length} of ${LIMITS.sketchSteps}`,
+          "Each sentence draws its part of the sketch",
         ),
       ),
       steps.map((step, s) =>
@@ -166,19 +167,10 @@ export const sketchFields = SceneFormDef.fragment((h) => {
           .key(String(s))
           .class("step")
           .children(
-            h.span
-              .class("meta")
-              .children(
-                `Step ${s + 1} says `,
-                counted(
-                  h,
-                  wordsIn(step.say) > LIMITS.sayWords,
-                  `${wordsIn(step.say)} / ${LIMITS.sayWords}`,
-                ),
-              ),
+            h.span.class("meta").children(`Sentence ${s + 1} `, sayCount(h, step.say)),
             h.textarea
               .attr("rows", "2")
-              .attr("aria-label", `Step ${s + 1} says`)
+              .attr("aria-label", `Sentence ${s + 1}`)
               .value(step.say)
               .on("input", ({ value }) => SceneFormMessage.UpdatedStepSay({ step: s, value })),
             h.span.class("meta").children("and draws"),
@@ -205,14 +197,14 @@ export const sketchFields = SceneFormDef.fragment((h) => {
                 .attr("type", "button")
                 .class("btn", "ghost", "small")
                 .on("click", SceneFormMessage.ClickedRemoveStep({ step: s }))
-                .children("Remove step"),
+                .children("Remove sentence"),
           ),
       ),
       h.button
         .attr("type", "button")
         .class("btn", "ghost", "small")
         .on("click", SceneFormMessage.ClickedAddStep())
-        .children("+ step"),
+        .children("+ sentence"),
     ),
   ];
 });
@@ -226,17 +218,10 @@ export const diagramFields = SceneFormDef.fragment((h) => {
     h.small(`A ${diagram?.kind ?? "drawn"} diagram. Ask the agent to change what it draws.`),
     ...(scene.steps ?? []).map((step, s) =>
       h.label.key(String(s)).children(
-        h.span(
-          `Step ${s + 1} says `,
-          counted(
-            h,
-            wordsIn(step.say) > LIMITS.sayWords,
-            `${wordsIn(step.say)} / ${LIMITS.sayWords}`,
-          ),
-        ),
+        h.span(`Sentence ${s + 1} `, sayCount(h, step.say)),
         h.textarea
           .attr("rows", "2")
-          .attr("aria-label", `Step ${s + 1} says`)
+          .attr("aria-label", `Sentence ${s + 1}`)
           .value(step.say)
           .on("input", ({ value }) => SceneFormMessage.UpdatedStepSay({ step: s, value })),
       ),

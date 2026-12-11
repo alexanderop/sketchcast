@@ -39,6 +39,7 @@ it("cuts the picture, animates an overlay, tracks a polygon, edits sound and exp
   p.setDefaultTimeout(10000);
   await app.open("finish");
   await p.getByRole("button", { name: "Skip", exact: true }).click();
+  await p.getByRole("button", { name: "More video actions" }).click();
   await p.getByRole("button", { name: /^Render, up to date/ }).press("Enter");
   const tab = p.context().waitForEvent("page");
   await p.getByRole("link", { name: "Open finishing editor" }).click();

@@ -1,7 +1,8 @@
 // What a fact means for the editor, as functions from one step of `update` to the next. The
 // slices in `Editor.<area>.ts` call these, so one fact does everything it means in one update:
 // a finished job adopts its state, which may open a video, which reads that video's draft phase.
-import { Command, Router, UiStruct } from "@effect/ui";
+import { HtmlCommand } from "@effect/ui/html";
+import { Component, Command, Router, UiStruct } from "@effect/ui";
 
 import { namesOfIdea, nextToFix, videoToOpen } from "./App.logic.ts";
 import {
@@ -32,6 +33,7 @@ import {
   DraftPhase,
   type DraftingModel,
   type EditorModel,
+  QuickInput,
   type EditorStep,
   Job,
   type JobResult,
@@ -65,6 +67,7 @@ import {
   removeSceneIn,
   renamePartIn,
   renderIsFresh,
+  previewRange,
   pickedReference,
   requestOfIdea,
   sceneEditTime,
@@ -74,7 +77,6 @@ import {
   selectedSceneOf,
   stepTime,
   storedPhase,
-  toggledFocus,
   type Edited,
 } from "./Editor.logic.ts";
 
@@ -95,6 +97,7 @@ import type {
   ViewCommand,
 } from "./domain/State.ts";
 import type { StepId } from "./domain/Steps.ts";
+import { firstSeenAt, timingOf } from "./Layers.logic.ts";
 import type { PaletteRun } from "./Palette.logic.ts";
 import { RefreshVideos } from "./queries/ListVideos.ts";
 import { AppRoute } from "./routes.ts";
@@ -106,15 +109,27 @@ type S = EditorStep;
 const hasDraft = (model: EditorModel) => model.state !== null && model.draft !== null;
 const nameOf = (model: EditorModel) => model.state?.name ?? "";
 
-// The frame a scene is worked on at (`sceneEditTime`), or the playhead as it is before the picture is built.
-const editTimeOf = (s: S, index: number, time: number) =>
-  sceneEditTime(s.model.program, index, scenesOf(s.model.draft)[index]) ?? time;
+// The frame a scene is worked on at (`sceneEditTime`), or the playhead before there is a picture;
+// a scene with nothing to see yet, like a terminal before its first row, at the first that shows.
+const editTimeOf = (s: S, index: number, time: number) => {
+  const [program, scenes] = [s.model.program, scenesOf(s.model.draft)];
+  const at = sceneEditTime(program, index, scenes[index]) ?? time;
+  const seen = scenes[index] && firstSeenAt(scenes[index], timingOf(program, scenes, index), at);
+  return seen ?? at;
+};
+// A note about one scene goes once another scene is selected.
+const keepNotices = (s: S, scene: number): S =>
+  s.evolve({ notices: (all) => all.filter(({ notice }) => (notice.scene ?? scene) === scene) });
 
 // Remembered in this browser, like the panel sizes.
-export const withTab = (s: S, tab: Tab): S =>
-  s.model.tab === tab ? s : s.evolve({ tab }).run(writePreference(Preference.tab, tab));
+export const withTab = (s: S, tab: Tab): S => {
+  const shown = tab === "chat" ? s.evolve({ hideInspector: false, focusMode: false }) : s;
+  return shown.model.tab === tab
+    ? shown
+    : shown.evolve({ tab }).run(writePreference(Preference.tab, tab));
+};
 
-const notify = (s: S, notice: Notice | undefined): S =>
+export const notify = (s: S, notice: Notice | undefined): S =>
   notice === undefined
     ? s
     : s.evolve({
@@ -144,13 +159,36 @@ export const waitedLongEnough = (s: S): S =>
   s.model.saving._tag === "Changed" ? runSave(s.evolve({ saving: SavePhase.Saving() })) : s;
 
 /** The draft as a form or the monitor changed it, saved after the pause. */
-export const changedDraft = (s: S, draft: DraftVideo): S =>
-  s.model.draft === null ? s : edited(s.evolve({ draft }));
+export const changedDraft = (s: S, draft: DraftVideo): S => {
+  if (!s.model.draft) return s;
+  const original = scenesOf(s.model.draft);
+  const updated = scenesOf(draft);
+  const index = updated.findIndex((scene, i) => scene !== original[i]);
+  const before = original[index];
+  const after = updated[index];
+  const undoHint =
+    index < 0
+      ? "video settings"
+      : before?.say !== after?.say ||
+          before?.steps?.map((step) => step.say).join("\n") !==
+            after?.steps?.map((step) => step.say).join("\n")
+        ? "narration edit"
+        : "edit to scene " + String(index + 1);
+  return edited(s.evolve({ draft, undoHint }));
+};
 
 const rearrangedDraft = (s: S, edit: (draft: DraftVideo) => Edited): S => {
   if (s.model.draft === null) return s;
   const { draft, selected } = edit(s.model.draft);
-  return rearranged(s.evolve({ draft, selectedScene: selected }));
+  return rearranged(
+    s.evolve({
+      draft,
+      undoHint: "script change",
+      selectedScene: selected,
+      selectedLine: null,
+      preview: "off",
+    }),
+  );
 };
 
 // The job that waited for the save starts now, whatever the save answered. An undo that waited
@@ -193,9 +231,23 @@ const openedVideo = (s: S, name: string): S =>
   s
     .evolve({
       checking: false,
+      ...(s.model.layouts[name] ??
+        (s.model.lastVideo === name
+          ? {}
+          : {
+              workspace: "studio" as const,
+              hideInspector: true,
+              hideScript: false,
+              timelineView: "compact" as const,
+              zoom: 0,
+            })),
       lastVideo: name,
       // The picture of the video before is not this one's: the playhead waits for this one's.
+      openingFrame: false,
+      quickPrompt: null,
+      focusMode: false,
       program: null,
+      preview: "off",
       drafting: UiStruct.evolve({ phase: phaseOfStored(s.model.draftPhases[name]) }),
     })
     .run(
@@ -279,7 +331,7 @@ const showState = (s: S, state: VideoState, replaceDraft: boolean): S => {
 export const adopt = (s: S, state: VideoState, keepDraft: boolean): S => {
   if (keepDraft && hasDraft(s.model)) return showState(s, state, false);
   const cleared = s
-    .evolve({ saving: SavePhase.Saved(), problems: [] })
+    .evolve({ saving: SavePhase.Saved(), problems: [], undoHint: "" })
     .run(Command.interrupt(SaveScript));
   return startQueued(showState(cleared, state, true));
 };
@@ -603,6 +655,17 @@ const ask = (s: S, text: string, level: RunLevel, fresh?: boolean): S => {
   return withTab(seeded(left, text, level, fresh), "chat");
 };
 
+export const propose = (s: S) => {
+  const request = s.model.quickPrompt?.trim();
+  if (!request || s.model.drafting.agentWorking) return s;
+  const next = ask(
+    s.evolve({ quickPrompt: null }),
+    `Propose one concrete change for the current selection. Explain what you would change without editing files. Request: ${request}`,
+    "look",
+  );
+  return evolveDrafting(next, { seed: (seed) => seed && { ...seed, proposal: true } });
+};
+
 const create = (s: S, startWith: DraftingModel["startWith"]): S => {
   const idea = s.model.drafting.idea.trim();
   if (!idea) return s;
@@ -719,11 +782,15 @@ const tabForSelection = (s: S): Tab =>
 // The selection and the playhead.
 export const selectScene = (s: S, index: number): S =>
   withTab(
-    s.evolve({
+    keepNotices(s, index).evolve({
+      preview: "off",
+      openingFrame: false,
       selectedScene: index,
       selectedLine: null,
       picked: null,
-      time: (time) => editTimeOf(s, index, time),
+      // Already in the scene, it stays: a click to select what is on screen never moves it.
+      time: (time) =>
+        sceneIndexAt(s.model.program, time) === index ? time : editTimeOf(s, index, time),
     }),
     tabForSelection(s),
   );
@@ -733,7 +800,9 @@ export const selectLine = (s: S, line: number): S => {
   if (found === undefined) return s;
   return withTab(
     s.evolve({
+      openingFrame: false,
       selectedLine: line,
+      preview: "off",
       selectedScene: found.scene,
       picked: null,
       time: clampTime(s.model.program, found.start),
@@ -750,7 +819,6 @@ export const pick = (
     readonly edit?: string | undefined;
     readonly line?: number | undefined;
     readonly quiet?: boolean | undefined;
-    readonly alt?: boolean | undefined;
   },
 ): S => {
   const picked = hit.edit
@@ -762,33 +830,54 @@ export const pick = (
       }
     : null;
   const next = withTab(
-    s.evolve({ selectedScene: hit.scene, selectedLine: null, picked }),
+    keepNotices(s, hit.scene).evolve({
+      preview: "off",
+      selectedScene: hit.scene,
+      selectedLine: null,
+      picked,
+    }),
     tabForSelection(s),
   );
-  const target = scenesOf(next.model.draft)[hit.scene];
-  if (
-    !hit.alt ||
-    hit.edit !== "code" ||
-    !hit.line ||
-    target === undefined ||
-    next.model.draft === null
-  )
-    return next;
-  return changedDraft(
-    next,
-    replaceSceneAt(next.model.draft, hit.scene, toggledFocus(target, hit.line)),
-  );
+  return next;
 };
 
 // When playback stops, the scene under the playhead becomes the selected one.
 const stopped = (s: S): S => {
   const at = sceneIndexAt(s.model.program, s.model.time);
-  return at >= 0 ? s.evolve({ playing: false, selectedScene: at }) : s.evolve({ playing: false });
+  const sameScene = at < 0 || at === s.model.selectedScene;
+  return s.evolve({
+    playing: false,
+    selectedScene: at < 0 ? s.model.selectedScene : at,
+    selectedLine: sameScene ? s.model.selectedLine : null,
+    picked: sameScene ? s.model.picked : null,
+    preview: sameScene && s.model.preview === "loop" ? "loop" : "off",
+  });
 };
 
-export const toggle = (s: S): S => (s.model.playing ? stopped(s) : s.evolve({ playing: true }));
+export const replay = (s: S, loop: boolean): S => {
+  const range = previewRange(s.model);
+  return range
+    ? s.evolve({
+        openingFrame: false,
+        time: range.start,
+        playing: true,
+        preview: loop ? "loop" : "once",
+      })
+    : s;
+};
 
-export const reachedEnd = (s: S): S => stopped(s);
+export const toggle = (s: S): S =>
+  s.model.playing
+    ? stopped(s)
+    : s.model.preview === "loop"
+      ? replay(s, true)
+      : s.evolve({
+          playing: true,
+          openingFrame: false,
+          time: s.model.openingFrame ? 0 : s.model.time,
+        });
+
+export const reachedEnd = (s: S): S => stopped(s.evolve({ preview: "off" }));
 
 /**
  * A new picture is on screen. The first one of a video brings the playhead to the selected scene,
@@ -798,21 +887,36 @@ export const builtProgram = (s: S, program: Program): S => {
   const first = s.model.program === null;
   const built = s.evolve({ program });
   const index = built.model.selectedScene;
+  if (
+    first &&
+    !built.model.playing &&
+    index === 0 &&
+    built.model.time === 0 &&
+    scenesOf(built.model.draft)[0]?.type === "canvas"
+  ) {
+    const time = editTimeOf(built, index, 0);
+    if (time > 0.05) return built.evolve({ time, openingFrame: true });
+  }
   if (!first || built.model.playing || sceneIndexAt(program, built.model.time) === index)
     return built;
   return built.evolve({ time: (time) => editTimeOf(built, index, time) });
 };
 
-export const seek = (s: S, time: number): S => s.evolve({ time: clampTime(s.model.program, time) });
+export const seek = (s: S, time: number): S =>
+  s.evolve({ preview: "off", openingFrame: false, time: clampTime(s.model.program, time) });
 
 export const stepFrames = (s: S, frames: number): S =>
-  s.evolve({ time: stepTime(s.model.program, s.model.time, frames) });
+  s.evolve({
+    preview: "off",
+    openingFrame: false,
+    time: stepTime(s.model.program, s.model.time, frames),
+  });
 
 /** Jumps to the scene before or after the playhead; the inspector follows it. */
 export const jump = (s: S, by: number): S => {
   const target = jumpTarget(s.model.program, s.model.time, by);
   if (target === undefined) return s;
-  return pick(s.evolve({ time: (time) => editTimeOf(s, target, time) }), {
+  return pick(s.evolve({ openingFrame: false, time: (time) => editTimeOf(s, target, time) }), {
     scene: target,
   });
 };
@@ -824,6 +928,8 @@ const playFrom = (s: S, index: number): S => {
   return s.evolve({
     selectedScene: index,
     time: clampTime(s.model.program, start),
+    preview: "off",
+    selectedLine: null,
     playing: true,
   });
 };
@@ -995,6 +1101,12 @@ export const runAction = (s: S, id: ActionId): S => {
       return undo(s);
     case "redo":
       return redo(s);
+    case "focusMode":
+      return s.evolve({ focusMode: (on) => !on });
+    case "quickAsk":
+      return s
+        .evolve({ quickPrompt: "", focusMode: false, playing: false })
+        .run(HtmlCommand.focus(QuickInput, () => Component.noop));
     case "switchPanel":
       return withTab(s, s.model.tab === "chat" ? "edit" : "chat");
     case "newVideo":

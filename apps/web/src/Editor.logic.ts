@@ -4,6 +4,7 @@ import type { AsyncResult } from "effect/reactivity/AsyncResult";
 
 import { intoLength } from "@sketchcast/core/pace";
 
+import { moveChips } from "./Place.logic.ts";
 import { articleOf, markOf, notesByScene, stepsOf } from "./App.logic.ts";
 import { actionsOf } from "./actions.logic.ts";
 import {
@@ -37,6 +38,27 @@ import { clampSize, INSPECTOR, SCENE_LIST, TIMELINE, type Limits } from "./Resiz
 
 // Playback. The monitor plays at this many frames per second.
 export const FPS = 30;
+
+export const timelineKey = (model: EditorModel) =>
+  model.workspace === "timing"
+    ? "timingHeight"
+    : model.workspace === "studio"
+      ? "timelineHeight"
+      : "compactHeight";
+export const previewRange = (model: EditorModel) => {
+  const { program, selectedScene, selectedLine, state } = model;
+  const scene = program?.scenes[selectedScene];
+  if (!program || !scene) return undefined;
+  const line = selectedLine === null ? undefined : state?.lines[selectedLine];
+  const clip = line && program.clips.find((c) => c.kind === "voice" && c.line === line.index);
+  const start = clip?.start ?? line?.start ?? scene.start;
+  const end = Math.min(
+    program.total,
+    scene.start + scene.duration,
+    start + (clip?.length ?? line?.seconds ?? scene.duration),
+  );
+  return start >= scene.start && end > start ? { start, end } : undefined;
+};
 
 /** A time on the playhead, kept inside the video. Without a program there is only 0. */
 export const clampTime = (program: Program | null, seconds: number) =>
@@ -74,7 +96,10 @@ export const sceneEditTime = (
   if (scene === undefined || !(scene.type === "canvas" || scene.type === "blocks"))
     return sceneEndTime(program, index);
   const into = typeof scene["into"] === "string" ? scene["into"] : undefined;
-  const settled = timed.start + intoLength(into) + 1 / FPS;
+  // Give an opening animation time to become visible.
+  const entrance = moveChips(scene).find((move) => move.step === 0 && move.paced);
+  const reveal = entrance ? Math.min(1.25, entrance.after + entrance.length) : 0;
+  const settled = timed.start + Math.max(intoLength(into), reveal) + 1 / FPS;
   return clampTime(program, Math.min(settled, timed.start + Math.max(0, timed.duration - 0.05)));
 };
 
@@ -320,6 +345,10 @@ export const noticeOf = (job: Job, outcome: Outcome): Notice | undefined => {
       inTab: SLOW[job._tag],
     };
   switch (job._tag) {
+    case "Undo":
+      return { tone: "done", title: "Change undone", inTab: false };
+    case "Redo":
+      return { tone: "done", title: "Change restored", inTab: false };
     case "Voice":
       return done("The AI voice is ready");
     // An export says so itself once the file is downloaded.

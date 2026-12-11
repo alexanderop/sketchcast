@@ -2,7 +2,7 @@
 // under a ruler to scrub in. `time` moves on every frame while playing: only the playhead and the
 // scroller's mount read it. The tracks under the right-click menu are a child (`TimelineTracks`)
 // whose props leave `time` out, so such a frame skips it, and the ruler and sounds are `h.lazy`.
-import { Component, Mount, UiSchema } from "@effect/ui";
+import { Component, Mount } from "@effect/ui";
 import { Html } from "@effect/ui/html";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -19,8 +19,8 @@ import { ItemBars, ROW } from "./ItemBars.ts";
 import { timingOf } from "./Layers.logic.ts";
 import { laneCount, placedChips, takesMoves, thingsOf, type PlacedChip } from "./Place.logic.ts";
 import { SceneData } from "./domain/Draft.ts";
-import { MenuDo, Note, PartView } from "./domain/Editor.ts";
-import { Peaks, Program, VideoState } from "./domain/State.ts";
+import type { Note } from "./domain/Editor.ts";
+import type { Program, VideoState } from "./domain/State.ts";
 import { RightMenu, rightMenuOf } from "./RightMenu.ts";
 import { SceneCard } from "./SceneCard.ts";
 import {
@@ -63,188 +63,91 @@ import {
 } from "./Timeline.logic";
 import { INTO } from "./Transitions.logic.ts";
 import { closeTip, Tip } from "./ui/Tip.ts";
+import {
+  TimelineEvents,
+  TimelineMessage,
+  TimelineModel,
+  TimelineProps,
+  TimelineTracksEvents,
+  TimelineTracksMessage,
+  TimelineTracksModel,
+  TimelineTracksProps,
+} from "./Timeline.def.ts";
 import "./Timeline.css";
 
 // Wide enough for the longest head, "P Parts 13/13".
 const HEAD = 112;
 
-// What the tracks under the menu show: everything the timeline gets but the time.
-const TrackFields = {
-  state: VideoState,
-  // The built video: scene times, voice clips and sound effects. Without it the tracks are empty.
-  program: Schema.optional(Program),
-  // The draft's scenes in order through all parts, drawn as the scene cards.
-  scenes: Schema.Array(SceneData),
-  // Waveforms by sentence index.
-  peaks: Schema.Array(Peaks),
-  selectedLine: Schema.optional(Schema.Number),
-  selectedScene: Schema.optional(Schema.Number),
-  // What the check and the critic say, by scene.
-  notes: Schema.optional(Schema.Array(Schema.Array(Note))),
-  parts: Schema.optional(Schema.Array(PartView)),
-  // A slow job runs.
-  busy: Schema.optional(Schema.Boolean),
-  agentWorking: Schema.optional(Schema.Boolean),
-  // The version of a sentence that plays now, and the part that plays now.
-  auditioning: Schema.optional(Schema.Literals(["", "ai", "recorded"])),
-  playingPart: Schema.optional(Schema.Number),
-};
-
-export const TimelineProps = Schema.Struct({
-  ...TrackFields,
-  // Seconds into the video where the playhead is. The owner moves it, on a seek request too.
-  time: Schema.Number,
-  playing: Schema.Boolean,
-  // Pixels per second, as last stored (`Preference.zoom`), or 0 to fit the video to the
-  // timeline's width. Read once; the Model owns it after.
-  initialZoom: Schema.Number,
-  // What is selected in the selected scene, as the field it names, such as `item:box`.
-  picked: Schema.optional(Schema.String),
-  // Whether the item bars are shown, as last stored (`Preference.itemsOpen`). Read once.
-  initialItemsOpen: Schema.optional(Schema.Boolean),
-});
-export type TimelineProps = typeof TimelineProps.Type;
-
-const TimelineModel = Schema.Struct({
-  // Pixels per second, or 0 (`FIT`) to follow the scroller's width.
-  scale: Schema.Number,
-  tip: Schema.NullOr(Schema.String),
-  // The scroller's width in pixels, once measured: "fit" zooms to it.
-  room: Schema.NullOr(Schema.Number),
-  // The playhead is being dragged in the ruler: the view does not follow it then.
-  scrubbing: Schema.Boolean,
-  // The item bars of the selected scene are shown, or folded to one row.
-  itemsOpen: Schema.Boolean,
-});
-export type TimelineModel = typeof TimelineModel.Type;
-
-// What the timeline asks of its owner. The tracks ask the same, and the timeline passes it on.
-const requests = {
-  RequestedSelectScene: { scene: Schema.Number },
-  RequestedSelectLine: { line: Schema.Number },
-  // Move scene `from` to just before scene `before` (the scene count puts it last).
-  RequestedReorder: { from: Schema.Number, before: Schema.Number },
-  // Delete or Backspace on the selected scene's own button.
-  RequestedRemoveScene: { scene: Schema.Number },
-  // An item of the right-click menu.
-  ChoseMenuItem: { does: MenuDo },
-  // A transition card was dropped on a scene.
-  RequestedTransition: { scene: Schema.Number, into: Schema.String },
-  // A move was dragged to another moment of its sentence: `after` seconds into it.
-  RequestedMoveTiming: {
-    scene: Schema.Number,
-    step: Schema.Number,
-    index: Schema.Number,
-    after: Schema.Number,
-    // Set when its right edge was dragged: how long its transition takes now.
-    length: Schema.optionalKey(Schema.Number),
-  },
-  // Delete or Backspace on a move chip.
-  RequestedRemoveMove: { scene: Schema.Number, step: Schema.Number, index: Schema.Number },
-};
-
-export const TimelineEvents = UiSchema.TaggedEnum({
-  // The owner owns `time`: it moves the playhead there.
-  RequestedSeek: { seconds: Schema.Number },
-  // A bar of the item bars was clicked: select its thing, `item:<id>` or `block:<id>`.
-  RequestedPick: { place: Schema.String },
-  // An end of an item bar was dragged: the scene at `scene` with its moves retimed.
-  RequestedChangeScene: { scene: Schema.Number, data: SceneData },
-  ...requests,
-});
-export type TimelineEvents = typeof TimelineEvents.Type;
-
-export const TimelineTracksEvents = UiSchema.TaggedEnum(requests);
-export type TimelineTracksEvents = typeof TimelineTracksEvents.Type;
-
-export const TimelineMessage = UiSchema.TaggedEnum({
-  ClickedZoomOut: {},
-  ClickedZoomIn: {},
-  ClickedFit: {},
-  // A problem or tip marker on the ruler: select the scene it is about.
-  ClickedNote: { scene: Schema.Number },
-  RequestedOpenTip: { key: Schema.String },
-  RequestedCloseTip: { key: Schema.String },
-  ResizedScroller: { width: Schema.Number },
-  ClickedItemsToggle: {},
-  PickedItemBars: { place: Schema.String },
-  RequestedChangeItemBars: { scene: Schema.Number, data: SceneData },
-  // `x` is in pixels from the start of the tracks.
-  PressedRuler: { x: Schema.Number },
-  DraggedRuler: { x: Schema.Number },
-  ReleasedRuler: {},
-  RequestedSelectSceneTracks: { scene: Schema.Number },
-  RequestedSelectLineTracks: { line: Schema.Number },
-  RequestedReorderTracks: { from: Schema.Number, before: Schema.Number },
-  RequestedRemoveSceneTracks: { scene: Schema.Number },
-  ChoseMenuItemTracks: { does: MenuDo },
-  RequestedTransitionTracks: { scene: Schema.Number, into: Schema.String },
-  RequestedRemoveMoveTracks: { scene: Schema.Number, step: Schema.Number, index: Schema.Number },
-  RequestedMoveTimingTracks: {
-    scene: Schema.Number,
-    step: Schema.Number,
-    index: Schema.Number,
-    after: Schema.Number,
-    // Set when its right edge was dragged: how long its transition takes now.
-    length: Schema.optionalKey(Schema.Number),
-  },
-});
-export type TimelineMessage = typeof TimelineMessage.Type;
-
-export const TimelineTracksProps = Schema.Struct({
-  ...TrackFields,
-  // Pixels per second.
-  scale: Schema.Number,
-});
-export type TimelineTracksProps = typeof TimelineTracksProps.Type;
-
-// A scene being dragged: where it was pressed, how far it moved, and where it would land.
-const Drag = Schema.Struct({
-  from: Schema.Number,
-  startX: Schema.Number,
-  dx: Schema.Number,
-  before: Schema.Number,
-  // Past a few pixels it is a drag and no longer a click.
-  moved: Schema.Boolean,
-});
-type Drag = typeof Drag.Type;
-
-const TimelineTracksModel = Schema.Struct({
-  drag: Schema.NullOr(Drag),
-  menuOpen: Schema.Boolean,
-  // What the menu was last opened on, as a target key: it stays while the menu closes.
-  menuTarget: Schema.NullOr(Schema.String),
-});
-export type TimelineTracksModel = typeof TimelineTracksModel.Type;
-
-export const TimelineTracksMessage = UiSchema.TaggedEnum({
-  PressedScene: { scene: Schema.Number, x: Schema.Number },
-  DraggedScene: { x: Schema.Number },
-  ReleasedScene: {},
-  CancelledScene: {},
-  // Enter or Space on a scene card: the pointer selects on release instead (`TrackSceneDrag`).
-  ClickedSceneWithKeyboard: { scene: Schema.Number },
-  PressedDeleteOnScene: { scene: Schema.Number },
-  ClickedPart: { scene: Schema.Number },
-  ClickedClip: { line: Schema.Number },
-  RequestedOpenMenu: { target: Schema.String },
-  RequestedCloseMenu: {},
-  ChoseMenuItem: { does: MenuDo },
-  // A move chip was let go `seconds` from the start of its sentence, or only clicked.
-  DroppedMove: {
-    scene: Schema.Number,
-    step: Schema.Number,
-    index: Schema.Number,
-    seconds: Schema.Number,
-    length: Schema.optionalKey(Schema.Number),
-  },
-  ClickedMove: { scene: Schema.Number },
-  PressedDeleteOnMove: { scene: Schema.Number, step: Schema.Number, index: Schema.Number },
-  DroppedTransition: { scene: Schema.Number, into: Schema.String },
-});
-export type TimelineTracksMessage = typeof TimelineTracksMessage.Type;
-
 type H = Html.H<TimelineMessage>;
+
+// A separate, paused frame previews the ruler without seeking the editor or playing audio.
+// It loads only on first hover. A new program discards the old frame.
+const PreviewRuler = Mount.makeStream(
+  "PreviewRuler",
+  {
+    args: { html: Schema.String, scale: Schema.Number, total: Schema.Number, tall: Schema.Boolean },
+  },
+  (host: HTMLElement, args, changes) =>
+    Stream.callback<TimelineMessage>(() =>
+      Effect.gen(function* () {
+        const node = host.parentElement;
+        if (!node) return;
+        let current = args;
+        let at = 0;
+        const bubble = document.createElement("div");
+        bubble.className = "skim";
+        bubble.setAttribute("aria-hidden", "true");
+        const picture = document.createElement("iframe");
+        picture.tabIndex = -1;
+        picture.title = "Timeline preview";
+        const label = document.createElement("span");
+        bubble.append(picture, label);
+        const seek = () => picture.contentWindow?.postMessage({ type: "seek", time: at }, "*");
+        const hide = () => {
+          bubble.hidden = true;
+        };
+        const show = (event: PointerEvent) => {
+          if (!current.html || event.pointerType === "touch") return;
+          const box = node.getBoundingClientRect();
+          at = Math.min(current.total, Math.max(0, (event.clientX - box.left) / current.scale));
+          bubble.hidden = false;
+          if (!bubble.isConnected) {
+            picture.srcdoc = current.html;
+            picture.classList.toggle("vertical", current.tall);
+            host.append(bubble);
+          }
+          const half = bubble.offsetWidth / 2;
+          bubble.style.left =
+            String(Math.max(half, Math.min(innerWidth - half, event.clientX))) + "px";
+          bubble.style.top = String(box.top - 6) + "px";
+          label.textContent = stampOf(Math.floor(at)) + "." + String(Math.floor(at * 10) % 10);
+          seek();
+        };
+        yield* Effect.acquireRelease(
+          Effect.sync(() => {
+            picture.addEventListener("load", seek);
+            node.addEventListener("pointermove", show);
+            node.addEventListener("pointerleave", hide);
+            node.addEventListener("pointercancel", hide);
+          }),
+          () =>
+            Effect.sync(() => {
+              node.removeEventListener("pointermove", show);
+              node.removeEventListener("pointerleave", hide);
+              node.removeEventListener("pointercancel", hide);
+              picture.removeEventListener("load", seek);
+              bubble.remove();
+            }),
+        );
+        yield* Stream.runForEach(changes, (next) =>
+          Effect.sync(() => {
+            if (next.html !== current.html || next.tall !== current.tall) bubble.remove();
+            current = next;
+          }),
+        );
+      }),
+    ),
+);
 
 // Pointer work on the ruler: a press seeks, and dragging keeps seeking while the button is held.
 export const TrackScrub = Mount.makeStream("TrackScrub", {}, (node: HTMLElement) =>
@@ -672,6 +575,7 @@ export const TimelineTracks = Html.component({
 }).make({
   init: () => ({ drag: null, menuOpen: false, menuTarget: null }),
   update: {
+    DoubleClickedScene: ($) => $.emit(TimelineTracksEvents.RequestedExpand()),
     PressedScene: ($, { scene, x }) =>
       $.evolve({ drag: { from: scene, startX: x, dx: 0, before: scene, moved: false } }),
     DraggedScene: ($, { x }) => {
@@ -864,11 +768,12 @@ export const TimelineTracks = Html.component({
                                 .filter(Boolean)
                                 .join(", "),
                             )
+                            .on("dblclick", TimelineTracksMessage.DoubleClickedScene())
                             .attr("aria-pressed", String(props.selectedScene === i))
                             .attr("data-scene", String(i))
                             .attr(
                               "title",
-                              "Click to select. Drag sideways to reorder. Right-click for more.",
+                              "Double-click for full tracks. Drag sideways to reorder. Right-click for more.",
                             )
                             // A keydown handler here would keep Shift+F10 from the menu's target around it, so
                             // the keyboard selects through the button's own click, which has no pointer.
@@ -1020,6 +925,7 @@ export const TimelineTracks = Html.component({
                         : TimelineTracksMessage.ClickedClip({ line: clip.line }),
                     )
                     .children(
+                      line && clip.length * scale >= 48 && h.span.class("words").children(line.say),
                       clip.src
                         ? h.svg
                             .attrs({
@@ -1058,6 +964,7 @@ export const TimelineTracks = Html.component({
 const Ruler = (
   h: H,
   _row: "ruler",
+  tall: boolean,
   total: number,
   scale: number,
   program: Program | undefined,
@@ -1067,6 +974,10 @@ const Ruler = (
     .class("ruler")
     .onMount(TrackScrub())
     .children(
+      !!program?.html &&
+        h.div
+          .key("preview")
+          .onMount(PreviewRuler({ html: program?.html ?? "", total, scale, tall })),
       minorTicksOf(scale, total).map((tick) =>
         h.span
           .key(`m${tick}`)
@@ -1154,7 +1065,7 @@ const itemsOf = (props: TimelineProps) => {
 
 // What the moves row's colours and shapes say, on its head.
 const MOVES_LEGEND =
-  "Moves. Blue diamond: comes in. Teal: changes, moves or morphs. Violet: swaps for another. Grey hollow diamond: goes away. Zoomed in, each is a chip with its name.";
+  "Moves. Blue diamond: comes in. Teal: changes, moves or morphs. Violet: swaps for another. Grey hollow diamond: goes away. Zoomed in, each is a chip with its name. Click for how to add one, such as a highlight with ⌥-click on a line.";
 
 const Heads = (
   h: H,
@@ -1200,7 +1111,27 @@ const Heads = (
             .children(`${recorded.done}/${recorded.total}`),
       ),
       h.div.class("head", "v").children(h.b("V1"), " Scenes"),
-      h.div.class("head", "m").attr("title", MOVES_LEGEND).children(h.b("M"), " Moves", h.i("?")),
+      h.div.class("head", "m").children(
+        h.b("M"),
+        " Moves",
+        Tip(
+          h,
+          h.button
+            .class("mini", "help")
+            .attr("type", "button")
+            .attr("aria-label", "How moves work")
+            .on("click", TimelineMessage.ClickedMovesHelp())
+            .children("?"),
+          {
+            key: "movesHelp",
+            text: MOVES_LEGEND,
+            describes: true,
+            open: tip === "movesHelp",
+            onRequestedOpen: TimelineMessage.RequestedOpenTip({ key: "movesHelp" }),
+            onRequestedClose: TimelineMessage.RequestedCloseTip({ key: "movesHelp" }),
+          },
+        ),
+      ),
       // Always there, so every head keeps its row; without things it has no height.
       h.div.class("head", "i", items === undefined && "none").children(
         items && h.b("I"),
@@ -1259,13 +1190,14 @@ export const TimelineNoDeps = Html.component({
     const zoomTo = (scale: number) =>
       scale === $.model.scale
         ? $.model
-        : $.evolve({ scale }).run(writePreference(Preference.zoom, scale));
+        : $.evolve({ scale }).emit(TimelineEvents.Zoomed({ zoom: scale }));
     // The zoom the timeline is drawn at: a fit follows the scroller's width.
     const shown = scaleOf($.model.scale, $.model.room, $.props.program?.total ?? 0);
     return TimelineMessage.match(message, {
       ClickedZoomOut: () => zoomTo(zoomedOut(shown)),
       ClickedZoomIn: () => zoomTo(zoomedIn(shown)),
       ClickedFit: () => zoomTo(FIT),
+      ClickedMovesHelp: () => $.emit(TimelineEvents.RequestedHelp()),
       ClickedNote: ({ scene }) => $.emit(TimelineEvents.RequestedSelectScene({ scene })),
       RequestedOpenTip: ({ key }) => $.evolve({ tip: key }),
       RequestedCloseTip: ({ key }) => $.evolve({ tip: (tip) => closeTip(tip, key) }),
@@ -1286,6 +1218,7 @@ export const TimelineNoDeps = Html.component({
           ? $.emit(TimelineEvents.RequestedSeek({ seconds: secondsAt(shown, $.props, x) }))
           : $.model,
       ReleasedRuler: () => $.evolve({ scrubbing: false }),
+      RequestedExpandTracks: () => $.emit(TimelineEvents.RequestedExpand()),
       RequestedSelectSceneTracks: ({ scene }) =>
         $.emit(TimelineEvents.RequestedSelectScene({ scene })),
       RequestedSelectLineTracks: ({ line }) => $.emit(TimelineEvents.RequestedSelectLine({ line })),
@@ -1314,6 +1247,7 @@ export const TimelineNoDeps = Html.component({
     const open = model.itemsOpen;
     return h.section
       .attr("data-c", "Timeline")
+      .attr("data-density", props.density ?? "expanded")
       .attr("aria-label", "Timeline")
       .style({
         "--items": itemsRow(items?.count, open, ROW),
@@ -1338,7 +1272,15 @@ export const TimelineNoDeps = Html.component({
               .onMount(HoverScene())
               .children(
                 h.lazy(Columns, "columns", props.program, scale, props.selectedScene),
-                h.lazy(Ruler, "ruler", total, scale, props.program, props.notes),
+                h.lazy(
+                  Ruler,
+                  "ruler",
+                  props.tall ?? false,
+                  total,
+                  scale,
+                  props.program,
+                  props.notes,
+                ),
                 TimelineTracks(h, {
                   props: {
                     state: props.state,
@@ -1356,6 +1298,7 @@ export const TimelineNoDeps = Html.component({
                     scale,
                   },
                   onEmit: {
+                    RequestedExpand: () => TimelineMessage.RequestedExpandTracks(),
                     RequestedSelectScene: ({ scene }) =>
                       TimelineMessage.RequestedSelectSceneTracks({ scene }),
                     RequestedSelectLine: ({ line }) =>

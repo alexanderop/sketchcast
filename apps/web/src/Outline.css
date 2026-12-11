@@ -5,11 +5,12 @@
     flex-direction: column;
     gap: 10px;
   }
+  .script-parts {
+    display: contents;
+  }
   .part {
-    padding: 8px;
-    border: 1px solid var(--line);
-    border-radius: var(--r-lg);
-    background: var(--panel);
+    padding: 6px 0;
+    border-bottom: 1px solid var(--line);
   }
   /* A name too long for the row keeps its width, and the buttons go to a row of their own. */
   header {
@@ -24,8 +25,8 @@
     flex: none;
     display: grid;
     place-items: center;
-    width: 24px;
-    height: 24px;
+    width: 20px;
+    height: 20px;
     border-radius: 50%;
     background: var(--line);
     font-family: var(--mono);
@@ -40,10 +41,11 @@
     color: var(--on-good);
   }
   .name {
-    flex: 1 1 auto;
+    flex: 1 1 0;
     field-sizing: content;
     min-width: 0;
     max-width: calc(100% - 32px);
+    width: 0;
     text-overflow: ellipsis;
     padding: 3px 6px;
     border: 1.5px solid transparent;
@@ -58,6 +60,28 @@
     align-items: center;
     gap: 8px;
   }
+  .acts .btn {
+    padding: 4px;
+    width: 24px;
+    height: 24px;
+    display: grid;
+    place-items: center;
+    border: 0;
+    background: transparent;
+    color: var(--dim);
+  }
+  .acts .btn:hover {
+    color: var(--ink);
+    background: var(--panel);
+  }
+  .acts .btn[aria-label="Record part"]:hover {
+    color: var(--rec);
+  }
+  @media (hover: hover) {
+    .aim:not(:hover, :focus-within) .acts:not(:has([aria-label="Stop"])) {
+      opacity: 0;
+    }
+  }
   .name:hover {
     border-color: var(--line);
   }
@@ -71,7 +95,7 @@
   }
   .scene {
     display: grid;
-    grid-template-columns: 88px 1fr;
+    grid-template-columns: 76px minmax(0, 1fr);
     gap: 8px;
     padding: 6px;
     border: 1.5px solid transparent;
@@ -83,8 +107,8 @@
     background: color-mix(in srgb, var(--white) 3%, transparent);
   }
   .scene.on {
-    border-color: var(--accent);
-    background: var(--accent-faint);
+    box-shadow: inset 2px 0 var(--accent);
+    background: var(--panel);
   }
   .thumb {
     aspect-ratio: 16 / 9;
@@ -100,6 +124,106 @@
     font-size: var(--text-md);
     line-height: 1.35;
     color: var(--ink-soft);
+  }
+  /* A sentence looks like text that can be typed in: a click opens it in place. */
+  :scope.writing .text p {
+    font-size: var(--text-lg);
+    line-height: 1.55;
+  }
+  .sentence.dropping-after {
+    box-shadow: 0 2px var(--accent);
+  }
+  .sentence.dropping {
+    box-shadow: 0 -2px var(--accent);
+  }
+  .grip {
+    float: left;
+    cursor: grab;
+    color: var(--dim);
+    margin-right: 5px;
+  }
+  .grip:hover {
+    color: var(--accent);
+  }
+  .sentence {
+    position: relative;
+    border-radius: var(--r-sm);
+    padding-right: 22px;
+  }
+  .sentence.speaking {
+    background: color-mix(in srgb, var(--accent) 15%, transparent);
+    box-shadow: -2px 0 var(--accent);
+  }
+  .listen-line {
+    position: absolute;
+    right: 0;
+    top: 0;
+    display: grid;
+    place-items: center;
+    width: 21px;
+    height: 21px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--r-sm);
+    background: transparent;
+    color: var(--dim);
+    cursor: pointer;
+  }
+  .listen-line:hover,
+  .speaking .listen-line {
+    color: var(--accent);
+    background: var(--deep);
+  }
+  .listen-line .ui-icon {
+    width: 12px;
+    height: 12px;
+  }
+  .spoken-word,
+  .edit-line {
+    background: transparent;
+    color: inherit;
+    padding: 0;
+    border: 0;
+    font: inherit;
+    cursor: pointer;
+    border-radius: var(--r-xs);
+  }
+  .spoken-word:hover,
+  .edit-line {
+    color: var(--accent);
+    text-decoration: underline;
+  }
+  .spoken-word.current {
+    background: var(--accent);
+    color: var(--deep);
+  }
+  .edit-line {
+    padding-inline: 4px;
+    text-decoration: none;
+  }
+  p.say {
+    margin-inline: -4px;
+    padding-inline: 4px;
+    border-radius: var(--r-xs);
+    cursor: text;
+  }
+  p.say:hover {
+    background: color-mix(in srgb, var(--white) 6%, transparent);
+    color: var(--ink);
+  }
+  textarea.say {
+    display: block;
+    width: 100%;
+    margin: 2px 0 0;
+    padding: 4px;
+    border: 1.5px solid var(--accent);
+    border-radius: var(--r-sm);
+    background: var(--panel);
+    color: var(--ink);
+    font: inherit;
+    font-size: var(--text-md);
+    line-height: 1.35;
+    resize: vertical;
   }
   .src {
     display: inline-block;
@@ -142,6 +266,35 @@
   }
   .mark.tip {
     color: var(--warn);
+  }
+  .head {
+    position: relative;
+    min-height: 24px;
+  }
+  .head .tools {
+    position: absolute;
+    right: 0;
+    top: 0;
+    background: var(--panel);
+    border-radius: var(--r-sm);
+  }
+  @media (hover: hover) {
+    .scene:not(:hover, :focus-within) :is(.tools, .listen-line) {
+      opacity: 0;
+    }
+    .scene:not(:hover, :focus-within) .sentence.speaking .listen-line {
+      opacity: 1;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .tools,
+    .listen-line,
+    footer,
+    .scene {
+      transition:
+        opacity 120ms,
+        background-color 120ms;
+    }
   }
   .tools {
     display: flex;

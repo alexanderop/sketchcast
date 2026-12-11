@@ -7,6 +7,7 @@ import type { SceneData } from "./domain/Draft.ts";
 import {
   kindOf,
   stepStarts,
+  takesMoves,
   thingAt,
   thingsOf,
   type HandMove,
@@ -238,4 +239,47 @@ export const layersOf = (
       show: now.show,
     };
   });
+};
+
+// A list, a terminal or a chart whose rows come by reveal shows none of them before the first.
+const REVEALED: ReadonlySet<string> = new Set(["list", "terminal", "chart"]);
+// The first row of a sentence waits this long, and is made out this long after it starts.
+const FIRST_ROW_WAIT = 0.2;
+const ROW_SEEN = 0.6;
+
+const firstRevealOf = (scene: SceneData, id: string, timing: Timing): number | undefined => {
+  const step = stepsOf(scene).findIndex((each) =>
+    (each.moves ?? []).some((move) => move.on === id && move.do === "reveal"),
+  );
+  const move = stepsOf(scene)[step]?.moves?.find((each) => each.on === id && each.do === "reveal");
+  if (move === undefined) return undefined;
+  const wait = move.after === undefined && step === 0 ? FIRST_ROW_WAIT : 0;
+  const at = secondOf(timing, { step, after: Math.max(0, move.after ?? 0) }) + wait + ROW_SEEN;
+  return Math.min(at, Math.max(timing.starts[0] ?? 0, timing.end - SETTLED));
+};
+
+/**
+ * Where a scene selected at `time` is better looked at, when nothing on it can be made out yet,
+ * such as a terminal before its first row: the first second something can. Undefined when
+ * something can already, or never does.
+ */
+export const firstSeenAt = (
+  scene: SceneData,
+  timing: Timing | undefined,
+  time: number,
+): number | undefined => {
+  if (timing === undefined || !takesMoves(scene)) return undefined;
+  const things = thingsOf(scene);
+  const ids = new Set(things.map((thing) => thing.id));
+  const seen = things.flatMap((thing) => {
+    const now = presence(scene, changesOf(scene, thing, ids), timing, time);
+    const shown = now.visible ? time : now.show._tag === "Seek" ? now.show.time : undefined;
+    if (shown === undefined) return [];
+    const reveal = REVEALED.has(kindOf(scene, thing.id))
+      ? firstRevealOf(scene, thing.id, timing)
+      : undefined;
+    return [reveal === undefined ? shown : Math.max(shown, reveal)];
+  });
+  if (seen.length === 0 || seen.some((at) => at <= time)) return undefined;
+  return Math.min(...seen);
 };

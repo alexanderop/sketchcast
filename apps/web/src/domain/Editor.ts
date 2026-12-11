@@ -19,14 +19,17 @@ export const Note = Schema.Struct({
 });
 export type Note = typeof Note.Type;
 
-// How a job ended, shown as a toast. `inTab` marks the tab's title too while it is hidden.
+// How a job ended, shown as a toast. `inTab` marks the tab's title too while it is hidden. A
+// `tip` is guidance about what was just tried: it leaves on its own, like a done note.
 export const Notice = Schema.Struct({
-  tone: Schema.Literals(["done", "failed"]),
+  tone: Schema.Literals(["done", "failed", "tip"]),
   title: Schema.String,
   description: Schema.optional(Schema.String),
   // A button on the note: "ShowRender" opens the rendered video.
   action: Schema.optional(Schema.Literal("ShowRender")),
   inTab: Schema.Boolean,
+  // A note about one scene goes when another scene is selected.
+  scene: Schema.optional(Schema.Number),
 });
 export type Notice = typeof Notice.Type;
 
@@ -105,6 +108,8 @@ export type MenuDo = typeof MenuDo.Type;
 // Everything the editor can do from the keyboard, the palette and the "?" sheet.
 export const ActionId = Schema.Union([
   Schema.Literals([
+    "focusMode",
+    "quickAsk",
     "play",
     "frameBack",
     "frameForward",
@@ -159,6 +164,7 @@ export const Seed = Schema.Struct({
   // Starts a new conversation.
   fresh: Schema.optional(Schema.Boolean),
   // What you type after it runs at this level too.
+  proposal: Schema.optionalKey(Schema.Boolean),
   keepsLevel: Schema.optional(Schema.Boolean),
 });
 export type Seed = typeof Seed.Type;

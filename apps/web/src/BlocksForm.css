@@ -334,4 +334,17 @@
   .ease-item[data-selected] {
     color: var(--accent);
   }
+  /* What a move does: each kind with a line beside it that says what it does. */
+  .kind-item {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+    max-width: 320px;
+    padding: 6px 10px;
+  }
+  .kind-hint {
+    color: var(--dim);
+    font-size: var(--text-sm);
+    white-space: normal;
+  }
 }

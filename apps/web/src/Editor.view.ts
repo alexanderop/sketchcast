@@ -11,6 +11,7 @@ import { keysOf } from "./actions.logic.ts";
 import { EditorDef, EditorMessage, type EditorModel } from "./Editor.def.ts";
 import { inspector } from "./Editor.inspector.ts";
 import {
+  timelineKey,
   actionsOfModel,
   busyLabel,
   isBusy,
@@ -83,6 +84,7 @@ const header = EditorDef.fragment((h, model: EditorModel) => {
     summaries._tag === "Success" ? summaries.value : [],
     state === null ? undefined : { name: state.name, title: state.video.title },
   );
+  const steps = state === null ? [] : stepsOfModel(model);
   return h.header.attrs(regionAttrs("top")).children(
     h.button
       .attr("type", "button")
@@ -116,24 +118,11 @@ const header = EditorDef.fragment((h, model: EditorModel) => {
     headerTip(
       h,
       model,
-      "newVideo",
-      "Start a new video from an idea",
-      h.button
-        .class("btn", "ghost")
-        .disabled(busy)
-        .on("click", EditorMessage.RequestedNewVideo())
-        // Narrow, only the + shows; the words stay the button's name.
-        .children("+", h.span.class("wide").children(" New video")),
-      { describes: true },
-    ),
-    headerTip(
-      h,
-      model,
       "undo",
-      "Undo",
+      model.undoHint ? "Undo " + model.undoHint : "Undo",
       h.button
         .class("btn", "ghost")
-        .disabled(busy || !state?.history.undo)
+        .disabled(busy || (!state?.history.undo && model.saving._tag === "Saved"))
         .attr("aria-label", "Undo")
         .on("click", EditorMessage.ClickedUndo())
         .children(Icon(h, "undo"), h.span.class("word").children(" Undo")),
@@ -158,18 +147,66 @@ const header = EditorDef.fragment((h, model: EditorModel) => {
     h.span.class("grow"),
     busyText !== "" &&
       h.span.class("meta", "working").children(`${busyText}… ${waitedOf(model.activity)} s`),
-    headerTip(
-      h,
-      model,
-      "review",
-      "Claude looks at every scene and fixes what looks wrong",
-      h.button
-        .class("btn", "ghost")
-        .disabled(busy || state === null || model.drafting.agentWorking)
-        .on("click", EditorMessage.ClickedReview())
-        .children("Review"),
-      { describes: true },
-    ),
+    state !== null &&
+      h.select
+        .class("workspace-picker")
+        .attr("aria-label", "Workspace")
+        .value(model.workspace)
+        .on("change", ({ value }) =>
+          EditorMessage.ChoseWorkspace({
+            workspace:
+              value === "script" || value === "design" || value === "timing" ? value : "studio",
+          }),
+        )
+        .children(
+          (["studio", "script", "design", "timing"] as const).map((name) =>
+            h.option
+              .key(name)
+              .attr("value", name)
+              .children(name.charAt(0).toUpperCase() + name.slice(1)),
+          ),
+        ),
+    h.button
+      .class("btn", "ghost", "more-actions")
+      .attr("aria-label", "More video actions")
+      .attr("title", "New video, review, voice and render")
+      .attr("popovertarget", "video-actions")
+      .children("•••"),
+    h.div
+      .attr("id", "video-actions")
+      .attr("popover", "auto")
+      .class("video-actions")
+      .children(
+        h.button
+          .class("btn", "ghost")
+          .attr("popovertarget", "video-actions")
+          .attr("popovertargetaction", "hide")
+          .disabled(busy)
+          .on("click", EditorMessage.RequestedNewVideo())
+          .children("New video"),
+        h.button
+          .class("btn", "ghost")
+          .attr("popovertarget", "video-actions")
+          .attr("popovertargetaction", "hide")
+          .attr("title", "Claude looks at every scene and fixes what looks wrong")
+          .disabled(busy || !state || model.drafting.agentWorking)
+          .on("click", EditorMessage.ClickedReview())
+          .children("Review with Claude"),
+        steps
+          .filter((step) => step.id === "voice" || step.id === "render")
+          .map((step) =>
+            h.button
+              .key(step.id)
+              .class("btn", "ghost")
+              .attr("popovertarget", "video-actions")
+              .attr("popovertargetaction", "hide")
+              .attr("aria-label", [step.label, step.says].join(", "))
+              .attr("title", step.action)
+              .disabled(busy || step.blocked)
+              .on("click", EditorMessage.ChoseStep({ id: step.id }))
+              .children(step.label, h.span.class("meta").children(step.detail)),
+          ),
+      ),
     // In a box of its own, so the tour can point at it.
     state !== null &&
       h.div
@@ -177,7 +214,11 @@ const header = EditorDef.fragment((h, model: EditorModel) => {
         .attr("data-tour", "steps")
         .children(
           Steps(h, {
-            props: { steps: stepsOfModel(model), busy },
+            props: {
+              steps: steps.filter((step) => step.id === "record" || step.id === "export"),
+              busy,
+              compact: true,
+            },
             onEmit: { Chose: ({ id }) => EditorMessage.ChoseStep({ id }) },
           }),
         ),
@@ -289,9 +330,14 @@ export const editorView = EditorDef.view((h, model) => {
     h,
     h.div
       .attr("data-c", "Editor")
-      .class("app")
+      .class("app", !inLibrary && model.focusMode && "focused")
       .style({
-        "--tl": `${model.timelineHeight}px`,
+        "--tl":
+          model.focusMode || model.timelineView === "collapsed"
+            ? "48px"
+            : model.timelineView === "compact"
+              ? "120px"
+              : `${model[timelineKey(model)]}px`,
         "--left": `${model.sceneListWidth}px`,
         "--right": `${model.inspectorWidth}px`,
         "--monitor": `${MONITOR_MIN}px`,
@@ -321,17 +367,29 @@ export const editorView = EditorDef.view((h, model) => {
             })
           : header(h, model),
         !inLibrary &&
-          problems.length > 0 &&
           h.div
-            .class("banners")
+            .class("workbench")
             .children(
-              problems.map((problem) => h.p.key(problem).class("banner", "bad").children(problem)),
+              problems.length > 0 &&
+                h.div
+                  .class("banners")
+                  .children(
+                    problems.map((problem) =>
+                      h.p.key(problem).class("banner", "bad").children(problem),
+                    ),
+                  ),
             ),
         inLibrary
           ? false
           : state !== null && draft !== null
             ? h.div
-                .class("panels")
+                .class(
+                  "panels",
+                  (model.focusMode || model.hideScript) && "no-script",
+                  (model.focusMode || model.hideInspector) && "no-inspector",
+                )
+                .attr("data-workspace", model.workspace)
+                .attr("data-timeline", model.focusMode ? "collapsed" : model.timelineView)
                 .children(
                   scriptPanel(h, model, state, draft),
                   picturePanel(h, model, state, draft),

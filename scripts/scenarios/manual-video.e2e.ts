@@ -19,6 +19,7 @@ it("creates, records and exports a manual video with AI unavailable", async () =
   await expect.poll(() => app.script("manual-journey").parts[0]?.scenes.length).toBe(1);
   await p.getByRole("button", { name: "+ Scene", exact: true }).click();
   await p.getByRole("button", { name: /^Diagram Hand/ }).click();
+  await p.getByRole("button", { name: "Inspector panel" }).click();
   await p.getByLabel("Node text").first().fill("Browser");
   await p.getByRole("button", { name: "Move scene up" }).last().click();
   await expect
@@ -41,13 +42,20 @@ it("creates, records and exports a manual video with AI unavailable", async () =
       .first()
       .waitFor();
     await p.keyboard.press("Space");
-    await p.getByRole("button", { name: /Keep and finish/ }).waitFor();
+    await p.getByRole("button", { name: /Keep, next sentence/ }).waitFor();
     await p.keyboard.press("Enter");
+    const dialog = p.getByRole("dialog", { name: /Record part/ });
+    await expect.poll(() => dialog.getByRole("combobox").first().inputValue()).toBe("1");
+    await p.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
   };
   await recordSentence();
   await app.open("manual-journey?scene=1");
+  await expect
+    .poll(() => p.getByRole("button", { name: "Inspector panel" }).getAttribute("aria-pressed"))
+    .toBe("true");
   await p.getByRole("tab", { name: "Inspector", exact: true }).press("Enter");
-  await p.getByLabel("Step 1 says").fill("Follow the arrow.");
+  await p.getByRole("textbox", { name: "Sentence 1", exact: true }).fill("Follow the arrow.");
   await expect
     .poll(() => app.script("manual-journey").parts[0]?.scenes[0])
     .toMatchObject({

@@ -1,23 +1,36 @@
 // The text fields of SceneForm: the sentence, a keyword or a statement, and code.
 import { SceneFormDef, SceneFormMessage } from "./SceneForm.def.ts";
-import { codeLinesOf, focusLinesOf, LANGS, textOf, verdictOf } from "./SceneForm.logic.ts";
+import {
+  codeLinesOf,
+  focusLinesOf,
+  LANGS,
+  textOf,
+  verdictOf,
+  wordCountOf,
+} from "./SceneForm.logic.ts";
 import { CAMERA_LOOKS, cameraChoice } from "./Place.logic.ts";
 import { LIMITS, wordsIn } from "./scenes.ts";
 
 // A count against its limit, red once it is over.
-export const counted = SceneFormDef.fragment((h, over: boolean, text: string) =>
-  h.em.class(over && "over").children(text),
+export const counted = SceneFormDef.fragment((h, over: boolean, text: string, title?: string) =>
+  h.em
+    .class(over && "over")
+    .attr("title", title)
+    .children(text),
 );
+
+// A sentence's words against the most it may have.
+export const sayCount = SceneFormDef.fragment((h, say: string) => {
+  const count = wordCountOf(say);
+  return counted(h, count.over, count.text, count.title);
+});
 
 // The sentence comes first: you change it most and read it from the teleprompter. A diagram and a
 // blocks scene have one per step, in their steps.
 export const sayField = SceneFormDef.fragment((h) => {
   const say = textOf(h.props.scene, "say");
   return h.label.children(
-    h.span(
-      "What you say ",
-      counted(h, wordsIn(say) > LIMITS.sayWords, `${wordsIn(say)} / ${LIMITS.sayWords} words`),
-    ),
+    h.span("What you say ", sayCount(h, say)),
     h.textarea
       .attr("data-field", "say")
       .attr("rows", "3")

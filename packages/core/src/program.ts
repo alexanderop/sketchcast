@@ -325,9 +325,20 @@ async function program(name: string, video: Video, short: boolean): Promise<Prog
           }, Math.max(0, clip.start - from) * 1000));
         });
       }
+      let range = null;
       function frame(now) {
         if (!playing) return;
         time = Math.min(total, time + (now - last) / 1000);
+        if (range && time >= range.end) {
+          if (range.repeat) {
+            time = range.start;
+            sound(time);
+          } else {
+            time = Math.max(range.start, range.end - 0.001);
+            tell({ type: "time", time });
+            return pause();
+          }
+        }
         last = now;
         show(time);
         tell({ type: "time", time });
@@ -354,6 +365,9 @@ async function program(name: string, video: Video, short: boolean): Promise<Prog
       addEventListener("message", ({ data }) => {
         // What a drag showed is the editor's to keep only while the picture stands where it was:
         // playing, a pause (also when a newer page takes over) and another second undo it.
+        if (data.type === "range") {
+          range = data.start >= 0 && data.end > data.start && data.end <= total ? data : null;
+        }
         if (data.type === "play") { unhold(); play(); }
         if (data.type === "pause") { unhold(); pause(); }
         if (data.type === "snap") snapMode = data.mode;
@@ -531,6 +545,10 @@ async function program(name: string, video: Video, short: boolean): Promise<Prog
         const hidden = !host || playing || chosen.closest(".scene").style.display === "none";
         if (hidden) sel.style.display = "none";
         else frameAt(sel, chosen, host);
+        if (!hidden) {
+          const box = sel.getBoundingClientRect();
+          tell({type:"anchor", x:box.left + box.width/2, top:box.top, bottom:box.bottom});
+        }
         const ghost = !hidden && chosen.style.pointerEvents === "none";
         sel.classList.toggle("ghost", ghost);
         sel.style.borderStyle = ghost || (chosen?.dataset.place.startsWith("item:") && between(chosen)) ? "dashed" : "solid";
@@ -726,17 +744,18 @@ async function program(name: string, video: Video, short: boolean): Promise<Prog
           // A tall picture stacks its blocks, so there a block stays where the layout puts it.
           const movable = el && !(tallView && el.dataset.place.startsWith("block:"));
           const group = movable && others.length && (el === chosen || others.includes(el)) ? [chosen, ...others] : null;
-          if (event.shiftKey) {
+          const copy = event.altKey && event.shiftKey && movable && el.dataset.place.startsWith("item:") && recordUntil === null;
+          if (event.shiftKey && !copy) {
             // Shift adds a thing or takes it out when the click arrives; on an empty board it
             // draws a box that adds what it touches.
             event.preventDefault();
             if (!el && board) drag = { ...start, kind: "marquee", host: board, shift: true };
           } else if (group) {
             // Something of a selection drags all of it along.
-            drag = { ...start, kind: "move", el, els: group, host: el.offsetParent };
+            drag = { ...start, kind: "move", copy, el, els: group, host: el.offsetParent };
           } else {
             choose(el, []);
-            if (movable) drag = { ...start, kind: "move", el, els: [el], host: el.offsetParent };
+            if (movable) drag = { ...start, kind: "move", copy, el, els: [el], host: el.offsetParent };
             else if (!el && board) {
               drag = { ...start, kind: "marquee", host: board, shift: false };
               event.preventDefault();
@@ -901,13 +920,13 @@ async function program(name: string, video: Video, short: boolean): Promise<Prog
         // The snapped push, in shares of the board. Everything moved together is one report.
         // A recorded drag also tells the way it went and the second it began at.
         const route = done.rec ? { path: done.rec.path, from: done.rec.from } : {};
-        if (done.kind === "move") tell({ type: "placed", scene: done.scene, place, places: done.els.map((el) => el.dataset.place), dx: done.by[0] / done.host.offsetWidth, dy: done.by[1] / done.host.offsetHeight, dw: 0, dh: 0, turn: 0, ...route });
+        if (done.kind === "move") tell({ type: "placed", scene: done.scene, place, copy: done.copy, places: done.els.map((el) => el.dataset.place), dx: done.by[0] / done.host.offsetWidth, dy: done.by[1] / done.host.offsetHeight, dw: 0, dh: 0, turn: 0, ...route });
         if (done.kind === "turn" && done.turn) tell({ type: "placed", scene: done.scene, place, dx: 0, dy: 0, dw: 0, dh: 0, turn: done.turn });
         if (done.kind === "size" && done.change) tell({ type: "placed", scene: done.scene, place, ...share(done.change), turn: 0 });
         // The thing dragged stays picked. The editor hears of it when it had not picked it yet, so
         // the new page marks it too.
         const picked = document.querySelector("[data-picked]");
-        if (done.kind === "move" && done.els.length > 1) return;
+        if (done.kind === "move" && (done.copy || done.els.length > 1)) return;
         if (!picked || !done.el.contains(picked)) tell({ type: "click", scene: done.scene, edit: done.el.dataset.edit, alt: false });
       });
       addEventListener("pointercancel", settle);
@@ -995,7 +1014,7 @@ async function program(name: string, video: Video, short: boolean): Promise<Prog
         if ([" ", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) event.preventDefault();
         // Duplicating, selecting all, the order and the zoom are the editor's, not the browser's
         // bookmark, history or page zoom.
-        if ((event.metaKey || event.ctrlKey) && ["d", "a", "[", "]", "{", "}", "=", "+", "-", "_", "0"].includes(event.key.toLowerCase())) event.preventDefault();
+        if ((event.metaKey || event.ctrlKey) && ["d", "j", "a", "[", "]", "{", "}", "=", "+", "-", "_", "0"].includes(event.key.toLowerCase())) event.preventDefault();
         // While the picture is zoomed in, Space held moves it with the pointer. Let go without a
         // drag, it plays as usual.
         if (event.key === " " && !event.metaKey && !event.ctrlKey && !event.altKey && view.zoom > 1) {
@@ -1014,7 +1033,7 @@ async function program(name: string, video: Video, short: boolean): Promise<Prog
       });
       // For checking playback from outside: where the clock is and what each player is doing.
       window.__program = { get time() { return time; }, get playing() { return playing; }, clips, players, scenes };
-      addEventListener("resize", () => { fit(); });
+      addEventListener("resize", () => { fit(); outline(); });
       fit();
       show(0);
       // What reads the layout while it plays, like the words of a shift, is placed again once the

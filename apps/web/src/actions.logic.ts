@@ -83,6 +83,8 @@ export function actionsOf(state: ActionState): Action[] {
     disabled: noVideo,
   });
   return [
+    playback("focusMode", "Toggle focus mode", "Playback"),
+    playback("quickAsk", "Ask Claude about the selection", "Edit"),
     playback("play", "Play or pause", "Playback"),
     playback("frameBack", "One frame back", "Playback"),
     playback("frameForward", "One frame forward", "Playback"),

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { showcase } from "./SceneForm.cases.ts";
 import { setField } from "./domain/Draft.ts";
 import {
+  wordCountOf,
   addCut,
   addLine,
   addNode,
@@ -180,5 +181,16 @@ describe("diagram edits", () => {
     expect(removeSketchStep(sketch, 1).steps).toEqual([
       { say: "The page knows what it can do.", show: ["page", "page-agent", "agent"] },
     ]);
+  });
+});
+
+describe("wordCountOf", () => {
+  it("counts a sentence's words against the most it may have", () => {
+    expect(wordCountOf("I try two tickets by hand.")).toMatchObject({
+      over: false,
+      text: "6 of 26 words",
+    });
+    expect(wordCountOf(Array.from({ length: 27 }, () => "word").join(" ")).over).toBe(true);
+    expect(wordCountOf("").title).toContain("at most 26 words");
   });
 });

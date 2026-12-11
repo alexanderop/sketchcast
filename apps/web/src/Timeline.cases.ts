@@ -4,7 +4,8 @@ import { videoOf } from "../test/fixtures";
 import { draftOf } from "./domain/Draft.ts";
 import type { PartView } from "./domain/Editor.ts";
 import type { Peaks, Program, VideoState } from "./domain/State.ts";
-import { Timeline, TimelineMessage, TimelineTracks, type TimelineProps } from "./Timeline.ts";
+import { TimelineMessage, type TimelineProps } from "./Timeline.def.ts";
+import { Timeline, TimelineTracks } from "./Timeline.ts";
 
 // Six four-second scenes in two parts. Sentence 1 and 2 are recorded (2 also has an AI draft),
 // 3 to 5 have the AI draft, 6 has no voice yet.

@@ -21,6 +21,8 @@ const SHIFT_ARROWS_ALSO = [
 export const KEYMAP = {
   // The editor's actions (actions.logic.ts), wherever the focus is, but not while typing.
   editor: {
+    focusMode: { kbds: ["f"] },
+    quickAsk: { kbds: ["meta", "j"] },
     play: { kbds: ["space"] },
     frameBack: { kbds: ["arrowleft"] },
     frameForward: { kbds: ["arrowright"] },
@@ -100,7 +102,7 @@ export const KEYMAP = {
       kbds: ["alt"],
       also: [["meta"]],
       shown: ["alt"],
-      does: "Hold while dragging or resizing: no snapping (⌘ works too)",
+      does: "Hold while dragging or resizing: no snapping (⌘ works too). Shift + Option-drag copies canvas items",
     },
   },
   // Words typed on the picture, after a double-click.
@@ -135,6 +137,11 @@ export const KEYMAP = {
   outline: {
     open: { kbds: ["enter"], does: "On a scene's card: open its field" },
     delete: { kbds: ["backspace"], also: [["delete"]], does: "On a scene's card: delete it" },
+  },
+  // A sentence typed in the script list.
+  sentence: {
+    save: { kbds: ["enter"], does: "In a sentence of the script list: keep it" },
+    cancel: { kbds: ["escape"], does: "In a sentence of the script list: put it back" },
   },
   timeline: {
     delete: {

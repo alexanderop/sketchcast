@@ -75,6 +75,7 @@ export const ChatProps = Schema.Struct({
 export type ChatProps = typeof ChatProps.Type;
 
 export const ChatModel = Schema.Struct({
+  proposalFor: Schema.optional(Schema.String),
   messages: Schema.Array(ChatEntry),
   // The agent's session, so the next request continues the conversation.
   session: Schema.NullOr(Schema.String),
@@ -115,6 +116,8 @@ export const ChatMessage = UiSchema.TaggedEnum({
   SucceededRunAgent: {},
   FailedRunAgent: { message: Schema.String },
   Ticked: { seconds: Schema.Number },
+  AcceptedProposal: {},
+  DiscardedProposal: {},
   ClickedStop: {},
   SucceededReloadVideo: { state: VideoState },
   FailedReloadVideo: {},
@@ -474,13 +477,21 @@ type Update = Component.Update<ChatModel, ChatMessage, ChatEvents, ChatProps>;
 
 // `level` is set when the app sends a request for you; what you type runs at the level you chose.
 // A prompt that did not come from the input leaves what you were typing there.
-const startRun = ($: Update, model: ChatModel, level: RunLevel, fresh: boolean, said?: string) => {
+const startRun = (
+  $: Update,
+  model: ChatModel,
+  level: RunLevel,
+  fresh: boolean,
+  said?: string,
+  proposal = false,
+) => {
   const prompt = (said ?? model.input).trim();
   if (!prompt || model.run._tag === "Running") return $.set(model);
   const session = fresh ? null : model.session;
   const { name, context } = $.props;
   return $.set({
     ...model,
+    proposalFor: proposal ? (context ?? "") : undefined,
     input: said === undefined ? "" : model.input,
     session,
     messages: [
@@ -512,6 +523,9 @@ const streamed = ($: Update, event: ChatEvent) => {
       ...run,
       streaming: run.streaming || event.type === "text" || event.type === "tool",
     }),
+    ...((!own || event.type === "error" || (event.type === "done" && event.failed)) && {
+      proposalFor: undefined,
+    }),
     ...(own && {
       messages: changeLast($.model.messages, (answer) => answerWith(answer, event)),
       session: event.type === "start" ? event.session : $.model.session,
@@ -536,7 +550,7 @@ const ended = ($: Update, run: Run, last?: ChatPart) => {
 };
 
 const stop = ($: Update, model: ChatModel) =>
-  $.set({ ...model, run: Run.Stopping() })
+  $.set({ ...model, proposalFor: undefined, run: Run.Stopping() })
     .run(Command.interrupt(RunAgent))
     .run(ReloadVideo.make({ name: $.props.name }));
 
@@ -585,6 +599,7 @@ export const ChatNoDeps = ChatDef.make({
     CompletedRestoreConversation: ($, { name, conversation, level }) =>
       name === $.props.name
         ? $.evolve({
+            proposalFor: undefined,
             messages: conversation.messages,
             session: conversation.session ?? null,
             level,
@@ -612,6 +627,8 @@ export const ChatNoDeps = ChatDef.make({
         },
         seed.level,
         seed.fresh ?? false,
+        undefined,
+        seed.proposal,
       );
       return keeps
         ? step.run(writePreference(Preference.chatLevel($.props.name), seed.level))
@@ -625,6 +642,20 @@ export const ChatNoDeps = ChatDef.make({
     },
     SucceededRunAgent: ($) => ended($, Run.Idle()),
     FailedRunAgent: ($, { message }) => ended($, Run.Failed(), note(message)),
+    DiscardedProposal: ($) => $.evolve({ proposalFor: undefined }),
+    AcceptedProposal: ($) =>
+      $.model.proposalFor === ($.props.context ?? "") &&
+      $.model.run._tag === "Idle" &&
+      $.model.session &&
+      !$.props.busy
+        ? startRun(
+            $,
+            $.model,
+            "edit",
+            false,
+            "Apply only the change you just proposed to this selection.",
+          )
+        : $.model,
     ClickedStop: ($) => {
       const { run } = $.model;
       if (run._tag !== "Running") return $.model;
@@ -654,7 +685,13 @@ export const ChatNoDeps = ChatDef.make({
     },
     FailedUndoEdit: ($) => $.model,
     ClickedNewChat: ($) => {
-      const cleared: ChatModel = { ...$.model, messages: [], session: null, expanded: [] };
+      const cleared: ChatModel = {
+        ...$.model,
+        proposalFor: undefined,
+        messages: [],
+        session: null,
+        expanded: [],
+      };
       const step = $.model.run._tag === "Running" ? stop($, cleared) : $.set(cleared);
       return step.run(save(cleared, $.props.name)).emit(ChatEvents.Cleared());
     },
@@ -876,6 +913,22 @@ export const ChatNoDeps = ChatDef.make({
                   ),
           ),
         h.footer.children(
+          model.proposalFor !== undefined &&
+            model.run._tag === "Idle" &&
+            model.session !== null &&
+            newest?.parts.some((part) => part.type === "text") &&
+            h.div.children(
+              h.button
+                .class("btn")
+                .disabled(busy || model.proposalFor !== (h.props.context ?? ""))
+                .attr("title", "Ask Claude to apply the proposal with edit permission")
+                .on("click", ChatMessage.AcceptedProposal())
+                .children("Apply with Claude"),
+              h.button
+                .class("btn")
+                .on("click", ChatMessage.DiscardedProposal())
+                .children("Discard"),
+            ),
           canUndo &&
             h.button
               .class("btn", "undo")

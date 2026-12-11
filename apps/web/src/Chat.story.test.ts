@@ -351,6 +351,27 @@ describe("an answer picked under the agent's question", () => {
 
 describe("a seed from the app", () => {
   const seed = { id: 1, text: "Review the video.", level: "look" as const, fresh: true };
+  it.effect("requests suggestions read-only and edits only on explicit acceptance", () =>
+    Effect.gen(function* () {
+      const s = yield* chat();
+      const command = run(seed.text, null, "look");
+      s.send(ChatMessage.Seeded({ seed: { ...seed, proposal: true } }))
+        .emitted(ChatEvents.Started())
+        .expectExact(command)
+        .next(command, streamed({ type: "start", session: "s1", model: "opus" }))
+        .next(command, streamed({ type: "text", text: "Shorten the opening." }))
+        .next(command, ChatMessage.SucceededRunAgent())
+        .emitted(ChatEvents.Settled())
+        .end(command);
+      s.expectExact(saved(s.model.messages, "s1")).resolve(SaveConversation, Component.noop);
+      s.send(ChatMessage.AcceptedProposal())
+        .emitted(ChatEvents.Started())
+        .expectExact(
+          run("Apply only the change you just proposed to this selection.", "s1", "edit"),
+        )
+        .end(RunAgent);
+    }),
+  );
   const seedKey = Subscription.keyOf("seed", 1);
 
   it.effect("arrives when the app gives a new one, and only once", () =>

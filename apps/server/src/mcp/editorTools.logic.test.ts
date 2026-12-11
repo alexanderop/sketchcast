@@ -1,7 +1,7 @@
 import { NothingToRestore, PipelineFailed } from "@sketchcast/contracts/errors";
 import { describe, expect, it } from "vite-plus/test";
 
-import { editReceipt, failedReceipt, fileReceipt } from "./editorTools.logic.ts";
+import { editReceipt, failedReceipt, fileReceipt, replaced } from "./editorTools.logic.ts";
 
 describe("receipts", () => {
   it("a change to the script names its scenes, its things and each field before and after", () => {
@@ -51,5 +51,21 @@ describe("receipts", () => {
       note: "Made the Short.",
       files: ["out/a.mp4"],
     });
+  });
+});
+
+describe("replaced", () => {
+  it("swaps text that is in the script once", () => {
+    expect(replaced('{"title": "A"}', '"A"', '"B"', false)).toEqual({ text: '{"title": "B"}' });
+  });
+
+  it("refuses text that is nowhere, or in two places unless all are meant", () => {
+    expect(replaced("a b", "c", "d", false)).toEqual({ found: 0 });
+    expect(replaced("a a", "a", "b", false)).toEqual({ found: 2 });
+    expect(replaced("a a", "a", "b", true)).toEqual({ text: "b b" });
+  });
+
+  it("takes the new text as it is, even with $ in it", () => {
+    expect(replaced("x", "x", "$&$1", false)).toEqual({ text: "$&$1" });
   });
 });

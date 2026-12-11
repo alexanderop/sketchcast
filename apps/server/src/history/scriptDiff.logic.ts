@@ -9,6 +9,15 @@ type Segment = { readonly key: string } | { readonly id: string } | { readonly i
 
 const LONGEST = 48;
 
+// The script's JSON, or undefined for a text that does not parse, as in the middle of a write.
+export const parsed = (text: string): unknown => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+};
+
 const isRecord = (value: Json): value is Record<string, Json> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -200,4 +209,10 @@ export const editLine = (edit: ScriptEdit) => {
         ? `removed ${edit.before}`
         : `${edit.before} → ${edit.after}`;
   return `${where}${field}: ${change}`;
+};
+
+// The edits between two texts of a script. A text that does not parse gives none.
+export const editsBetween = (before: string, after: string): ReadonlyArray<ScriptEdit> => {
+  const [was, now] = [parsed(before), parsed(after)];
+  return was === undefined || now === undefined ? [] : diffScripts(was, now);
 };

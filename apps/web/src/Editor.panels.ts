@@ -2,21 +2,25 @@
 // between the panels and the docked timeline.
 import { clock60, counted } from "./App.logic.ts";
 import { DropOverlay } from "./DropOverlay.ts";
-import { EditorDef, EditorMessage, type EditorModel } from "./Editor.def.ts";
+import { QuickInput, EditorDef, EditorMessage, type EditorModel } from "./Editor.def.ts";
 import {
+  timelineKey,
   actionsOfModel,
   auditioningOf,
   isBusy,
   keysActive,
   notesOf,
   partsOf,
+  previewRange,
   playingPartOf,
   scenesOf,
+  sceneIndexAt,
   selectedSceneOf,
   tallOf,
   toFixOf,
   voiceSignature,
 } from "./Editor.logic.ts";
+import { groupsOf } from "./Media.logic.ts";
 import { Monitor } from "./Monitor.ts";
 import { Outline } from "./Outline.ts";
 import { regionAttrs } from "./regions.logic.ts";
@@ -36,9 +40,22 @@ export const scriptPanel = EditorDef.fragment(
     const toFix = toFixOf(model);
     const recorded = state.lines.filter((line) => line.source === "recorded").length;
     const busy = isBusy(model);
+    const voices = model.program?.clips.filter((clip) => clip.kind === "voice");
+    const voice = voices?.findLast(
+      (clip) => clip.start <= model.time && model.time < clip.start + clip.length,
+    );
+    const line =
+      voice?.line !== undefined
+        ? state.lines[voice.line]
+        : state.lines.findLast(
+            (line) => line.start <= model.time && model.time < line.start + line.seconds,
+          );
+    const word =
+      voice &&
+      line?.words?.findLast((word) => voice.start + word.at / (voice.rate || 1) <= model.time);
     return h.aside
       .class("panel", "left")
-      .attr("data-tour", "script")
+      .attr("data-tour", model.hideScript ? undefined : "script")
       .attrs(regionAttrs("script"))
       .children(
         h.div.class("script-head").children(
@@ -93,7 +110,7 @@ export const scriptPanel = EditorDef.fragment(
                 h.details
                   .class("advice")
                   .children(
-                    h.summary(`${counted(tips.length, "tip")} for the whole video`),
+                    h.summary(counted(tips.length, "tip")),
                     h.ul(tips.map((tip) => h.li.key(tip).children(tip))),
                   ),
               toFix.count > 0 &&
@@ -109,6 +126,12 @@ export const scriptPanel = EditorDef.fragment(
                     h.span.attr("aria-hidden", "true").children(" ›"),
                   ),
             ),
+          model.workspace === "script" &&
+            h.p
+              .class("writing-help")
+              .children(
+                "Click text to edit. For timed narration, click a word to seek or ✎ to edit. Enter splits unrecorded steps.",
+              ),
           Outline(h, {
             props: {
               state,
@@ -117,9 +140,19 @@ export const scriptPanel = EditorDef.fragment(
               busy,
               agentWorking: model.drafting.agentWorking,
               playingPart: playingPartOf(model),
+              writing: model.workspace === "script",
+              voiceClips: voices,
+              wordTime: word && voice ? voice.start + word.at / (voice.rate || 1) : undefined,
+              activeLine: model.playing ? line?.index : undefined,
               notes: notes.scenes,
             },
             onEmit: {
+              RequestedMoveSentence: ({ _tag: _, ...move }) =>
+                EditorMessage.MovedOutlineSentence(move),
+              RequestedMergeSentence: ({ _tag: _, ...merge }) =>
+                EditorMessage.MergedOutlineSentence(merge),
+              RequestedWord: ({ line, time }) => EditorMessage.SoughtWord({ line, time }),
+              RequestedPlaySentence: ({ line }) => EditorMessage.PlayedSentence({ line }),
               RequestedSelect: ({ scene }) => EditorMessage.SelectedOutlineScene({ index: scene }),
               RequestedAddScene: ({ part, at, kind }) =>
                 EditorMessage.RequestedAddOutlineScene({ part, at, kind }),
@@ -133,6 +166,8 @@ export const scriptPanel = EditorDef.fragment(
                 EditorMessage.RequestedAddOutlinePart(after === undefined ? {} : { after }),
               RequestedRenamePart: ({ part, name }) =>
                 EditorMessage.RenamedOutlinePart({ part, name }),
+              RequestedEditSentence: ({ scene, sentence, text }) =>
+                EditorMessage.EditedOutlineSentence({ scene, sentence, text }),
               RequestedRemovePart: ({ part }) => EditorMessage.RequestedRemoveOutlinePart({ part }),
               RequestedRecord: ({ part }) => EditorMessage.RequestedRecordOutlinePart({ part }),
               RequestedListen: ({ part }) => EditorMessage.RequestedListenOutlinePart({ part }),
@@ -170,13 +205,24 @@ const shapeTip = EditorDef.fragment(
 export const picturePanel = EditorDef.fragment(
   (h, model: EditorModel, state: VideoState, draft: DraftVideo) => {
     const scene = selectedSceneOf(model);
+    const showing = model.playing
+      ? Math.max(0, sceneIndexAt(model.program, model.time))
+      : model.selectedScene;
+    const duration = model.program?.scenes[showing]?.duration;
     return h.main
       .class("panel", "middle")
       .attr("data-tour", "picture")
       .attrs(regionAttrs("picture"))
       .children(
         h.div.class("panel-title").children(
-          "Program",
+          h.button
+            .class("panel-switch")
+            .attr("aria-label", "Script panel")
+            .attr("data-tour", model.hideScript ? "script" : undefined)
+            .attr("title", "Toggle script")
+            .attr("aria-pressed", String(!model.hideScript))
+            .on("click", EditorMessage.ToggledScript())
+            .children("Script"),
           // A video made in one shape only has nothing to switch to.
           draft.format === undefined
             ? h.span
@@ -196,7 +242,41 @@ export const picturePanel = EditorDef.fragment(
             : h.span
                 .class("meta")
                 .children(draft.format === "short" ? "9:16 Short only" : "16:9 only"),
+          h.span
+            .class("scene-position")
+            .attr("title", "↑ Previous scene · ↓ Next scene")
+            .children(
+              `Scene ${showing + 1} of ${scenesOf(draft).length}${duration === undefined ? "" : ` · ${duration.toFixed(1)}s`}`,
+            ),
           h.span.class("grow"),
+          h.button
+            .class("panel-switch", "focus-toggle")
+            .attr("title", "Focus mode (F)")
+            .attr("aria-label", "Focus mode")
+            .on("click", EditorMessage.PressedShortcut({ id: "focusMode" }))
+            .children("⛶"),
+          h.select
+            .class("timeline-picker")
+            .attr("aria-label", "Timeline size")
+            .value(model.timelineView)
+            .on("change", ({ value }) =>
+              EditorMessage.ChoseTimelineView({
+                view: value === "expanded" || value === "collapsed" ? value : "compact",
+              }),
+            )
+            .children(
+              h.option.attr("value", "collapsed").children("Scrubber"),
+              h.option.attr("value", "compact").children("Compact timeline"),
+              h.option.attr("value", "expanded").children("Full timeline"),
+            ),
+          h.button
+            .class("panel-switch")
+            .attr("aria-label", "Inspector panel")
+            .attr("data-tour", "edit")
+            .attr("title", "Inspector, transitions, media and Claude")
+            .attr("aria-pressed", String(!model.hideInspector))
+            .on("click", EditorMessage.ToggledInspector())
+            .children("Inspector"),
           Shortcuts(h, {
             props: { actions: actionsOfModel(model), open: model.shortcutsOpen },
             onEmit: {
@@ -206,12 +286,58 @@ export const picturePanel = EditorDef.fragment(
             },
           }),
         ),
+        model.focusMode &&
+          h.button
+            .class("leave-focus", "panel-switch")
+            .attr("aria-label", "Exit focus mode")
+            .on("click", EditorMessage.PressedShortcut({ id: "focusMode" }))
+            .children("Exit focus · F"),
+        model.quickPrompt !== null &&
+          h.form
+            .class("quick-prompt")
+            .on("submit", EditorMessage.SentQuickPrompt())
+            .children(
+              h.label.children(
+                `Scene ${model.selectedScene + 1}${model.picked?.edit ? ` · ${model.picked.edit}` : ""}`,
+                h.input
+                  .ref(QuickInput)
+                  .attr("aria-label", "Ask about selection")
+                  .attr("placeholder", "What would you like to change?")
+                  .value(model.quickPrompt)
+                  .on("input", ({ value }) => EditorMessage.ChangedQuickPrompt({ text: value }))
+                  .on("keydown", ({ key }) =>
+                    key === "Escape" ? EditorMessage.ClosedQuickPrompt() : undefined,
+                  ),
+              ),
+              h.button
+                .class("btn")
+                .attr("type", "submit")
+                .disabled(!model.quickPrompt.trim() || model.drafting.agentWorking)
+                .children("Suggest"),
+              h.button
+                .class("btn")
+                .attr("type", "button")
+                .attr("aria-label", "Cancel suggestion")
+                .on("click", EditorMessage.ClosedQuickPrompt())
+                .children("×"),
+            ),
         Monitor(h, {
           props: {
             name: state.name,
+            focusMode: model.focusMode,
+            replayScope: model.selectedLine === null ? "scene" : "sentence",
+            canReplay: previewRange(model) !== undefined,
+            looping: model.preview === "loop",
+            pictures:
+              groupsOf(state)
+                .find((group) => group.kind === "picture")
+                ?.files.map((file) => file.path) ?? [],
             video: draft,
             time: model.time,
             playing: model.playing,
+            ...(model.preview === "off"
+              ? {}
+              : { range: previewRange(model), repeat: model.preview === "loop" }),
             selectedScene: model.selectedScene,
             tall: tallOf(model),
             voice: voiceSignature(state),
@@ -225,12 +351,16 @@ export const picturePanel = EditorDef.fragment(
             Built: ({ program }) => EditorMessage.BuiltMonitorProgram({ program }),
             Advanced: ({ time }) => EditorMessage.AdvancedMonitor({ time }),
             ReachedEnd: () => EditorMessage.ReachedMonitorEnd(),
+            RequestedReplay: () => EditorMessage.ClickedReplay(),
+            RequestedLoop: () => EditorMessage.ClickedLoop(),
             RequestedToggle: () => EditorMessage.RequestedToggleMonitor(),
             RequestedStep: ({ frames }) => EditorMessage.RequestedStepMonitor({ frames }),
             RequestedJump: ({ by }) => EditorMessage.RequestedJumpMonitor({ by }),
             RequestedSeek: ({ time }) => EditorMessage.RequestedSeekMonitor({ time }),
             Picked: ({ _tag: _, ...hit }) => EditorMessage.PickedMonitorTarget(hit),
             RequestedChange: ({ video }) => EditorMessage.RequestedChangeMonitor({ video }),
+            RequestedTransitions: () => EditorMessage.ClickedTransitionsTab(),
+            RequestedChat: () => EditorMessage.PressedShortcut({ id: "quickAsk" }),
             RequestedMediaTab: () => EditorMessage.RequestedMediaTabMonitor(),
           },
         }),
@@ -281,8 +411,8 @@ export const edges = EditorDef.fragment((h, model: EditorModel) => [
       orientation: "horizontal",
       limits: TIMELINE,
       grows: -1,
-      size: model.timelineHeight,
-      preference: "timelineHeight",
+      size: model[timelineKey(model)],
+      preference: timelineKey(model),
     },
     onEmit: { RequestedSize: ({ size }) => EditorMessage.RequestedSizeTimeline({ size }) },
   }),
@@ -300,6 +430,7 @@ export const dock = EditorDef.fragment(
         .attr("data-region", "timeline")
         .children(
           Timeline(h, {
+            key: state.name,
             props: {
               state,
               ...(model.program === null ? {} : { program: model.program }),
@@ -315,13 +446,18 @@ export const dock = EditorDef.fragment(
               playingPart: playingPartOf(model),
               time: model.time,
               playing: model.playing,
-              initialZoom: h.props.initialPreferences.zoom,
+              tall: tallOf(model),
+              density: model.focusMode ? "collapsed" : model.timelineView,
+              initialZoom: model.zoom,
               ...(model.picked?.edit === undefined ? {} : { picked: model.picked.edit }),
               initialItemsOpen: h.props.initialPreferences.itemsOpen,
             },
             onEmit: {
+              Zoomed: ({ zoom }) => EditorMessage.ZoomedTimeline({ zoom }),
               RequestedSeek: ({ seconds }) =>
                 EditorMessage.RequestedSeekTimeline({ time: seconds }),
+              RequestedHelp: () => EditorMessage.RequestedOpenShortcuts(),
+              RequestedExpand: () => EditorMessage.ChoseTimelineView({ view: "expanded" }),
               RequestedSelectScene: ({ scene }) =>
                 EditorMessage.SelectedTimelineScene({ index: scene }),
               RequestedSelectLine: ({ line }) => EditorMessage.SelectedTimelineLine({ line }),

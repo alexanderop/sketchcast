@@ -87,6 +87,26 @@ export const TeleprompterModel = Schema.Struct({
 });
 export type TeleprompterModel = typeof TeleprompterModel.Type;
 
+const selectedSentence = (props: TeleprompterProps, model: TeleprompterModel) =>
+  model.sentence ?? (props.state.video.manual ? 0 : -1);
+
+function nextRecording(props: TeleprompterProps, model: TeleprompterModel) {
+  const selected = selectedSentence(props, model);
+  for (const part of props.parts) {
+    if (part.index < model.part) continue;
+    if (selected < 0) {
+      if (part.index > model.part && part.recorded < part.lines.length)
+        return { part: part.index, sentence: -1 };
+      continue;
+    }
+    const sentence = part.lines.findIndex(
+      (line, i) => (part.index > model.part || i > selected) && !line.hasRecorded,
+    );
+    if (sentence >= 0) return { part: part.index, sentence };
+  }
+  return undefined;
+}
+
 export const TeleprompterMessage = UiSchema.TaggedEnum({
   PickedSentence: { sentence: Schema.Number },
   PickedMicrophone: { device: Schema.String },
@@ -473,13 +493,13 @@ const view = TeleprompterDef.view((h, model) => {
   const idle = isIdle(booth);
   const part = props.parts[model.part]!;
   const lines = part.lines;
-  const selected = model.sentence ?? (props.state.video.manual ? 0 : -1);
+  const selected = selectedSentence(props, model);
   const results = booth._tag === "Review" ? booth.results : [];
   const playing = model.playback._tag === "Playing" ? model.playback.position : -1;
   // How long each sentence takes in the draft voice. It sets the target.
   const target = Math.round(lines.reduce((sum, line) => sum + draftSeconds(line) + 0.5, 0));
   const missed = results.filter((result) => !result.found).length;
-  const isLast = model.part === props.parts.length - 1;
+  const next = nextRecording(props, model);
   const takeNumber =
     (props.state.takes[model.part] ?? 0) + (phase === "review" || phase === "cutting" ? 0 : 1);
   const advice = model.mic._tag !== "Open" ? "Waiting for the microphone…" : ADVICE[model.loudness];
@@ -658,7 +678,7 @@ const view = TeleprompterDef.view((h, model) => {
           if (selected >= 0 && i !== selected) return false;
           const result = phase === "review" ? results[selected >= 0 ? 0 : i] : undefined;
           const src = still(line);
-          const now = model.guide === i;
+          const now = model.guide === i || (selected === i && phase === "recording");
           const row = h.div
             .key(String(line.index))
             .class(
@@ -743,7 +763,16 @@ const view = TeleprompterDef.view((h, model) => {
             h.button
               .class("btn", "solid")
               .on("click", TeleprompterMessage.RequestedKeep())
-              .children(isLast ? "Keep and finish " : "Keep, next part ", h.kbd("↵")),
+              .children(
+                next === undefined
+                  ? "Keep and finish "
+                  : next.part === model.part
+                    ? `Keep, next sentence (${next.sentence + 1}) `
+                    : next.part === model.part + 1
+                      ? "Keep, next part "
+                      : `Keep, go to part ${next.part + 1} `,
+                h.kbd("↵"),
+              ),
           ),
         booth._tag === "Failed" && h.p.class("status", "bad").children(booth.message),
       ),
@@ -876,9 +905,10 @@ export const TeleprompterNoDeps = TeleprompterDef.make({
     RequestedPart: ($, { part }) => (isIdle($.model.booth) ? $.combine(goTo(part)) : $.model),
     RequestedKeep: ($) => {
       if ($.model.booth._tag !== "Review") return $.model;
-      return $.model.part === $.props.parts.length - 1
-        ? $.emit(TeleprompterEvents.RequestedClose())
-        : $.combine(goTo($.model.part + 1));
+      const next = nextRecording($.props, $.model);
+      if (!next) return $.emit(TeleprompterEvents.RequestedClose());
+      const moved = $.combine(goTo(next.part));
+      return next.sentence < 0 ? moved : moved.evolve({ sentence: next.sentence });
     },
     RequestedClose: ($) =>
       isIdle($.model.booth) ? $.emit(TeleprompterEvents.RequestedClose()) : $.model,
@@ -888,7 +918,11 @@ export const TeleprompterNoDeps = TeleprompterDef.make({
         ? $.combine(silence)
         : $.combine(playFrom(0, true));
     },
-    RequestedPlayPart: ($) => (isIdle($.model.booth) ? $.combine(playFrom(0, true)) : $.model),
+    RequestedPlayPart: ($) => {
+      if (!isIdle($.model.booth)) return $.model;
+      const selected = selectedSentence($.props, $.model);
+      return $.combine(playFrom(Math.max(0, selected), selected < 0));
+    },
     ClickedSentence: ($, { position }) => {
       if ($.model.booth._tag !== "Review") return $.model;
       const { playback } = $.model;

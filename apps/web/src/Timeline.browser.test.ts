@@ -10,7 +10,8 @@ import { ROW } from "./ItemBars.ts";
 import type { PartView } from "./domain/Editor.ts";
 import { TIMELINE } from "./Resizer.logic.ts";
 import { Preferences, WritePreference } from "./services/Preferences.ts";
-import { TimelineEvents, TimelineNoDeps, type TimelineProps } from "./Timeline.ts";
+import { TimelineEvents, type TimelineProps } from "./Timeline.def.ts";
+import { TimelineNoDeps } from "./Timeline.ts";
 import { INTO } from "./Transitions.logic.ts";
 
 // The timeline draws 22 pixels per second until the zoom is changed.

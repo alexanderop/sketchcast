@@ -8,7 +8,14 @@ export const MCP_PATH = "/mcp";
 const named = (tools: ReadonlyArray<string>) => tools.map((tool) => `mcp__${MCP_SERVER}__${tool}`);
 
 export const LOOK_TOOLS = named(["get_video", "show_scene", "play_from"]);
-export const EDIT_TOOLS = named(["undo_edit", "redo_edit", "report_stage", "make_image"]);
+export const EDIT_TOOLS = named([
+  "edit_script",
+  "write_script",
+  "undo_edit",
+  "redo_edit",
+  "report_stage",
+  "make_image",
+]);
 // Work that takes minutes of this machine. The owner switches it on per run.
 export const SPEND_TOOLS = named([
   "generate_voice",
@@ -93,6 +100,20 @@ export const failedReceipt = (error: {
   readonly _tag: string;
   readonly message: string;
 }): Receipt => ({
-  status: error._tag === "NothingToRestore" ? "refused" : "failed",
+  status:
+    error._tag === "NothingToRestore" || error._tag === "EditNotApplied" ? "refused" : "failed",
   note: error.message,
 });
+
+// edit_script: `old` swapped for `next` in the script's text, or how often `old` was found when
+// that is not once (and `all` is not set).
+export const replaced = (
+  text: string,
+  old: string,
+  next: string,
+  all: boolean,
+): { readonly text: string } | { readonly found: number } => {
+  const found = old === "" ? 0 : text.split(old).length - 1;
+  if (found === 0 || (found > 1 && !all)) return { found };
+  return { text: all ? text.replaceAll(old, () => next) : text.replace(old, () => next) };
+};

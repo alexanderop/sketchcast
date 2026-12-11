@@ -9,6 +9,7 @@ import { closeTip, Tip } from "./ui/Tip.ts";
 import "./Steps.css";
 
 const StepsProps = Schema.Struct({
+  compact: Schema.optionalKey(Schema.Boolean),
   steps: Schema.Array(Step),
   // A slow job runs: every step waits, and the details make room for its label.
   busy: Schema.Boolean,
@@ -56,15 +57,23 @@ export const Steps = Html.component({
             Tip(
               h,
               h.button
-                .class("btn", step.next ? "solid" : "ghost")
+                .class(
+                  "btn",
+                  (h.props.compact ? step.id === "export" : step.next) ? "solid" : "ghost",
+                )
                 .attr("aria-label", nameOf(step))
                 .attr("aria-current", step.next ? "step" : undefined)
                 .disabled(h.props.busy || step.blocked)
                 .on("click", StepsMessage.ClickedStep({ id: step.id }))
                 .children(
-                  step.done && h.span.class("check").attr("aria-hidden", "true").children("✓"),
-                  h.span.class("label").children(step.label),
-                  h.span.class("detail").attr("aria-hidden", "true").children(step.detail),
+                  !h.props.compact &&
+                    step.done &&
+                    h.span.class("check").attr("aria-hidden", "true").children("✓"),
+                  h.span
+                    .class("label")
+                    .children(h.props.compact && step.id === "record" ? "Record" : step.label),
+                  !h.props.compact &&
+                    h.span.class("detail").attr("aria-hidden", "true").children(step.detail),
                 ),
               {
                 key: step.id,

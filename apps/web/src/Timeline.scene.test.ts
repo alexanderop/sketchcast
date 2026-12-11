@@ -12,20 +12,22 @@ import type { PartView } from "./domain/Editor.ts";
 import { RightMenu, RightMenuEvents } from "./RightMenu.ts";
 import { Preference, writePreference } from "./services/Preferences.ts";
 import {
-  FollowPlayhead,
-  HoverScene,
   TimelineEvents,
   TimelineMessage,
-  TimelineNoDeps,
-  TimelineTracks,
   TimelineTracksEvents,
   TimelineTracksMessage,
+  type TimelineProps,
+  type TimelineTracksProps,
+} from "./Timeline.def.ts";
+import {
+  FollowPlayhead,
+  HoverScene,
+  TimelineNoDeps,
+  TimelineTracks,
   TakeTransition,
   TrackMoveDrag,
   TrackSceneDrag,
   TrackScrub,
-  type TimelineProps,
-  type TimelineTracksProps,
 } from "./Timeline.ts";
 
 // Every scene of the fixture is four seconds long; at 22 px a second, one scene is 88 px.
@@ -121,12 +123,20 @@ describe("Timeline", () => {
     }),
   );
 
-  it.effect("zooms in, stores the zoom, and stops at its smallest", () =>
+  it.effect("the ? of the moves track asks for the help sheet", () =>
+    Effect.gen(function* () {
+      const s = yield* started(propsOf(3));
+      s.click(HtmlLocator.role("button", { name: "How moves work" })).emitted(
+        TimelineEvents.RequestedHelp(),
+      );
+    }),
+  );
+
+  it.effect("zooms in, reports the zoom, and stops at its smallest", () =>
     Effect.gen(function* () {
       const s = yield* started(propsOf(3));
       s.click(HtmlLocator.role("button", { name: "Zoom in" }))
-        .expectExact(writePreference(Preference.zoom, 30))
-        .resolve(writePreference(Preference.zoom, 30), Component.noop)
+        .emitted(TimelineEvents.Zoomed({ zoom: 30 }))
         // At 30 px a second the ruler marks every two seconds.
         .expect(Locator.text("0:02"))
         .toHaveStyle({ left: "60px" })
@@ -143,8 +153,7 @@ describe("Timeline", () => {
       // (500 - 48) / 12 seconds. A fit is stored as 0, so it follows the next resize too.
       s.mounted(FollowPlayhead, TimelineMessage.ResizedScroller({ width: 500 }))
         .click(HtmlLocator.role("button", { name: "fit" }))
-        .expectExact(writePreference(Preference.zoom, 0))
-        .resolve(writePreference(Preference.zoom, 0), Component.noop)
+        .emitted(TimelineEvents.Zoomed({ zoom: 0 }))
         .expectMount(FollowPlayhead({ time: 0, scale: 37, playing: false, scrubbing: false }))
         .mounted(FollowPlayhead, TimelineMessage.ResizedScroller({ width: 1000 }))
         .expectMount(FollowPlayhead({ time: 0, scale: 79, playing: false, scrubbing: false }));

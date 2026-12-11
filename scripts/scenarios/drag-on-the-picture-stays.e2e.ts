@@ -49,7 +49,8 @@ it("a dragged item stays where it was dropped, and stays picked on the rebuilt p
     await app.page.mouse.up();
   };
   const near = (value: number) => expect.closeTo(value, -0.6);
-  const item = () => app.script("scenario").parts[0]?.scenes[0] as { items: Array<{ x: number }> };
+  const item = () =>
+    app.script("scenario").parts[0]?.scenes[0] as { items: Array<{ x: number; w: number }> };
 
   await expect.poll(box).not.toBeNull();
   const start = (await box())!;
@@ -73,4 +74,15 @@ it("a dragged item stays where it was dropped, and stays picked on the rebuilt p
   await expect.poll(async () => (await box())?.frame).toBe(start.frame);
   expect(await box()).toMatchObject({ ...dropped, ...grown, handles: 5 });
   await app.screenshot("drag-on-the-picture-stays");
+  await expect.poll(() => item().items[0]?.w).toBeGreaterThan(0.2);
+  const original = item().items[0];
+  const size = (await box())!;
+  await app.page.keyboard.down("Alt");
+  await app.page.keyboard.down("Shift");
+  await drag([size.left + size.width / 2, size.top + size.height / 2], [-100, 0]);
+  await app.page.keyboard.up("Shift");
+  await app.page.keyboard.up("Alt");
+  await expect.poll(() => item().items.length).toBe(2);
+  expect(item().items[0]).toEqual(original);
+  expect(item().items[1]!.x).toBeLessThan(original!.x);
 });

@@ -7,7 +7,15 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import { SceneData } from "./domain/Draft.ts";
-import { entranceAt, thingAt } from "./Place.logic.ts";
+import {
+  blockStepsOf,
+  EASES,
+  setMoveOption,
+  removeMove,
+  addMove,
+  changeMove,
+} from "./BlocksForm.logic.ts";
+import { moveChips, retimeMove, setMoveFor, entranceAt, thingAt } from "./Place.logic.ts";
 import {
   ENTRANCE,
   INTO,
@@ -34,6 +42,13 @@ export type TransitionsProps = typeof TransitionsProps.Type;
 const GroupName = Schema.Literals(["scene", "in", "out", "swap"]);
 
 const TransitionsMessage = UiSchema.TaggedEnum({
+  ChangedMotion: {
+    step: Schema.Number,
+    index: Schema.Number,
+    key: Schema.Literals(["after", "for", "ease"]),
+    value: Schema.String,
+  },
+  ToggledEmphasis: { kind: Schema.Literals(["dim", "bright"]) },
   ClickedCard: { group: GroupName, how: Schema.String },
 });
 
@@ -172,6 +187,40 @@ const leavesAt = (scene: SceneData, thing: string | undefined, step: number) => 
 export const Transitions = TransitionsDef.make({
   init: () => ({}),
   update: {
+    ChangedMotion: ($, { step, index, key, value }) => {
+      const { scene } = $.props;
+      const seconds = Number.parseFloat(value);
+      if (key !== "ease" && !Number.isFinite(seconds)) return $.model;
+      const next =
+        key === "after"
+          ? retimeMove(scene, step, index, seconds)
+          : key === "for"
+            ? setMoveFor(scene, step, index, seconds)
+            : setMoveOption(scene, step, index, "ease", value);
+      return $.emit(TransitionsEvents.RequestedChange({ scene: next }));
+    },
+    ToggledEmphasis: ($, { kind }) => {
+      const { scene, step, picked } = $.props;
+      const id = thingAt(scene, picked);
+      const sentence = blockStepsOf(scene)[step];
+      if (!id || !sentence) return $.model;
+      const moves = sentence.moves ?? [];
+      const same = moves.findIndex((m) => m.on === id && m.do === kind);
+      const other = moves.findIndex((m) => m.on === id && (m.do === "dim" || m.do === "bright"));
+      const next =
+        same >= 0
+          ? removeMove(scene, step, same)
+          : other >= 0
+            ? changeMove(scene, step, other, "do", kind)
+            : changeMove(
+                changeMove(addMove(scene, step), step, moves.length, "on", id),
+                step,
+                moves.length,
+                "do",
+                kind,
+              );
+      return $.emit(TransitionsEvents.RequestedChange({ scene: next }));
+    },
     ClickedCard: ($, { group, how }) => {
       const { scene, index, picked, step } = $.props;
       const next = applyCard(scene, index, picked, group, how, step);
@@ -182,6 +231,17 @@ export const Transitions = TransitionsDef.make({
     const { scene, picked, step, index } = h.props;
     const thing = thingAt(scene, picked);
     const name = thing ?? "The selected thing";
+    const steps = blockStepsOf(scene);
+    const motions = moveChips(scene).filter((move) => move.on === thing && move.paced);
+    const between = section(
+      h,
+      "scene",
+      index === 0 ? "Scene 1 opens the video" : `Scene ${index + 1} comes in with`,
+      index === 0
+        ? "Drag a transition onto a later scene in the timeline."
+        : "Click to change the transition from the previous scene.",
+      picked,
+    );
     return h.div
       .attr("data-c", "Transitions")
       .onMount(CarryCards())
@@ -189,15 +249,44 @@ export const Transitions = TransitionsDef.make({
         h.p
           .class("lead")
           .children("Hover a card to see it. Click it, or drag it where it should go."),
-        section(
-          h,
-          "scene",
-          index === 0 ? "Scene 1 opens the video" : `Scene ${index + 1} comes in with`,
-          index === 0
-            ? "Nothing comes before it, so it has no way in. Drag a card onto a later scene in the timeline to give it to that one."
-            : "From the scene before it. Drag a card onto a scene in the timeline to give it to that one.",
-          picked,
-        ),
+        !thing && between,
+        thing &&
+          motions.map(({ step: at, index: i, after, length, does }) => {
+            const move = steps[at]?.moves?.[i];
+            const change =
+              (key: "after" | "for" | "ease") =>
+              ({ value }: { value: string }) =>
+                TransitionsMessage.ChangedMotion({ step: at, index: i, key, value });
+            return h.section.key(`motion-${at}-${i}`).children(
+              h.h3(`${name} · ${does} · sentence ${at + 1}`),
+              h.div.class("motion").children(
+                h.label.children(
+                  "Start (s)",
+                  h.input
+                    .attrs({ type: "number", min: "0", step: "0.05" })
+                    .value(String(after))
+                    .on("change", change("after")),
+                ),
+                h.label.children(
+                  "Duration (s)",
+                  h.input
+                    .attrs({ type: "number", min: "0.1", max: "3", step: "0.05" })
+                    .value(String(length))
+                    .on("change", change("for")),
+                ),
+                h.label.children(
+                  "Easing",
+                  h.select
+                    .value(move?.ease ?? "")
+                    .on("change", change("ease"))
+                    .children(
+                      h.option.attr("value", "").children("Default"),
+                      EASES.map((ease) => h.option.attr("value", ease).children(ease)),
+                    ),
+                ),
+              ),
+            );
+          }),
         section(
           h,
           "in",
@@ -207,6 +296,25 @@ export const Transitions = TransitionsDef.make({
             : "Click a card, or drag it onto something on the picture.",
           picked,
         ),
+        thing &&
+          steps[step] &&
+          h.section.key("emphasis").children(
+            h.h3(`Emphasis · sentence ${step + 1}`),
+            h.div.class("motion").children(
+              (["dim", "bright"] as const).map((kind) =>
+                h.button
+                  .class("btn")
+                  .attr(
+                    "aria-pressed",
+                    String(
+                      steps[step]?.moves?.some((m) => m.on === thing && m.do === kind) ?? false,
+                    ),
+                  )
+                  .on("click", TransitionsMessage.ToggledEmphasis({ kind }))
+                  .children(kind === "dim" ? "Dim" : "Brighten"),
+              ),
+            ),
+          ),
         section(
           h,
           "out",
@@ -221,6 +329,7 @@ export const Transitions = TransitionsDef.make({
           "On a whiteboard. It swaps with the item after it; the inspector picks another.",
           picked,
         ),
+        !!thing && between,
       );
   },
 });

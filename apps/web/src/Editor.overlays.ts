@@ -1,10 +1,47 @@
 // The keys, the palette, the shortcuts sheet, the tour and the panel sizes.
-import { EditorDef } from "./Editor.def.ts";
+import { timelineKey } from "./Editor.logic.ts";
+import { EditorDef, type EditorStep } from "./Editor.def.ts";
 import { closeTip } from "./ui/Tip.ts";
-import { ranPaletteItem, runAction } from "./Editor.steps.ts";
+import { propose, ranPaletteItem, runAction } from "./Editor.steps.ts";
 import { Preference, writePreference } from "./services/Preferences.ts";
 
+const rememberLayout = (s: EditorStep) => {
+  const { state, workspace, timelineView, hideScript, hideInspector, zoom } = s.model;
+  if (!state) return s;
+  const layout = { workspace, timelineView, hideScript, hideInspector, zoom };
+  return s
+    .evolve({ layouts: (all) => ({ ...all, [state.name]: layout }) })
+    .run(writePreference(Preference.layout(state.name), JSON.stringify(layout)));
+};
+
 export const overlaysUpdate = {
+  ChangedQuickPrompt: EditorDef.update("ChangedQuickPrompt", ($, { text }) =>
+    $.evolve({ quickPrompt: text }),
+  ),
+  ClosedQuickPrompt: EditorDef.update("ClosedQuickPrompt", ($) => $.evolve({ quickPrompt: null })),
+  SentQuickPrompt: EditorDef.update("SentQuickPrompt", ($) => propose($)),
+  ZoomedTimeline: EditorDef.update("ZoomedTimeline", ($, { zoom }) =>
+    rememberLayout($.evolve({ zoom })),
+  ),
+  ChoseTimelineView: EditorDef.update("ChoseTimelineView", ($, { view }) =>
+    rememberLayout($.evolve({ timelineView: view, focusMode: false })),
+  ),
+  ChoseWorkspace: EditorDef.update("ChoseWorkspace", ($, { workspace }) =>
+    rememberLayout(
+      $.evolve({
+        workspace,
+        hideScript: workspace === "design" || workspace === "timing",
+        hideInspector: true,
+        timelineView: workspace === "timing" ? "expanded" : "compact",
+      }),
+    ),
+  ),
+  ToggledScript: EditorDef.update("ToggledScript", ($) =>
+    rememberLayout($.evolve({ hideScript: (hidden) => !hidden })),
+  ),
+  ToggledInspector: EditorDef.update("ToggledInspector", ($) =>
+    rememberLayout($.evolve({ hideInspector: (hidden) => !hidden })),
+  ),
   PressedShortcut: EditorDef.update("PressedShortcut", ($, { id }) => runAction($, id)),
   ClickedPaletteButton: EditorDef.update("ClickedPaletteButton", ($) =>
     $.evolve({ paletteOpen: true }),
@@ -42,7 +79,7 @@ export const overlaysUpdate = {
     $.evolve({ inspectorWidth: size }),
   ),
   RequestedSizeTimeline: EditorDef.update("RequestedSizeTimeline", ($, { size }) =>
-    $.evolve({ timelineHeight: size }),
+    $.evolve({ [timelineKey($.model)]: size }),
   ),
   RequestedOpenTip: EditorDef.update("RequestedOpenTip", ($, { key }) => $.evolve({ tip: key })),
   RequestedCloseTip: EditorDef.update("RequestedCloseTip", ($, { key }) =>

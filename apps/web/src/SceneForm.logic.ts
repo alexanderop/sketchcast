@@ -1,6 +1,17 @@
 // Every edit the scene form makes, as a pure function from the scene to the new scene. The draft
 // may be half filled in, so each one reads its fields loosely and never throws.
 import { fieldOf, setField, type SceneData } from "./domain/Draft.ts";
+import { LIMITS, wordsIn } from "./scenes.ts";
+
+/** How long a sentence is against the most words one may have, in words a reader takes in. */
+export const wordCountOf = (say: string) => {
+  const words = wordsIn(say);
+  return {
+    over: words > LIMITS.sayWords,
+    text: `${words} of ${LIMITS.sayWords} words`,
+    title: `A sentence has at most ${LIMITS.sayWords} words, so it fits one breath`,
+  };
+};
 
 export const LANGS = ["ts", "js", "vue", "vue-html", "html", "css", "json", "bash"] as const;
 

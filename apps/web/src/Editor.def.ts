@@ -42,7 +42,12 @@ import {
 import { StepId } from "./domain/Steps.ts";
 import { ListSummaries, ListVideos, type RefreshVideos } from "./queries/ListVideos.ts";
 import { AppRoute } from "./routes.ts";
-import { InitialPreferences, type WritePreference } from "./services/Preferences.ts";
+import {
+  VideoLayout,
+  Workspace,
+  InitialPreferences,
+  type WritePreference,
+} from "./services/Preferences.ts";
 
 // The slow jobs, each one request to the server. Part 0 of a Short is the whole video.
 export const Job = UiSchema.TaggedEnum({
@@ -148,6 +153,7 @@ export type Tab = typeof Tab.Type;
 
 // The tabs of the right panel in their order, and the button of each, which its arrows focus.
 export const TABS = ["edit", "transitions", "media", "chat"] as const satisfies ReadonlyArray<Tab>;
+export const QuickInput = Html.ref("Editor.quick", "input");
 export const TabButton = {
   edit: Html.ref("Editor.tab.edit", "button"),
   transitions: Html.ref("Editor.tab.transitions", "button"),
@@ -199,6 +205,16 @@ export const EditorModel = Schema.Struct({
   time: Schema.Number,
   playing: Schema.Boolean,
   program: Schema.NullOr(Program),
+  layouts: Schema.Record(Schema.String, VideoLayout),
+  zoom: Schema.Number,
+  timelineView: Schema.Literals(["collapsed", "compact", "expanded"]),
+  workspace: Workspace,
+  openingFrame: Schema.Boolean,
+  quickPrompt: Schema.NullOr(Schema.String),
+  focusMode: Schema.Boolean,
+  hideScript: Schema.Boolean,
+  hideInspector: Schema.Boolean,
+  preview: Schema.Literals(["off", "once", "loop"]),
   tallView: Schema.Boolean,
   // The part the teleprompter records, while it is open.
   recording: Schema.NullOr(Schema.Number),
@@ -212,6 +228,9 @@ export const EditorModel = Schema.Struct({
   tip: Schema.NullOr(Schema.String),
   sceneListWidth: Schema.Number,
   inspectorWidth: Schema.Number,
+  compactHeight: Schema.Number,
+  timingHeight: Schema.Number,
+  undoHint: Schema.String,
   timelineHeight: Schema.Number,
   // Newest last, three at most.
   notices: Schema.Array(ShownNotice),
@@ -261,6 +280,18 @@ export const EditorMessage = UiSchema.TaggedEnum({
   ClickedPaletteButton: {},
   ClickedUndo: {},
   ClickedRedo: {},
+  ZoomedTimeline: { zoom: Schema.Number },
+  ChoseTimelineView: { view: Schema.Literals(["collapsed", "compact", "expanded"]) },
+  ChoseWorkspace: { workspace: Workspace },
+  ToggledScript: {},
+  ToggledInspector: {},
+  ClickedReplay: {},
+  ClickedLoop: {},
+  SoughtWord: { line: Schema.Number, time: Schema.Number },
+  ChangedQuickPrompt: { text: Schema.String },
+  ClosedQuickPrompt: {},
+  SentQuickPrompt: {},
+  PlayedSentence: { line: Schema.Number },
   ClickedWide: {},
   ClickedTall: {},
   ClickedEditTab: {},
@@ -315,6 +346,14 @@ export const EditorMessage = UiSchema.TaggedEnum({
   RequestedCopyOutlineScene: { index: Schema.Number },
   RequestedAddOutlinePart: { after: Schema.optionalKey(Schema.Number) },
   RenamedOutlinePart: { part: Schema.Number, name: Schema.String },
+  MovedOutlineSentence: {
+    from: Schema.Number,
+    at: Schema.Number,
+    to: Schema.Number,
+    before: Schema.Number,
+  },
+  MergedOutlineSentence: { scene: Schema.Number, sentence: Schema.Number, text: Schema.String },
+  EditedOutlineSentence: { scene: Schema.Number, sentence: Schema.Number, text: Schema.String },
   RequestedRemoveOutlinePart: { part: Schema.Number },
   RequestedRecordOutlinePart: { part: Schema.Number },
   RequestedListenOutlinePart: { part: Schema.Number },

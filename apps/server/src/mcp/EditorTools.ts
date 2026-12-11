@@ -1,3 +1,4 @@
+import { EditNotApplied } from "@sketchcast/contracts/errors";
 import { DraftStage } from "@sketchcast/contracts/state";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -9,6 +10,7 @@ import {
   editReceipt,
   failedReceipt,
   fileReceipt,
+  replaced,
   summaryOf,
   type Receipt as ReceiptOf,
 } from "./editorTools.logic.ts";
@@ -36,6 +38,28 @@ const GetVideo = Tool.make("get_video", {
     "What the editor knows about a video: its parts, what the check and the critic say, how many sentences have a voice, whether the render is out of date, and how many changes can be undone.",
   parameters: Schema.Struct({ video: Video }),
   success: Answer,
+});
+
+const EditScript = Tool.make("edit_script", {
+  description:
+    "Change the script: swap old_text in script.json for new_text, as the Edit tool would. The only way to change script.json: the editor shows the change at once, and an undo never lands in the middle of it. Refused when old_text is not in the file exactly once (set replace_all to swap every one), or when the result is not a script.",
+  parameters: Schema.Struct({
+    video: Video,
+    old_text: Schema.String,
+    new_text: Schema.String,
+    replace_all: Schema.optionalKey(Schema.Boolean),
+  }),
+  success: Receipt,
+});
+
+const WriteScript = Tool.make("write_script", {
+  description:
+    "Replace the whole script.json with this text, for a new script or a rewrite. Prefer edit_script for a change to part of it. Refused when the text is not a script.",
+  parameters: Schema.Struct({
+    video: Video,
+    script: Schema.String.annotate({ description: "The whole new script.json, as JSON text." }),
+  }),
+  success: Receipt,
 });
 
 const UndoEdit = Tool.make("undo_edit", {
@@ -127,6 +151,8 @@ const MakeShort = Tool.make("make_short", {
 
 export const EditorToolkit = Toolkit.make(
   GetVideo,
+  EditScript,
+  WriteScript,
   UndoEdit,
   RedoEdit,
   ShowScene,
@@ -153,8 +179,25 @@ const receipted = <E extends { readonly _tag: string; readonly message: string }
 export const layerHandlers = EditorToolkit.toLayer(
   Effect.gen(function* () {
     const editor = yield* Editor.Editor;
+    const saved = (
+      video: string,
+      revise: (text: string) => Effect.Effect<string, EditNotApplied>,
+    ) =>
+      receipted(
+        Effect.map(editor.reviseScript(video, "claude", revise), (edits) =>
+          editReceipt("Saved. The editor shows it.", edits),
+        ),
+      );
     return EditorToolkit.of({
       get_video: ({ video }) => answered(Effect.map(editor.getVideo(video), summaryOf)),
+      edit_script: ({ video, old_text, new_text, replace_all }) =>
+        saved(video, (text) => {
+          const result = replaced(text, old_text, new_text, replace_all === true);
+          return "text" in result
+            ? Effect.succeed(result.text)
+            : Effect.fail(new EditNotApplied({ video, found: result.found }));
+        }),
+      write_script: ({ video, script }) => saved(video, () => Effect.succeed(script)),
       undo_edit: ({ video }) =>
         receipted(
           Effect.map(editor.undoEdit(video, "claude"), ({ edits }) =>

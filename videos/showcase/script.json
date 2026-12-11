@@ -147,6 +147,40 @@
                 0.5
               ],
               "stroke": "bold"
+            },
+            {
+              "id": "name2",
+              "is": "text",
+              "x": 0.1883,
+              "y": 0.5998,
+              "w": 0.22,
+              "h": 0.0867,
+              "text": "sketchcast",
+              "color": "blue"
+            },
+            {
+              "id": "ellipse",
+              "is": "ellipse",
+              "x": 0.143,
+              "y": 0.759,
+              "w": 0.125,
+              "h": 0.235
+            },
+            {
+              "id": "arrow",
+              "is": "arrow",
+              "x": 0.26,
+              "y": 0.379,
+              "w": 0.095,
+              "h": -0.015
+            },
+            {
+              "id": "ellipse2",
+              "is": "ellipse",
+              "x": 0.245,
+              "y": 0.1978,
+              "w": 0.125,
+              "h": 0.235
             }
           ],
           "steps": [
@@ -179,6 +213,11 @@
                   "after": 1,
                   "for": 0.62,
                   "ease": "even"
+                },
+                {
+                  "on": "name2",
+                  "do": "enter",
+                  "how": "type"
                 }
               ]
             }

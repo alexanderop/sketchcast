@@ -23,6 +23,7 @@ import {
   hexOf,
   itemsOf,
   nextFill,
+  setItemField,
   setItemsStyle,
   styleApplies,
   styleStripAt,
@@ -66,6 +67,7 @@ import {
   snapModeOf,
   nudgeFrom,
 } from "./Monitor.logic.ts";
+import { hintOf } from "./Highlight.logic.ts";
 import {
   addItem,
   type Align,
@@ -108,10 +110,17 @@ import "./Monitor.css";
 export const MonitorProps = Schema.Struct({
   name: Schema.String,
   // The draft as it is now. A change builds the picture again after a pause in the typing.
+  focusMode: Schema.optionalKey(Schema.Boolean),
+  replayScope: Schema.optionalKey(Schema.Literals(["scene", "sentence"])),
+  canReplay: Schema.optionalKey(Schema.Boolean),
+  looping: Schema.optionalKey(Schema.Boolean),
+  pictures: Schema.optionalKey(Schema.Array(Schema.String)),
   video: DraftVideo,
   // The playhead in seconds, and whether it plays. The owner keeps both.
   time: Schema.Number,
   playing: Schema.Boolean,
+  range: Schema.optional(Schema.Struct({ start: Schema.Number, end: Schema.Number })),
+  repeat: Schema.optional(Schema.Boolean),
   // The scene the inspector shows, across all parts.
   selectedScene: Schema.Number,
   // The vertical Short instead of the wide video.
@@ -343,6 +352,7 @@ export const MonitorMessage = UiSchema.TaggedEnum({
   DraggedRegion: { focus: Region },
   // Work done on the picture by hand: a thing was dragged, an item drawn, an entrance dropped.
   PlacedOnPicture: {
+    copy: Schema.optionalKey(Schema.Boolean),
     scene: Schema.Number,
     place: Schema.String,
     dx: Schema.Number,
@@ -383,9 +393,20 @@ export const MonitorMessage = UiSchema.TaggedEnum({
   ClickedTool: { tool: Schema.String },
   // The style strip: a look for every selected item that takes it. A toggle says "on" or "".
   ClickedStyle: {
-    key: Schema.Literals(["color", "fill", "stroke", "dash"]),
+    key: Schema.Literals([
+      "color",
+      "fill",
+      "stroke",
+      "dash",
+      "font",
+      "align",
+      "textSize",
+      "weight",
+      "mask",
+    ]),
     value: Schema.String,
   },
+  ChangedPicture: { path: Schema.String },
   ChangedOpacity: { value: Schema.String },
   // A colour of its own, from the colour picker or typed as hex digits.
   RequestedOpenOwnColor: {},
@@ -402,6 +423,8 @@ export const MonitorMessage = UiSchema.TaggedEnum({
   PressedEscape: {},
   PressedCopy: {},
   PressedPaste: {},
+  ClickedAnimate: {},
+  ClickedAsk: {},
   PressedDuplicate: {},
   PressedSelectAll: {},
   PressedOrder: { order: OrderSchema },
@@ -446,6 +469,8 @@ export const MonitorMessage = UiSchema.TaggedEnum({
   // The agent's change arrived as a prop.
   ReceivedFlash: {},
   ClickedDoneZooming: {},
+  ClickedReplay: {},
+  ClickedLoop: {},
   ClickedToggle: {},
   ClickedStep: { frames: Schema.Number },
   ClickedJump: { by: Schema.Number },
@@ -462,6 +487,8 @@ export const MonitorEvents = UiSchema.TaggedEnum({
   // Playback got to the end and stopped.
   ReachedEnd: {},
   // The transport bar asks; the owner does the arithmetic and answers with `time` and `playing`.
+  RequestedReplay: {},
+  RequestedLoop: {},
   RequestedToggle: {},
   RequestedStep: { frames: Schema.Number },
   RequestedJump: { by: Schema.Number },
@@ -477,6 +504,8 @@ export const MonitorEvents = UiSchema.TaggedEnum({
   // An edit made on the picture: text typed into an element, a zoom region dragged.
   RequestedChange: { video: DraftVideo },
   // The image tool: a whiteboard's pictures are picked or dragged from the media panel.
+  RequestedTransitions: {},
+  RequestedChat: {},
   RequestedMediaTab: {},
 });
 export type MonitorEvents = typeof MonitorEvents.Type;
@@ -537,6 +566,8 @@ const FrameState = Schema.Struct({
   total: Schema.Number,
   time: Schema.Number,
   playing: Schema.Boolean,
+  range: Schema.optional(Schema.Struct({ start: Schema.Number, end: Schema.Number })),
+  repeat: Schema.optional(Schema.Boolean),
   picked: Schema.NullOr(Picked),
   also: Schema.Array(Schema.String),
   tool: Schema.String,
@@ -629,6 +660,13 @@ export const DriveFrames = Mount.makeStream(
           // keys count all the same.
           if (data.type === "key") return pressed(data);
           if (from !== state?.front) return;
+          if (data.type === "anchor" && [data.x, data.top, data.bottom].every(Number.isFinite)) {
+            node.style.setProperty("--anchor-x", String(data.x) + "px");
+            node.style.setProperty(
+              "--anchor-y",
+              String(data.top > 64 ? data.top - 60 : data.bottom + 12) + "px",
+            );
+          }
           if (data.type === "time") {
             reported = [...reported.slice(1 - REMEMBERED), data.time];
             offer(MonitorMessage.ReportedTime({ time: data.time }));
@@ -707,6 +745,7 @@ export const DriveFrames = Mount.makeStream(
           if (data.type === "placed" && typeof data.place === "string")
             offer(
               MonitorMessage.PlacedOnPicture({
+                ...(data.copy === true ? { copy: true } : {}),
                 scene: data.scene,
                 place: data.place,
                 dx: number(data.dx),
@@ -783,9 +822,26 @@ export const DriveFrames = Mount.makeStream(
         };
         const window = node.ownerDocument.defaultView;
         // The open menu lies over the whole window and takes the wheel, so it is heard here.
+        // Escape dismisses the native popover before the document can clear the selection.
+        const dismissLook = (event: KeyboardEvent) => {
+          if (event.key !== "Escape") return;
+          const popup = node.querySelector<HTMLElement>(".quick-look:popover-open");
+          if (!popup) return;
+          event.stopPropagation();
+          event.preventDefault();
+          popup.hidePopover();
+          node.querySelector<HTMLElement>(".look-trigger")?.focus();
+        };
         const onWheel = () => offer(MonitorMessage.ScrolledPage());
         // An element with arrows of its own, such as a panel's edge, keeps them while it has the
         // focus: the picture's keys are heard first, so they are told.
+        let fade: number | undefined;
+        const reveal = () => {
+          if (!node.closest(".cinema")) return;
+          node.setAttribute("data-awake", "");
+          window?.clearTimeout(fade);
+          fade = window?.setTimeout(() => node.removeAttribute("data-awake"), 1600);
+        };
         let taken = false;
         const onFocus = () => {
           const now = node.ownerDocument.activeElement?.closest(TAKES_ARROWS) != null;
@@ -793,6 +849,8 @@ export const DriveFrames = Mount.makeStream(
         };
         yield* Effect.acquireRelease(
           Effect.sync(() => {
+            node.addEventListener("pointermove", reveal);
+            window?.addEventListener("keydown", dismissLook, true);
             window?.addEventListener("message", onMessage);
             window?.addEventListener("wheel", onWheel, { capture: true, passive: true });
             node.ownerDocument.addEventListener("focusin", onFocus);
@@ -800,6 +858,9 @@ export const DriveFrames = Mount.makeStream(
           }),
           () =>
             Effect.sync(() => {
+              node.removeEventListener("pointermove", reveal);
+              window?.clearTimeout(fade);
+              window?.removeEventListener("keydown", dismissLook, true);
               window?.removeEventListener("message", onMessage);
               window?.removeEventListener("wheel", onWheel, { capture: true });
               node.ownerDocument.removeEventListener("focusin", onFocus);
@@ -1324,6 +1385,73 @@ const ownColor = MonitorDef.fragment((h, at: { value: unknown; open: boolean }) 
 // The look of the selected items, at hand above the picture: the palette, a fill, the weight of
 // the line, dashes and opacity. Each control is there only when a selected item takes it. Lining
 // up the selection is behind one button, so the row stays short.
+const quickLook = MonitorDef.fragment((h, strip: StyleStrip) => {
+  const choose = (
+    key: "font" | "align" | "textSize" | "mask",
+    label: string,
+    options: ReadonlyArray<readonly [string, string]>,
+  ) =>
+    strip[key].takes &&
+    h.label.children(
+      label,
+      h.select
+        .attr("aria-label", label)
+        .value(String(strip[key].value ?? ""))
+        .on("change", ({ value }) => MonitorMessage.ClickedStyle({ key, value }))
+        .children(
+          options.map(([value, text]) => h.option.key(value).attr("value", value).children(text)),
+        ),
+    );
+  const bold = strip.weight.value === "bold";
+  const pictures = h.props.pictures ?? [];
+  return h.div
+    .attr("popover", "auto")
+    .attr("id", "quick-look")
+    .class("quick-look")
+    .children(
+      choose("font", "Font", [
+        ["", "Hand"],
+        ["sans", "Sans"],
+        ["mono", "Mono"],
+        ["serif", "Serif"],
+      ]),
+      choose("textSize", "Size", [
+        ["", "Fit"],
+        ["small", "Small"],
+        ["large", "Large"],
+      ]),
+      choose("align", "Align", [
+        ["", "Default"],
+        ["left", "Left"],
+        ["center", "Center"],
+        ["right", "Right"],
+      ]),
+      strip.weight.takes &&
+        h.button
+          .attr("aria-pressed", String(bold))
+          .on("click", MonitorMessage.ClickedStyle({ key: "weight", value: bold ? "" : "bold" }))
+          .children("Bold"),
+      choose("mask", "Crop", [
+        ["", "Fit whole image"],
+        ["round", "Rounded"],
+        ["circle", "Circle"],
+      ]),
+      strip.mask.takes &&
+        pictures.length > 0 &&
+        h.label.children(
+          "Replace",
+          h.select
+            .attr("aria-label", "Replace image")
+            .value("")
+            .on("change", ({ value }) => MonitorMessage.ChangedPicture({ path: value }))
+            .children(
+              h.option.attr("value", "").children("Choose image…"),
+              pictures.map((path) => h.option.key(path).attr("value", path).children(path)),
+            ),
+        ),
+    );
+});
+
 const styleStrip = MonitorDef.fragment(
   (h, at: { strip: StyleStrip; aligning: boolean; coloring: boolean; count: number }) => {
     const strip = at.strip;
@@ -1580,8 +1708,8 @@ export const MonitorNoDeps = MonitorDef.make({
           ...(edit === undefined ? {} : { edit }),
           ...(line === undefined ? {} : { line }),
           alt,
-          // Something of a canvas is worked on where it is: the keys stay with the picture.
-          ...(edit?.startsWith("item:") ? { quiet: true } : {}),
+          // Worked on where it is: the keys stay here, and its field only comes into view.
+          quiet: true,
         }),
       );
       // Zooming stands the picture on the flat screenshot; leaving it shows the scene complete.
@@ -1625,10 +1753,23 @@ export const MonitorNoDeps = MonitorDef.make({
         }),
       );
     },
-    PlacedOnPicture: ($, { scene, _tag: _, places: together, path, from, ...drag }) => {
+    PlacedOnPicture: ($, { scene, _tag: _, places: together, path, from, copy, ...drag }) => {
       const at = from ?? $.props.time;
       const { step, into } = stepAt($.model.shown, $.props.video, scene, at);
       const places = together ?? [drag.place];
+      if (copy) {
+        const target = sceneAt($.props.video, scene);
+        const items = target ? itemsAt(target, places) : [];
+        const pasted = target && pasteItems(target, items, 0, target);
+        const restored = $.evolve({ refused: ({ count }) => ({ count: count + 1, places }) });
+        if (!pasted || pasted.ids.length !== places.length) return restored;
+        const copies = pasted.ids.map((id) => `item:${id}`);
+        const moved = applyDrags(pasted.scene, copies, drag, step, false, into);
+        const video = updateSceneAt($.props.video, scene, () => moved);
+        const { also, pick } = selecting($.props, scene, copies);
+        const changed = restored.evolve({ also }).emit(MonitorEvents.RequestedChange({ video }));
+        return pick ? changed.emit(pick) : changed;
+      }
       // Several things moved together are one change, so one step of undo.
       const video = updateSceneAt($.props.video, scene, (target) =>
         drag.place === "camera"
@@ -1722,6 +1863,21 @@ export const MonitorNoDeps = MonitorDef.make({
       }
       return changing($, styled($.props, places, key, key === "dash" ? value === "on" : value));
     },
+    ChangedPicture: ($, { path }) =>
+      !$.props.pictures?.includes(path)
+        ? $.model
+        : changing(
+            $,
+            onItems($.props, selected($), (scene, ids) =>
+              itemsOf(scene).reduce(
+                (next, item) =>
+                  ids.includes(item.id) && item["is"] === "image"
+                    ? setItemField(next, item.id, "image", path)
+                    : next,
+                scene,
+              ),
+            ),
+          ),
     ChangedOpacity: ($, { value }) => changing($, styled($.props, selected($), "opacity", value)),
     RequestedOpenOwnColor: ($) => $.evolve({ coloring: true }),
     RequestedCloseOwnColor: ($) => $.evolve({ coloring: false }),
@@ -1773,6 +1929,8 @@ export const MonitorNoDeps = MonitorDef.make({
     },
     PressedCopy: ($) => copy($, selected($)),
     PressedPaste: paste,
+    ClickedAnimate: ($) => $.emit(MonitorEvents.RequestedTransitions()),
+    ClickedAsk: ($) => $.emit(MonitorEvents.RequestedChat()),
     PressedDuplicate: ($) => duplicate($, selected($)),
     PressedSelectAll: selectAll,
     PressedOrder: ($, { order }) =>
@@ -1879,7 +2037,11 @@ export const MonitorNoDeps = MonitorDef.make({
     ChangedScene: ($, { scene }) => {
       const keeps = $.model.also.scene === scene || $.model.also === NO_ALSO;
       if (keeps && sameView($.model.view, FIT)) return $.model;
-      return $.evolve({ also: keeps ? $.model.also : NO_ALSO, view: FIT, menuOpen: false });
+      return $.evolve({
+        also: keeps ? $.model.also : NO_ALSO,
+        view: FIT,
+        menuOpen: false,
+      });
     },
     ClickedDoneZooming: ($) => {
       const target = $.model.shown?.scenes[$.model.zooming ?? -1];
@@ -1888,6 +2050,8 @@ export const MonitorNoDeps = MonitorDef.make({
         ? step
         : step.emit(MonitorEvents.RequestedSeek({ time: endOf(target) }));
     },
+    ClickedReplay: ($) => $.emit(MonitorEvents.RequestedReplay()),
+    ClickedLoop: ($) => $.emit(MonitorEvents.RequestedLoop()),
     ClickedToggle: ($) =>
       $.evolve({ field: null, zooming: null }).emit(MonitorEvents.RequestedToggle()),
     ClickedStep: ($, { frames }) => $.emit(MonitorEvents.RequestedStep({ frames })),
@@ -1963,12 +2127,7 @@ export const MonitorNoDeps = MonitorDef.make({
     const hand = scene !== undefined && takesMoves(scene) && !props.playing ? scene : undefined;
     const ids = selectedIds(props, model.also);
     const strip = hand && styleStripAt(hand, ids, keyingOf(props, model));
-    const hint =
-      selection.length > 1
-        ? `${selection.length} selected: drag one to move them all`
-        : thing === undefined
-          ? "Click something on the picture, then drag it"
-          : `${thing}: its ways in and out are under Transitions`;
+    const hint = hintOf(scene, thing, selection.length);
     // The drawing tools stand in a strip down the picture's left edge, as in a video editor. The
     // strip keeps its width when it is empty, so the picture does not move between scenes.
     const toolStrip = h.div
@@ -2045,216 +2204,271 @@ export const MonitorNoDeps = MonitorDef.make({
         Chose: ({ does }) => MonitorMessage.ChoseMenuItem({ does }),
       },
       view: (rightMenu) =>
-        h.section.attr("data-c", "Monitor").children(
-          tools,
-          toolStrip,
-          h.div.class("fit").children(
-            h.div
-              .class("screen", props.tall && "tall")
-              .onMount(
-                DriveFrames({
-                  front: model.front,
-                  version: model.version,
-                  total: model.shown?.total ?? 0,
-                  time: props.time,
-                  playing: props.playing,
-                  picked: props.picked ?? null,
-                  also: selection.slice(1),
-                  // Only a canvas is drawn on, and only while it stands still.
-                  tool: scene?.type === "canvas" && !props.playing ? model.tool : "select",
-                  refused: model.refused,
-                  nudged: model.nudged,
-                  view,
-                  record:
-                    model.keying && !props.playing
-                      ? recordUntil(model.shown, props.video, props.selectedScene, props.time)
-                      : null,
-                  snap: snapModeOf(model.snap, model.guides),
-                  flash: model.flash,
-                }),
-              )
-              .children(
-                // The right-click menu opens at the point of a right-click inside the picture, which
-                // the frame cannot open itself: the picture's right-click is sent on to this anchor.
-                rightMenu.target(
-                  h.div.class("menu-at").attr("data-menu-at", "").attr("tabindex", "-1"),
-                  "picture",
-                ),
-                h.iframe
-                  .key("a")
-                  .class(model.front === 0 && "front")
-                  .attrs({ srcdoc: model.pages[0], title: "Program monitor", allow: "autoplay" }),
-                h.iframe
-                  .key("b")
-                  .class(model.front === 1 && "front")
-                  .attrs({
-                    srcdoc: model.pages[1],
-                    title: "Program monitor, next version",
-                    allow: "autoplay",
-                  }),
-                model.trail !== null && trailView(h, model.trail, view),
-                model.snaps !== null && snapsView(h, model.snaps, view),
-                model.guides !== "off" &&
-                  guidesView(h, {
-                    guides: model.guides,
-                    tall: props.tall,
-                    split: model.shown?.split === true,
+        h.section
+          .attr("data-c", "Monitor")
+          .class(props.focusMode && "cinema", props.playing && "running")
+          .children(
+            tools,
+            toolStrip,
+            h.div.class("fit").children(
+              h.div
+                .class("screen", props.tall && "tall")
+                .onMount(
+                  DriveFrames({
+                    front: model.front,
+                    version: model.version,
+                    total: model.shown?.total ?? 0,
+                    time: props.time,
+                    playing: props.playing,
+                    ...(props.range ? { range: props.range, repeat: props.repeat } : {}),
+                    picked: props.focusMode ? null : (props.picked ?? null),
+                    also: props.focusMode ? [] : selection.slice(1),
+                    // Only a canvas is drawn on, and only while it stands still.
+                    tool: scene?.type === "canvas" && !props.playing ? model.tool : "select",
+                    refused: model.refused,
+                    nudged: model.nudged,
                     view,
+                    record:
+                      model.keying && !props.playing
+                        ? recordUntil(model.shown, props.video, props.selectedScene, props.time)
+                        : null,
+                    snap: snapModeOf(model.snap, model.guides),
+                    flash: model.flash,
                   }),
-                zooming &&
-                  h.div
-                    .class("zoom")
-                    .style({
-                      left: percent(SHOT.left),
-                      top: percent(SHOT.top),
-                      width: percent(SHOT.width),
-                      height: percent(SHOT.height),
-                    })
-                    .onMount(TrackRegion())
-                    .children(
-                      focus !== undefined &&
-                        h.span.class("region").style({
-                          left: percent(focus.x),
-                          top: percent(focus.y),
-                          width: percent(focus.w),
-                          height: percent(focus.h),
-                        }),
-                      h.span
-                        .class("tip")
-                        .children(
-                          "Drag to set the zoom region ",
+                )
+                .children(
+                  // The right-click menu opens at the point of a right-click inside the picture, which
+                  // the frame cannot open itself: the picture's right-click is sent on to this anchor.
+                  rightMenu.target(
+                    h.div.class("menu-at").attr("data-menu-at", "").attr("tabindex", "-1"),
+                    "picture",
+                  ),
+                  h.iframe
+                    .key("a")
+                    .class(model.front === 0 && "front")
+                    .attrs({ srcdoc: model.pages[0], title: "Program monitor", allow: "autoplay" }),
+                  h.iframe
+                    .key("b")
+                    .class(model.front === 1 && "front")
+                    .attrs({
+                      srcdoc: model.pages[1],
+                      title: "Program monitor, next version",
+                      allow: "autoplay",
+                    }),
+                  props.focusMode &&
+                    h.button
+                      .class("preview-toggle")
+                      .attr("aria-label", props.playing ? "Pause preview" : "Play preview")
+                      .on("click", MonitorMessage.ClickedToggle())
+                      .children(""),
+                  hand &&
+                    selection.length > 0 &&
+                    !model.field &&
+                    !model.trail &&
+                    h.div
+                      .class("quick")
+                      .attr("role", "group")
+                      .attr("aria-label", "Selection actions")
+                      .children(
+                        strip &&
+                          (strip.font.takes || strip.mask.takes) &&
                           h.button
-                            .class("btn", "small")
-                            .on("click", MonitorMessage.ClickedDoneZooming())
-                            .children("Done"),
-                        ),
-                    ),
-                field !== null &&
-                  // One kind of box for both: a line of code or a name is a box one line tall.
-                  h.textarea
-                    .class("inline", field.mono && "mono")
-                    .style({
-                      left: `${field.left}px`,
-                      top: `${field.top}px`,
-                      width: `${field.width}px`,
-                      height: `${field.height}px`,
-                      fontSize: `${field.size}px`,
-                    })
-                    .attr("aria-label", "Edit on the picture")
-                    .value(field.value)
-                    .on("input", ({ value }) => MonitorMessage.UpdatedField({ value }))
-                    // Enter and Escape close the field and stop there: they are not the editor's keys.
-                    // Shift+Enter starts a new line in words of several lines.
-                    .on(
-                      "keydown",
-                      (pressed) =>
-                        !pressed.composing &&
-                        (isKey(KEYMAP.field.done, pressed) ||
-                          isKey(KEYMAP.field.close, pressed) ||
-                          (field.mono && isKey(KEYMAP.field.newLine, pressed)))
-                          ? MonitorMessage.PressedFieldKey({ key: pressed.key })
-                          : undefined,
-                      { preventDefault: true },
-                    )
-                    .on("blur", MonitorMessage.BlurredField())
-                    .onMount(SelectText()),
-                model.failed !== "" &&
-                  h.span
-                    .class("failed")
-                    .attr("title", model.failed)
-                    .children("cannot draw this yet"),
+                            .class("look-trigger")
+                            .attr("popovertarget", "quick-look")
+                            .children(strip.mask.takes ? "Image" : "Text"),
+                        strip && (strip.font.takes || strip.mask.takes) && quickLook(h, strip),
+                        h.button.on("click", MonitorMessage.ClickedAnimate()).children("Animate"),
+                        hand.type === "canvas" &&
+                          h.button
+                            .attr("title", "Duplicate (⌘D) or Shift + Option-drag to copy")
+                            .on("click", MonitorMessage.PressedDuplicate())
+                            .children("Duplicate"),
+                        h.button
+                          .on("click", MonitorMessage.ClickedAsk())
+                          .attr("title", "Ask Claude about the selection (⌘J)")
+                          .children("Ask Claude"),
+                      ),
+                  model.trail !== null && trailView(h, model.trail, view),
+                  model.snaps !== null && snapsView(h, model.snaps, view),
+                  !props.focusMode &&
+                    model.guides !== "off" &&
+                    guidesView(h, {
+                      guides: model.guides,
+                      tall: props.tall,
+                      split: model.shown?.split === true,
+                      view,
+                    }),
+                  zooming &&
+                    h.div
+                      .class("zoom")
+                      .style({
+                        left: percent(SHOT.left),
+                        top: percent(SHOT.top),
+                        width: percent(SHOT.width),
+                        height: percent(SHOT.height),
+                      })
+                      .onMount(TrackRegion())
+                      .children(
+                        focus !== undefined &&
+                          h.span.class("region").style({
+                            left: percent(focus.x),
+                            top: percent(focus.y),
+                            width: percent(focus.w),
+                            height: percent(focus.h),
+                          }),
+                        h.span
+                          .class("tip")
+                          .children(
+                            "Drag to set the zoom region ",
+                            h.button
+                              .class("btn", "small")
+                              .on("click", MonitorMessage.ClickedDoneZooming())
+                              .children("Done"),
+                          ),
+                      ),
+                  field !== null &&
+                    // One kind of box for both: a line of code or a name is a box one line tall.
+                    h.textarea
+                      .class("inline", field.mono && "mono")
+                      .style({
+                        left: `${field.left}px`,
+                        top: `${field.top}px`,
+                        width: `${field.width}px`,
+                        height: `${field.height}px`,
+                        fontSize: `${field.size}px`,
+                      })
+                      .attr("aria-label", "Edit on the picture")
+                      .value(field.value)
+                      .on("input", ({ value }) => MonitorMessage.UpdatedField({ value }))
+                      // Enter and Escape close the field and stop there: they are not the editor's keys.
+                      // Shift+Enter starts a new line in words of several lines.
+                      .on(
+                        "keydown",
+                        (pressed) =>
+                          !pressed.composing &&
+                          (isKey(KEYMAP.field.done, pressed) ||
+                            isKey(KEYMAP.field.close, pressed) ||
+                            (field.mono && isKey(KEYMAP.field.newLine, pressed)))
+                            ? MonitorMessage.PressedFieldKey({ key: pressed.key })
+                            : undefined,
+                        { preventDefault: true },
+                      )
+                      .on("blur", MonitorMessage.BlurredField())
+                      .onMount(SelectText()),
+                  model.failed !== "" &&
+                    h.span
+                      .class("failed")
+                      .attr("title", model.failed)
+                      .children("cannot draw this yet"),
+                ),
+            ),
+            h.div.class("transport").children(
+              h.span.class("timecode").children(timecode(props.time)),
+              h.span.class("grow"),
+              key(
+                "previous",
+                "Previous scene",
+                keysOf("previousScene"),
+                MonitorMessage.ClickedJump({ by: -1 }),
+                Icon(h, "first"),
               ),
-          ),
-          h.div.class("transport").children(
-            h.span.class("timecode").children(timecode(props.time)),
-            h.span.class("grow"),
-            key(
-              "previous",
-              "Previous scene",
-              keysOf("previousScene"),
-              MonitorMessage.ClickedJump({ by: -1 }),
-              Icon(h, "first"),
-            ),
-            key(
-              "back",
-              "One frame back",
-              keysOf("frameBack"),
-              MonitorMessage.ClickedStep({ frames: -1 }),
-              Icon(h, "frameBack"),
-            ),
-            key(
-              "play",
-              props.playing ? "Pause" : "Play",
-              keysOf("play"),
-              MonitorMessage.ClickedToggle(),
-              Icon(h, props.playing ? "pause" : "play"),
-              true,
-            ),
-            key(
-              "forward",
-              "One frame forward",
-              keysOf("frameForward"),
-              MonitorMessage.ClickedStep({ frames: 1 }),
-              Icon(h, "frameForward"),
-            ),
-            key(
-              "next",
-              "Next scene",
-              keysOf("nextScene"),
-              MonitorMessage.ClickedJump({ by: 1 }),
-              Icon(h, "last"),
-            ),
-            h.span.class("grow"),
-            h.span
-              .class("zoom-keys")
-              .attr("role", "group")
-              .attr("aria-label", "Zoom")
-              .children(
-                key(
-                  "zoomOut",
-                  "Zoom out",
-                  [...HAND_KEYS.zoomOut],
-                  MonitorMessage.ClickedZoom({ by: -1 }),
-                  "−",
-                ),
-                h.span.class("zoomed").attr("aria-label", "Zoom").children(zoomPercent(view)),
-                key(
-                  "zoomIn",
-                  "Zoom in",
-                  [...HAND_KEYS.zoomIn],
-                  MonitorMessage.ClickedZoom({ by: 1 }),
-                  "+",
-                ),
-                key(
-                  "fitView",
-                  "Fit the picture",
-                  [...HAND_KEYS.fit],
-                  MonitorMessage.ClickedZoom({ by: 0 }),
-                  "Fit",
-                ),
-                key(
-                  "guides",
-                  guidesLabel(model.guides),
-                  ["g"],
-                  MonitorMessage.ClickedGuides(),
-                  "#",
-                ),
-                key(
-                  "snap",
-                  model.snap
-                    ? "Snapping is on: a drag lands on edges, middles and equal gaps. Hold ⌥ to drag freely"
-                    : "Snapping is off",
-                  [],
-                  MonitorMessage.ClickedSnap(),
-                  "Snap",
-                  false,
-                  model.snap,
-                ),
+              key(
+                "back",
+                "One frame back",
+                keysOf("frameBack"),
+                MonitorMessage.ClickedStep({ frames: -1 }),
+                Icon(h, "frameBack"),
               ),
-            h.span.class("timecode", "dim").children(timecode(model.shown?.total ?? 0)),
+              key(
+                "play",
+                props.playing ? "Pause" : "Play",
+                keysOf("play"),
+                MonitorMessage.ClickedToggle(),
+                Icon(h, props.playing ? "pause" : "play"),
+                true,
+              ),
+              key(
+                "forward",
+                "One frame forward",
+                keysOf("frameForward"),
+                MonitorMessage.ClickedStep({ frames: 1 }),
+                Icon(h, "frameForward"),
+              ),
+              key(
+                "next",
+                "Next scene",
+                keysOf("nextScene"),
+                MonitorMessage.ClickedJump({ by: 1 }),
+                Icon(h, "last"),
+              ),
+              props.replayScope &&
+                h.button
+                  .class("key", "repeat")
+                  .attr("aria-label", "Replay " + props.replayScope)
+                  .attr("title", "Replay " + props.replayScope)
+                  .disabled(!props.canReplay)
+                  .on("click", MonitorMessage.ClickedReplay())
+                  .children(Icon(h, "replay")),
+              props.replayScope &&
+                h.button
+                  .class("key", "repeat")
+                  .attr("aria-pressed", String(!!props.looping))
+                  .attr("aria-label", "Loop " + props.replayScope)
+                  .attr("title", "Loop " + props.replayScope)
+                  .disabled(!props.canReplay)
+                  .on("click", MonitorMessage.ClickedLoop())
+                  .children(Icon(h, "loop")),
+              h.span.class("grow"),
+              h.span
+                .class("zoom-keys")
+                .attr("role", "group")
+                .attr("aria-label", "Zoom")
+                .children(
+                  key(
+                    "zoomOut",
+                    "Zoom out",
+                    [...HAND_KEYS.zoomOut],
+                    MonitorMessage.ClickedZoom({ by: -1 }),
+                    "−",
+                  ),
+                  h.span.class("zoomed").attr("aria-label", "Zoom").children(zoomPercent(view)),
+                  key(
+                    "zoomIn",
+                    "Zoom in",
+                    [...HAND_KEYS.zoomIn],
+                    MonitorMessage.ClickedZoom({ by: 1 }),
+                    "+",
+                  ),
+                  key(
+                    "fitView",
+                    "Fit the picture",
+                    [...HAND_KEYS.fit],
+                    MonitorMessage.ClickedZoom({ by: 0 }),
+                    "Fit",
+                  ),
+                  key(
+                    "guides",
+                    guidesLabel(model.guides),
+                    ["g"],
+                    MonitorMessage.ClickedGuides(),
+                    "#",
+                  ),
+                  key(
+                    "snap",
+                    model.snap
+                      ? "Snapping is on: a drag lands on edges, middles and equal gaps. Hold ⌥ to drag freely"
+                      : "Snapping is off",
+                    [],
+                    MonitorMessage.ClickedSnap(),
+                    "Snap",
+                    false,
+                    model.snap,
+                  ),
+                ),
+              h.span.class("timecode", "dim").children(timecode(model.shown?.total ?? 0)),
+            ),
+            rightMenu.popup(h),
           ),
-          rightMenu.popup(h),
-        ),
     });
   },
 });

@@ -6,7 +6,7 @@ import { Story } from "@effect/ui/testing";
 import { assert, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 
-import { FocusPartName, FocusRegion, RunJob, SaveScript } from "./Editor.commands.ts";
+import { FocusPartName, FocusRegion, RevealMove, RunJob, SaveScript } from "./Editor.commands.ts";
 import { DraftPhase, EditorMessage, Job, type EditorModel } from "./Editor.def.ts";
 import { closed, opened, programOf, props, stateOf, wrote } from "./Editor.fixtures.ts";
 import { FPS, sceneEndTime } from "./Editor.logic.ts";
@@ -629,6 +629,118 @@ describe("the panels", () => {
         inspectorWidth: 420,
         timelineHeight: 240,
       });
+    }),
+  );
+});
+
+describe("the usability fixes of the script list and the picture", () => {
+  it.effect(
+    "a sentence typed in the script list selects its scene and changes it as the form does",
+    () =>
+      Effect.gen(function* () {
+        const s = (yield* start()).send(
+          EditorMessage.EditedOutlineSentence({ scene: 2, sentence: 0, text: "Changed here." }),
+        );
+        assert.strictEqual(s.model.selectedScene, 2);
+        assert.strictEqual(s.model.draft!.parts[1]!.scenes[0]!.say, "Changed here.");
+        assert.notStrictEqual(s.model.saving._tag, "Saved");
+      }),
+  );
+
+  it.effect("selecting the scene the playhead is in leaves the playhead where it is", () =>
+    Effect.gen(function* () {
+      // Scene 1 runs from 4 s to 8 s.
+      const s = (yield* start({ time: 6.5 })).send(
+        EditorMessage.SelectedOutlineScene({ index: 1 }),
+      );
+      assert.strictEqual(s.model.time, 6.5);
+      assert.strictEqual(s.model.selectedScene, 1);
+    }),
+  );
+
+  it.effect("an ⌥-click on a terminal says that only code and file trees highlight lines", () =>
+    Effect.gen(function* () {
+      const terminal: SceneData = {
+        type: "blocks",
+        blocks: [{ id: "t", block: "terminal", lines: ["$ ls"] }],
+        steps: [{ say: "One." }],
+      };
+      const model = opened(vapor);
+      const draft = updateSceneAt(model.draft!, 1, () => terminal);
+      const s = (yield* start({ time: 5 }, { ...model, draft })).send(
+        EditorMessage.PickedMonitorTarget({ scene: 1, edit: "block:t:lines", line: 1, alt: true }),
+      );
+      assert.strictEqual(
+        s.model.notices.at(-1)?.notice.title,
+        "A terminal has no lines to highlight",
+      );
+      assert.deepStrictEqual(s.model.draft, draft);
+      assert.strictEqual(s.model.time, 5);
+      assert.strictEqual(s.model.notices.at(-1)?.notice.tone, "tip");
+      // It is about that scene: selecting another one takes it away.
+      s.send(EditorMessage.SelectedOutlineScene({ index: 0 }));
+      assert.deepStrictEqual(s.model.notices, []);
+    }),
+  );
+
+  it.effect("an ⌥-click on a line of code shows it glowing, says where, and shows its move", () =>
+    Effect.gen(function* () {
+      const code: SceneData = {
+        type: "blocks",
+        blocks: [{ id: "c", block: "code", code: "a\nb\nc" }],
+        steps: [{ say: "One." }],
+      };
+      const model = opened(vapor);
+      const draft = updateSceneAt(model.draft!, 1, () => code);
+      const s = (yield* start({ time: 4.1 }, { ...model, draft })).send(
+        EditorMessage.PickedMonitorTarget({ scene: 1, edit: "block:c:code", line: 2, alt: true }),
+      );
+      assert.deepStrictEqual(s.model.draft!.parts[0]!.scenes[1]!.steps, [
+        { say: "One.", moves: [{ on: "c", do: "highlight", lines: [2] }] },
+      ]);
+      // Scene 1 starts at 4 s: the highlight of the first sentence waits 0.6 s and takes 0.3 s.
+      assert.closeTo(s.model.time, 4.9 + 1 / 30, 0.001);
+      assert.deepInclude(s.model.notices.at(-1)!.notice, {
+        tone: "done",
+        title: "Line 2 highlighted while sentence 1 plays",
+      });
+      s.expectExact(RevealMove.make({ step: 0, index: 0 })).resolve(
+        RevealMove.make({ step: 0, index: 0 }),
+        Component.noop,
+      );
+    }),
+  );
+});
+
+describe("focused playback", () => {
+  it.effect("keeps a loop through layout changes and releases it on scrub", () =>
+    Effect.gen(function* () {
+      const s = (yield* start({ selectedScene: 1, time: 6 })).send(EditorMessage.ClickedLoop());
+      assert.deepInclude(s.model, { playing: true, time: 4, preview: "loop" });
+      s.send(EditorMessage.ChoseWorkspace({ workspace: "timing" }));
+      assert.deepInclude(s.model, {
+        hideScript: true,
+        hideInspector: true,
+        selectedScene: 1,
+        preview: "loop",
+        time: 4,
+      });
+      wrote(s).send(EditorMessage.RequestedSeekTimeline({ time: 10 }));
+      assert.deepInclude(s.model, { preview: "off", time: 10 });
+    }),
+  );
+  it.effect("replays one sentence, then releases the range", () =>
+    Effect.gen(function* () {
+      const s = (yield* start()).send(EditorMessage.PlayedSentence({ line: 2 }));
+      assert.deepInclude(s.model, {
+        selectedScene: 2,
+        selectedLine: 2,
+        time: 8,
+        playing: true,
+        preview: "once",
+      });
+      s.send(EditorMessage.ReachedMonitorEnd());
+      assert.deepInclude(s.model, { preview: "off", playing: false });
     }),
   );
 });

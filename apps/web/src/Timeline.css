@@ -23,6 +23,26 @@
     /* Its height is the dock's: the items row reads it (`itemsRow` in `Timeline.logic.ts`). */
     container-type: size;
   }
+  :scope[data-density="compact"] {
+    --rows: 24px minmax(0, 1fr) 38px;
+    --extra-track: none;
+    --scene-justify: center;
+    --scene-padding: 4px;
+    --tag-offset: 4px;
+  }
+  :scope[data-density="collapsed"] {
+    --rows: 1fr;
+    --extra-track: none;
+    --basic-track: none;
+  }
+  :scope:not([data-density="expanded"])
+    :is(.head.p, .head.m, .head.i, .head.s, .items-off, [data-c="ItemBars"], .lane.s),
+  :scope[data-density="collapsed"] :is(.head.v, .head.a) {
+    display: none;
+  }
+  :scope[data-density="collapsed"] .tick {
+    padding-top: 14px;
+  }
   .heads {
     display: grid;
     grid-template-rows: var(--rows);
@@ -76,14 +96,10 @@
     margin-left: auto;
     padding: 1px 5px;
   }
-  /* The moves head's legend is its title; the mark says there is one. */
-  .head.m {
-    cursor: help;
-  }
-  .head.m > i {
+  /* The moves head's "?" shows the legend and opens the sheet of how to work on the picture. */
+  .head.m .help {
     margin-left: auto;
     font-family: var(--mono);
-    font-style: normal;
   }
   .head .sum {
     margin-left: auto;
@@ -118,6 +134,31 @@
     border-bottom: 1px solid var(--line);
     cursor: ew-resize;
     touch-action: none;
+  }
+  .skim {
+    position: fixed;
+    z-index: 20;
+    transform: translate(-50%, -100%);
+    background: var(--panel);
+    padding: 4px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-md);
+    pointer-events: none;
+    text-align: center;
+    font: var(--text-sm) var(--mono);
+    color: var(--ink);
+    box-shadow: 0 6px 20px color-mix(in srgb, var(--black) 35%, transparent);
+  }
+  .skim iframe {
+    display: block;
+    width: 192px;
+    height: 108px;
+    border: none;
+    margin-bottom: 3px;
+  }
+  .skim iframe.vertical {
+    width: 81px;
+    height: 144px;
   }
   .tick {
     position: absolute;
@@ -293,6 +334,17 @@
   .lane {
     position: relative;
     border-bottom: 1px solid var(--line);
+  }
+  .lane.p,
+  .lane.m {
+    display: var(--extra-track, block);
+  }
+  .lane.v,
+  .lane.a {
+    display: var(--basic-track, block);
+  }
+  .wedge i {
+    display: var(--extra-track, block);
   }
   /* The moves row scrolls up and down when the timeline is too small for all its rows of chips. */
   .lane.m {
@@ -554,7 +606,8 @@
     display: flex;
     align-items: stretch;
     gap: 7px;
-    padding: 6px calc(6px + var(--out, 0px)) 4px calc(4px + var(--in, 0px));
+    justify-content: var(--scene-justify, flex-start);
+    padding: var(--scene-padding, 6px calc(6px + var(--out, 0px)) 4px calc(4px + var(--in, 0px)));
     border: 1.5px solid var(--line-strong);
     border-radius: var(--r-sm);
     overflow: hidden;
@@ -579,7 +632,7 @@
     line-height: 1.3;
     color: var(--dim);
     overflow: hidden;
-    display: -webkit-box;
+    display: var(--extra-track, -webkit-box);
     -webkit-line-clamp: 3;
     -webkit-box-orient: vertical;
   }
@@ -648,7 +701,7 @@
   }
   .tag {
     position: absolute;
-    left: calc(6px + var(--in, 0px));
+    left: var(--tag-offset, calc(6px + var(--in, 0px)));
     top: 8px;
     padding: 0 4px;
     border-radius: var(--r-sm);
@@ -680,6 +733,24 @@
     border-radius: var(--r-sm);
     cursor: pointer;
     overflow: hidden;
+  }
+  .clip .words {
+    display: block;
+    text-align: left;
+    padding-inline: 5px;
+    font-size: var(--text-sm);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--ink);
+  }
+  .clip .words + svg {
+    height: calc(100% - 16px);
+  }
+  @container (height < 280px) {
+    .clip .words + .novoice {
+      display: none;
+    }
   }
   .clip svg {
     display: block;

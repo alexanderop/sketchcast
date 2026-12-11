@@ -280,4 +280,77 @@ describe("Editor", () => {
       ),
     ),
   );
+
+  it.effect("the agent's edit_script refuses a text that is not a script and writes nothing", () =>
+    Effect.gen(function* () {
+      const editor = yield* Editor.Editor;
+      yield* editor.createVideo({ name: "a", title: "First" });
+      const before = yield* scriptOf("a");
+      const error = yield* editor
+        .reviseScript("a", "claude", (text) => Effect.succeed(text.replace("{", "")))
+        .pipe(Effect.flip);
+      assert.strictEqual(error._tag, "ScriptUnreadable");
+      assert.strictEqual(yield* scriptOf("a"), before);
+      const edits = yield* editor.reviseScript("a", "claude", (text) =>
+        Effect.succeed(text.replace('"First"', '"Second"')),
+      );
+      assert.deepStrictEqual(edits, [{ path: "title", before: '"First"', after: '"Second"' }]);
+      assert.deepStrictEqual((yield* editor.getVideo("a")).history, { undo: 1, redo: 0 });
+    }).pipe(Effect.provide(editorWith(idleAgent))),
+  );
+
+  it.effect(
+    "the agent's edits in a chat turn are shown as Claude's at once and undo as one step",
+    () => {
+      let started = () => {};
+      let finish = () => {};
+      const agentStarted = new Promise<void>((resolve) => (started = resolve));
+      const agentDone = new Promise<void>((resolve) => (finish = resolve));
+      return Effect.gen(function* () {
+        const editor = yield* Editor.Editor;
+        yield* editor.createVideo({ name: "a", title: "First" });
+        const heard = yield* editor.watchView("a").pipe(
+          Stream.filter((view) => view.type === "edited"),
+          Stream.take(2),
+          Stream.runCollect,
+          Effect.forkChild({ startImmediately: true }),
+        );
+        const chat = yield* editor
+          .chat({ name: "a", prompt: "rename it twice", model: "sonnet", level: "edit" })
+          .pipe(Stream.runCollect, Effect.forkChild({ startImmediately: true }));
+        yield* Effect.promise(() => agentStarted);
+        for (const [from, to] of [
+          ["First", "Second"],
+          ["Second", "Third"],
+        ] as const) {
+          yield* editor.reviseScript("a", "claude", (text) =>
+            Effect.succeed(text.replace(`"${from}"`, `"${to}"`)),
+          );
+        }
+        finish();
+        const last = (yield* Fiber.join(chat)).at(-1);
+        assert.isTrue(last?.type === "end" && last.changed);
+        assert.deepStrictEqual(last?.type === "end" ? last.state.history : undefined, {
+          undo: 1,
+          redo: 0,
+        });
+        assert.deepStrictEqual(
+          (yield* Fiber.join(heard)).map((view) => view.type === "edited" && view.by),
+          ["claude", "claude"],
+        );
+        assert.strictEqual((yield* editor.undoEdit("a", "you")).state.video.title, "First");
+      }).pipe(
+        Effect.provide(
+          editorWith(
+            agentThat(() =>
+              Effect.promise(() => {
+                started();
+                return agentDone;
+              }),
+            ),
+          ),
+        ),
+      );
+    },
+  );
 });

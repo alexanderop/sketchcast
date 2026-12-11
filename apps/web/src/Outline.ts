@@ -1,18 +1,26 @@
 // The script as a list: parts, and the scenes inside them. Select a scene to edit it, or add, move,
 // copy and delete scenes here. A right-click on a scene or a part offers the same and more.
-import { Component, Mount, UiSchema } from "@effect/ui";
+import { Component, Mount } from "@effect/ui";
 import { Html, HtmlCommand } from "@effect/ui/html";
 import * as Effect from "effect/Effect";
+import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
 import { deletesFocusedScene, keysOf } from "./actions.logic.ts";
-import { isKeyName, KEYMAP } from "./keys.logic.ts";
+import { isKey, isKeyName, KEYMAP } from "./keys.logic.ts";
 import { markOf } from "./App.logic.ts";
 import type { SceneData } from "./domain/Draft.ts";
-import { MenuDo, Note, PartView } from "./domain/Editor.ts";
-import { VideoState } from "./domain/State.ts";
+import type { PartView } from "./domain/Editor.ts";
 import { partMenu, sceneMenu } from "./menus.logic.ts";
+import {
+  OutlineDef,
+  OutlineEvents,
+  OutlineMessage,
+  type OutlineModel,
+  type OutlineProps,
+} from "./Outline.def.ts";
+import { transcriptTokens, plainBeat, sentenceAt, sentenceEditOf } from "./Outline.logic.ts";
 import { RightMenu, rightMenuOf } from "./RightMenu.ts";
 import { SceneCard } from "./SceneCard.ts";
 import { KIND_GROUPS, KINDS, labelOf, sentencesOf } from "./scenes.ts";
@@ -22,76 +30,10 @@ import { closeTip, Tip } from "./ui/Tip.ts";
 import "./Outline.css";
 import { Icon } from "./ui/Icon.ts";
 
-export const OutlineProps = Schema.Struct({
-  state: VideoState,
-  parts: Schema.Array(PartView),
-  // The selected scene, counted across all parts.
-  selected: Schema.optional(Schema.Number),
-  // A slow job runs: listening and recording wait.
-  busy: Schema.Boolean,
-  // The agent is running: the menu's "Ask Claude" items wait.
-  agentWorking: Schema.Boolean,
-  // The part whose voice plays, or -1.
-  playingPart: Schema.Number,
-  // What the check and the critic say, per scene.
-  notes: Schema.Array(Schema.Array(Note)),
-});
-export type OutlineProps = typeof OutlineProps.Type;
-
-const OutlineModel = Schema.Struct({
-  tip: Schema.NullOr(Schema.String),
-  // The part whose kind picker is open.
-  adding: Schema.NullOr(Schema.Number),
-  // A part name being typed, until the field reports the change.
-  naming: Schema.NullOr(Schema.Struct({ part: Schema.Number, text: Schema.String })),
-  // The right-click menu: which target it was last opened for, and whether it is open.
-  menu: Schema.NullOr(Schema.Struct({ target: Schema.String, open: Schema.Boolean })),
-});
-type OutlineModel = typeof OutlineModel.Type;
-
-export const OutlineMessage = UiSchema.TaggedEnum({
-  ClickedScene: { scene: Schema.Number },
-  PressedEnterOnScene: { scene: Schema.Number },
-  PressedDeleteOnScene: { scene: Schema.Number },
-  ClickedMoveScene: { scene: Schema.Number, by: Schema.Number },
-  ClickedCopyScene: { scene: Schema.Number },
-  ClickedRemoveScene: { scene: Schema.Number },
-  ClickedListen: { part: Schema.Number },
-  ClickedRecord: { part: Schema.Number },
-  ClickedAddScene: { part: Schema.Number },
-  ClickedKind: { part: Schema.Number, kind: Schema.Number },
-  ClickedRemovePart: { part: Schema.Number },
-  ClickedAddPart: {},
-  UpdatedPartName: { part: Schema.Number, text: Schema.String },
-  ChangedPartName: { part: Schema.Number, text: Schema.String },
-  BlurredPartName: { part: Schema.Number },
-  RequestedOpenTip: { key: Schema.String },
-  RequestedCloseTip: { key: Schema.String },
-  RequestedOpenMenu: { target: Schema.String },
-  RequestedCloseMenu: {},
-  ChoseMenuItem: { does: MenuDo },
-});
-export type OutlineMessage = typeof OutlineMessage.Type;
-
-export const OutlineEvents = UiSchema.TaggedEnum({
-  RequestedSelect: { scene: Schema.Number },
-  RequestedAddScene: { part: Schema.Number, at: Schema.Number, kind: Schema.Number },
-  RequestedRemoveScene: { scene: Schema.Number },
-  RequestedMoveScene: { scene: Schema.Number, by: Schema.Number },
-  RequestedCopyScene: { scene: Schema.Number },
-  // Without `after`, the new part goes at the end.
-  RequestedAddPart: { after: Schema.optional(Schema.Number) },
-  RequestedRenamePart: { part: Schema.Number, name: Schema.String },
-  RequestedRemovePart: { part: Schema.Number },
-  RequestedRecord: { part: Schema.Number },
-  RequestedListen: { part: Schema.Number },
-  // A menu item the outline does not do itself, like asking Claude about a scene.
-  Chose: { does: MenuDo },
-});
-export type OutlineEvents = typeof OutlineEvents.Type;
-
 // The name field of the part being renamed from the menu.
 const PartName = Html.ref("PartName", "input");
+// The sentence being typed in place.
+const SentenceField = Html.ref("SentenceField", "textarea");
 
 // A scene selected from elsewhere, like the timeline or the next scene to fix, comes into view.
 // Not on the first render, as before.
@@ -105,6 +47,86 @@ export const KeepSelectedInView = Mount.make(
         node.querySelector(`[data-scene="${selected}"]`)?.scrollIntoView({ block: "nearest" });
       }),
     ).pipe(Effect.as(Component.noop)),
+);
+
+// Only a drag that started on a narration handle in this outline can move a sentence.
+const WriteScript = Mount.makeStream("WriteScript", {}, (node: HTMLElement) =>
+  Stream.callback<OutlineMessage>((queue) =>
+    Effect.acquireRelease(
+      Effect.sync(() => {
+        let source: HTMLElement | undefined;
+        let target: HTMLElement | undefined;
+        let after = false;
+        const row = (event: DragEvent) =>
+          event.target instanceof Element
+            ? (event.target.closest<HTMLElement>("[data-beat]") ?? undefined)
+            : undefined;
+        const clear = () => {
+          target?.classList.remove("dropping", "dropping-after");
+          target = undefined;
+        };
+        const end = () => {
+          clear();
+          source = undefined;
+        };
+        const start = (event: DragEvent) => {
+          if (!(event.target instanceof Element) || !event.target.matches("[data-grip]")) return;
+          source = row(event);
+          event.dataTransfer?.setData("text/plain", source?.textContent ?? "");
+        };
+        const over = (event: DragEvent) => {
+          clear();
+          const next = row(event);
+          if (!source || !next || source === next) return;
+          event.preventDefault();
+          target = next;
+          const box = target.getBoundingClientRect();
+          after = event.clientY > box.top + box.height / 2;
+          target.classList.add(after ? "dropping-after" : "dropping");
+        };
+        const drop = (event: DragEvent) => {
+          if (source && target) {
+            event.preventDefault();
+            Queue.offerUnsafe(
+              queue,
+              OutlineMessage.DroppedSentence({
+                from: Number(source.dataset["index"]),
+                at: Number(source.dataset["beat"]),
+                to: Number(target.dataset["index"]),
+                before: Number(target.dataset["beat"]) + (after ? 1 : 0),
+              }),
+            );
+          }
+          end();
+        };
+        const key = (event: KeyboardEvent) => {
+          const field = event.target;
+          if (
+            event.key !== "Backspace" ||
+            event.isComposing ||
+            !(field instanceof HTMLTextAreaElement) ||
+            !field.hasAttribute("data-merge") ||
+            field.selectionStart !== 0 ||
+            field.selectionEnd !== 0
+          )
+            return;
+          event.preventDefault();
+          event.stopPropagation();
+          Queue.offerUnsafe(queue, OutlineMessage.MergedSentence());
+        };
+        const controller = new AbortController();
+        const options = { signal: controller.signal };
+        node.addEventListener("keydown", key, { ...options, capture: true });
+        node.addEventListener("dragstart", start, options);
+        node.addEventListener("dragover", over, options);
+        node.addEventListener("drop", drop, options);
+        node.addEventListener("dragend", end, options);
+        node.addEventListener("dragleave", clear, options);
+        return controller;
+      }),
+      (controller) => Effect.sync(() => controller.abort()),
+    ),
+  ),
 );
 
 const sceneTarget = (scene: number) => `scene-${scene}`;
@@ -143,17 +165,40 @@ const menuOf = (props: OutlineProps, target: string) => {
       });
 };
 
-export const Outline = Html.component({
-  name: "Outline",
-  restore: false,
-  props: OutlineProps,
-  model: OutlineModel,
-  message: OutlineMessage,
-  events: OutlineEvents,
-}).make({
-  init: (): OutlineModel => ({ tip: null, adding: null, naming: null, menu: null }),
+export const Outline = OutlineDef.make({
+  init: (): OutlineModel => ({ tip: null, adding: null, naming: null, menu: null, editing: null }),
   update: {
     ClickedScene: ($, { scene }) => $.emit(OutlineEvents.RequestedSelect({ scene })),
+    DroppedSentence: ($, { _tag: _, ...move }) => $.emit(OutlineEvents.RequestedMoveSentence(move)),
+    MergedSentence: ($) =>
+      $.model.editing
+        ? $.evolve({ editing: null }).emit(OutlineEvents.RequestedMergeSentence($.model.editing))
+        : $.model,
+    ClickedWord: ($, { line, time }) => $.emit(OutlineEvents.RequestedWord({ line, time })),
+    ClickedPlaySentence: ($, { line }) => $.emit(OutlineEvents.RequestedPlaySentence({ line })),
+    ClickedSentence: ($, { scene, sentence }) => {
+      const text = sentenceAt($.props.parts, scene, sentence);
+      if (text === undefined) return $.model;
+      const selected =
+        $.props.selected === scene ? $ : $.emit(OutlineEvents.RequestedSelect({ scene }));
+      return selected
+        .evolve({ editing: { scene, sentence, text } })
+        .run(HtmlCommand.focus(SentenceField, () => Component.noop));
+    },
+    UpdatedSentence: ($, { text }) =>
+      $.evolve({ editing: (editing) => editing && { ...editing, text } }),
+    PressedSaveSentence: ($) => {
+      const saved = sentenceEditOf($.model.editing, $.props.parts);
+      const closed = $.evolve({ editing: null });
+      return saved ? closed.emit(OutlineEvents.RequestedEditSentence(saved)) : closed;
+    },
+    // A click elsewhere keeps the sentence too. After Enter or Escape it is closed already.
+    BlurredSentence: ($) => {
+      const saved = sentenceEditOf($.model.editing, $.props.parts);
+      const closed = $.evolve({ editing: null });
+      return saved ? closed.emit(OutlineEvents.RequestedEditSentence(saved)) : closed;
+    },
+    PressedCancelSentence: ($) => $.evolve({ editing: null }),
     PressedEnterOnScene: ($, { scene }) => $.emit(OutlineEvents.RequestedSelect({ scene })),
     PressedDeleteOnScene: ($, { scene }) =>
       deletesFocusedScene({
@@ -241,8 +286,8 @@ export const Outline = Html.component({
       onRequestedOpen: OutlineMessage.RequestedOpenTip({ key }),
       onRequestedClose: OutlineMessage.RequestedCloseTip({ key }),
     });
-    const sourcesOf = (scene: number) =>
-      props.state.lines.filter((line) => line.scene === scene).map((line) => line.source);
+    const voices = new Map(props.voiceClips?.map((clip) => [clip.line, clip]));
+    const sourcesOf = (scene: number) => props.state.lines.filter((line) => line.scene === scene);
 
     return RightMenu(h, {
       props: {
@@ -260,6 +305,8 @@ export const Outline = Html.component({
           const on = props.selected === index;
           const mark = markOf(props.notes[index]);
           const sources = sourcesOf(index);
+          const writing =
+            props.writing && !!scene.steps && !sources.some((line) => line.hasRecorded);
           return rightMenu
             .target(h.div.key(String(index)).class("scene", on && "on"), sceneTarget(index))
             .attrs({
@@ -336,21 +383,133 @@ export const Outline = Html.component({
                       ),
                 ),
                 sentencesOf(scene).map((say, s) => {
-                  const source = sources[s];
-                  return h.p
-                    .key(String(s))
-                    .children(
-                      h.i
-                        .class("src", source ?? "none")
+                  const line = sources[s];
+                  const source = line?.source;
+                  const clip = line && voices.get(line.index);
+                  const tokens =
+                    line?.words?.length &&
+                    line.say === say &&
+                    clip &&
+                    (props.writing || props.activeLine === line.index)
+                      ? transcriptTokens(say, line.words, clip.start, clip.rate)
+                      : undefined;
+                  const current = tokens?.findLastIndex(
+                    (token) => token.at !== undefined && token.at === props.wordTime,
+                  );
+                  const step = scene.steps?.[s];
+                  const movable = writing && step && plainBeat(step);
+
+                  const editing =
+                    model.editing?.scene === index && model.editing.sentence === s
+                      ? model.editing
+                      : null;
+                  if (editing !== null)
+                    return (
+                      h.textarea
+                        .key(`edit-${s}`)
+                        .class("say")
+                        .ref(SentenceField)
+                        .attr("data-merge", movable && s > 0 ? "" : undefined)
                         .attr(
                           "title",
-                          source === "recorded"
-                            ? "your voice"
-                            : source === "ai"
-                              ? "AI draft"
-                              : "no voice yet",
+                          writing
+                            ? "Enter adds a sentence. Click outside to save. Escape cancels."
+                            : "Enter saves. Escape cancels.",
+                        )
+                        .attr("rows", "3")
+                        .attr("aria-label", `Sentence ${s + 1} of scene ${index + 1}`)
+                        .value(editing.text)
+                        .on("input", ({ value }) => OutlineMessage.UpdatedSentence({ text: value }))
+                        // In Script mode Enter can insert a beat. Other keys never reach the
+                        // card, whose Backspace would delete the scene.
+                        .on(
+                          "keydown",
+                          (pressed) =>
+                            pressed.composing
+                              ? undefined
+                              : !writing && isKey(KEYMAP.sentence.save, pressed)
+                                ? OutlineMessage.PressedSaveSentence()
+                                : isKey(KEYMAP.sentence.cancel, pressed)
+                                  ? OutlineMessage.PressedCancelSentence()
+                                  : undefined,
+                          { preventDefault: true },
+                        )
+                        .on("blur", OutlineMessage.BlurredSentence())
+                        .on("click", () => undefined)
+                        // The field keeps the browser's own menu, to copy and paste.
+                        .on("contextmenu", () => undefined)
+                    );
+                  return h.div
+                    .key(String(s))
+                    .attr("data-index", String(index))
+                    .attr("data-beat", writing ? String(s) : undefined)
+                    .class(
+                      "sentence",
+                      line !== undefined && props.activeLine === line.index && "speaking",
+                    )
+                    .children(
+                      movable &&
+                        (scene.steps?.length ?? 0) > 1 &&
+                        h.span
+                          .attr("draggable", "true")
+                          .attr("data-grip", "")
+                          .class("grip")
+                          .attr(
+                            "title",
+                            "Drag above or below another sentence in an unrecorded multi-step scene",
+                          )
+                          .children("⠿"),
+                      line &&
+                        h.button
+                          .class("listen-line")
+                          .attr("aria-label", `Play sentence ${s + 1} of scene ${index + 1}`)
+                          .attr("title", "Play this sentence")
+                          .on("click", OutlineMessage.ClickedPlaySentence({ line: line.index }))
+                          .children(Icon(h, "play")),
+                      h.p
+                        .class("say")
+                        .attr("title", "Click to edit this sentence")
+                        .on("click", OutlineMessage.ClickedSentence({ scene: index, sentence: s }))
+                        .children(
+                          h.i
+                            .class("src", source ?? "none")
+                            .attr(
+                              "title",
+                              source === "recorded"
+                                ? "your voice"
+                                : source === "ai"
+                                  ? "AI draft"
+                                  : "no voice yet",
+                            ),
+                          tokens && line
+                            ? tokens.map((token, i) =>
+                                token.at === undefined
+                                  ? token.text
+                                  : h.button
+                                      .class("spoken-word", current === i && "current")
+                                      .attr("title", "Jump to this word")
+                                      .attr("tabindex", "-1")
+                                      .on(
+                                        "click",
+                                        OutlineMessage.ClickedWord({
+                                          line: line.index,
+                                          time: token.at,
+                                        }),
+                                      )
+                                      .children(token.text),
+                              )
+                            : say,
+                          tokens &&
+                            props.writing &&
+                            h.button
+                              .class("edit-line")
+                              .attr("aria-label", `Edit sentence ${s + 1} of scene ${index + 1}`)
+                              .on(
+                                "click",
+                                OutlineMessage.ClickedSentence({ scene: index, sentence: s }),
+                              )
+                              .children("✎"),
                         ),
-                      say,
                     );
                 }),
               ),
@@ -398,7 +557,8 @@ export const Outline = Html.component({
                           .class("btn ghost small")
                           .disabled(props.busy)
                           .on("click", OutlineMessage.ClickedListen({ part: part.index }))
-                          .children(playing ? "Stop" : "Listen"),
+                          .attr("aria-label", playing ? "Stop" : "Listen")
+                          .children(playing ? "■" : Icon(h, "play")),
                         tip(
                           `listen-${part.index}`,
                           playing
@@ -412,7 +572,8 @@ export const Outline = Html.component({
                           .class("btn small")
                           .disabled(props.busy)
                           .on("click", OutlineMessage.ClickedRecord({ part: part.index }))
-                          .children("Record part"),
+                          .attr("aria-label", "Record part")
+                          .children("●"),
                         tip(
                           `record-${part.index}`,
                           "Record this part in one take, with the teleprompter",
@@ -473,10 +634,13 @@ export const Outline = Html.component({
 
         return h.nav
           .attr("data-c", "Outline")
+          .class(props.writing && "writing")
           .attr("aria-label", "Script")
           .onMount(KeepSelectedInView({ selected: props.selected ?? null }))
           .children(
-            props.parts.map(partSection),
+            (props.writing ? h.div.onMount(WriteScript()) : h.div)
+              .class("script-parts")
+              .children(props.parts.map(partSection)),
             h.button
               .class("btn ghost")
               .on("click", OutlineMessage.ClickedAddPart())

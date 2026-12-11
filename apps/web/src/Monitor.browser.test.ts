@@ -208,7 +208,7 @@ describe("Monitor in Chromium", () => {
     await userEvent.click(screen.getByTitle("Program monitor, next version"));
     await expect
       .poll(() => screen.emitted)
-      .toContainEqual(MonitorEvents.Picked({ scene: 1, edit: "text", alt: false }));
+      .toContainEqual(MonitorEvents.Picked({ scene: 1, edit: "text", alt: false, quiet: true }));
   });
 
   it("opens a field on a double-click and asks for the changed draft as it is typed", async () => {

@@ -12,13 +12,48 @@
        strip asks how tall it is. Its size is the panel's, never its content's. */
     container: monitor / size;
   }
+  :scope.cinema {
+    position: relative;
+  }
+  :scope.cinema :is(.toolstrip, .tools, .quick) {
+    display: none;
+  }
+  :scope.cinema .fit {
+    margin: 0;
+    grid-column: 1/-1;
+  }
+  :scope.cinema .transport {
+    position: absolute;
+    inset: auto 0 0;
+    z-index: 5;
+    background: var(--deep);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    :scope.cinema .transport {
+      transition: opacity 180ms ease;
+    }
+  }
+  .preview-toggle {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    width: 100%;
+    height: 100%;
+    cursor: pointer;
+    border: none;
+    background: transparent;
+  }
+  :scope.cinema.running:not(:has(.screen[data-awake]))
+    .transport:not(:hover, :has(:focus-visible)) {
+    opacity: 0;
+  }
   /* The picture is as large as fits, in both directions, and keeps its shape. */
   .fit {
     grid-row: 2;
     grid-column: 2;
     min-width: 0;
     min-height: 0;
-    margin: 12px 14px 0 8px;
+    margin: 4px 14px 0 10px;
     display: grid;
     place-items: center;
     container-type: size;
@@ -33,6 +68,74 @@
     aspect-ratio: 16 / 9;
     background: var(--ground);
     box-shadow: 0 0 0 1px var(--line);
+  }
+  .quick {
+    position: absolute;
+    z-index: 4;
+    left: clamp(min(50%, 145px), var(--anchor-x, 50%), max(50%, 100% - 145px));
+    top: clamp(4px, var(--anchor-y, 4px), calc(100% - 38px));
+    transform: translateX(-50%);
+    display: flex;
+    background: var(--panel);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-md);
+    padding: 3px;
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--black) 28%, transparent);
+  }
+  .look-trigger {
+    anchor-name: --quick-trigger;
+  }
+  .quick-look {
+    position: fixed;
+    position-anchor: --quick-trigger;
+    inset: auto;
+    top: anchor(bottom);
+    left: anchor(left);
+    position-try-fallbacks: flip-block, flip-inline;
+    margin: 4px 0;
+    padding: 10px;
+    background: var(--panel);
+    color: var(--ink);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-md);
+    font-size: var(--text-sm);
+  }
+  .quick-look:popover-open {
+    display: grid;
+    gap: 8px;
+  }
+  .quick-look label {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+  .quick-look select {
+    max-width: 170px;
+    color: var(--ink);
+    background: var(--sunk);
+    border: 1px solid var(--line);
+    border-radius: var(--r-sm);
+    padding: 4px;
+  }
+  .quick-look button[aria-pressed="true"] {
+    color: var(--accent);
+    background: var(--deep);
+  }
+  .quick button {
+    border: none;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-size: var(--text-sm);
+    white-space: nowrap;
+    cursor: pointer;
+    padding: 5px 8px;
+    border-radius: var(--r-sm);
+  }
+  .quick button:hover {
+    background: var(--deep);
+    color: var(--accent);
   }
   iframe {
     position: absolute;
@@ -233,8 +336,8 @@
     display: flex;
     align-items: center;
     gap: 4px;
-    padding: 8px 14px 0;
-    min-height: 38px;
+    padding: 2px 14px;
+    min-height: 32px;
     overflow-x: auto;
     white-space: nowrap;
   }
@@ -249,7 +352,14 @@
     grid-auto-rows: 32px;
     align-content: start;
     gap: 2px;
-    margin: 12px 0 0 8px;
+    margin: 4px 0 0 10px;
+    align-self: center;
+    padding: 4px;
+    max-height: 100%;
+    overflow: auto;
+    border-radius: var(--r-lg);
+    background: var(--sunk);
+    box-shadow: 0 4px 14px var(--shade);
     min-height: 0;
   }
   .tool {
@@ -279,20 +389,8 @@
     background: var(--accent);
     color: var(--on-accent);
   }
-  /* The number key of a tool, small in its corner like a keycap. */
   .num {
-    position: absolute;
-    right: 2px;
-    bottom: 1px;
-    font-family: var(--mono);
-    font-size: var(--text-sm);
-    line-height: 1;
-    color: var(--dim);
-    pointer-events: none;
-  }
-  .tool.on .num {
-    color: var(--on-accent);
-    opacity: 0.7;
+    display: none;
   }
   .chip {
     padding: 3px 10px;
@@ -314,6 +412,12 @@
     color: var(--accent);
   }
   /* The hint gives up its room first: it ends in an ellipsis, and the whole of it is its title. */
+  .tools .hint {
+    display: none;
+  }
+  .toolstrip:not(:has(button)) {
+    visibility: hidden;
+  }
   .hint {
     min-width: 0;
     overflow: hidden;
@@ -531,6 +635,36 @@
     color: var(--ink-soft);
     font-size: var(--text-md);
     cursor: pointer;
+  }
+  .key.repeat[aria-pressed="true"] {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  .key:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+  @container monitor (width < 730px) {
+    .timecode.dim {
+      display: none;
+    }
+    .transport {
+      padding-inline: 6px;
+      gap: 2px;
+    }
+    .transport .key {
+      width: 28px;
+    }
+  }
+  @container monitor (width < 600px) {
+    .zoomed,
+    .zoom-keys .ui-tip-anchor:has(> [aria-label="Zoom out"], > [aria-label="Zoom in"]) {
+      display: none;
+    }
+    .transport .timecode {
+      font-size: var(--text-sm);
+      min-width: 66px;
+    }
   }
   .key:hover {
     background: var(--panel);

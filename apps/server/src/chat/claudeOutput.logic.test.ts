@@ -75,6 +75,11 @@ describe("describeTool", () => {
     { tool: "Grep", input: { pattern: "say" }, text: "Searched for say" },
     { tool: "WebSearch", input: {}, text: "WebSearch" },
     { tool: "mcp__sketchcast__generate_voice", input: {}, text: "Generated the AI voice" },
+    {
+      tool: "mcp__sketchcast__edit_script",
+      input: { video: "x" },
+      text: "Edited videos/x/script.json",
+    },
   ])("$tool", ({ tool, input, text }) => {
     expect(describeTool(ROOT, tool, input)).toBe(text);
   });

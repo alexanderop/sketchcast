@@ -289,7 +289,7 @@ describe("a slow job", () => {
     }),
   );
 
-  it.effect("says nothing when a quick job worked", () =>
+  it.effect("confirms history changes and keeps other quick jobs quiet", () =>
     Effect.gen(function* () {
       const chosen = opened(stateOf("vapor", [["recorded", "ai"]]), { selectedLine: 0 });
       const quick = [
@@ -304,7 +304,17 @@ describe("a slow job", () => {
         const s = (yield* start(chosen))
           .send(message)
           .resolve(RunJob, EditorMessage.SucceededRunJob({ result: { state: chosen.state! } }));
-        assert.deepStrictEqual(s.model.notices, [], message._tag);
+        const titles =
+          message._tag === "ClickedUndo"
+            ? ["Change undone"]
+            : message._tag === "ClickedRedo"
+              ? ["Change restored"]
+              : [];
+        assert.deepStrictEqual(
+          s.model.notices.map((entry) => entry.notice.title),
+          titles,
+          message._tag,
+        );
       }
     }),
   );

@@ -5,7 +5,8 @@ import { videoOf } from "../test/fixtures";
 import { render } from "../test/render.ts";
 import { draftOf } from "./domain/Draft.ts";
 import { partViews } from "./Editor.logic.ts";
-import { Outline, OutlineEvents, type OutlineProps } from "./Outline.ts";
+import { OutlineEvents, type OutlineProps } from "./Outline.def.ts";
+import { Outline } from "./Outline.ts";
 
 const outlineOf = (count: number, selected = 0): OutlineProps => {
   const { state } = videoOf(count);

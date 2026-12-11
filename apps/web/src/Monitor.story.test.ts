@@ -489,7 +489,7 @@ describe("the picture", () => {
       const s = yield* Story.make(MonitorNoDeps, props);
       s.given(showingOld)
         .send(MonitorMessage.ClickedPicture({ scene: 1, edit: "code", line: 2, alt: true }))
-        .emitted(MonitorEvents.Picked({ scene: 1, edit: "code", line: 2, alt: true }));
+        .emitted(MonitorEvents.Picked({ scene: 1, edit: "code", line: 2, quiet: true, alt: true }));
     }),
   );
 
@@ -546,7 +546,7 @@ describe("the picture", () => {
         s.given(showingOld)
           .send(MonitorMessage.ClickedPicture({ scene: 0, edit: "focus", alt: false }))
           .emitted(
-            MonitorEvents.Picked({ scene: 0, edit: "focus", alt: false }),
+            MonitorEvents.Picked({ scene: 0, edit: "focus", quiet: true, alt: false }),
             MonitorEvents.RequestedSeek({ time: 0.52 }),
           );
         assert.strictEqual(s.model.zooming, 0);

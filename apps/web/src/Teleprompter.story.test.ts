@@ -451,6 +451,18 @@ describe("after a take", () => {
     }),
   );
 
+  it.effect("continues sentence recording without repeating an existing take", () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(TeleprompterNoDeps, props);
+      s.given({ ...review, sentence: 0 }).send(TeleprompterMessage.RequestedKeep());
+      assert.strictEqual(s.model.part, 1);
+      assert.strictEqual(s.model.sentence, 0);
+      s.given({ ...review, part: 1, sentence: 0 }).send(TeleprompterMessage.RequestedKeep());
+      assert.strictEqual(s.model.part, 1);
+      assert.strictEqual(s.model.sentence, 1);
+    }),
+  );
+
   it.effect("keeps the take and moves to the next part", () =>
     Effect.gen(function* () {
       const s = yield* Story.make(TeleprompterNoDeps, props);

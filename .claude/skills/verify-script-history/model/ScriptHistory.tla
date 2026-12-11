@@ -10,6 +10,10 @@
 (* apps/server/src/chat/AgentChat.ts (converse, end),                      *)
 (* apps/web/src/Editor.commands.ts (SaveScript and RunJob are two queues). *)
 (*                                                                         *)
+(* `lock` is ScriptHistory's per-video Semaphore (`alone`): remember,      *)
+(* settle, change, notice, undo, redo and revert each hold it. The agent   *)
+(* writes script.json through edit_script / write_script, under it too.   *)
+(*                                                                         *)
 (* A text of script.json is [by, n, ok]: the n-th text `by` wrote, and     *)
 (* whether it parses. Same record = same text.                             *)
 (***************************************************************************)
@@ -52,7 +56,8 @@ variables
   pending = {},
   missing = "", misattributed = FALSE, unannounced = FALSE,
   outOfOrder = FALSE, overwritten = FALSE, revertLeftBroken = FALSE, revertTookOther = FALSE,
-  turnSnap = NoFile;   \* the snapshot the chat turn took when it started
+  turnSnap = NoFile,   \* the snapshot the chat turn took when it started
+  lock = "none";       \* who holds `alone(name)`
 
 define
   Exists(d, f) == \E g \in dirs[d] : SameName(g, f)
@@ -70,10 +75,18 @@ macro write(text, by) begin
   if following then watcherWoken := TRUE end if;
 end macro;
 
-\* `baselines.set(name, yield* read(script))` without announcing: in remember and in restore.
+\* ScriptHistory.ts `rebase(name, yield* read(script))`: in remember and in restore. While a turn
+\* is followed, what is not announced yet is first announced as Claude's; otherwise it is folded in.
 \* Dropping your own change is fine; dropping someone else's means nobody shows it to you.
 macro rebase(by) begin
-  if (\E p \in pending : p.by # by) /\ script # baseline then unannounced := TRUE end if;
+  if following /\ hasBaseline /\ script.ok /\ baseline.ok /\ script # baseline then
+    if \E p \in pending : p.by # "claude" then misattributed := TRUE end if;
+  elsif following /\ hasBaseline /\ script.ok /\ script # baseline then
+    \* editsBetween of a baseline that does not parse is []: nothing is published
+    if \E p \in pending : p.by # "claude" then unannounced := TRUE end if;
+  elsif (\E p \in pending : p.by # by) /\ script # baseline then
+    unannounced := TRUE;
+  end if;
   pending := {};
   baseline := script;
   hasBaseline := TRUE;
@@ -128,13 +141,23 @@ procedure restore(from, to, label, by, only)
 variables last = NoFile, seen = NoRead;
 begin
 RestoreList:
-  \* restore: (yield* snapshots(from)).at(-1); revert: snapshots(past).includes(snapshot);
-  \* none is NothingToRestore
+  \* alone(name), then restore: (yield* snapshots(from)).at(-1); revert:
+  \* snapshots(past).includes(snapshot); none is NothingToRestore. Only lock holders touch the
+  \* folders, so taking the lock and listing are one step.
+  await lock = "none";
   if only = NoFile /\ dirs[from] # {} then
+    lock := self;
     last := Newest(dirs[from]);
   elsif only # NoFile /\ Exists(from, only) then
+    lock := self;
     last := only;
+  elsif only # NoFile /\ SameName(only, turnSnap) then
+    \* revert: an undo took the turn's snapshot; turnStarts writes it back from memory
+    lock := self;
+    dirs[from] := dirs[from] \union {turnSnap};
+    last := turnSnap;
   else
+    \* NothingToRestore: the lock is taken and given back in the same step
     nothing[self] := TRUE;
     return;
   end if;
@@ -142,40 +165,41 @@ RestoreRebase:
   \* const before = yield* read(script); baselines.set(name, before); then push
   rebase(by);
   call push(to, label);
-RestoreCopy:
-  \* pop: fs.copyFile(last, script), Effect.orDie
+RestoreTake:
+  \* pop: fs.rename(last, `${script}.restoring`), Effect.orDie
   made[self] := NoFile;
   if ~Exists(from, last) then
-    missing := "restore copies a snapshot that is gone"; return;
+    missing := "restore takes a snapshot that is gone"; return;
   else
-    write(FileIn(from, last).text, by);
-    if by = "claude" then
-      \* AgentChat.end puts back "the old one": the script from before the turn
-      if ~FileIn(from, last).text.ok then revertLeftBroken := TRUE end if;
-      if ~SameName(last, turnSnap) then revertTookOther := TRUE end if;
-    end if;
-  end if;
-RestoreRemove:
-  \* pop: fs.remove(last), Effect.orDie
-  if ~Exists(from, last) then
-    missing := "restore removes a snapshot that is gone"; return;
-  else
+    last := FileIn(from, last);
     dirs[from] := {g \in dirs[from] : ~SameName(g, last)};
+  end if;
+RestoreLand:
+  \* pop: fs.rename(`${script}.restoring`, script): lands whole
+  write(last.text, by);
+  if by = "claude" then
+    \* AgentChat.end puts back "the old one": the script from before the turn
+    if ~last.text.ok then revertLeftBroken := TRUE end if;
+    if ~SameName(last, turnSnap) then revertTookOther := TRUE end if;
   end if;
 RestoreRead:
   seen := Read;
 RestoreAnnounce:
   announce(by, seen);
+  lock := "none";
   return;
 end procedure;
 
-\* Editor.ts `saveScript`: remember, library.save, settle. One at a time (SaveScript queue).
+\* Editor.ts `saveScript`: history.change(remember, library.save, settle), all under the lock.
+\* One at a time (SaveScript queue).
 fair process saver = Saver
-variables saves = 0, snap = NoFile, before = NoText, after = NoRead;
+variables saves = 0, snap = NoFile, before = NoText, after = NoRead, kept = FALSE;
 begin
 SaveLoop:
   while saves < MaxSaves do
-    \* remember: fs.remove(future, recursive, force), then push
+    \* change: alone(name), then remember: fs.remove(future, recursive, force), then push
+    await lock = "none";
+    lock := Saver;
     saves := saves + 1;
     dirs["future"] := {};
     call push("past", "you");
@@ -191,25 +215,24 @@ SaveWrite:
       skip;
     end either;
 SaveRead:
-    \* settle: read(snapshot), read(script), Effect.orDie
-    if ~Exists("past", snap) then
-      missing := "settle of a save reads a snapshot that is gone";
-    else
-      before := FileIn("past", snap).text;
-      after := Read;
-    end if;
+    \* settle (compare): read(script), fs.exists(snapshot), read(snapshot); a snapshot that is
+    \* gone is told from the baseline
+    after := Read;
+    kept := Exists("past", snap);
+    before := IF kept THEN FileIn("past", snap).text ELSE baseline;
 SaveAnnounce:
     announce("you", after);
 SaveDrop:
-    \* settle: an unchanged script drops its snapshot, fs.remove, Effect.orDie
-    if before = after.text then
+    \* settle: an unchanged script drops its kept snapshot, fs.remove, Effect.orDie; change ends
+    if before = after.text /\ kept then
       if ~Exists("past", snap) then
         missing := "settle of a save removes a snapshot that is gone";
       else
         dirs["past"] := {g \in dirs["past"] : ~SameName(g, snap)};
       end if;
     end if;
-    snap := NoFile; before := NoText; after := NoRead;
+    snap := NoFile; before := NoText; after := NoRead; kept := FALSE;
+    lock := "none";
   end while;
 end process;
 
@@ -229,51 +252,66 @@ RestoreLoop:
   end while;
 end process;
 
-\* AgentChat.ts: one chat turn. The agent writes script.json itself.
+\* AgentChat.ts: one chat turn. The agent writes script.json through the editor's MCP tools.
 fair process agent = Agent
-variables writes = 0, asnap = NoFile, abefore = NoText, aafter = NoRead, reverted = FALSE;
+variables writes = 0, asnap = NoFile, abefore = NoText, aafter = NoRead, reverted = FALSE,
+  akept = FALSE;
 begin
 TurnForget:
-  \* remember: fs.remove(future, recursive, force), then push
-  await AgentTurns > 0;
+  \* remember: alone(name), fs.remove(future, recursive, force), then push
+  await AgentTurns > 0 /\ lock = "none";
+  lock := Agent;
   dirs["future"] := {};
   call push("past", "claude");
 TurnRebase:
-  \* remember returns, then Effect.forkScoped(history.follow(name, "claude")) with no yield between
+  \* remember returns, then Effect.forkScoped(history.follow(name, "claude"), startImmediately):
+  \* follow puts Claude in `followers` before its first yield.
   asnap := made[Agent];
   turnSnap := made[Agent];
   made[Agent] := NoFile;
   rebase("claude");
+  lock := "none";
   following := TRUE;
 TurnWork:
+  \* edit_script / write_script -> Editor.reviseScript -> history.change(name, "claude", rewrite):
+  \* alone(name); `followers` names Claude, so no snapshot: the turn's remember took it.
+  \* library.rewrite reads the text and writes the agent's text beside it, renamed over it. It
+  \* refuses a text that does not decode; the model lets it through, so the revert stays checked.
   while writes < MaxAgentWrites do
+    await lock = "none";
+    lock := Agent;
     writes := writes + 1;
     either
       write([by |-> "claude", n |-> writes, ok |-> TRUE], "claude");
     or
-      \* a file the agent left half done, or that the check refuses
       write([by |-> "claude", n |-> writes, ok |-> FALSE], "claude");
     end either;
+TurnAnnounce:
+    \* change: fs.remove(future), read(script), announce(name, "claude", …), gives the lock back
+    dirs["future"] := {};
+    announce("claude", Read);
+    lock := "none";
   end while;
 EndRead:
-  \* end: history.settle(name, snapshot): read(snapshot), read(script), Effect.orDie
-  if ~Exists("past", asnap) then
-    missing := "settle at the end of a chat turn reads a snapshot that is gone";
-  else
-    abefore := FileIn("past", asnap).text;
-    aafter := Read;
-  end if;
+  \* end: history.settle(name, snapshot): alone(name), read(script), fs.exists(snapshot),
+  \* read(snapshot). An owner's undo may have put the turn's snapshot back: told from the baseline.
+  await lock = "none";
+  lock := Agent;
+  aafter := Read;
+  akept := Exists("past", asnap);
+  abefore := IF akept THEN FileIn("past", asnap).text ELSE baseline;
 EndAnnounce:
   announce("claude", aafter);
 EndDrop:
-  if abefore = aafter.text then
+  if abefore = aafter.text /\ akept then
     if ~Exists("past", asnap) then
       missing := "settle at the end of a chat turn removes a snapshot that is gone";
     else
       dirs["past"] := {g \in dirs["past"] : ~SameName(g, asnap)};
     end if;
   end if;
-  asnap := NoFile; abefore := NoText; aafter := NoRead;
+  asnap := NoFile; abefore := NoText; aafter := NoRead; akept := FALSE;
+  lock := "none";
 EndCheck:
   \* states.read(name) fails with ScriptUnreadable: history.revert(name, snapshot, "claude")
   if ~script.ok then
@@ -282,9 +320,9 @@ EndCheck:
   end if;
 TurnDone:
   \* states.read after the revert; then the stream ends, its scope closes, the follow fiber stops
-  if reverted /\ nothing[Agent] then
-    missing := "the chat turn's revert finds no snapshot: history.revert fails, Effect.orDie";
-  end if;
+  \* history.revert found no snapshot (NothingToRestore): AgentChat takes it as put back already.
+  \* Only a turn that is not the last one can get here.
+  if reverted /\ nothing[Agent] /\ ~script.ok then revertLeftBroken := TRUE end if;
   following := FALSE;
   watcherWoken := FALSE;
 end process;
@@ -294,12 +332,15 @@ fair process watcher = Watcher
 variables wseen = NoRead;
 begin
 WatchWake:
-  await watcherWoken;
+  \* notice: alone(name), read(script)
+  await watcherWoken /\ lock = "none";
+  lock := Watcher;
   watcherWoken := FALSE;
   wseen := Read;
 WatchNotice:
   if following then announce("claude", wseen) end if;
   wseen := NoRead;
+  lock := "none";
   goto WatchWake;
 end process;
 

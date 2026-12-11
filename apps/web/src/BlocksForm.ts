@@ -1,13 +1,9 @@
-// Edit a blocks scene by hand: the pieces on screen, and what happens to them in each sentence.
-// Every choice is a control, so nobody has to write JSON. It never changes the scene it is given:
-// each edit asks the owner to take the new scene (`RequestedChange`).
-import { UiSchema } from "@effect/ui";
-import { Html } from "@effect/ui/html";
+// Edit a blocks scene by hand, every choice a control: the pieces on screen and what happens to
+// them in each sentence. Each edit asks the owner to take the new scene (`RequestedChange`).
 import { Select } from "@effect/ui-kit";
 import { CANVAS_COLORS, isHexColor } from "@sketchcast/core/canvasLook";
 import { BLOCKS } from "@sketchcast/core/catalog";
 import { lengthOf } from "@sketchcast/core/pace";
-import * as Schema from "effect/Schema";
 
 import {
   addBar,
@@ -48,7 +44,6 @@ import {
   blockStepsOf,
   changeMove,
   moveBlock,
-  movesFor,
   removeBar,
   removeBlock,
   removeBlockStep,
@@ -66,7 +61,7 @@ import {
   type AnyBlock,
   type AnyMove,
 } from "./BlocksForm.logic.ts";
-import { fieldOf, SceneData } from "./domain/Draft.ts";
+import { fieldOf, type SceneData } from "./domain/Draft.ts";
 import {
   DRAWN,
   removeThing,
@@ -75,129 +70,22 @@ import {
   thingsOf,
   type Thing,
 } from "./Place.logic.ts";
-import { LANGS } from "./SceneForm.logic.ts";
-import { LIMITS, wordsIn } from "./scenes.ts";
+import { moveChoicesFor, moveLabelOf } from "./Highlight.logic.ts";
+import { LANGS, wordCountOf } from "./SceneForm.logic.ts";
+import { LIMITS } from "./scenes.ts";
+import {
+  BlockField,
+  BlocksFormDef,
+  BlocksFormEvents,
+  BlocksFormMessage,
+  ItemField,
+  ItemNumber,
+  ItemStyle,
+  OPTIONAL,
+  TURN_TITLE,
+} from "./BlocksForm.def.ts";
 import "./BlocksForm.css";
 import { Icon } from "./ui/Icon.ts";
-
-const BlocksFormProps = Schema.Struct({
-  scene: SceneData,
-  // The screenshots of the video, for an image block.
-  shots: Schema.Array(Schema.String),
-  // The field the picture's selection names, such as `item:box`: its card is marked.
-  picked: Schema.optionalKey(Schema.String),
-});
-export type BlocksFormProps = typeof BlocksFormProps.Type;
-
-// The text fields of a block. `items` and `lines` are one row per line; an emptied `unit`,
-// `best` or `side` goes away.
-const BlockField = Schema.Literals([
-  "code",
-  "lang",
-  "text",
-  "items",
-  "lines",
-  "unit",
-  "best",
-  "side",
-  "image",
-]);
-type BlockField = typeof BlockField.Type;
-const OPTIONAL: ReadonlySet<BlockField> = new Set(["unit", "best", "side"]);
-
-const ItemField = Schema.Literals(["text", "lang", "image", "color"]);
-const ItemNumber = Schema.Literals(["x", "y", "w", "h", "turn"]);
-// What the "turn °" field holds.
-const TURN_TITLE = "Rotation in degrees";
-const ItemStyle = Schema.Literals([
-  "color",
-  "fill",
-  "stroke",
-  "textSize",
-  "opacity",
-  "corner",
-  "rough",
-  "font",
-  "weight",
-  "align",
-  "mask",
-]);
-const ItemEffect = Schema.Literals(["shadow", "float"]);
-
-const BlocksFormMessage = UiSchema.TaggedEnum({
-  ClickedOneColumn: {},
-  ClickedSideBySide: {},
-  ChangedBlockName: { id: Schema.String, value: Schema.String },
-  ClickedMoveBlockUp: { id: Schema.String },
-  ClickedMoveBlockDown: { id: Schema.String },
-  ClickedRemoveBlock: { id: Schema.String },
-  ClickedAddBlock: { kind: Schema.String },
-  UpdatedBlockField: { id: Schema.String, field: BlockField, value: Schema.String },
-  ClickedTextStyle: { id: Schema.String, style: Schema.String },
-  ClickedVerdictGood: { id: Schema.String },
-  ClickedVerdictBad: { id: Schema.String },
-  ToggledLogo: { id: Schema.String, checked: Schema.Boolean },
-  UpdatedBarLabel: { id: Schema.String, index: Schema.Number, value: Schema.String },
-  UpdatedBarValue: { id: Schema.String, index: Schema.Number, value: Schema.String },
-  ClickedRemoveBar: { id: Schema.String, index: Schema.Number },
-  ClickedAddBar: { id: Schema.String },
-  UpdatedStepSay: { step: Schema.Number, value: Schema.String },
-  ClickedAddMove: { step: Schema.Number },
-  ClickedRemoveStep: { step: Schema.Number },
-  ClickedAddStep: {},
-  ChangedMoveBlock: { step: Schema.Number, index: Schema.Number, value: Schema.String },
-  ChangedMoveKind: { step: Schema.Number, index: Schema.Number, value: Schema.String },
-  ClickedRemoveMove: { step: Schema.Number, index: Schema.Number },
-  ClickedMoveLine: { step: Schema.Number, index: Schema.Number, line: Schema.Number },
-  UpdatedMoveTo: { step: Schema.Number, index: Schema.Number, value: Schema.String },
-  ChangedMoveHow: { step: Schema.Number, index: Schema.Number, value: Schema.String },
-  ChangedMoveOption: {
-    step: Schema.Number,
-    index: Schema.Number,
-    key: Schema.Literals(["with", "ease", "for"]),
-    value: Schema.String,
-  },
-  UpdatedMoveAfter: { step: Schema.Number, index: Schema.Number, value: Schema.String },
-  // The feel of a move, picked from a list that draws each one's curve.
-  RequestedOpenEase: { step: Schema.Number, index: Schema.Number },
-  RequestedCloseEase: {},
-  PickedEase: { step: Schema.Number, index: Schema.Number, value: Schema.String },
-  UpdatedMovePlace: {
-    step: Schema.Number,
-    index: Schema.Number,
-    key: Schema.Literals(["x", "y", "w", "h", "scale", "turn", "opacity", "color"]),
-    value: Schema.String,
-  },
-  // The items of a canvas.
-  ChangedItemName: { id: Schema.String, value: Schema.String },
-  UpdatedItemField: { id: Schema.String, field: ItemField, value: Schema.String },
-  UpdatedItemNumber: { id: Schema.String, field: ItemNumber, value: Schema.String },
-  ChangedItemStyle: { id: Schema.String, key: ItemStyle, value: Schema.String },
-  ToggledItemDash: { id: Schema.String, checked: Schema.Boolean },
-  ToggledItemEffect: { id: Schema.String, key: ItemEffect, checked: Schema.Boolean },
-  // A colour of its own, typed as hex digits. What is not six of them changes nothing.
-  ChangedItemHex: { id: Schema.String, value: Schema.String },
-  ClickedWordsSize: { id: Schema.String, by: Schema.Number },
-  ClickedItemBack: { id: Schema.String },
-  ClickedItemFront: { id: Schema.String },
-  ClickedRemoveItem: { id: Schema.String },
-  ClickedAddItem: { kind: Schema.String },
-});
-export type BlocksFormMessage = typeof BlocksFormMessage.Type;
-
-// The owner replaces the scene in its draft and passes the new one back.
-export const BlocksFormEvents = UiSchema.TaggedEnum({ RequestedChange: { scene: SceneData } });
-export type BlocksFormEvents = typeof BlocksFormEvents.Type;
-
-const BlocksFormDef = Html.component({
-  name: "BlocksForm",
-  restore: false,
-  props: BlocksFormProps,
-  // The move whose list of eases is open, as "step:index".
-  model: Schema.Struct({ easeOpen: Schema.NullOr(Schema.String) }),
-  message: BlocksFormMessage,
-  events: BlocksFormEvents,
-});
 
 const fieldValue = (field: BlockField, value: string): unknown => {
   if (field === "items" || field === "lines") return rowsFromText(value);
@@ -463,9 +351,16 @@ const blockBody = BlocksFormDef.fragment((h, block: AnyBlock) => {
   }
 });
 
-const counted = BlocksFormDef.fragment((h, over: boolean, text: string) =>
-  h.em.class(over && "over").children(text),
+const counted = BlocksFormDef.fragment((h, over: boolean, text: string, title?: string) =>
+  h.em
+    .class(over && "over")
+    .attr("title", title)
+    .children(text),
 );
+const sayCount = BlocksFormDef.fragment((h, say: string) => {
+  const count = wordCountOf(say);
+  return counted(h, count.over, count.text, count.title);
+});
 
 const layoutField = BlocksFormDef.fragment((h) => {
   const split = fieldOf(h.props.scene, "layout") === "split";
@@ -587,13 +482,55 @@ const easeSelect = BlocksFormDef.fragment(
     }),
 );
 
+// What a move does, as a list that says beside each kind what it does.
+const kindSelect = BlocksFormDef.fragment(
+  (h, step: number, move: AnyMove, m: number, open: boolean) => {
+    const choices = moveChoicesFor(h.props.scene, move.on);
+    return Select(h, {
+      key: `kind-${step}-${m}`,
+      props: { open, value: move.do, items: choices, alignItemWithTrigger: false },
+      onEmit: {
+        RequestedOpen: () => BlocksFormMessage.RequestedOpenKind({ step, index: m }),
+        RequestedClose: () => BlocksFormMessage.RequestedCloseKind(),
+        Picked: ({ value }) =>
+          BlocksFormMessage.PickedKind({ step, index: m, value: String(value ?? move.do) }),
+        Settled: () => undefined,
+      },
+      view: (select) =>
+        h.span.class("kind").children(
+          select
+            .trigger(h.button.attr("type", "button").attr("aria-label", "What it does"))
+            .class("ease-trigger")
+            .children(
+              select.value(h.span).children(moveLabelOf(move.do)),
+              select.icon(h.span).children("▾"),
+            ),
+          select.positioner(h.div.class("ease-positioner")).children(
+            select.popup(h.div.class("ease-popup")).children(
+              choices.map(({ value, label, hint, title }) =>
+                select
+                  .item({ element: h.div.class("ease-item", "kind-item"), value })
+                  .attr("title", title)
+                  .children(
+                    select.itemText(h.div.class("ease-name")).children(label),
+                    h.span.class("kind-hint").children(hint),
+                  ),
+              ),
+            ),
+          ),
+        ),
+    });
+  },
+);
+
 const moveRow = BlocksFormDef.fragment(
-  (h, step: number, move: AnyMove, m: number, easeOpen: string | null) => {
+  (h, step: number, move: AnyMove, m: number, listOpen: string | null) => {
     const blocks = thingsOf(h.props.scene);
     const hows = howsFor(h.props.scene, move);
     return h.div
       .key(`move-${m}`)
       .class("move")
+      .attr("data-move", `${step}:${m}`)
       .children(
         h.div.class("pair").children(
           h.select
@@ -607,21 +544,7 @@ const moveRow = BlocksFormDef.fragment(
                 h.option.key(block.id).attr("value", block.id).children(block.id),
               ),
             ),
-          h.select
-            .attr("aria-label", "What it does")
-            .value(move.do)
-            .on("change", ({ value }) =>
-              BlocksFormMessage.ChangedMoveKind({ step, index: m, value }),
-            )
-            .children(
-              movesFor(h.props.scene, move.on).map((entry) =>
-                h.option
-                  .key(entry.name)
-                  .attr("value", entry.name)
-                  .attr("title", entry.use)
-                  .children(entry.name),
-              ),
-            ),
+          kindSelect(h, step, move, m, listOpen === `kind:${step}:${m}`),
           h.button
             .attr("type", "button")
             .class("icon")
@@ -744,7 +667,7 @@ const moveRow = BlocksFormDef.fragment(
                 ),
               "s",
             ),
-            easeSelect(h, step, move, m, easeOpen === `${step}:${m}`),
+            easeSelect(h, step, move, m, listOpen === `ease:${step}:${m}`),
           ),
         h.small(useOfMove(move.do) ?? ""),
       );
@@ -1152,15 +1075,16 @@ const itemsField = BlocksFormDef.fragment((h) => {
   );
 });
 
-const stepsField = BlocksFormDef.fragment((h, easeOpen: string | null) => {
+const stepsField = BlocksFormDef.fragment((h, listOpen: string | null) => {
   const steps = blockStepsOf(h.props.scene);
   return h.div.class("field").children(
     h.span(
-      "Steps ",
+      "Sentences ",
       counted(
         h,
         steps.length > LIMITS.blockSteps,
-        `${steps.length} / ${LIMITS.blockSteps}, one sentence each`,
+        `${steps.length} of ${LIMITS.blockSteps}`,
+        "Each sentence is spoken once, with what happens on the picture while it is",
       ),
     ),
     steps.map((step, s) =>
@@ -1168,23 +1092,14 @@ const stepsField = BlocksFormDef.fragment((h, easeOpen: string | null) => {
         .key(`step-${s}`)
         .class("card")
         .children(
-          h.span
-            .class("meta")
-            .children(
-              `Step ${s + 1} says `,
-              counted(
-                h,
-                wordsIn(step.say) > LIMITS.sayWords,
-                `${wordsIn(step.say)} / ${LIMITS.sayWords}`,
-              ),
-            ),
+          h.span.class("meta").children(`Sentence ${s + 1} `, sayCount(h, step.say)),
           h.textarea
             .attr("rows", "2")
-            .attr("aria-label", `Step ${s + 1} says`)
+            .attr("aria-label", `Sentence ${s + 1}`)
             .value(step.say)
             .on("input", ({ value }) => BlocksFormMessage.UpdatedStepSay({ step: s, value })),
           h.span.class("meta").children("and this happens"),
-          (step.moves ?? []).map((move, m) => moveRow(h, s, move, m, easeOpen)),
+          (step.moves ?? []).map((move, m) => moveRow(h, s, move, m, listOpen)),
           h.div.class("pair").children(
             h.button
               .attr("type", "button")
@@ -1197,7 +1112,7 @@ const stepsField = BlocksFormDef.fragment((h, easeOpen: string | null) => {
                 .attr("type", "button")
                 .class("chip")
                 .on("click", BlocksFormMessage.ClickedRemoveStep({ step: s }))
-                .children("Remove step"),
+                .children("Remove sentence"),
           ),
         ),
     ),
@@ -1206,12 +1121,12 @@ const stepsField = BlocksFormDef.fragment((h, easeOpen: string | null) => {
       .class("chip", "start")
       .disabled(steps.length >= LIMITS.blockSteps)
       .on("click", BlocksFormMessage.ClickedAddStep())
-      .children("+ step"),
+      .children("+ sentence"),
   );
 });
 
 export const BlocksForm = BlocksFormDef.make({
-  init: () => ({ easeOpen: null }),
+  init: () => ({ listOpen: null }),
   update: ($, message) => {
     const emit = (scene: SceneData) => $.emit(BlocksFormEvents.RequestedChange({ scene }));
     const scene = $.props.scene;
@@ -1244,8 +1159,6 @@ export const BlocksForm = BlocksFormDef.make({
       ClickedAddStep: () => emit(addBlockStep(scene)),
       ChangedMoveBlock: ({ step, index, value }) =>
         emit(changeMove(scene, step, index, "on", value)),
-      ChangedMoveKind: ({ step, index, value }) =>
-        emit(changeMove(scene, step, index, "do", value)),
       ClickedRemoveMove: ({ step, index }) => emit(removeMove(scene, step, index)),
       ClickedMoveLine: ({ step, index, line }) => emit(toggleMoveLine(scene, step, index, line)),
       UpdatedMoveTo: ({ step, index, value }) => emit(setMoveTo(scene, step, index, value)),
@@ -1256,10 +1169,16 @@ export const BlocksForm = BlocksFormDef.make({
         emit(setMoveAfter(scene, step, index, Number.parseFloat(value) || 0)),
       UpdatedMovePlace: ({ step, index, key, value }) =>
         emit(setMovePlace(scene, step, index, key, value)),
-      RequestedOpenEase: ({ step, index }) => $.evolve({ easeOpen: `${step}:${index}` }),
-      RequestedCloseEase: () => $.evolve({ easeOpen: null }),
+      RequestedOpenEase: ({ step, index }) => $.evolve({ listOpen: `ease:${step}:${index}` }),
+      RequestedCloseEase: () => $.evolve({ listOpen: null }),
+      RequestedOpenKind: ({ step, index }) => $.evolve({ listOpen: `kind:${step}:${index}` }),
+      RequestedCloseKind: () => $.evolve({ listOpen: null }),
+      PickedKind: ({ step, index, value }) =>
+        $.evolve({ listOpen: null }).emit(
+          BlocksFormEvents.RequestedChange({ scene: changeMove(scene, step, index, "do", value) }),
+        ),
       PickedEase: ({ step, index, value }) =>
-        $.evolve({ easeOpen: null }).emit(
+        $.evolve({ listOpen: null }).emit(
           BlocksFormEvents.RequestedChange({
             scene: setMoveOption(scene, step, index, "ease", value),
           }),
@@ -1309,8 +1228,8 @@ export const BlocksForm = BlocksFormDef.make({
   },
   view: (h, model) =>
     h.props.scene.type === "canvas"
-      ? h.div.attr("data-c", "BlocksForm").children(itemsField(h), stepsField(h, model.easeOpen))
+      ? h.div.attr("data-c", "BlocksForm").children(itemsField(h), stepsField(h, model.listOpen))
       : h.div
           .attr("data-c", "BlocksForm")
-          .children(layoutField(h), blocksField(h), stepsField(h, model.easeOpen)),
+          .children(layoutField(h), blocksField(h), stepsField(h, model.listOpen)),
 });

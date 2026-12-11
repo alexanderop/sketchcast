@@ -19,6 +19,11 @@ const LOOK = [
   ...LOOK_TOOLS,
 ];
 
+// The script changes through edit_script and write_script only: the history takes them in turn
+// with the owner's undo and saves, and shows each as Claude's. A direct write could land inside
+// an undo and come back later as the owner's.
+const SCRIPT_FILES = "Edit(videos/*/script.json)";
+
 const permissionsFor = (level: RunLevel): ReadonlyArray<string> =>
   level === "look"
     ? [
@@ -29,8 +34,12 @@ const permissionsFor = (level: RunLevel): ReadonlyArray<string> =>
         LOOK.join(","),
       ]
     : level === "edit"
-      ? ["--dangerously-skip-permissions", "--disallowedTools", SPEND_TOOLS.join(",")]
-      : ["--dangerously-skip-permissions"];
+      ? [
+          "--dangerously-skip-permissions",
+          "--disallowedTools",
+          [SCRIPT_FILES, ...SPEND_TOOLS].join(","),
+        ]
+      : ["--dangerously-skip-permissions", "--disallowedTools", SCRIPT_FILES];
 
 const levelBrief = (level: RunLevel) =>
   level === "look"
@@ -43,7 +52,7 @@ const briefFor = (
   name: string,
 ) => `You are working inside the sketchcast editor on the video "${name}". The owner types requests in a chat panel next to the preview.
 
-- Change the video by editing videos/${name}/script.json. Screenshots go in videos/${name}/shots/, and the brief from a brainstorm in videos/${name}/brief.md.
+- Change the video's script, videos/${name}/script.json, only with the sketchcast tools edit_script (swap a piece of text, like the Edit tool) and write_script (the whole file). Read the file as usual, but never write it with Edit, Write or a shell command: the owner may undo at the same moment, and only the tools take turns with him. Screenshots go in videos/${name}/shots/, and the brief from a brainstorm in videos/${name}/brief.md.
 - After every edit run \`pnpm video ${name} check\` and fix what it reports before you answer.
 - You may run \`pnpm video ${name} stills\` to look at the picture. Do not run \`voice\`, \`build\`, \`snapshot\` or \`render\` on the command line: the editor plays the video live, and slow work goes through the sketchcast tools.
 - The sketchcast tools act on the editor the owner has open. get_video tells you what the check and the critic say. After you change a scene, call show_scene so he sees it.

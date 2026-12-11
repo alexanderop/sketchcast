@@ -4,7 +4,8 @@ import { Case } from "@effect/ui/testing";
 import type { SceneData } from "./domain/Draft.ts";
 import type { Note, PartView } from "./domain/Editor.ts";
 import type { LineState, VideoState } from "./domain/State.ts";
-import { Outline, OutlineMessage, type OutlineProps } from "./Outline.ts";
+import { OutlineMessage, type OutlineProps } from "./Outline.def.ts";
+import { Outline } from "./Outline.ts";
 
 const intro: ReadonlyArray<SceneData> = [
   { type: "statement", text: "Signals are back", say: "Signals are back in Vue." },

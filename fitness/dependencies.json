@@ -1,4 +1,5 @@
 {
+  "@anomaly/tear": "Runs ScriptHistory's saves, undo and chat turns in seeded concurrent orders against the real code (test:tear).",
   "@anthropic-ai/claude-code": "The factory line runs Claude Code on an issue.",
   "@antithesishq/bombadil": "Property-based runs against the real editor.",
   "@effect/platform-node": "Node runtime for Effect: the server and the lint plugin's tests.",

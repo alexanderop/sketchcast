@@ -51,6 +51,20 @@ describe("Notices", () => {
     }),
   );
 
+  it.effect("times out a tip, which is guidance and not a failure", () =>
+    Effect.gen(function* () {
+      const tip: ShownNotice = {
+        id: 3,
+        notice: { tone: "tip", title: "A terminal has no lines to highlight", inTab: false },
+      };
+      const s = yield* Story.make(Notices, { notices: [tip] });
+      assert.include(s.subscriptions, "timeout:3");
+      s.subscription("timeout:3", NoticesMessage.TimedOutNotice({ id: 3 })).emitted(
+        NoticesEvents.Dismissed({ id: 3 }),
+      );
+    }),
+  );
+
   it.effect(
     "holds the timers while the pointer or the focus is on the notes, or the window is away",
     () =>

@@ -276,6 +276,24 @@ export const FocusPartName = Command.make(
     }),
 );
 
+// Brings a move of the blocks form into view, once the form shows it: the one an ⌥-click on the
+// picture just made.
+export const RevealMove = Command.make(
+  "RevealMove",
+  { args: { step: Schema.Number, index: Schema.Number } },
+  ({ step, index }) =>
+    Effect.promise(
+      () => new Promise<void>((done) => globalThis.requestAnimationFrame?.(() => done()) ?? done()),
+    ).pipe(
+      Effect.map(() => {
+        globalThis.document
+          ?.querySelector(`[data-c="BlocksForm"] [data-move="${step}:${index}"]`)
+          ?.scrollIntoView({ block: "center", behavior: "smooth" });
+        return Component.noop;
+      }),
+    ),
+);
+
 const STOPS =
   'button:not(:disabled), select:not(:disabled), input:not(:disabled), textarea:not(:disabled), a[href], summary, [tabindex]:not([tabindex="-1"])';
 

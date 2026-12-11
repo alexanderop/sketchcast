@@ -390,6 +390,12 @@ export type Frame = 0 | 1;
 // What the page inside a frame understands (`packages/core/src/program.ts`).
 export type FrameMessage =
   | { readonly type: "pause" }
+  | {
+      readonly type: "range";
+      readonly start: number;
+      readonly end: number;
+      readonly repeat: boolean;
+    }
   | { readonly type: "play" }
   | { readonly type: "seek"; readonly time: number }
   | { readonly type: "tool"; readonly tool: string }
@@ -415,6 +421,8 @@ export interface FrameState {
   readonly total: number;
   readonly time: number;
   readonly playing: boolean;
+  readonly range?: { readonly start: number; readonly end: number } | undefined;
+  readonly repeat?: boolean | undefined;
   readonly picked: Picked | null;
   // The other things selected with the picked one, as places of its scene.
   readonly also: ReadonlyArray<string>;
@@ -510,6 +518,12 @@ export const postsFor = (
   reported: ReadonlyArray<number>,
 ): ReadonlyArray<Post> => {
   const to = (message: FrameMessage): Post => ({ frame: next.front, message });
+  const range = to({
+    type: "range",
+    start: next.range?.start ?? 0,
+    end: next.range?.end ?? 0,
+    repeat: next.repeat === true,
+  });
   // A new version took over: the old frame stops, the new one picks up at the playhead.
   if (before === undefined || before.version !== next.version) {
     return [
@@ -523,10 +537,17 @@ export const postsFor = (
       ...(next.record === null ? [] : [to({ type: "record", until: next.record })]),
       ...(next.snap === "on" ? [] : [to({ type: "snap", mode: next.snap })]),
       ...flashOf(before, next).map(to),
+      ...(next.range ? [range] : []),
       ...(next.playing ? [to({ type: "play" })] : []),
     ];
   }
   const posts: Array<Post> = [];
+  if (
+    before.range?.start !== next.range?.start ||
+    before.range?.end !== next.range?.end ||
+    before.repeat !== next.repeat
+  )
+    posts.push(range);
   const moved = next.time !== before.time && !reported.includes(next.time);
   if (moved) posts.push(to({ type: "seek", time: Math.min(next.total, Math.max(0, next.time)) }));
   if (!samePick(before, next)) posts.push(to(pickOf(next.picked, next.also)));

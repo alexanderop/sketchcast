@@ -124,16 +124,30 @@ const decimal = <A extends number | null>(key: string, fallback: A): Preference<
   fallback,
 });
 
+export const Workspace = Schema.Literals(["studio", "script", "design", "timing"]);
+export const VideoLayout = Schema.Struct({
+  workspace: Workspace,
+  timelineView: Schema.Literals(["collapsed", "compact", "expanded"]),
+  hideScript: Schema.Boolean,
+  hideInspector: Schema.Boolean,
+  zoom: Schema.Finite,
+});
+const layoutPrefix = "sketchcast-layout-";
+const decodeLayout = Schema.decodeUnknownOption(VideoLayout);
 const Tab = Schema.Literals(["edit", "transitions", "media", "chat"]);
 // The guides over the picture (`Guides` in Monitor.logic.ts): none, the safe boxes, or those and a grid.
 export const GuidesSetting = Schema.Literals(["off", "safe", "grid"]);
 
 // Every key the editor stores. The names never change, so nothing a person set is lost.
 export const Preference = {
+  layout: (video: string) => text(layoutPrefix + video, ""),
+  workspace: oneOf("sketchcast-workspace", Workspace, "studio"),
   tab: oneOf("sketchcast-tab", Tab, "edit"),
   // `null`: never resized; the panel uses its own default and limits.
   sceneListWidth: decimal("sketchcast-scene-list", null),
   inspectorWidth: decimal("sketchcast-inspector", null),
+  compactHeight: decimal("sketchcast-compact-height", null),
+  timingHeight: decimal("sketchcast-timing-height", null),
   timelineHeight: decimal("sketchcast-timeline", null),
   // Pixels per second in the timeline, or 0 to fit the whole video to its width.
   zoom: decimal("sketchcast-zoom", 0),
@@ -185,9 +199,13 @@ const DRAFT_PREFIX = "sketchcast-draft-";
 
 // Everything the editor remembers, as the seed props of its root.
 export const InitialPreferences = Schema.Struct({
+  layouts: Schema.optionalKey(Schema.Record(Schema.String, VideoLayout)),
+  workspace: Schema.optionalKey(Workspace),
   tab: Tab,
   sceneListWidth: Schema.NullOr(Schema.Number),
   inspectorWidth: Schema.NullOr(Schema.Number),
+  compactHeight: Schema.optionalKey(Schema.NullOr(Schema.Number)),
+  timingHeight: Schema.optionalKey(Schema.NullOr(Schema.Number)),
   timelineHeight: Schema.NullOr(Schema.Number),
   zoom: Schema.Number,
   teleprompterSize: Schema.Number,
@@ -217,6 +235,12 @@ const decodeLevel = Schema.decodeUnknownOption(RunLevel);
 export const readInitialPreferences: Effect.Effect<InitialPreferences, never, Preferences> =
   Effect.gen(function* () {
     const preferences = yield* Preferences;
+    const layouts: Record<string, typeof VideoLayout.Type> = {};
+    for (const [video, value] of Object.entries(yield* preferences.readPrefix(layoutPrefix))) {
+      const layout = decodeLayout(attempt(() => JSON.parse(value), null));
+      if (Option.isSome(layout) && layout.value.zoom >= 0 && layout.value.zoom <= 80)
+        layouts[video] = layout.value;
+    }
     const levels = yield* preferences.readPrefix(LEVEL_PREFIX);
     const chatLevels: Record<string, RunLevel> = {};
     for (const [video, stored] of Object.entries(levels)) {
@@ -224,9 +248,13 @@ export const readInitialPreferences: Effect.Effect<InitialPreferences, never, Pr
       if (Option.isSome(level)) chatLevels[video] = level.value;
     }
     return {
+      layouts,
+      workspace: yield* readPreference(Preference.workspace),
       tab: yield* readPreference(Preference.tab),
       sceneListWidth: yield* readPreference(Preference.sceneListWidth),
       inspectorWidth: yield* readPreference(Preference.inspectorWidth),
+      compactHeight: yield* readPreference(Preference.compactHeight),
+      timingHeight: yield* readPreference(Preference.timingHeight),
       timelineHeight: yield* readPreference(Preference.timelineHeight),
       zoom: yield* readPreference(Preference.zoom),
       teleprompterSize: yield* readPreference(Preference.teleprompterSize),

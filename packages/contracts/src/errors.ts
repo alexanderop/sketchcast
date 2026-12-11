@@ -36,6 +36,18 @@ export class NothingToRestore extends Schema.TaggedError<NothingToRestore>()("No
   }
 }
 
+// The agent's edit_script found its old text nowhere, or in more than one place.
+export class EditNotApplied extends Schema.TaggedError<EditNotApplied>()("EditNotApplied", {
+  video: Schema.String,
+  found: Schema.Number,
+}) {
+  override get message(): string {
+    return this.found === 0
+      ? `old_text is not in videos/${this.video}/script.json. Read the file again and copy the text exactly.`
+      : `old_text is in videos/${this.video}/script.json ${this.found} times. Give more of the text around it, or set replace_all.`;
+  }
+}
+
 export class LineNotFound extends Schema.TaggedError<LineNotFound>()("LineNotFound", {
   video: Schema.String,
   line: Schema.Number,
