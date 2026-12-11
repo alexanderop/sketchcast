@@ -69,8 +69,23 @@ jobs:
       - name: Install the project
         run: pnpm install --frozen-lockfile
 
+      # apt downloads the browser's system libraries and fonts on every run, from a mirror that
+      # once took 11 minutes for one font package. The .deb files are kept between runs; apt
+      # installs from them and downloads only what changed.
+      - name: Restore the apt packages
+        id: apt-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/apt-archives
+          key: apt-ubuntu-24.04-${{ runner.arch }}-${{ hashFiles('.github/factory/package-lock.json', 'pnpm-lock.yaml') }}
+          restore-keys: apt-ubuntu-24.04-${{ runner.arch }}-
+
       - name: Install ffmpeg, the browser and Claude Code
         run: |
+          echo 'APT::Keep-Downloaded-Packages "true";' | sudo tee /etc/apt/apt.conf.d/99keep-debs >/dev/null
+          sudo rm -f /etc/apt/apt.conf.d/docker-clean
+          mkdir -p "$RUNNER_TEMP/apt-archives"
+          sudo find "$RUNNER_TEMP/apt-archives" -name '*.deb' -exec cp -t /var/cache/apt/archives/ {} +
           sudo apt-get update -q
           sudo apt-get install -y -q ffmpeg
           npm ci --prefix .github/factory
@@ -79,6 +94,14 @@ jobs:
           agent-browser install --with-deps
           pnpm --filter @sketchcast/web exec playwright install --with-deps --only-shell chromium
           npx --yes "hyperframes@$(node -p "require('./package.json').config.hyperframes")" browser ensure
+          find /var/cache/apt/archives -maxdepth 1 -name '*.deb' -exec cp -t "$RUNNER_TEMP/apt-archives/" {} +
+
+      - name: Save the apt packages
+        if: steps.apt-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/apt-archives
+          key: ${{ steps.apt-cache.outputs.cache-primary-key }}
 
       - name: Fetch pstack and check the factory config
         run: |
