@@ -1,10 +1,12 @@
+// @ts-check
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { guardProblems, patchFiles } from "./guard.mjs";
-import { sandboxed } from "./line.mjs";
+import { sandboxed } from "./station.mjs";
 import { allowedHost, decide, refusedHosts } from "./network.mjs";
 import { secretsIn } from "./secrets.mjs";
 
+/** @param {string} file @param {...string} added */
 const diff = (file, ...added) =>
   [
     `diff --git a/${file} b/${file}`,
@@ -14,6 +16,7 @@ const diff = (file, ...added) =>
     ...added.map((line) => `+${line}`),
   ].join("\n");
 
+/** @param {{ title: string }[]} problems */
 const titles = (problems) => problems.map((problem) => problem.title);
 
 test("the guard lets an ordinary change through", () => {

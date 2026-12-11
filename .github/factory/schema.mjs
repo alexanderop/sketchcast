@@ -1,8 +1,30 @@
+// @ts-check
 // A small JSON Schema (2020-12) validator for the schemas in open-factory-spec/.
 // It knows only the keywords those schemas use. A schema with another keyword throws,
 // so a newer copy of the spec cannot pass by a keyword this file skips.
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+
+/**
+ * @typedef {boolean | SchemaObject} Schema
+ * @typedef {{ $ref?: string, type?: string | string[], const?: unknown, enum?: unknown[], required?: string[],
+ *   items?: Schema, minItems?: number, uniqueItems?: boolean, minProperties?: number } & SchemaKeys & SchemaNotes} SchemaObject
+ */
+/**
+ * @typedef {{ $schema?: string, $defs?: Record<string, Schema>, title?: string, description?: string,
+ *   examples?: unknown[], default?: unknown }} SchemaNotes
+ */
+/**
+ * @typedef {{ properties?: Record<string, Schema>, additionalProperties?: Schema, propertyNames?: Schema,
+ *   patternProperties?: Record<string, Schema>, pattern?: string, minLength?: number, minimum?: number,
+ *   maximum?: number } & SchemaChoices} SchemaKeys
+ */
+/**
+ * @typedef {{ oneOf?: Schema[], anyOf?: Schema[], allOf?: Schema[], not?: Schema, if?: Schema, then?: Schema,
+ *   else?: Schema }} SchemaChoices
+ * @typedef {Record<string, Schema>} Schemas the schemas by file name, which a `$ref` names
+ */
+/** @typedef {{ where: string, message: string }} SchemaError */
 
 // Words that describe a schema and check nothing.
 const NOTES = new Set(["$schema", "$defs", "title", "description", "examples", "default"]);
@@ -35,6 +57,7 @@ const CHECKS = new Set([
 
 export const KEYWORDS = new Set([...NOTES, ...CHECKS]);
 
+/** @param {string} dir @returns {Schemas} */
 export function loadSchemas(dir) {
   return Object.fromEntries(
     readdirSync(dir)
@@ -43,14 +66,17 @@ export function loadSchemas(dir) {
   );
 }
 
+/** @param {unknown} value @returns {value is Record<string, unknown>} */
 const isObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 
+/** @param {unknown} value */
 function typeOf(value) {
   if (value === null) return "null";
   if (Array.isArray(value)) return "array";
   return typeof value;
 }
 
+/** @param {unknown} value @param {string} type */
 function hasType(value, type) {
   if (type === "integer") return Number.isInteger(value);
   if (type === "number") return typeof value === "number" && Number.isFinite(value);
@@ -58,6 +84,7 @@ function hasType(value, type) {
 }
 
 // The same JSON whatever the order of an object's keys.
+/** @param {unknown} value @returns {string} */
 function canonical(value) {
   if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
   if (isObject(value)) {
@@ -67,21 +94,29 @@ function canonical(value) {
   return JSON.stringify(value);
 }
 
+/** @param {string} where @param {string | number} key */
 const at = (where, key) => (typeof key === "number" ? `${where}[${key}]` : `${where}.${key}`);
 
+/** @param {string} ref @param {string} file @param {Schemas} schemas @returns {{ schema: Schema, file: string }} */
 function resolve(ref, file, schemas) {
   const [target, pointer = ""] = ref.split("#");
   const name = target || file;
+  /** @type {unknown} */
   let schema = schemas[name];
   if (!schema) throw new Error(`schema ${file}: $ref "${ref}" names no schema file`);
   for (const part of pointer.split("/").filter(Boolean)) {
-    schema = schema?.[part.replaceAll("~1", "/").replaceAll("~0", "~")];
+    const key = part.replaceAll("~1", "/").replaceAll("~0", "~");
+    schema = isObject(schema) ? schema[key] : undefined;
   }
   if (schema === undefined) throw new Error(`schema ${file}: $ref "${ref}" points nowhere`);
-  return { schema, file: name };
+  return { schema: /** @type {Schema} */ (schema), file: name };
 }
 
 // Each error is { where, message }. `where` is a path like `$.blueprint.stages.plan`.
+/**
+ * @param {Schema} schema @param {unknown} value @param {string} where @param {string} file
+ * @param {Schemas} schemas @returns {SchemaError[]}
+ */
 function check(schema, value, where, file, schemas) {
   if (schema === true) return [];
   if (schema === false) return [{ where, message: "is not allowed here" }];
@@ -90,8 +125,11 @@ function check(schema, value, where, file, schemas) {
       throw new Error(`schema ${file}: the keyword "${key}" is not supported by schema.mjs`);
     }
   }
+  /** @param {Schema} child @param {unknown} data @param {string} [place] @returns {SchemaError[]} */
   const sub = (child, data, place = where) => check(child, data, place, file, schemas);
+  /** @type {SchemaError[]} */
   const errors = [];
+  /** @param {string} message */
   const fail = (message) => errors.push({ where, message });
 
   if (schema.$ref) {
@@ -133,8 +171,9 @@ function check(schema, value, where, file, schemas) {
     if (schema.uniqueItems && new Set(value.map(canonical)).size !== value.length) {
       fail("has the same item twice");
     }
-    if (schema.items !== undefined) {
-      value.forEach((item, index) => errors.push(...sub(schema.items, item, at(where, index))));
+    const items = schema.items;
+    if (items !== undefined) {
+      value.forEach((item, index) => errors.push(...sub(items, item, at(where, index))));
     }
   }
 
@@ -146,6 +185,7 @@ function check(schema, value, where, file, schemas) {
     if (schema.minProperties !== undefined && keys.length < schema.minProperties) {
       fail(`needs at least ${schema.minProperties} key(s)`);
     }
+    /** @type {[RegExp, Schema][]} */
     const patterns = Object.entries(schema.patternProperties ?? {}).map(([pattern, child]) => [
       new RegExp(pattern, "u"),
       child,
@@ -158,9 +198,10 @@ function check(schema, value, where, file, schemas) {
         }
       }
       let known = false;
-      if (schema.properties && Object.hasOwn(schema.properties, key)) {
+      const own = schema.properties?.[key];
+      if (schema.properties && Object.hasOwn(schema.properties, key) && own !== undefined) {
         known = true;
-        errors.push(...sub(schema.properties[key], value[key], place));
+        errors.push(...sub(own, value[key], place));
       }
       for (const [pattern, child] of patterns) {
         if (pattern.test(key)) {
@@ -203,13 +244,16 @@ function check(schema, value, where, file, schemas) {
 }
 
 // When no choice fits, the errors of the choice that came closest say the most.
+/** @param {SchemaError[][]} tries @param {string} where @param {string} keyword @returns {SchemaError[]} */
 function closest(tries, where, keyword) {
-  const best = tries.toSorted((a, b) => a.length - b.length)[0];
+  const best = tries.toSorted((a, b) => a.length - b.length)[0] ?? [];
   if (best.length === 0) return [{ where, message: `fits none of the choices of ${keyword}` }];
   return best;
 }
 
+/** @param {Schema} schema @returns {string} */
 function shapeOf(schema) {
+  if (typeof schema === "boolean") return "a forbidden shape";
   if (schema.required) return `has ${schema.required.map((key) => `"${key}"`).join(" and ")}`;
   if (schema.enum) return `one of ${schema.enum.map((o) => JSON.stringify(o)).join(", ")}`;
   const choices = schema.anyOf ?? schema.oneOf;
@@ -218,9 +262,10 @@ function shapeOf(schema) {
 }
 
 // Errors as text: `<label> $.a.b: <message>`. An empty list means the value is valid.
+/** @param {Schemas} schemas @param {string} file @param {unknown} value @param {string} [label] */
 export function validate(schemas, file, value, label = file) {
   if (!schemas[file]) throw new Error(`no schema ${file}`);
-  return check(schemas[file], value, "$", file, schemas).map(
+  return check(/** @type {Schema} */ (schemas[file]), value, "$", file, schemas).map(
     (error) => `${label} ${error.where}: ${error.message}`,
   );
 }

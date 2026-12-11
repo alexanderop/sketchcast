@@ -3,18 +3,17 @@
 //
 //   node network.mjs serve <ip:port> <log>   run the proxy
 //   node network.mjs report <log>            the hosts it refused, as Markdown
+// @ts-check
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import http from "node:http";
 import net from "node:net";
 import path from "node:path";
 import process from "node:process";
-import { fileURLToPath, pathToFileURL } from "node:url";
-import { parse as parseYaml } from "yaml";
-
-const HERE = path.dirname(fileURLToPath(import.meta.url));
-const CONFIG = process.env.FACTORY_CONFIG ? path.resolve(process.env.FACTORY_CONFIG) : HERE;
+import { CONFIG, fail, isMain } from "./shared.mjs";
+import { readYaml } from "./tree.mjs";
 
 // `api.example.com` allows that host. `*.example.com` allows every host under it, not the domain itself.
+/** @param {string} host @param {string[]} allowed */
 export function allowedHost(host, allowed) {
   const name = String(host).toLowerCase().replace(/\.$/, "");
   return allowed.some((rule) =>
@@ -23,6 +22,7 @@ export function allowedHost(host, allowed) {
 }
 
 // Only names on port 443. An IP address or another port is never on the list.
+/** @param {string | undefined} target `host:port` of a CONNECT @param {string[]} allowed */
 export function decide(target, allowed) {
   let url;
   try {
@@ -34,17 +34,21 @@ export function decide(target, allowed) {
   return { host: url.hostname, port, allow: port === "443" && allowedHost(url.hostname, allowed) };
 }
 
+/** @param {string} log @returns {[string, number][]} the refused hosts, the most refused first */
 export function refusedHosts(log) {
+  /** @type {Map<string, number>} */
   const counts = new Map();
   for (const line of String(log).split("\n")) {
     const [verdict, target] = line.split(" ");
-    if (verdict === "deny") counts.set(target, (counts.get(target) ?? 0) + 1);
+    if (verdict === "deny" && target) counts.set(target, (counts.get(target) ?? 0) + 1);
   }
   return [...counts].sort((a, b) => b[1] - a[1]);
 }
 
+/** @param {string} listen `ip:port` @param {string} logFile @param {string[]} allowed */
 function serve(listen, logFile, allowed) {
   const [ip, port] = listen.split(/:(?=\d+$)/);
+  /** @param {string} verdict @param {string} target */
   const note = (verdict, target) => appendFileSync(logFile, `${verdict} ${target}\n`);
   const server = http.createServer((request, response) => {
     note("deny", `http:${request.headers.host ?? request.url}`);
@@ -69,10 +73,10 @@ function serve(listen, logFile, allowed) {
   server.listen(Number(port), ip, () => console.log(`proxy on ${listen}: ${allowed.join(", ")}`));
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+if (isMain(import.meta.url)) {
   const [command, first, second] = process.argv.slice(2);
   if (command === "serve" && first && second) {
-    const config = parseYaml(readFileSync(path.join(CONFIG, "factory.yaml"), "utf8"));
+    const config = readYaml(path.join(CONFIG, "factory.yaml"));
     serve(first, second, config.networkPolicy?.allowedHosts ?? []);
   } else if (command === "report" && first) {
     const refused = refusedHosts(existsSync(first) ? readFileSync(first, "utf8") : "");
@@ -82,7 +86,6 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
         : `The sandbox refused ${refused.length} host(s). Add one to \`networkPolicy.allowedHosts\` in factory.yaml only when the line needs it:\n\n${refused.map(([host, times]) => `- \`${host}\` (${times}x)`).join("\n")}`,
     );
   } else {
-    console.error("usage: node network.mjs serve <ip:port> <log> | report <log>");
-    process.exit(2);
+    fail("usage: node network.mjs serve <ip:port> <log> | report <log>");
   }
 }

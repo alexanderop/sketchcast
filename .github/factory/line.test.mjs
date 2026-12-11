@@ -1,39 +1,41 @@
+// @ts-check
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {
-  agentArgs,
   configErrors,
   fetchPstack,
   intakeLine,
   labelSize,
   lineOf,
-  execCommand,
-  failureOf,
   loadConfig,
-  mergeNotes,
-  notesText,
-  ownerAnswers,
-  promptFor,
-  requestText,
   reworkLineOf,
-  runLine,
-  secretsIn,
   sizeEffects,
-} from "./line.mjs";
+} from "./config.mjs";
 import { prBody } from "./pr.mjs";
+import { agentArgs, promptFor } from "./prompt.mjs";
+import { ownerAnswers, requestText } from "./request.mjs";
 import { ownerReview } from "./rework.mjs";
+import { runLine } from "./run.mjs";
+import { secretsIn } from "./secrets.mjs";
+import { mergeNotes, notesText } from "./state.mjs";
+import { execCommand, failureOf } from "./station.mjs";
 import { render } from "./status.mjs";
+/** @import { Line, LineIo, RunState } from "./shapes.mjs" */
 
 fetchPstack(loadConfig());
 const config = loadConfig();
 const feature = lineOf(config, "feature");
 
+/** @param {Line} line @param {Record<string, string[]>} outcomes */
 function drive(line, outcomes) {
+  /** @type {string[]} */
   const visits = [];
+  /** @type {string[]} */
   const events = [];
+  /** @type {LineIo} */
   const io = {
     begin: (key, round) => visits.push(`${key}#${round}`),
     exec(key) {
@@ -86,7 +88,7 @@ test("the line stops when the rework limit is used up", () => {
   const { end, visits, events } = drive(feature, { review: ["rework", "rework", "rework"] });
   assert.equal(end, "blocked");
   assert.equal(visits.filter((v) => v.startsWith("build")).length, config.limits.rework_rounds + 1);
-  assert.match(events.at(-1), /^blocked at review: Still not right after 3 rounds/);
+  assert.match(String(events.at(-1)), /^blocked at review: Still not right after 3 rounds/);
 });
 
 test("rework from different stations shares one limit", () => {
@@ -134,6 +136,7 @@ test("a prompt carries the worker, its principles, the rules, the stage and the 
 });
 
 test("the status comment shows the playbook, the round, the rework and the stop reason", () => {
+  /** @type {RunState} */
   const state = {
     runUrl: "https://example.test/run",
     playbook: { name: "bug-fix", description: "Something works wrong." },
@@ -183,6 +186,7 @@ test("the request the agents read has no text the owner could not see", () => {
 });
 
 test("the owner's comments on the issue reach the agents as answers, and nobody else's do", () => {
+  /** @param {string} login @param {string} body */
   const by = (login, body) => ({ user: { login }, body });
   const answers = ownerAnswers(
     [
@@ -223,6 +227,7 @@ test("the owner's review sends every playbook back to build, with the review in 
 
 test("only the owner's open comments since the last factory commit are sent back", () => {
   const bot = "41898282+github-actions[bot]@users.noreply.github.com";
+  /** @param {string} login @param {string} body @param {string} at */
   const by = (login, body, at) => ({ author: { login }, body, createdAt: at, submittedAt: at });
   const pr = {
     commits: {
@@ -357,20 +362,20 @@ test("every station gets the standing criteria and can send a note to the owner"
 
 test("the spec alone decides scope, and a real finding outside it becomes a note", () => {
   assert.match(config.rules, /`\.factory\/spec\.md` alone says what is in scope/);
-  const review = lineOf(config, "feature").stages.review.prompt;
+  const review = lineOf(config, "feature").stages.review.prompt ?? "";
   assert.match(review, /A real finding is never only dropped/);
   assert.match(review, /Judge scope from `\.factory\/spec\.md` alone/);
 });
 
 test("verify takes its screenshots with the page check, and the line runs its gate", () => {
   const verify = lineOf(config, "feature").stages.verify;
-  assert.ok(verify.after.some((command) => command.endsWith("page-check.mjs gate")));
+  assert.ok((verify.after ?? []).some((command) => command.endsWith("page-check.mjs gate")));
   assert.ok(config.judges.some((file) => file.endsWith("page-check.mjs")));
-  assert.match(verify.prompt, /page-check\.mjs shot/);
+  assert.match(verify.prompt ?? "", /page-check\.mjs shot/);
 });
 
 test("the plan runs a design contest only for a change that needs one", () => {
-  const plan = lineOf(config, "feature").stages.plan.prompt;
+  const plan = lineOf(config, "feature").stages.plan.prompt ?? "";
   assert.match(plan, /only when `how` showed two designs/);
   assert.match(plan, /spawn no design runners/);
 });
@@ -438,11 +443,11 @@ test("a failure names the failing still, not the errors a passing test prints", 
 });
 
 test("a later review round may not move the target, and a refactoring may not change an output", () => {
-  const review = lineOf(config, "refactoring").stages.review.prompt;
+  const review = lineOf(config, "refactoring").stages.review.prompt ?? "";
   assert.match(review, /From round 2 on, the review does not start again/);
   assert.match(review, /fails in the same way on `HEAD`/);
   assert.match(review, /Any input whose output differs from `HEAD` is a problem/);
-  assert.match(lineOf(config, "refactoring").stages.plan.prompt, /Spawn no design runners/);
+  assert.match(lineOf(config, "refactoring").stages.plan.prompt ?? "", /Spawn no design runners/);
 });
 
 test("a check that fails once and then passes is a pass with a note, and one that fails twice goes back", () => {
@@ -452,8 +457,8 @@ test("a check that fails once and then passes is a pass with a note, and one tha
   };
   const passed = execCommand(config, flaky);
   assert.equal(passed.outcome, "pass");
-  assert.match(passed.notes[0].title, /failed once and passed on the second run/);
-  assert.match(passed.notes[0].detail, /FAIL {2}flaky\.test\.ts/);
+  assert.match(String(passed.notes?.[0]?.title), /failed once and passed on the second run/);
+  assert.match(String(passed.notes?.[0]?.detail), /FAIL {2}flaky\.test\.ts/);
   const failed = execCommand(config, { run: 'echo "FAIL  real.test.ts"; exit 1' });
   assert.equal(failed.outcome, "rework");
   assert.match(failed.problems[0].title, /failed twice in a row/);
@@ -462,14 +467,15 @@ test("a check that fails once and then passes is a pass with a note, and one tha
 test("in a refactoring no criterion can ask for a changed output", () => {
   const line = lineOf(config, "refactoring");
   assert.match(
-    line.stages.plan.prompt,
+    line.stages.plan.prompt ?? "",
     /"No output may change" is stronger than any other criterion/,
   );
-  assert.match(line.stages.review.prompt, /the spec cannot ask for new behavior/);
-  assert.match(config.intake.prompt, /Do not name the places to change/);
+  assert.match(line.stages.review.prompt ?? "", /the spec cannot ask for new behavior/);
+  assert.match(config.intake.prompt ?? "", /Do not name the places to change/);
 });
 
 test("a small feature has no plan, and the other small lines keep every station", () => {
+  /** @param {string} name */
   const small = (name) => drive(lineOf(config, name, "small"), {}).visits;
   assert.deepEqual(small("feature"), ["build#1", "checks#1", "review#1", "verify#1"]);
   assert.deepEqual(small("bug-fix"), [
@@ -490,6 +496,7 @@ test("a builder that finds a small feature bigger sends it to the plan of the fu
 });
 
 test("only a stage of a small line can answer bigger, and the full line cannot grow", () => {
+  /** @param {import("./shapes.mjs").Stage} stage */
   const outcomes = (stage) => stage.to.map((route) => route.when);
   assert.deepEqual(outcomes(lineOf(config, "feature", "small").stages.build), [
     "pass",
@@ -505,11 +512,11 @@ test("only a stage of a small line can answer bigger, and the full line cannot g
 
 test("a small change is reviewed by one reviewer, and its builder works from the spec", () => {
   const small = lineOf(config, "bug-fix", "small").stages;
-  assert.match(small.review.prompt, /Spawn one reviewer, not two/);
-  assert.match(small.review.prompt, /Also send it back when the fix hides the symptom/);
-  assert.doesNotMatch(feature.stages.review.prompt, /Spawn one reviewer/);
-  assert.match(lineOf(config, "feature", "small").stages.build.prompt, /There is no plan/);
-  assert.doesNotMatch(feature.stages.build.prompt, /There is no plan/);
+  assert.match(small.review.prompt ?? "", /Spawn one reviewer, not two/);
+  assert.match(small.review.prompt ?? "", /Also send it back when the fix hides the symptom/);
+  assert.doesNotMatch(feature.stages.review.prompt ?? "", /Spawn one reviewer/);
+  assert.match(lineOf(config, "feature", "small").stages.build.prompt ?? "", /There is no plan/);
+  assert.doesNotMatch(feature.stages.build.prompt ?? "", /There is no plan/);
 });
 
 test("intake picks a size with a reason, from the sizes of the config", () => {
@@ -538,6 +545,7 @@ test("the owner's review of a small feature goes back to build, and still has no
 });
 
 test("the status comment says what a size skips, what it makes lighter and how to get the full line", () => {
+  /** @type {RunState} */
   const state = {
     runUrl: "https://example.test/run",
     playbook: { name: "feature", description: "A new capability." },

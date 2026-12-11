@@ -1,3 +1,4 @@
+// @ts-check
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
@@ -12,7 +13,7 @@ import {
 import os from "node:os";
 import path from "node:path";
 import { parse as parseYaml, stringify } from "yaml";
-import { configErrors, fetchPstack, loadConfig } from "./line.mjs";
+import { configErrors, fetchPstack, loadConfig } from "./config.mjs";
 import { specErrors } from "./spec.mjs";
 import { readFrontmatter } from "./tree.mjs";
 
@@ -30,6 +31,8 @@ function copy() {
   return dir;
 }
 
+// The document is the yaml package's own `any`: each test changes whatever part it breaks.
+/** @param {string} dir @param {string} file @param {(value: ReturnType<typeof parseYaml>) => void} change */
 function editYaml(dir, file, change) {
   const full = path.join(dir, file);
   const value = parseYaml(readFileSync(full, "utf8"));
@@ -37,6 +40,7 @@ function editYaml(dir, file, change) {
   writeFileSync(full, stringify(value));
 }
 
+/** @param {string} dir */
 const errorsOf = (dir) => specErrors(dir, SCHEMAS).join("\n");
 
 test("the factory tree follows the Open Factory Spec", () => {
@@ -195,11 +199,12 @@ test("an automation names a real stage, one unnamed schedule at most, and a decl
 
 test("the workflow starts on the labels the automations name, with the secrets factory.yaml lists", () => {
   const workflow = readFileSync(path.join(HERE, "../workflows/factory.yml"), "utf8");
+  /** @param {RegExp} pattern */
   const found = (pattern) => [...new Set([...workflow.matchAll(pattern)].map((m) => m[1]))].sort();
   const declared = readdirSync(path.join(HERE, "automations"))
     .flatMap(
       (name) =>
-        readFrontmatter(path.join(HERE, "automations", name, "automation.md")).data.triggers,
+        readFrontmatter(path.join(HERE, "automations", name, "automation.md"))?.data.triggers,
     )
     .flatMap((trigger) => trigger.filter.labels.in)
     .sort();
@@ -212,7 +217,9 @@ test("the line needs an end stage pair, intake's ways in and one playbook per st
   const dir = copy();
   editYaml(dir, "factory.yaml", (factory) => {
     const stages = factory.blueprint.stages;
-    stages.intake.to = stages.intake.to.filter((edge) => edge.stage !== "feature-build");
+    stages.intake.to = stages.intake.to.filter(
+      /** @param {{ stage: string }} edge */ (edge) => edge.stage !== "feature-build",
+    );
     stages.ship.worker = "builder";
   });
   assert.match(
@@ -242,5 +249,5 @@ test("a checks stage is a command of the foreman, and the line reads it as one",
   assert.equal(checks.run, "pnpm check");
   assert.equal(checks.worker, undefined);
   assert.equal(checks.timeout_minutes, 20);
-  assert.equal(config.workers.foreman.role, "foreman");
+  assert.equal(config.workers.foreman?.role, "foreman");
 });

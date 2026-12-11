@@ -1,10 +1,32 @@
+// @ts-check
 // Checks a factory tree against the Open Factory Spec 0.1: each file against its schema in
 // open-factory-spec/, then the rules of SPEC.md §5 that span files and no schema can express.
 import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { parse as parseYaml } from "yaml";
 import { loadSchemas, validate } from "./schema.mjs";
-import { folders, splitFrontmatter } from "./tree.mjs";
+import { folders } from "./shared.mjs";
+import { splitFrontmatter } from "./tree.mjs";
+/** @import { Schemas } from "./schema.mjs" */
+
+// The files as the spec describes them. Every key is optional: a file that breaks its schema
+// still reaches the rules below, which guard each read.
+/**
+ * @typedef {{ worker?: string, to?: unknown, prompt?: { file?: unknown }, start?: { to?: unknown },
+ *   stages?: Record<string, SpecStage> }} SpecStage
+ * @typedef {{ owner?: string, name?: string, codeForge?: string }} SpecRepo
+ */
+/**
+ * @typedef {{ blueprint?: SpecStage, codeForges?: string[], repositories?: SpecRepo[] }} SpecFactory
+ * @typedef {{ workerRole?: string, spawnableBy?: unknown, runner?: string, requiredRepos?: unknown }} SpecWorker
+ * @typedef {{ labels?: { value?: string, score?: number }[], passingScore?: number, workers?: string[],
+ *   stages?: string[], name?: string }} SpecScorer
+ */
+/**
+ * @typedef {{ tasks?: unknown, configurations?: { name?: string, workers?: { worker?: string }[] }[],
+ *   stage?: string, worker?: string, name?: string }} SpecSuite
+ * @typedef {SpecWorker & { stage?: string, worker?: unknown, triggers?: unknown }} SpecAutomation
+ */
 
 // The folders the spec reads. Anything else in the root, such as node_modules, is not the tree.
 const PARTS = [
@@ -20,8 +42,11 @@ const PARTS = [
 ];
 const RESERVED = new Set(["start", "end", "foreman"]);
 
+/** @param {string} root */
 function symlinks(root) {
+  /** @type {string[]} */
   const found = [];
+  /** @param {string} relative */
   const walk = (relative) => {
     const full = path.join(root, relative);
     const stat = lstatOrUndefined(full);
@@ -36,6 +61,7 @@ function symlinks(root) {
   return found;
 }
 
+/** @param {string} file */
 function lstatOrUndefined(file) {
   try {
     return lstatSync(file);
@@ -45,6 +71,7 @@ function lstatOrUndefined(file) {
 }
 
 // Reads one YAML document. A parse error, such as a key written twice, becomes an error line.
+/** @param {string} text @param {string} label @param {string[]} errors @returns {Record<string, unknown> | undefined} */
 function yamlOf(text, label, errors) {
   try {
     const value = parseYaml(text) ?? {};
@@ -54,16 +81,20 @@ function yamlOf(text, label, errors) {
     }
     return value;
   } catch (error) {
-    errors.push(`${label}: is no valid YAML: ${error.message.split("\n")[0]}`);
+    errors.push(
+      `${label}: is no valid YAML: ${String(/** @type {Error} */ (error).message).split("\n")[0]}`,
+    );
     return undefined;
   }
 }
 
+/** @param {string} root @param {string} relative @param {string[]} errors */
 function readYamlFile(root, relative, errors) {
   return yamlOf(readFileSync(path.join(root, relative), "utf8"), relative, errors);
 }
 
 // A worker.md, scorer.md or automation.md: `---`, the YAML, `---`, the body.
+/** @param {string} root @param {string} relative @param {string[]} errors */
 function readMarkdown(root, relative, errors) {
   const parts = splitFrontmatter(readFileSync(path.join(root, relative), "utf8"));
   if (!parts) {
@@ -74,19 +105,28 @@ function readMarkdown(root, relative, errors) {
   return data && { data, body: parts.body };
 }
 
+/** @param {unknown} to @returns {(string | undefined)[]} */
 const edgesOf = (to) =>
   typeof to === "string" ? [to] : Array.isArray(to) ? to.map((e) => e?.stage) : [];
 
+/** @param {string} root @param {string} file */
 function insideRoot(root, file) {
   const relative = path.relative(root, path.resolve(root, file));
   return relative !== "" && !relative.startsWith("..") && !path.isAbsolute(relative);
 }
 
 // The blueprint rules of SPEC.md §5.3, scope by scope.
+/** @param {SpecStage} blueprint @param {Record<string, SpecWorker>} workers @param {string} root */
 function blueprintErrors(blueprint, workers, root) {
+  /** @type {string[]} */
   const errors = [];
   const seen = new Set();
+  /**
+   * @param {Record<string, SpecStage> | undefined} stages @param {{ to?: unknown } | undefined} start
+   * @param {string | undefined} staff @param {string} label @param {(string | undefined)[]} outer
+   */
   const scope = (stages, start, staff, label, outer) => {
+    /** @type {(string | undefined)[]} */
     const names = Object.keys(stages ?? {});
     for (const target of edgesOf(start?.to)) {
       if (target === "end") errors.push(`${label}.start.to: goes to "end", it must enter a stage`);
@@ -102,9 +142,9 @@ function blueprintErrors(blueprint, workers, root) {
         );
       seen.add(name);
       if (RESERVED.has(name)) errors.push(`${at}: "${name}" is a reserved name`);
-      if (!workers[stage?.worker])
-        errors.push(`${at}: worker "${stage?.worker}" is no folder in workers/`);
-      if (outer.length > 0 && workers[stage?.worker]?.workerRole === "foreman") {
+      const staffed = workers[String(stage?.worker)];
+      if (!staffed) errors.push(`${at}: worker "${stage?.worker}" is no folder in workers/`);
+      if (outer.length > 0 && staffed?.workerRole === "foreman") {
         errors.push(`${at}: the foreman staffs the root scope only, not a nested one`);
       }
       const targets = edgesOf(stage?.to);
@@ -144,6 +184,10 @@ function blueprintErrors(blueprint, workers, root) {
   return errors;
 }
 
+/**
+ * @param {{ data: SpecScorer, body: string }} scorer @param {string} at
+ * @param {Record<string, SpecWorker>} workers @param {Set<string>} stages
+ */
 function scorerRules(scorer, at, workers, stages) {
   const errors = [];
   if (!scorer.body.trim()) errors.push(`${at}: needs a rubric under the frontmatter`);
@@ -151,10 +195,10 @@ function scorerRules(scorer, at, workers, stages) {
   if (new Set(labels.map((label) => label?.value)).size !== labels.length) {
     errors.push(`${at}: two labels share a value`);
   }
-  if (!labels.some((label) => label?.score >= passingScore)) {
+  if (!labels.some((label) => Number(label?.score) >= Number(passingScore))) {
     errors.push(`${at}: no label reaches passingScore`);
   }
-  if (!labels.some((label) => label?.score < passingScore)) {
+  if (!labels.some((label) => Number(label?.score) < Number(passingScore))) {
     errors.push(`${at}: no label is below passingScore`);
   }
   for (const name of scorer.data.workers ?? []) {
@@ -166,6 +210,10 @@ function scorerRules(scorer, at, workers, stages) {
   return errors;
 }
 
+/**
+ * @param {string} root @param {string} slug @param {SpecSuite} suite @param {Record<string, SpecWorker>} workers
+ * @param {Set<string>} stages @param {string[]} errors @param {Schemas} schemas
+ */
 function suiteRules(root, slug, suite, workers, stages, errors, schemas) {
   const at = `benchmarks/${slug}/suite.yaml`;
   const dir = path.join("benchmarks", slug, "tasks");
@@ -190,7 +238,7 @@ function suiteRules(root, slug, suite, workers, stages, errors, schemas) {
   if (new Set(names).size !== names.length) errors.push(`${at}: two configurations share a name`);
   for (const configuration of suite.configurations ?? []) {
     for (const entry of configuration?.workers ?? []) {
-      if (!workers[entry?.worker]) {
+      if (!workers[String(entry?.worker)]) {
         errors.push(
           `${at}: configuration "${configuration.name}" names worker "${entry?.worker}", which is no folder in workers/`,
         );
@@ -204,14 +252,17 @@ function suiteRules(root, slug, suite, workers, stages, errors, schemas) {
 }
 
 // SPEC.md §5.1: a worker or an automation asks only for a repository factory.yaml declares.
+/** @param {unknown} required @param {SpecFactory} factory @param {string} at */
 function repoErrors(required, factory, at) {
   const errors = [];
+  /** @param {SpecRepo | undefined} repo */
   const forgeOf = (repo) => repo?.codeForge ?? factory.codeForges?.[0];
   for (const entry of Array.isArray(required) ? required : []) {
     const label = `${entry?.owner}/${entry?.name}`;
     const same = (factory.repositories ?? []).filter(
       (repo) => repo?.owner === entry?.owner && repo?.name === entry?.name,
     );
+    /** @param {SpecRepo} repo */
     const fits = (repo) =>
       !entry?.codeForge || forgeOf(repo) === undefined || forgeOf(repo) === entry.codeForge;
     if (same.length > 1 && !entry?.codeForge) {
@@ -223,12 +274,17 @@ function repoErrors(required, factory, at) {
   return errors;
 }
 
+/** @param {string | undefined} runner @param {string} root @param {string} at */
 function runnerErrors(runner, root, at) {
   if (!runner || existsSync(path.join(root, "runners", `${runner}.yaml`))) return [];
   return [`${at}: runner "${runner}" has no runners/${runner}.yaml`];
 }
 
 // The automation rules of SPEC.md §5.4 that span files or triggers.
+/**
+ * @param {SpecAutomation} data @param {string} at @param {Record<string, SpecWorker>} workers
+ * @param {Set<string>} stages @param {SpecFactory} factory @param {string} root
+ */
 function automationRules(data, at, workers, stages, factory, root) {
   const errors = [
     ...repoErrors(data.requiredRepos, factory, at),
@@ -248,6 +304,7 @@ function automationRules(data, at, workers, stages, factory, root) {
   return errors;
 }
 
+/** @param {Record<string, SpecStage> | undefined} stages @param {Set<string>} [into] */
 function allStages(stages, into = new Set()) {
   for (const [name, stage] of Object.entries(stages ?? {})) {
     into.add(name);
@@ -256,6 +313,7 @@ function allStages(stages, into = new Set()) {
   return into;
 }
 
+/** @param {unknown[]} values @param {string} label @param {string[]} errors */
 function unique(values, label, errors) {
   const seen = new Set();
   for (const value of values) {
@@ -265,12 +323,14 @@ function unique(values, label, errors) {
 }
 
 // Every error as one line that names the file. An empty list means the tree follows the spec.
+/** @param {string} root the factory tree @param {string} schemaDir the spec's JSON schemas */
 export function specErrors(root, schemaDir) {
   const schemas = loadSchemas(schemaDir);
   const errors = symlinks(root);
   if (!existsSync(path.join(root, "factory.yaml"))) return [...errors, "factory.yaml: is missing"];
-  const factory = readYamlFile(root, "factory.yaml", errors);
-  if (!factory) return errors;
+  const read = readYamlFile(root, "factory.yaml", errors);
+  if (!read) return errors;
+  const factory = /** @type {SpecFactory} */ (read);
   errors.push(...validate(schemas, "factory.schema.json", factory, "factory.yaml"));
   if ((factory.codeForges ?? []).length > 1) {
     for (const repo of factory.repositories ?? []) {
@@ -279,6 +339,7 @@ export function specErrors(root, schemaDir) {
     }
   }
 
+  /** @type {Record<string, SpecWorker>} */
   const workers = {};
   for (const name of folders(path.join(root, "workers"))) {
     const file = path.join("workers", name, "worker.md");
@@ -288,13 +349,14 @@ export function specErrors(root, schemaDir) {
     }
     const worker = readMarkdown(root, file, errors);
     if (!worker) continue;
-    workers[name] = worker.data;
+    const data = /** @type {SpecWorker} */ (worker.data);
+    workers[name] = data;
     errors.push(...validate(schemas, "worker.schema.json", worker.data, file));
-    if (factory.blueprint && worker.data.spawnableBy !== undefined) {
+    if (factory.blueprint && data.spawnableBy !== undefined) {
       errors.push(`${file}: spawnableBy is not allowed when factory.yaml has a blueprint`);
     }
-    errors.push(...runnerErrors(worker.data.runner, root, file));
-    errors.push(...repoErrors(worker.data.requiredRepos, factory, file));
+    errors.push(...runnerErrors(data.runner, root, file));
+    errors.push(...repoErrors(data.requiredRepos, factory, file));
   }
   if (Object.keys(workers).length === 0) errors.push("workers/: needs at least one worker");
   const foremen = Object.keys(workers).filter((name) => workers[name].workerRole === "foreman");
@@ -325,7 +387,8 @@ export function specErrors(root, schemaDir) {
     if (!scorer) continue;
     scorerNames.push(scorer.data.name);
     errors.push(...validate(schemas, "scorer.schema.json", scorer.data, file));
-    errors.push(...scorerRules(scorer, file, workers, stages));
+    const rules = /** @type {{ data: SpecScorer, body: string }} */ (scorer);
+    errors.push(...scorerRules(rules, file, workers, stages));
   }
   unique(scorerNames, "scorers/: the scorer name", errors);
 
@@ -340,7 +403,7 @@ export function specErrors(root, schemaDir) {
     if (!suite) continue;
     suiteNames.push(suite.name);
     errors.push(...validate(schemas, "benchmark-suite.schema.json", suite, file));
-    suiteRules(root, slug, suite, workers, stages, errors, schemas);
+    suiteRules(root, slug, /** @type {SpecSuite} */ (suite), workers, stages, errors, schemas);
   }
   unique(suiteNames, "benchmarks/: the suite name", errors);
 
@@ -365,7 +428,8 @@ export function specErrors(root, schemaDir) {
     const automation = readMarkdown(root, file, errors);
     if (!automation) continue;
     errors.push(...validate(schemas, "automation.schema.json", automation.data, file));
-    errors.push(...automationRules(automation.data, file, workers, stages, factory, root));
+    const data = /** @type {SpecAutomation} */ (automation.data);
+    errors.push(...automationRules(data, file, workers, stages, factory, root));
   }
   return errors;
 }

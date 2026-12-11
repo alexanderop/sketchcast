@@ -43,6 +43,7 @@ jobs:
       pull-requests: read # the owner's review comments, for factory:rework
     outputs:
       comment_id: ${{ steps.start.outputs.comment_id }}
+      expected_head: ${{ steps.start.outputs.expected_head }}
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -54,6 +55,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # GraphQL variables are expanded by GitHub.
+          # shellcheck disable=SC2016
+          head=$(gh api graphql -f owner="${GH_REPO%/*}" -f name="${GH_REPO#*/}" \
+            -f ref="refs/heads/factory/issue-$ISSUE" \
+            -f query='query($owner:String!, $name:String!, $ref:String!) {
+              repository(owner:$owner, name:$name) { ref(qualifiedName:$ref) { target { oid } } }
+            }' --jq '.data.repository.ref.target.oid // "absent"')
+          [[ "$head" == absent || "$head" =~ ^[0-9a-f]{40}$ ]]
+          echo "expected_head=$head" >> "$GITHUB_OUTPUT"
           mkdir -p .factory
           node .github/factory/status.mjs setup .factory/state.json
 
@@ -136,14 +146,23 @@ jobs:
 
       # A run that stops still keeps what it made: the patch and the work orders.
       - name: Collect the change, the work orders and the proof
+        id: collect
         if: always()
         run: node .github/factory/line.mjs collect "$RUNNER_TEMP/out"
 
       - name: Check the proof is complete and make the preview
         run: node .github/factory/line.mjs ready "$RUNNER_TEMP/out"
 
+      - name: Check every artifact before upload
+        id: scan
+        if: always() && steps.collect.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: node .github/factory/secrets.mjs "$RUNNER_TEMP/out"
+
       - name: Upload the change, the work orders and the proof
-        if: always()
+        if: always() && steps.scan.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: factory-out
@@ -256,6 +275,7 @@ jobs:
         id: pr
         env:
           GH_TOKEN: ${{ github.token }}
+          EXPECTED_HEAD: ${{ needs.line.outputs.expected_head }}
         run: .github/factory/publish.sh "$RUNNER_TEMP/out"
 
       - name: "Status: done"

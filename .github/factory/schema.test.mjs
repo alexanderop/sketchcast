@@ -1,13 +1,18 @@
+// @ts-check
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import path from "node:path";
 import { KEYWORDS, loadSchemas, validate } from "./schema.mjs";
+/** @import { Schema, Schemas } from "./schema.mjs" */
 
 // One schema file per keyword group, checked against a value that fits and one that does not.
+/** @param {Schema} schema @param {unknown} value @param {Schemas} [more] */
 const check = (schema, value, more = {}) =>
   validate({ "s.json": schema, ...more }, "s.json", value, "s");
 
+/** @param {Schema} schema @param {unknown} value @param {Schemas} [more] */
 const fits = (schema, value, more) => assert.deepEqual(check(schema, value, more), []);
+/** @param {Schema} schema @param {unknown} value @param {RegExp} pattern @param {Schemas} [more] */
 const breaks = (schema, value, pattern, more) => {
   const errors = check(schema, value, more);
   assert.ok(errors.length > 0, `expected an error for ${JSON.stringify(value)}`);
@@ -123,21 +128,29 @@ test("if, then and else", () => {
 
 test("default, description and the other notes check nothing, an unknown keyword throws", () => {
   fits({ default: 1, description: "d", title: "t", examples: [2], $schema: "x" }, "anything");
-  assert.throws(() => check({ maxLength: 2 }, "abc"), /keyword "maxLength" is not supported/);
+  // A keyword the validator does not know, so no type of a schema has it either.
+  const unsupported = /** @type {Schema} */ (/** @type {unknown} */ ({ maxLength: 2 }));
+  assert.throws(() => check(unsupported, "abc"), /keyword "maxLength" is not supported/);
 });
 
 test("every schema of the spec uses only keywords the validator knows", () => {
   const schemas = loadSchemas(path.join(import.meta.dirname, "open-factory-spec"));
   assert.equal(Object.keys(schemas).length, 9);
+  /** @type {string[]} */
   const unknown = [];
+  /** @param {unknown} schema @param {string} where */
   const walk = (schema, where) => {
     if (typeof schema !== "object" || schema === null) return;
     for (const [key, value] of Object.entries(schema)) {
       if (!KEYWORDS.has(key)) unknown.push(`${where}.${key}`);
       if (["properties", "patternProperties", "$defs"].includes(key)) {
-        for (const [name, child] of Object.entries(value)) walk(child, `${where}.${key}.${name}`);
+        for (const [name, child] of Object.entries(/** @type {object} */ (value))) {
+          walk(child, `${where}.${key}.${name}`);
+        }
       } else if (["allOf", "anyOf", "oneOf"].includes(key)) {
-        value.forEach((child, index) => walk(child, `${where}.${key}[${index}]`));
+        /** @type {unknown[]} */ (value).forEach((child, index) =>
+          walk(child, `${where}.${key}[${index}]`),
+        );
       } else if (
         ["items", "additionalProperties", "propertyNames", "not", "if", "then", "else"].includes(
           key,

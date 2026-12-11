@@ -1,13 +1,23 @@
-import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+// @ts-check
+// `pnpm factory`: the whole line on this machine, in a fresh clone.
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  renameSync,
+  rmSync,
+  statSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import process from "node:process";
-import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { parse as parseYaml } from "yaml";
+import { checkArtifacts } from "./secrets.mjs";
+import { fail, HERE, run } from "./shared.mjs";
+import { OWN, readYaml } from "./tree.mjs";
 
-const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, "../..");
 const LINE = path.join(HERE, "line.mjs");
 const RUNS = path.join(os.tmpdir(), "sketchcast-factory");
@@ -32,17 +42,15 @@ Changes you have not committed are not in it. The factory config is read from th
 so a change to .github/factory is tested before you commit it.
 A run ends with the patch, the work orders, the proof and the pull request text in <dir>/out.`;
 
-function fail(message) {
-  console.error(message);
-  process.exit(2);
-}
-
-function run(command, args, options = {}) {
-  const done = spawnSync(command, args, { stdio: "inherit", ...options });
+// The command writes to this terminal. One that cannot start ends the run.
+/** @param {string} command @param {string[]} args @param {import("node:child_process").SpawnSyncOptions} [options] */
+function shown(command, args, options = {}) {
+  const done = run(command, args, { stdio: "inherit", ...options });
   if (done.error) fail(`${command}: ${done.error.message}`);
   return done.status ?? 1;
 }
 
+/** @param {{ at?: string, into?: string, install: boolean }} start @returns {string} the run's folder */
 function newRun({ at = "HEAD", into, install }) {
   const stamp = new Date().toISOString().replaceAll(/[-:]/g, "").slice(0, 15);
   const dir = into ? path.resolve(into) : path.join(RUNS, stamp);
@@ -50,12 +58,20 @@ function newRun({ at = "HEAD", into, install }) {
   if (existsSync(tree)) fail(`${dir} already holds a run: continue it with --run`);
   mkdirSync(dir, { recursive: true });
   console.log(`A fresh clone at ${at}: ${tree}`);
-  if (run("git", ["clone", "-q", "--local", "--no-checkout", REPO, tree]) !== 0) process.exit(1);
-  if (run("git", ["checkout", "-q", "--detach", at], { cwd: tree }) !== 0) process.exit(1);
+  if (shown("git", ["clone", "-q", "--local", "--no-checkout", REPO, tree]) !== 0) process.exit(1);
+  if (shown("git", ["checkout", "-q", "--detach", at], { cwd: tree }) !== 0) process.exit(1);
   if (!install) return dir;
   console.log("Installing the project in the clone.");
-  const installed = run("pnpm", ["install", "--frozen-lockfile", "--silent"], { cwd: tree });
+  const installed = shown("pnpm", ["install", "--frozen-lockfile", "--silent"], { cwd: tree });
   if (installed !== 0) process.exit(1);
+  if (existsSync(path.join(tree, ".github/factory/tsconfig.json"))) {
+    const tools = shown(
+      "npm",
+      ["ci", "--prefix", ".github/factory", "--ignore-scripts", "--omit=optional", "--no-audit"],
+      { cwd: tree },
+    );
+    if (tools !== 0) process.exit(1);
+  }
   return dir;
 }
 
@@ -88,8 +104,8 @@ if (values.run && !resumes) fail("--run needs --from, --only or --rework");
 if (values.run && (values.at ?? values.dir)) fail("--at and --dir start a new run: drop --run");
 
 const config = values.config ? path.resolve(values.config) : HERE;
-const factory = parseYaml(readFileSync(path.join(config, "factory.yaml"), "utf8"));
-const sizes = Object.keys(factory["x-sketchcast"]?.sizes ?? {});
+const factory = readYaml(path.join(config, "factory.yaml"));
+const sizes = Object.keys(factory[OWN]?.sizes ?? {});
 if (values.size && !sizes.includes(values.size)) fail(`--size is one of: ${sizes.join(", ")}`);
 
 const dir = values.run
@@ -97,8 +113,10 @@ const dir = values.run
   : newRun({ at: values.at, into: values.dir, install: !values.fake });
 const tree = path.join(dir, "tree");
 const out = path.join(dir, "out");
+if (existsSync(out) && !statSync(out).isDirectory()) fail("Output path is not a directory");
 if (!existsSync(path.join(tree, ".git"))) fail(`${dir} is no factory run: it has no tree/`);
 
+/** @type {NodeJS.ProcessEnv} */
 const env = {
   ...process.env,
   FACTORY_DRY: "1",
@@ -113,7 +131,8 @@ if (values.only) env.FACTORY_ONLY = "1";
 if (values.rework) env.TRIGGER = "factory:rework";
 if (values.size) env.ISSUE_LABELS = `factory:${values.size}`;
 
-const line = (args) => run("node", [LINE, ...args], { cwd: tree, env });
+/** @param {string[]} args */
+const line = (args) => shown("node", [LINE, ...args], { cwd: tree, env });
 if (line(["pstack"]) !== 0) process.exit(1);
 mkdirSync(path.join(tree, ".factory"), { recursive: true });
 if (values.rework) {
@@ -129,7 +148,22 @@ if (values.rework) {
 }
 
 const ended = line(["run"]);
-line(["collect", out]);
+const pending = mkdtempSync(path.join(dir, "pending-"));
+try {
+  if (line(["collect", pending]) !== 0)
+    throw new Error("Collection failed. No new output was published.");
+  if (ended === 0 && !values.only && !values.fake && line(["ready", pending]) !== 0) {
+    throw new Error("The run has incomplete deliverables.");
+  }
+  checkArtifacts(pending);
+  if (existsSync(out)) {
+    const backup = mkdtempSync(path.join(dir, "previous-"));
+    renameSync(out, path.join(backup, "out"));
+  }
+  renameSync(pending, out);
+} finally {
+  rmSync(pending, { recursive: true, force: true });
+}
 const status = path.join(out, "status.md");
 if (existsSync(status)) console.log(`\n${readFileSync(status, "utf8")}`);
 console.log(

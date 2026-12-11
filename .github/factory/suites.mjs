@@ -1,11 +1,27 @@
+// @ts-check
 // The benchmark suites and their judge as files: reading them and checking what the line can run.
 // A suite is benchmarks/<suite>/suite.yaml with its tasks, the judge is scorers/<slug>/scorer.md.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { parse as parseYaml } from "yaml";
+import { folders, HERE } from "./shared.mjs";
+import { OWN, readYaml } from "./tree.mjs";
+/** @import { Config } from "./shapes.mjs" */
 
-const HERE = path.dirname(fileURLToPath(import.meta.url));
+/** @typedef {{ title: string, prompt: string, successCriteria: string, startingRepoRefs?: unknown }} Task */
+/**
+ * @typedef {{ name: string, workers?: { worker: string, model?: string, "x-sketchcast"?: { effort?: string } }[],
+ *   "x-sketchcast"?: { size?: string, ref?: string, defaults?: Record<string, unknown> } }} Configuration
+ */
+/**
+ * @typedef {{ slug: string, missing?: boolean, description?: string, tasks: string[], configurations: Configuration[],
+ *   taskFiles: Record<string, Task>, commit?: string, "x-sketchcast"?: { repetitions?: number } }} Suite
+ */
+/**
+ * @typedef {{ slug: string, model?: string, effort?: string, max_usd?: number, timeout_minutes?: number,
+ *   passingScore: number, rubric: string, labels: Label[] }} Scorer
+ * @typedef {{ value: string, description: string, score?: number, "x-sketchcast"?: { unscored?: boolean } }} Label
+ */
 // The label a trial gets when the line left no change to judge.
 export const NO_CHANGE = "no_change";
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -13,7 +29,6 @@ const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const REPO_REF = /^[^\s/:@]+:[^\s:@]+@([0-9a-f]{40})$/;
 export const FRONTMATTER = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/;
 const MAX_CONFIGURATIONS = 6;
-export const OWN = "x-sketchcast";
 // What a configuration may change. The spec's own keys, and the line's under `x-sketchcast`.
 const CHANGES = {
   configuration: ["name", "workers", OWN],
@@ -31,6 +46,7 @@ export const DEFAULTS_AT = {
 };
 
 // The commit a task starts at: its one entry of `startingRepoRefs`. The line works on one repository.
+/** @param {{ startingRepoRefs?: unknown } | undefined} task @returns {string | undefined} */
 export function startOf(task) {
   const refs = Array.isArray(task?.startingRepoRefs) ? task.startingRepoRefs : [];
   if (refs.length !== 1) return undefined;
@@ -38,26 +54,17 @@ export function startOf(task) {
   if (typeof ref === "string") return REPO_REF.exec(ref)?.[1];
   return /^[0-9a-f]{40}$/.test(ref?.ref ?? "") ? ref.ref : undefined;
 }
+/** @param {unknown} value @returns {value is string} */
 const isText = (value) => typeof value === "string" && value.trim().length > 0;
 
+/** @param {object | undefined} object @param {string[]} allowed */
 const unknownKeys = (object, allowed) =>
   Object.keys(object ?? {}).filter((key) => !allowed.includes(key));
 
-function readYaml(file) {
-  return parseYaml(readFileSync(file, "utf8")) ?? {};
-}
-
-function subfolders(dir) {
-  if (!existsSync(dir)) return [];
-  return readdirSync(dir, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name)
-    .sort();
-}
-
+/** @param {string} [dir] @returns {Suite[]} */
 export function loadSuites(dir = HERE) {
   const root = path.join(dir, "benchmarks");
-  return subfolders(root).map((slug) => {
+  return folders(root).map((slug) => {
     const folder = path.join(root, slug);
     const file = path.join(folder, "suite.yaml");
     const suite = existsSync(file) ? readYaml(file) : { missing: true };
@@ -75,25 +82,28 @@ export function loadSuites(dir = HERE) {
 }
 
 // A scorer's model comes from factory.yaml `scorerDefaults` when its own file names none.
+/** @param {string} slug @param {string} [dir] @returns {Scorer | undefined} */
 export function loadScorer(slug, dir = HERE) {
   const file = path.join(dir, "scorers", slug, "scorer.md");
   if (!existsSync(file)) return undefined;
   const match = FRONTMATTER.exec(readFileSync(file, "utf8"));
   if (!match) return undefined;
-  const scorer = parseYaml(match[1]) ?? {};
+  const scorer = parseYaml(String(match[1])) ?? {};
   const defaults = readYaml(path.join(dir, "factory.yaml")).scorerDefaults ?? {};
   return {
     ...scorer,
     ...scorer[OWN],
     model: scorer.model ?? defaults.model,
     slug,
-    rubric: match[2].trim(),
+    rubric: String(match[2]).trim(),
   };
 }
 
 // A label with `x-sketchcast.unscored` gives a trial no score, whatever its `score`.
+/** @param {Label | undefined} label */
 export const scoreOf = (label) => (label?.[OWN]?.unscored ? undefined : label?.score);
 
+/** @param {Scorer | undefined} scorer @param {string} slug */
 export function scorerErrors(scorer, slug) {
   const at = `scorers/${slug}/scorer.md`;
   if (!scorer) return [`${at}: is missing or has no frontmatter`];
@@ -119,12 +129,13 @@ export function scorerErrors(scorer, slug) {
   if (new Set(labels.map((label) => label?.value)).size !== labels.length) {
     errors.push(`${at}: two labels share a value`);
   }
-  if (!labels.some((label) => scoreOf(label) >= scorer.passingScore)) {
+  if (!labels.some((label) => Number(scoreOf(label)) >= scorer.passingScore)) {
     errors.push(`${at}: no label reaches the passingScore, so no trial can be right`);
   }
   return errors;
 }
 
+/** @param {Configuration} configuration @param {Config} config @param {string} at */
 function configurationErrors(configuration, config, at) {
   if (!SLUG.test(configuration?.name ?? "")) {
     return [`${at}: needs a "name" of lower-case letters, digits and dashes`];
@@ -152,7 +163,7 @@ function configurationErrors(configuration, config, at) {
   }
   for (const change of Array.isArray(configuration.workers) ? configuration.workers : []) {
     const worker = change?.worker;
-    if (!own.ref && !config.workers?.[worker]) {
+    if (!own.ref && !config.workers?.[String(worker)]) {
       errors.push(`${here}: workers ${worker} is no worker of the line`);
     }
     for (const key of unknownKeys(change, CHANGES.worker)) {
@@ -167,9 +178,10 @@ function configurationErrors(configuration, config, at) {
   return errors;
 }
 
+/** @param {Task} task @param {string} at */
 function taskErrors(task, at) {
   const errors = [];
-  for (const key of ["title", "prompt", "successCriteria"]) {
+  for (const key of /** @type {const} */ (["title", "prompt", "successCriteria"])) {
     if (!isText(task?.[key])) errors.push(`${at}: needs "${key}"`);
   }
   if (isText(task?.title) && task.title.includes("\n")) errors.push(`${at}: the title is one line`);
@@ -181,6 +193,7 @@ function taskErrors(task, at) {
   return errors;
 }
 
+/** @param {Suite} suite @param {Config} config */
 export function suiteErrors(suite, config) {
   const at = `benchmarks/${suite.slug}/suite.yaml`;
   if (suite.missing) return [`${at}: is missing`];

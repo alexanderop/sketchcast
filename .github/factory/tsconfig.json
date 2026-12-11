@@ -1,0 +1,17 @@
+{
+  // Type-checks the factory's .mjs files by their JSDoc: `pnpm factory:typecheck`.
+  // Not tsconfig.base.json: that one is for TypeScript sources and their import rules.
+  "compilerOptions": {
+    "target": "ESNext",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "lib": ["ESNext"],
+    "types": ["node"],
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "strict": true,
+    "skipLibCheck": true
+  },
+  "include": ["*.mjs"]
+}

@@ -1,7 +1,9 @@
+// @ts-check
+// The pull request text. publish.sh runs this in the ship job, which installs nothing.
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
-import { pathToFileURL } from "node:url";
+import { fail, isMain } from "./shared.mjs";
 
 const ORDERS = [
   ["Spec: what done means", "spec.md"],
@@ -13,7 +15,12 @@ const ORDERS = [
   ["Verify report", "report.md"],
 ];
 
+/**
+ * @param {{ out: string, issue?: string, mediaUrl?: string, runUrl?: string }} run
+ * `out` holds the work orders, `mediaUrl` the proof video
+ */
 export function prBody({ out, issue, mediaUrl, runUrl }) {
+  /** @param {string} file @param {number} max */
   const read = (file, max) => {
     const full = path.join(out, file);
     return existsSync(full) ? readFileSync(full, "utf8").slice(0, max).trim() : "";
@@ -62,12 +69,9 @@ export function prBody({ out, issue, mediaUrl, runUrl }) {
   return `${lines.join("\n")}\n`;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+if (isMain(import.meta.url)) {
   const out = process.argv[2];
-  if (!out) {
-    console.error("usage: node pr.mjs <dir with the work orders>   env: ISSUE MEDIA_URL RUN_URL");
-    process.exit(2);
-  }
+  if (!out) fail("usage: node pr.mjs <dir with the work orders>   env: ISSUE MEDIA_URL RUN_URL");
   process.stdout.write(
     prBody({
       out,

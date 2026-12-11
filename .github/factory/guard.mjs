@@ -2,25 +2,27 @@
 // before the ship job may publish it. It trusts nothing the line says about the change.
 //
 //   node guard.mjs <dir>   the output of the line: change.patch and the work orders
+// @ts-check
 import { appendFileSync, existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
-import { fileURLToPath, pathToFileURL } from "node:url";
-import { parse as parseYaml } from "yaml";
 import { secretsIn } from "./secrets.mjs";
-
-const HERE = path.dirname(fileURLToPath(import.meta.url));
-const CONFIG = process.env.FACTORY_CONFIG ? path.resolve(process.env.FACTORY_CONFIG) : HERE;
+import { CONFIG, fail, isMain } from "./shared.mjs";
+import { OWN, readYaml } from "./tree.mjs";
+/** @import { Problem } from "./shapes.mjs" */
 const LIFECYCLE = /^\s*"(?:pre|post)?(?:install|prepare|prepublish|prepack|postpack)"\s*:/;
 const REGISTRY = "https://registry.npmjs.org/";
 
+/** @param {string} patch @returns {{ paths: string[], added: string[] }[]} */
 export function patchFiles(patch) {
+  /** @type {{ paths: string[], added: string[] }[]} */
   const files = [];
+  /** @type {{ paths: string[], added: string[] } | undefined} */
   let current;
   for (const line of String(patch).split("\n")) {
     const head = /^diff --git a\/(.+?) b\/(.+)$/.exec(line);
     if (head) {
-      current = { paths: [...new Set([head[1], head[2]])], added: [] };
+      current = { paths: [...new Set([String(head[1]), String(head[2])])], added: [] };
       files.push(current);
     } else if (current && line.startsWith("+") && !line.startsWith("+++ ")) {
       current.added.push(line.slice(1));
@@ -29,12 +31,17 @@ export function patchFiles(patch) {
   return files;
 }
 
+/** @param {string[]} items */
 const list = (items) =>
   items
     .slice(0, 20)
     .map((item) => `\`${item}\``)
     .join(", ");
 
+/**
+ * @param {{ patch: string, texts?: string[], protectedPaths?: string[], maxPatchMb?: number }} change
+ * @returns {Problem[]}
+ */
 export function guardProblems({ patch, texts = [], protectedPaths = [], maxPatchMb = 20 }) {
   const problems = [];
   const mb = Buffer.byteLength(patch) / 1024 / 1024;
@@ -88,6 +95,7 @@ export function guardProblems({ patch, texts = [], protectedPaths = [], maxPatch
   return problems;
 }
 
+/** @param {string} dir */
 function readOut(dir) {
   const patchFile = path.join(dir, "change.patch");
   const texts = readdirSync(dir)
@@ -96,14 +104,10 @@ function readOut(dir) {
   return { patch: existsSync(patchFile) ? readFileSync(patchFile, "utf8") : "", texts };
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+if (isMain(import.meta.url)) {
   const dir = process.argv[2];
-  if (!dir) {
-    console.error("usage: node guard.mjs <dir>");
-    process.exit(2);
-  }
-  const config = parseYaml(readFileSync(path.join(CONFIG, "factory.yaml"), "utf8"));
-  const limits = config["x-sketchcast"]?.limits;
+  if (!dir) fail("usage: node guard.mjs <dir>");
+  const limits = readYaml(path.join(CONFIG, "factory.yaml"))[OWN]?.limits;
   const problems = guardProblems({
     ...readOut(path.resolve(dir)),
     protectedPaths: limits?.protected ?? [],

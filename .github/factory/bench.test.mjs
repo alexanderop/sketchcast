@@ -1,3 +1,4 @@
+// @ts-check
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { mkdtempSync, readFileSync } from "node:fs";
@@ -5,11 +6,13 @@ import os from "node:os";
 import path from "node:path";
 import { judgePrompt, planTrials, report, summarize, writeConfig } from "./bench.mjs";
 import { loadScorer, loadSuites, scorerErrors, startOf, suiteErrors } from "./suites.mjs";
-import { fetchPstack, loadConfig } from "./line.mjs";
+import { fetchPstack, loadConfig } from "./config.mjs";
 
 fetchPstack(loadConfig());
 const config = loadConfig();
-const scorer = loadScorer("correctness");
+const loaded = loadScorer("correctness");
+assert.ok(loaded, "scorers/correctness/scorer.md is there");
+const scorer = loaded;
 const START = "a".repeat(40);
 
 const task = (changes = {}) => ({
@@ -143,11 +146,11 @@ test("a configuration writes its own copy of the factory config", () => {
   assert.equal(changed.defaults.max_usd, 5);
   assert.equal(changed.defaults.effort, "medium");
   assert.equal(changed.defaults.model, config.defaults.model);
-  assert.equal(changed.workers.builder.model, "sonnet");
-  assert.equal(changed.workers.builder.effort, config.workers.builder.effort);
-  assert.equal(changed.workers.planner.effort, "low");
-  assert.equal(changed.workers.builder.instructions, config.workers.builder.instructions);
-  assert.equal(changed.workers.reviewer.model, config.workers.reviewer.model);
+  assert.equal(changed.workers.builder?.model, "sonnet");
+  assert.equal(changed.workers.builder?.effort, config.workers.builder?.effort);
+  assert.equal(changed.workers.planner?.effort, "low");
+  assert.equal(changed.workers.builder?.instructions, config.workers.builder?.instructions);
+  assert.equal(changed.workers.reviewer?.model, config.workers.reviewer?.model);
   assert.deepEqual(Object.keys(changed.playbooks), Object.keys(config.playbooks));
 });
 
