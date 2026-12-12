@@ -1,3 +1,5 @@
+import { offsetsOf, stepStarts, type Timed } from "./CueTiming.logic.ts";
+export { stepStarts, type Timed };
 // What working on the picture by hand does to a scene: dragging a block or an item of a canvas,
 // drawing a new item, giving something an entrance, and moving a move within its sentence. Each
 // is a pure function from the scene to the new scene.
@@ -29,6 +31,7 @@ export interface HandMove {
   readonly do: string;
   readonly how?: string;
   readonly with?: string;
+  readonly cue?: string;
   readonly after?: number;
   readonly for?: number;
   readonly place?: PlaceOf;
@@ -537,6 +540,7 @@ const entranceFor = (
             on: copy,
             do: "enter",
             how: (move.how ?? "dissolve") === "dissolve" ? "dissolve" : "fade",
+            ...(move.cue ? { cue: move.cue } : {}),
             ...(move.after === undefined ? {} : { after: move.after }),
           },
         };
@@ -1024,13 +1028,15 @@ export const setMoveAfter = (
   step: number,
   index: number,
   after: number,
+  keepCue = false,
 ): SceneData =>
   withStep(scene, step, (each) =>
     withMoves(
       each,
       (each.moves ?? []).map((move, i) => {
         if (i !== index) return move;
-        const { after: _old, ...rest } = move;
+        const { cue, after: _old, ...base } = move;
+        const rest = cue && keepCue ? { ...base, cue } : base;
         const seconds = Math.round(Math.max(0, after) * 20) / 20;
         return seconds === 0 ? rest : { ...rest, after: seconds };
       }),
@@ -1075,7 +1081,10 @@ export interface MoveChip {
 const PACED = new Set(["enter", "leave", "swap", "move"]);
 
 // Every move of a scene, in the order of its sentences: the chips of the timeline's moves row.
-export const moveChips = (scene: SceneData): ReadonlyArray<MoveChip> =>
+export const moveChips = (
+  scene: SceneData,
+  offset?: ReturnType<typeof offsetsOf>,
+): ReadonlyArray<MoveChip> =>
   takesMoves(scene)
     ? stepsOf(scene).flatMap((step, s) =>
         (step.moves ?? []).map((move, index) => ({
@@ -1090,37 +1099,12 @@ export const moveChips = (scene: SceneData): ReadonlyArray<MoveChip> =>
                 : move.do === "swap"
                   ? (move.how ?? "dissolve")
                   : move.do,
-          after: move.after ?? 0,
+          after: offset?.(s, move) ?? move.after ?? 0,
           length: lengthOf(move),
           paced: PACED.has(move.do),
         })),
       )
     : [];
-
-export interface Timed {
-  readonly scenes: ReadonlyArray<{ readonly start: number; readonly duration?: number }>;
-  readonly clips: ReadonlyArray<{
-    readonly kind: string;
-    readonly start: number;
-    readonly line?: number | undefined;
-  }>;
-}
-
-// When each sentence of a scene starts, in seconds into the video. Sentences are counted through
-// the whole video, so a scene's own start after the ones of the scenes before it.
-export const stepStarts = (
-  program: Timed,
-  scenes: ReadonlyArray<SceneData>,
-  scene: number,
-): ReadonlyArray<number> => {
-  const first = scenes.slice(0, scene).reduce((sum, each) => sum + (each.steps?.length ?? 1), 0);
-  const count = scenes[scene]?.steps?.length ?? 1;
-  const voices = program.clips.filter((clip) => clip.kind === "voice");
-  return Array.from({ length: count }, (_, step) => {
-    const clip = voices.find((each) => each.line === first + step);
-    return step === 0 ? (program.scenes[scene]?.start ?? 0) : (clip?.start ?? 0);
-  });
-};
 
 export interface PlacedChip extends MoveChip {
   readonly scene: number;
@@ -1172,7 +1156,7 @@ const placed = (
   scenes: ReadonlyArray<SceneData>,
 ): ReadonlyArray<Omit<PlacedChip, "lane">> => {
   return scenes.flatMap((scene, index) => {
-    const chips = moveChips(scene);
+    const chips = moveChips(scene, offsetsOf(program, scenes, index));
     if (!chips.length) return [];
     const starts = stepStarts(program, scenes, index);
     const timed = program.scenes[index];

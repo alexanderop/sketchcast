@@ -4,6 +4,8 @@
   "description": "Turn one script file into a narrated explainer video: code cards, sketch diagrams and a cloned voice.",
   "type": "module",
   "scripts": {
+    "inspect-video": "node scripts/inspect.mjs",
+    "capture-demo": "node scripts/demo.mjs",
     "video": "node packages/core/src/cli.ts",
     "factory": "node .github/factory/local.mjs",
     "factory:bench": "node .github/factory/bench.mjs",

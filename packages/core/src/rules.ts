@@ -1,3 +1,7 @@
+import { partProblems } from "./scriptRules.ts";
+import { lensProblems } from "./scenes/lens.ts";
+import { timingProblems } from "./moveRules.ts";
+import { estimated } from "./cues.ts";
 import { layoutSketch } from "./sketch/diagramLayout.ts";
 import { idsOf } from "./sketch/diagrams.ts";
 import { traitsOf } from "./blockKinds.ts";
@@ -103,15 +107,11 @@ function sizeless(item: CanvasItem): boolean {
     : !(item.w > 0) || !(item.h > 0);
 }
 
-/**
- * What is wrong with an item of a canvas once its moves have taken it somewhere: it still stays
- * inside the picture and keeps a size, and only what has a colour takes another one.
- */
 function movedItemProblems(scene: CanvasScene): string[] {
   const now = new Map(scene.items.map((item) => [item.id, item]));
   const problems: string[] = [];
   scene.steps.forEach((step, n) => {
-    const moves = (step.moves ?? [])
+    const moves = estimated(step)
       .filter((move) => move.do === "move" && move.place)
       .toSorted((a, b) => (a.after ?? 0) - (b.after ?? 0));
     for (const move of moves) {
@@ -141,60 +141,6 @@ function movedItemProblems(scene: CanvasScene): string[] {
     }
   });
   return problems;
-}
-
-/**
- * What is wrong with the moves of one sentence taken together: a thing may go to a few places
- * while it is spoken, each at a moment of its own.
- */
-function sentenceProblems(moves: ReadonlyArray<Move>, sentence: number): string[] {
-  const afters = new Map<string, number[]>();
-  for (const move of moves)
-    if (move.do === "move") afters.set(move.on, [...(afters.get(move.on) ?? []), move.after ?? 0]);
-  return [...afters].flatMap(([on, times]) => [
-    ...(times.length > LIMITS.movesPerSentence
-      ? [
-          `step ${sentence + 1} moves "${on}" ${times.length} times. One sentence takes at most ${LIMITS.movesPerSentence} moves of one thing; give the rest to the next sentence.`,
-        ]
-      : []),
-    ...(new Set(times).size < times.length
-      ? [
-          `step ${sentence + 1} moves "${on}" twice at the same moment. Give each move of it in one sentence its own "after", or join their places into one.`,
-        ]
-      : []),
-  ]);
-}
-
-/**
- * What leaves before it has come in: a leave, or a swap that gives it away, in an earlier
- * sentence than its enter, its pop or the swap that brings it in, or earlier in the same one.
- */
-function orderProblems(steps: ReadonlyArray<{ readonly moves?: ReadonlyArray<Move> }>): string[] {
-  const moment = (step: number, move: Move) => step * 1000 + (move.after ?? 0);
-  const ins = new Map<string, number>();
-  const outs = new Map<string, { at: number; step: number }>();
-  steps.forEach((step, n) => {
-    for (const move of step.moves ?? []) {
-      const at = moment(n, move);
-      const comes =
-        move.do === "enter" || move.do === "pop"
-          ? move.on
-          : move.do === "swap"
-            ? move.with
-            : undefined;
-      if (comes !== undefined && !ins.has(comes)) ins.set(comes, at);
-      if ((move.do === "leave" || move.do === "swap") && !outs.has(move.on))
-        outs.set(move.on, { at, step: n });
-    }
-  });
-  return [...outs].flatMap(([on, out]) => {
-    const enters = ins.get(on);
-    return enters !== undefined && out.at < enters
-      ? [
-          `"${on}" leaves in step ${out.step + 1} before it comes in, in step ${Math.floor(enters / 1000) + 1}. Let it leave after its entrance.`,
-        ]
-      : [];
-  });
 }
 
 /** What is wrong with a drawn picture, in the limits that keep it readable. */
@@ -286,16 +232,7 @@ export function checkVideo(video: Video, files: Files = noFiles, allowEmpty = fa
     );
     return problems;
   }
-  for (const part of video.parts) {
-    if (!part.name?.trim()) {
-      problems.push('A part has no name. Name it after its job, like "The problem".');
-    }
-    if (part.scenes.length > LIMITS.partScenes) {
-      problems.push(
-        `Part "${part.name}" has ${part.scenes.length} scenes. You record a part in one take, so keep it to ${LIMITS.partScenes}.`,
-      );
-    }
-  }
+  problems.push(...partProblems(video));
   if (video.speed !== undefined && !(video.speed >= 0.8 && video.speed <= 1.5)) {
     problems.push(
       `"speed" is ${video.speed}. The AI voice can speak from 0.8 to 1.5 times as fast.`,
@@ -395,6 +332,8 @@ export function checkVideo(video: Video, files: Files = noFiles, allowEmpty = fa
           `${at}: the label has ${words(scene.label)} words. Use at most ${LIMITS.labelWords}.`,
         );
       }
+    }
+    if (scene.type === "shot" || scene.type === "clip") {
       const { x = 0, y = 0, w = 1, h = 1 } = scene.focus ?? {};
       if (x < 0 || y < 0 || w <= 0 || h <= 0 || x + w > 1 || y + h > 1) {
         problems.push(
@@ -542,12 +481,7 @@ export function checkVideo(video: Video, files: Files = noFiles, allowEmpty = fa
           block.block === "code" ? [[block.id, [block.code]] as [string, string[]]] : [],
         ),
       );
-      scene.steps.forEach((step, n) =>
-        problems.push(
-          ...sentenceProblems(step.moves ?? [], n).map((problem) => `${at}: ${problem}`),
-        ),
-      );
-      problems.push(...orderProblems(scene.steps).map((problem) => `${at}: ${problem}`));
+      problems.push(...timingProblems(scene.steps).map((problem) => `${at}: ${problem}`));
       for (const move of scene.steps.flatMap((step) => step.moves ?? [])) {
         problems.push(...moveProblems(move).map((problem) => `${at}: ${problem}`));
         if (move.how === "draw") {
@@ -667,6 +601,7 @@ export function checkVideo(video: Video, files: Files = noFiles, allowEmpty = fa
           `${at}: ${scene.items.length} items. A canvas holds 1 to ${LIMITS.canvasItems}; more than that is two scenes.`,
         );
       }
+      problems.push(...lensProblems(scene).map((issue) => at + ": " + issue));
       if (ids.size !== scene.items.length) problems.push(`${at}: two items share an id.`);
       if (!scene.steps.length || scene.steps.length > LIMITS.blockSteps) {
         problems.push(`${at}: ${scene.steps.length} steps. Use 1 to ${LIMITS.blockSteps}.`);
@@ -775,7 +710,7 @@ export function checkVideo(video: Video, files: Files = noFiles, allowEmpty = fa
             `${at}: "font" is the font of a text or of the words inside a rect or an ellipse, and ${name} has none.`,
           );
         }
-        for (const key of ["weight", "align"] as const) {
+        for (const key of ["weight", "align", "framed"] as const) {
           if (item[key] !== undefined && item.is !== "text") {
             problems.push(
               `${at}: "${key}" belongs to a text, so it does nothing to ${name}. Take it out.`,
@@ -796,12 +731,7 @@ export function checkVideo(video: Video, files: Files = noFiles, allowEmpty = fa
       }
       const kindOf = new Map(scene.items.map((item) => [item.id, item.is]));
       problems.push(...movedItemProblems(scene).map((problem) => `${at}: ${problem}`));
-      scene.steps.forEach((step, n) =>
-        problems.push(
-          ...sentenceProblems(step.moves ?? [], n).map((problem) => `${at}: ${problem}`),
-        ),
-      );
-      problems.push(...orderProblems(scene.steps).map((problem) => `${at}: ${problem}`));
+      problems.push(...timingProblems(scene.steps).map((problem) => `${at}: ${problem}`));
       for (const move of scene.steps.flatMap((step) => step.moves ?? [])) {
         problems.push(...moveProblems(move).map((problem) => `${at}: ${problem}`));
         const kind = kindOf.get(move.on);

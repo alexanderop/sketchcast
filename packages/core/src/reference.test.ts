@@ -1,5 +1,4 @@
 import { expect, it } from "vite-plus/test";
-import { advise } from "./advice.ts";
 import {
   chooseFound,
   describeReference,
@@ -7,11 +6,9 @@ import {
   overlap,
   parseFound,
   queryOf,
-  styleFor,
   videoId,
   wordsOfSubtitles,
 } from "./reference.ts";
-import type { Scene, Video } from "./types.ts";
 
 it("reads the id of a video from every form of its address", () => {
   expect(videoId("https://www.youtube.com/watch?v=Jatwf_XOncE&t=10s")).toBe("Jatwf_XOncE");
@@ -30,9 +27,9 @@ it("searches for what the idea is about: no links, no signs, no filler words", (
 });
 
 it("keeps a found video of a few minutes, and drops Shorts and long talks", () => {
-  expect(parseFound("abcdefghijk\tLearnVue\t249\t30104\tVapor Mode is the Future")).toEqual({
+  expect(parseFound("abcdefghijk\tSample Channel\t249\t30104\tVapor Mode is the Future")).toEqual({
     id: "abcdefghijk",
-    channel: "LearnVue",
+    channel: "Sample Channel",
     seconds: 249,
     views: 30104,
     title: "Vapor Mode is the Future",
@@ -54,8 +51,8 @@ it("offers the videos whose title is about the topic first, one per channel", ()
     "Vue Vapor mode explained",
     [
       found("a", "Vape Shop", "The RAZ VUE 50 kit"),
-      found("b", "LearnVue", "Vapor Mode is the Future of Vue"),
-      found("c", "LearnVue", "Vue Vapor mode, again"),
+      found("b", "Sample Channel", "Vapor Mode is the Future of Vue"),
+      found("c", "Sample Channel", "Vue Vapor mode, again"),
       found("d", "Pods", "Why my pods taste different"),
       found("e", "Better Stack", "Vue 3.6 is out, with Vapor"),
     ],
@@ -85,33 +82,8 @@ const video = { id: "abcdefghijk", title: "A fast one", channel: "Someone", seco
 it("turns a length, the words and the cuts into the numbers of a reference", () => {
   const reference = measured(video, Array.from({ length: 1000 }, () => "word").join(" "), 100);
   expect(reference).toMatchObject({ words: 1000, wordsPerMinute: 200, secondsPerCut: 3 });
-  // A fast video with many cuts is a report, a calm one an explainer.
-  expect(styleFor(reference)).toEqual({ style: "report", speed: 1.2 });
-  expect(styleFor({ wordsPerMinute: 160, secondsPerCut: 9 })).toEqual({
-    style: "explainer",
-    speed: 1,
-  });
-  expect(describeReference(reference)).toContain('`"speed": 1.2`');
-  expect(describeReference(reference)).toContain("https://www.youtube.com/watch?v=abcdefghijk");
-});
-
-it("the critic holds a draft against its reference", () => {
-  const scene: Scene = {
-    type: "statement",
-    text: "A claim.",
-    say: "This is one long sentence of about sixteen words that holds one single picture for a while.",
-  };
-  const draft: Video = {
-    title: "Draft",
-    parts: [
-      { name: "One", scenes: [scene, scene, scene] },
-      { name: "Two", scenes: [scene, scene, scene] },
-    ],
-  };
-  const reference = measured(video, Array.from({ length: 1000 }, () => "word").join(" "), 100);
-  const advice = advise(draft, reference).join("\n");
-  expect(advice).toMatch(/speaks 200 words a minute, and this draft about 170\. Set "speed": 1\.2/);
-  expect(advice).toMatch(/changes the picture every 3 seconds, and this draft every/);
-  // Without a reference the critic does not compare.
-  expect(advise(draft).join("\n")).not.toMatch(/reference/);
+  const summary = describeReference(reference);
+  expect(summary).toContain("200 words a minute");
+  expect(summary).toContain("https://www.youtube.com/watch?v=abcdefghijk");
+  expect(summary).not.toMatch(/"style"|"speed"|draft|critic/);
 });

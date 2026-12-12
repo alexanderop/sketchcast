@@ -112,6 +112,7 @@ export const shotFields = SceneFormDef.fragment((h, model: SceneFormModel) => {
 export const clipFields = SceneFormDef.fragment((h, model: SceneFormModel) => {
   const scene = h.props.scene;
   const video = textOf(scene, "video");
+  const region = model.region ?? regionOf(scene);
   const from = Number(scene["from"] ?? 0);
   const sound = scene["sound"] === true;
   return [
@@ -136,19 +137,49 @@ export const clipFields = SceneFormDef.fragment((h, model: SceneFormModel) => {
             `${from.toFixed(1)} s of ${model.clipLength.toFixed(1)} s · drag to trim the beginning`,
           ),
         ),
-        h.video
-          .class("trim")
-          .attrs({
-            src: `/media/${h.props.name}/file/${video}`,
-            muted: "",
-            playsinline: "",
-            preload: "auto",
-          })
+        h.small("Drag on the recording to zoom into a region."),
+        h.div
+          .class("picker")
+          .attr("data-field", "focus")
           .onMount(
-            ShowClipFrame({ from }).pipe(
-              Mount.map((duration) => SceneFormMessage.LoadedClip({ duration })),
+            TrackPicker().pipe(
+              Mount.map((event) =>
+                event._tag === "Pressed"
+                  ? SceneFormMessage.PressedPicker({ x: event.x, y: event.y })
+                  : event._tag === "Dragged"
+                    ? SceneFormMessage.DraggedPicker({ x: event.x, y: event.y })
+                    : SceneFormMessage.ReleasedPicker(),
+              ),
             ),
+          )
+          .children(
+            h.video
+              .class("trim")
+              .attrs({
+                src: `/media/${h.props.name}/file/${video}`,
+                muted: "",
+                playsinline: "",
+                preload: "auto",
+              })
+              .onMount(
+                ShowClipFrame({ from }).pipe(
+                  Mount.map((duration) => SceneFormMessage.LoadedClip({ duration })),
+                ),
+              ),
+            region &&
+              h.span.class("region").style({
+                left: pct(region.x),
+                top: pct(region.y),
+                width: pct(region.w),
+                height: pct(region.h),
+              }),
           ),
+        regionOf(scene) &&
+          h.button
+            .attr("type", "button")
+            .class("btn", "ghost", "small")
+            .on("click", SceneFormMessage.ClickedRemoveZoom())
+            .children("Remove the zoom"),
         h.input
           .attrs({
             type: "range",

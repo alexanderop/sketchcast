@@ -3,7 +3,6 @@ import type { VideoState, VideoSummary } from "@sketchcast/contracts/state";
 import { advise } from "@sketchcast/core/advice";
 import { folderFiles } from "@sketchcast/core/files.node";
 import { checkVideo } from "@sketchcast/core/rules";
-import { readReference } from "@sketchcast/core/reference";
 import { linesOf } from "@sketchcast/core/speech";
 import { paceOf } from "@sketchcast/core/theme";
 import { plan } from "@sketchcast/core/timeline";
@@ -148,7 +147,7 @@ const make = Effect.gen(function* () {
       name,
       video,
       problems: checkVideo(video, folderFiles(dir)),
-      advice: advise(video, readReference(dir)),
+      advice: advise(video),
       clips: clips.filter((clip) => /\.(webm|mp4|mov)$/i.test(clip)).toSorted(),
       shots: shots.filter(isPicture).toSorted(),
       images: images.filter(isPicture).toSorted(),

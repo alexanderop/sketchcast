@@ -76,7 +76,10 @@ describe("claudeArgs", () => {
     const args = claudeArgs(request("edit"), "http://127.0.0.1:1/mcp");
     const brief = args[args.indexOf("--append-system-prompt") + 1] ?? "";
     expect(brief).toContain("two or three short plain sentences");
-    expect(brief).toMatch(/exception: when the request asks for a brainstorm, a brief or options/);
+    expect(brief).toContain("For brainstorms and briefs");
+    expect(brief).toContain("docs/authoring.md");
+    expect(brief).toContain("You choose the structure, narration, pace and visuals");
+    expect(brief).not.toMatch(/new-video skill|three storylines/);
     expect(brief).toContain("no tables, no headings, no bold markers");
     expect(brief).toContain("videos/demo/brief.md");
   });

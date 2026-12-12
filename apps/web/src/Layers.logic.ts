@@ -1,6 +1,7 @@
 // What the layers list says about each thing of a blocks scene or a canvas: its kind, a few of its
 // words, when it is on the picture, whether it is there at the playhead, and the second where it
 // can be seen whole. Everything is read from the moves of the scene and the times of the program.
+import { offsetsOf } from "./CueTiming.logic.ts";
 import { lengthOf } from "@sketchcast/core/pace";
 
 import type { SceneData } from "./domain/Draft.ts";
@@ -17,6 +18,7 @@ import {
 
 // When the sentences of one scene start, in seconds into the video, and when the scene ends.
 export interface Timing {
+  readonly offset?: ReturnType<typeof offsetsOf>;
   readonly starts: ReadonlyArray<number>;
   readonly end: number;
 }
@@ -28,7 +30,9 @@ export const timingOf = (
 ): Timing | undefined => {
   const timed = program?.scenes[index];
   if (program === null || timed === undefined) return undefined;
+  const offset = offsetsOf(program, scenes, index);
   return {
+    ...(offset ? { offset } : {}),
     starts: stepStarts(program, scenes, index),
     end: timed.start + (timed.duration ?? 0),
   };
@@ -120,11 +124,21 @@ export interface Change {
 const stepsOf = (scene: SceneData) =>
   (scene.steps ?? []) as ReadonlyArray<{ readonly moves?: ReadonlyArray<HandMove> }>;
 
-export const changesOf = (scene: SceneData, thing: Thing, ids: ReadonlySet<string>) =>
+export const changesOf = (
+  scene: SceneData,
+  thing: Thing,
+  ids: ReadonlySet<string>,
+  timing?: Timing,
+) =>
   stepsOf(scene)
     .flatMap((step, s) =>
       (step.moves ?? []).flatMap((move, index): ReadonlyArray<Change> => {
-        const at = { step: s, index, move, after: Math.max(0, move.after ?? 0) };
+        const at = {
+          step: s,
+          index,
+          move,
+          after: timing?.offset?.(s, move) ?? Math.max(0, move.after ?? 0),
+        };
         const chars = words(thing["text"] ?? thing["code"]).length;
         const length = lengthOf(move, chars);
         if (move.on === thing.id && (move.do === "enter" || move.do === "pop"))
@@ -222,7 +236,7 @@ export const layersOf = (
   const chosen = thingAt(scene, picked);
   return things.map((thing) => {
     const kind = kindOf(scene, thing.id);
-    const changes = changesOf(scene, thing, ids);
+    const changes = changesOf(scene, thing, ids, timing);
     const now =
       timing === undefined
         ? { visible: undefined, show: NO_TIMES }
@@ -253,8 +267,11 @@ const firstRevealOf = (scene: SceneData, id: string, timing: Timing): number | u
   );
   const move = stepsOf(scene)[step]?.moves?.find((each) => each.on === id && each.do === "reveal");
   if (move === undefined) return undefined;
-  const wait = move.after === undefined && step === 0 ? FIRST_ROW_WAIT : 0;
-  const at = secondOf(timing, { step, after: Math.max(0, move.after ?? 0) }) + wait + ROW_SEEN;
+  const wait = !move.cue && move.after === undefined && step === 0 ? FIRST_ROW_WAIT : 0;
+  const at =
+    secondOf(timing, { step, after: timing.offset?.(step, move) ?? Math.max(0, move.after ?? 0) }) +
+    wait +
+    ROW_SEEN;
   return Math.min(at, Math.max(timing.starts[0] ?? 0, timing.end - SETTLED));
 };
 
@@ -272,7 +289,7 @@ export const firstSeenAt = (
   const things = thingsOf(scene);
   const ids = new Set(things.map((thing) => thing.id));
   const seen = things.flatMap((thing) => {
-    const now = presence(scene, changesOf(scene, thing, ids), timing, time);
+    const now = presence(scene, changesOf(scene, thing, ids, timing), timing, time);
     const shown = now.visible ? time : now.show._tag === "Seek" ? now.show.time : undefined;
     if (shown === undefined) return [];
     const reveal = REVEALED.has(kindOf(scene, thing.id))

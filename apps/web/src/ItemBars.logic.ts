@@ -117,7 +117,7 @@ const timelines = (scene: SceneData, timing: Timing) => {
   return new Map(
     things.map((thing) => [
       thing.id,
-      changesOf(scene, thing, ids).map((change): Timed => ({
+      changesOf(scene, thing, ids, timing).map((change): Timed => ({
         change,
         at: secondOf(timing, change),
       })),
@@ -282,7 +282,10 @@ const marksOf = (scene: SceneData, timing: Timing, id: string): ReadonlyArray<Ma
     (step.moves ?? [])
       .filter((move) => move.on === id && !EDGES.has(move.do))
       .map((move) => ({
-        at: secondOf(timing, { step: s, after: Math.max(0, move.after ?? 0) }),
+        at: secondOf(timing, {
+          step: s,
+          after: timing.offset?.(s, move) ?? Math.max(0, move.after ?? 0),
+        }),
         does: move.do,
       })),
   );

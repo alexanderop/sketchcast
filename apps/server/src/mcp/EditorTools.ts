@@ -11,6 +11,7 @@ import {
   failedReceipt,
   fileReceipt,
   replaced,
+  protectedChange,
   summaryOf,
   type Receipt as ReceiptOf,
 } from "./editorTools.logic.ts";
@@ -184,8 +185,16 @@ export const layerHandlers = EditorToolkit.toLayer(
       revise: (text: string) => Effect.Effect<string, EditNotApplied>,
     ) =>
       receipted(
-        Effect.map(editor.reviseScript(video, "claude", revise), (edits) =>
-          editReceipt("Saved. The editor shows it.", edits),
+        Effect.map(
+          editor.reviseScript(video, "claude", (text) =>
+            Effect.flatMap(revise(text), (next) => {
+              const protectedScene = protectedChange(text, next);
+              return protectedScene === undefined
+                ? Effect.succeed(next)
+                : Effect.fail(new EditNotApplied({ video, found: 0, protectedScene }));
+            }),
+          ),
+          (edits) => editReceipt("Saved. The editor shows it.", edits),
         ),
       );
     return EditorToolkit.of({

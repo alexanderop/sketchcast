@@ -1,0 +1,8 @@
+[
+  ["There's one seat left on the last rocket home.", "Somehow, both of these astronauts have a ticket."],
+  ["Here's how it happened. Each astronaut asked the booking system the same question.", "Is there a seat left?", "Both requests got the same answer. Yes."],
+  ["The first booking changed the count from one to zero.", "The second booking used its old answer, and wrote zero again.", "Two tickets. One seat. That's a race condition."],
+  ["The trick is to stop asking first.", "Have the database take a seat only if there's still one left, in a single update."],
+  ["Now the first request changes one row, and gets the ticket.", "The second changes zero rows. No ticket."],
+  ["The difference is tiny. Who gets to decide?", "Let the database check and change the seat count in the same operation."]
+]

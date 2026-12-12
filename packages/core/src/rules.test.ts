@@ -244,53 +244,21 @@ it("code that a block morphs into has to fit too", () => {
   expect(problems.join(" ")).toMatch(/has 6 lines/);
 });
 
-it("the critic asks for real material and a real opening", () => {
-  const card = { type: "statement" as const, text: "A claim.", say: "A claim." };
-  const advice = advise({
-    title: "t",
-    parts: [{ name: "p", scenes: [card, card, card, card, card, card] }],
-  });
-  expect(advice.join(" ")).toMatch(/Only 0 of 6 scenes show something real/);
-  expect(advice.join(" ")).toMatch(/opens on a card/);
-  expect(advice.join(" ")).toMatch(/three statement cards in a row/);
-});
-
-it("the critic is quiet about a script that follows the format", () => {
-  const focus = { x: 0.1, y: 0.2, w: 0.5, h: 0.1 };
-  const shot = { type: "shot" as const, image: "shots/a.png", focus, say: "A real page." };
-  const code = { type: "code" as const, lang: "ts", code: "a()", say: "Real code." };
-  expect(
-    advise({ title: "t", parts: [{ name: "p", scenes: [code, shot, code, shot, code, shot] }] }),
-  ).toEqual([]);
-});
-
-it("the critic asks an explainer for one question, a roadmap and a check in every part", () => {
-  const shot = { type: "shot" as const, image: "shots/a.png", say: "A real page." };
-  const code = { type: "code" as const, lang: "ts", code: "a()", say: "Real code." };
-  const part = (name: string, proof: boolean) => ({
-    name,
-    scenes: proof ? [code, shot, code] : [code, code, code],
-  });
-  const flat = advise({
-    title: "How it works (and how to build your own)",
-    parts: [part("Hook", true), part("The stack", false), part("My take", true)],
-  }).join(" ");
-  expect(flat).toMatch(/promises two things/);
-  expect(flat).toMatch(/never says where the video is going/);
-  expect(flat).toMatch(/Nothing in "The stack" shows the claim being true/);
-
-  const asked = { ...shot, say: "So what is actually running when you hit send?" };
-  const sharp = advise({
-    title: "How it works",
-    parts: [
-      { name: "Hook", scenes: [asked, code, shot] },
-      part("The walk", true),
-      part("My take", true),
-    ],
-  }).join(" ");
-  expect(sharp).not.toMatch(/promises two things/);
-  expect(sharp).not.toMatch(/never says where the video is going/);
-  expect(sharp).not.toMatch(/shows the claim being true/);
+it("leaves structure, narration and scene choices to the author across categories", () => {
+  const card = { type: "statement" as const, text: "Hello", say: "Welcome to this video." };
+  for (const style of ["explainer", "tutorial", "report"] as const) {
+    expect(
+      advise({
+        style,
+        title: "What happened and why",
+        parts: [
+          { name: "Intro", scenes: [card] },
+          { name: "Story", scenes: Array.from({ length: 12 }, () => card) },
+          { name: "End", scenes: [card] },
+        ],
+      }),
+    ).toEqual([]);
+  }
 });
 
 it("a thumbnail is a few words", () => {
@@ -344,39 +312,20 @@ it("filmed footage gets no voice and lasts as long as the footage", async () => 
   expect(clip!.length > 1).toBeTruthy();
 });
 
-it("the critic holds an article recap to a short length and does not ask for a demo", () => {
-  const scene = (words: number) => ({
+it("allows article storyboards made entirely of focused screenshots", () => {
+  const shot = {
     type: "shot" as const,
-    image: "shots/a.png",
-    say: Array(words).fill("word").join(" "),
-  });
-  const recap = (scenes: number): Video => ({
-    title: "Recap",
-    source: "https://example.com/post",
-    parts: [{ name: "Part", scenes: Array.from({ length: scenes }, () => scene(12)) }],
-  });
-  expect(advise(recap(10)).join(" ")).not.toMatch(/shown running/);
-  expect(advise(recap(20)).join(" ")).not.toMatch(/at most two minutes/);
-  expect(advise(recap(30)).join(" ")).toMatch(/at most two minutes/);
-});
-
-it("the critic wants a recap to explain with pictures, not to show the article", () => {
-  const shot = { type: "shot" as const, image: "shots/a.png", say: "They found it." };
-  const card = { type: "statement" as const, text: "One idea.", say: "Here is the idea." };
-  const recap = (shots: number): Video => ({
-    title: "Recap",
-    source: "https://example.com/post",
-    parts: [
-      {
-        name: "Part",
-        scenes: Array.from({ length: 8 }, (_, index) => (index < 8 - shots ? card : shot)),
-      },
-    ],
-  });
-  expect(advise(recap(5)).join(" ")).toMatch(/5 of 8 scenes are screenshots of the article/);
-  expect(advise(recap(2)).join(" ")).not.toMatch(/screenshots of the article/);
-  // A recap is not pushed to add real material the way other videos are.
-  expect(advise(recap(1)).join(" ")).not.toMatch(/show something real/);
+    image: "shots/page.png",
+    focus: { x: 0, y: 0, w: 1, h: 1 },
+    say: "This is the passage.",
+  };
+  expect(
+    advise({
+      title: "Article",
+      source: "https://example.com",
+      parts: [{ name: "Article", scenes: Array.from({ length: 40 }, () => shot) }],
+    }),
+  ).toEqual([]);
 });
 
 it("the critic asks to split a diagram that would be drawn small", () => {
@@ -401,44 +350,6 @@ it("the critic asks to split a diagram that would be drawn small", () => {
     /3 rows and 3 nodes is drawn small/,
   );
   expect(advise(sketch([["a", "b", "c", "d", "e", "f"]])).join(" ")).toMatch(/drawn small/);
-});
-
-it("the critic judges a tutorial by its own measure", () => {
-  const code = {
-    type: "code" as const,
-    lang: "ts",
-    code: "a()",
-    say: Array(12).fill("word").join(" "),
-  };
-  const grows = {
-    type: "blocks" as const,
-    blocks: [{ id: "code", block: "code" as const, lang: "ts", code: "a()" }],
-    steps: [
-      { say: "It starts small." },
-      { say: "Then it grows.", moves: [{ on: "code", do: "morph" as const, to: "a()\nb()" }] },
-    ],
-  };
-  const video = (
-    scenes: number,
-    style?: "tutorial",
-    first: Video["parts"][number]["scenes"] = [],
-  ): Video => ({
-    title: "Tutorial",
-    ...(style ? { style } : {}),
-    parts: [{ name: "Part", scenes: [...first, ...Array.from({ length: scenes }, () => code)] }],
-  });
-
-  expect(advise(video(40)).join(" ")).toMatch(/show something real/);
-  expect(advise(video(40)).join(" ")).toMatch(/One idea fits in one to three/);
-
-  const tutorial = advise(video(40, "tutorial")).join(" ");
-  expect(tutorial).not.toMatch(/show something real/);
-  expect(tutorial).not.toMatch(/One idea fits in one to three/);
-  expect(tutorial).toMatch(/shown running/);
-  expect(tutorial).toMatch(/The code never grows on screen/);
-
-  expect(advise(video(40, "tutorial", [grows])).join(" ")).not.toMatch(/never grows/);
-  expect(advise(video(70, "tutorial")).join(" ")).toMatch(/A tutorial is three to five/);
 });
 
 it("a video made only as a Short is held to under a minute", () => {

@@ -14,6 +14,7 @@ const LOOK = [
   "WebSearch",
   "WebFetch",
   "Bash(pnpm video:*)",
+  "Bash(pnpm inspect-video:*)",
   "Bash(agent-browser:*)",
   "Bash(gh:*)",
   ...LOOK_TOOLS,
@@ -54,15 +55,15 @@ const briefFor = (
 
 - Change the video's script, videos/${name}/script.json, only with the sketchcast tools edit_script (swap a piece of text, like the Edit tool) and write_script (the whole file). Read the file as usual, but never write it with Edit, Write or a shell command: the owner may undo at the same moment, and only the tools take turns with him. Screenshots go in videos/${name}/shots/, and the brief from a brainstorm in videos/${name}/brief.md.
 - After every edit run \`pnpm video ${name} check\` and fix what it reports before you answer.
-- You may run \`pnpm video ${name} stills\` to look at the picture. Do not run \`voice\`, \`build\`, \`snapshot\` or \`render\` on the command line: the editor plays the video live, and slow work goes through the sketchcast tools.
+- You may run \`pnpm video ${name} stills\` to look at the picture or \`pnpm inspect-video ${name} <start> <end> <samples>\` to see motion and layout measurements. Do not run \`voice\`, \`build\`, \`snapshot\` or \`render\` on the command line: the editor plays the video live, and slow work goes through the sketchcast tools.
 - The sketchcast tools act on the editor the owner has open. get_video tells you what the check and the critic say. After you change a scene, call show_scene so he sees it.
 - Every request ends with a line in brackets that says what this run may do. It changes from run to run, and the latest one counts.
 - When he asks you to review or polish how the video looks, use the review-video skill.
 - Do not touch apps/, packages/ or other videos unless the owner asks for exactly that.
-- When the owner brings a new idea or topic for this video, use the new-video skill (.claude/skills/new-video/SKILL.md): propose three storylines first and wait for his pick before you write anything. When the request names a section of that skill, such as "Brainstorm mode", follow that section instead.
+- For a new video, read docs/authoring.md and run \`pnpm video schema\`. Create an original storyboard for the owner’s brief. You choose the structure, narration, pace and visuals. References provide topic context only.
 - If a request is unclear or would break a rule in CLAUDE.md, say so and suggest the closest thing that works.
 - Answer in two or three short plain sentences: what you changed, and what he should look at.
-- One exception: when the request asks for a brainstorm, a brief or options to pick from, follow the format and length the new-video skill gives for it.
+- For brainstorms and briefs, use as much detail as the idea needs.
 - Either way, write plain text: the panel shows it as it is. Short lines, numbered lines for answers to pick from (the editor turns a numbered list at the very end of your answer into buttons), and no tables, no headings, no bold markers and no other Markdown.`;
 
 export interface ChatRequest {

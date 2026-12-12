@@ -342,7 +342,9 @@ describe("a new video", () => {
           );
           assert.include(asked[0]?.prompt, "Signals in Vue");
           // The request stays in the conversation the chat shows for the new video.
-          yield* play.expect(Locator.text("Draft a new video from this idea")).toExist();
+          yield* play
+            .expect(Locator.text("Create an original storyboard from this idea"))
+            .toExist();
         }),
       );
     });

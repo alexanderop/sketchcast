@@ -1,3 +1,5 @@
+import type { Program, ProgramClip } from "@sketchcast/contracts/state";
+import { voiceTrack } from "./cues.ts";
 // The program monitor: the whole video as one page the browser plays live.
 // Every scene is on the page with its own timeline. A small clock decides which
 // scene shows and where its timeline stands, and starts the voice and the sound
@@ -18,21 +20,7 @@ import { plan } from "./timeline.ts";
 import { scenesOf, type Video } from "./types.ts";
 import { aspectOf, voiceClips, voiceOf } from "./voice.ts";
 
-export interface Program {
-  html: string;
-  total: number;
-  scenes: { start: number; duration: number; type: string }[];
-  /** Voice clips and sound effects with the second they start at. */
-  clips: {
-    kind: "voice" | "sound" | "music";
-    src: string;
-    start: number;
-    length: number;
-    volume: number;
-    rate: number;
-    line?: number;
-  }[];
-}
+export type { Program };
 
 // The camera picture of a recorded sentence, addressed like any other file of the video.
 const cameraUrl = (name: string, recorded: string) => {
@@ -76,7 +64,7 @@ async function program(name: string, video: Video, short: boolean): Promise<Prog
     paceOf(video),
   );
 
-  const clips: Program["clips"] = [];
+  const clips: ProgramClip[] = [];
   let whooshes = 0;
   let line = 0;
   const parts: string[] = [];
@@ -120,19 +108,8 @@ async function program(name: string, video: Video, short: boolean): Promise<Prog
         scenesOf(video)[index + 1]?.into,
       ),
     );
-    for (const beat of scenePlan.beats) {
-      // A sentence without a voice is listed too, with no file, so the timeline can show the gap.
-      clips.push({
-        kind: "voice",
-        src: beat.file,
-        start: scenePlan.start + beat.at,
-        length: beat.length,
-        volume: 1,
-        rate: 1,
-        line,
-      });
-      line++;
-    }
+    clips.push(...voiceTrack(scene, scenePlan, line));
+    line += scenePlan.beats.length;
     // Scene scripts all declare the same names. A block keeps each one to itself.
     const inner = composition
       .replace(/^<template>/, "")

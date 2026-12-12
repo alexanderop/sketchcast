@@ -175,7 +175,7 @@ describe("a new video", () => {
         .resolve(RunJob, created());
       assert.strictEqual(
         s.model.drafting.seed?.text,
-        articleRequest("https://example.com/a-post", "only the numbers"),
+        articleRequest("https://example.com/a-post", "only the numbers", "explainer"),
       );
       wrote(s);
     }),
@@ -187,7 +187,7 @@ describe("reference videos", () => {
     {
       id: "aaaaaaaaaaa",
       title: "Vapor Mode is the Future",
-      channel: "LearnVue",
+      channel: "Sample Channel",
       seconds: 249,
       views: 30104,
     },
@@ -244,7 +244,7 @@ describe("reference videos", () => {
     }),
   );
 
-  it.effect("tells the agent which video is the model, in the first request", () =>
+  it.effect("passes the selected video as topic context", () =>
     Effect.gen(function* () {
       const s = (yield* dialog({
         idea: "Vapor mode",
@@ -258,7 +258,7 @@ describe("reference videos", () => {
       assert.isTrue(text.startsWith(draftRequest("Vapor mode", "explainer")));
       assert.include(text, "Reference video: https://www.youtube.com/watch?v=bbbbbbbbbbb");
       assert.include(text, '"Vapor: The Future Of Vue" by Theo');
-      assert.include(text, 'section "With a reference video"');
+      assert.include(text, "only as background on the topic");
       wrote(s);
     }),
   );
@@ -482,7 +482,7 @@ describe("a brainstorm before the draft", () => {
         .resolve(RunJob, created());
       assert.strictEqual(
         s.model.drafting.seed?.text,
-        articleBrainstormRequest("https://example.com/a-post", "the numbers"),
+        articleBrainstormRequest("https://example.com/a-post", "the numbers", "explainer"),
       );
       wrote(s);
     }),

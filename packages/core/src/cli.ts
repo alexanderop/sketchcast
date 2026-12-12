@@ -1,9 +1,10 @@
 // pnpm video schema  |  pnpm video <name> [check|voice|build|stills|snapshot|render|publish|reference|capture]
+import { startMotion } from "./motion.node.ts";
 import { advise } from "./advice.ts";
 import { capture } from "./capture.ts";
 import { describeCatalog } from "./catalog.ts";
 import { publish } from "./publish.ts";
-import { measureReference, readReference } from "./reference.ts";
+import { measureReference } from "./reference.ts";
 import { makeShort, renderShortOnly, shortStills } from "./short.ts";
 import { makeThumbnail } from "./thumbnail.ts";
 import { paceOf } from "./theme.ts";
@@ -24,6 +25,7 @@ import {
 import { voiceClips, voiceOf } from "./voice.ts";
 
 const COMMANDS = [
+  "motion",
   "check",
   "voice",
   "build",
@@ -47,6 +49,7 @@ if (!name || !COMMANDS.includes(command)) {
        pnpm video <name> [${COMMANDS.join("|")}]
 
   schema    every scene type, block and move with a working example (read this before writing a script)
+  motion    create a new TypeScript animation project in an unused directory
   check     validate videos/<name>/script.json against the format rules (fast, no voice)
   voice     generate the AI voice for sentences that have none; --verify checks what Whisper heard in every clip
   build     check, voice, write the HyperFrames project and run its checks
@@ -56,9 +59,24 @@ if (!name || !COMMANDS.includes(command)) {
   publish   subtitles and chapters for YouTube, in videos/<name>/out/
   thumbnail videos/<name>/out/thumbnail.png at 1280 x 720, from "thumbnail" in the script
   capture <url> <file> [--focus <css> | --text <words>]  a 1600 x 900 dark screenshot in videos/<name>/shots/, with the focus measured on the page
-  reference <address>  measure a YouTube video the owner picked as the model: its pace and cuts go to reference.md and reference.json, its transcript and frames to reference/
+  reference <address>  measure a YouTube video for research: its pace and cuts go to reference.md and reference.json, its transcript and frames to reference/
   short     a vertical 9:16 video, laid out again for that shape, with captions; --part 2 makes only part 2, --stills only frames`);
   process.exit(1);
+}
+
+if (command === "motion") {
+  try {
+    const file = startMotion(dirOf("."), name);
+    console.log(
+      "Created " + file + "\nRun node " + JSON.stringify(file) + " --apply to write script.json.",
+    );
+  } catch (error) {
+    console.error(
+      "Could not start motion project. Choose a new folder. " + (error as Error).message,
+    );
+    process.exit(1);
+  }
+  process.exit(0);
 }
 
 // A reference is measured before there is a script worth checking.
@@ -72,7 +90,7 @@ if (command === "reference") {
   console.log(
     `Reference: "${reference.title}" by ${reference.channel}
   ${reference.wordsPerMinute} words a minute, a hard cut every ${reference.secondsPerCut} s (${reference.hardCuts} in ${reference.seconds} s)
-  videos/${name}/reference.md says what to do with it; the transcript and the frames are in videos/${name}/reference/`,
+  videos/${name}/reference.md contains the measurements; the transcript and the frames are in videos/${name}/reference/`,
   );
   process.exit(0);
 }
@@ -124,7 +142,7 @@ console.log(
   `Script ok: ${video.parts.length} parts, ${scenesOf(video).length} scenes, ${lines.length} sentences.`,
 );
 // The critic speaks after the rules pass. Its advice never stops a build.
-const advice = advise(video, readReference(dirOf(name)));
+const advice = advise(video);
 if (advice.length) {
   console.log(`\nAdvice from the critic:\n${advice.map((a) => `  - ${a}`).join("\n")}\n`);
 }

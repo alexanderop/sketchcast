@@ -180,8 +180,9 @@ export const copySceneIn = (draft: DraftVideo, index: number): Edited => {
   const { part, at } = locateScene(draft.parts, index);
   const original = draft.parts[part]?.scenes[at];
   if (!original) return { draft, selected: index };
+  const { sceneId: _id, approved: _approved, ...copy } = structuredClone(original);
   return {
-    draft: withScenes(draft, part, (scenes) => inserted(scenes, at + 1, structuredClone(original))),
+    draft: withScenes(draft, part, (scenes) => inserted(scenes, at + 1, copy)),
     selected: index + 1,
   };
 };
@@ -465,20 +466,20 @@ export const canDraftFromBrief = (drafting: DraftingModel) =>
 export const activeStage = (drafting: DraftingModel): ShownStage | undefined =>
   drafting.phase._tag === "Brainstorm" ? "story" : drafting.stage?.stage;
 
-/** The video picked as the model for the next one, if one is picked. */
+/** The video picked as context for the next one, if one is picked. */
 export const pickedReference = (drafting: DraftingModel) =>
   drafting.references.find((video) => video.id === drafting.reference);
 
-// A link is retold as an article recap, which has a shape of its own whatever the style.
+// A link adds the article and the owner’s note to the brief.
 export const requestOfIdea = (idea: string, style: VideoStyle) => {
   const article = articleOf(idea);
-  return article ? articleRequest(article.url, article.note) : draftRequest(idea, style);
+  return article ? articleRequest(article.url, article.note, style) : draftRequest(idea, style);
 };
 
 export const brainstormOfIdea = (idea: string, style: VideoStyle) => {
   const article = articleOf(idea);
   return article
-    ? articleBrainstormRequest(article.url, article.note)
+    ? articleBrainstormRequest(article.url, article.note, style)
     : brainstormRequest(idea, style);
 };
 

@@ -6,6 +6,7 @@
 import type { Html } from "@effect/ui/html";
 import * as Schema from "effect/Schema";
 
+import { illustration } from "@sketchcast/core/sketch/illustrations";
 import { CANVAS_FONTS, colorValue } from "@sketchcast/core/canvasLook";
 import type { CanvasItem } from "@sketchcast/contracts/video";
 
@@ -133,6 +134,18 @@ const Item = <M>(h: Html.H<M>, name: string, item: CanvasItem) => {
       .children(first);
   };
   const group = h.g.key(item.id).attrs(look);
+  if (item.art)
+    return group.children(
+      h.image.attrs({
+        href:
+          "data:image/svg+xml;charset=utf-8," + encodeURIComponent(illustration(item.art, color)),
+        x: String(x),
+        y: String(y),
+        width: String(w),
+        height: String(ht),
+        transform: "rotate(" + (item.turn ?? 0) + " " + (x + w / 2) + " " + (y + ht / 2) + ")",
+      }),
+    );
   if (item.is === "rect") {
     const round = item.corner === "pill" ? ht / 2 : item.corner === "round" ? 3 : 0.6;
     return group.children(

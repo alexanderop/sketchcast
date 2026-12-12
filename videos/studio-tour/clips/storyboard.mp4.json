@@ -1,0 +1,47 @@
+[
+  {
+    "at": 0,
+    "action": 0.625,
+    "seconds": 1.5,
+    "position": {
+      "x": 1248,
+      "y": 720
+    }
+  },
+  {
+    "at": 1.5,
+    "action": 2.125,
+    "target": "[aria-label='Select shot 04']",
+    "click": true,
+    "zoom": 1.55,
+    "seconds": 1.7,
+    "position": {
+      "x": 1114.7890625,
+      "y": 222.65625
+    }
+  },
+  {
+    "at": 3.2083333333333335,
+    "action": 3.8333333333333335,
+    "target": "[aria-label='Select shot 03']",
+    "click": true,
+    "zoom": 1.55,
+    "seconds": 1.6,
+    "position": {
+      "x": 799.9921875,
+      "y": 222.65625
+    }
+  },
+  {
+    "at": 4.833333333333333,
+    "action": 5.458333333333333,
+    "target": "button:text-is('Edit selected shot')",
+    "click": true,
+    "settle": 1700,
+    "seconds": 2.5,
+    "position": {
+      "x": 1523.2890625,
+      "y": 74.5
+    }
+  }
+]

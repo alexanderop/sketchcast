@@ -68,7 +68,7 @@ export async function blocksScene(
   const el = (block: Block) => `${id}-${block.id}`;
   const clock = clockOf(plan);
   const at = clock.at;
-  const moves = movesOf(scene.steps);
+  const moves = movesOf(scene.steps, plan);
   const firstMove = (block: Block) => moves.find((move) => move.on === block.id);
 
   const style: string[] = [];

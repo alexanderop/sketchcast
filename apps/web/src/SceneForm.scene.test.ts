@@ -210,11 +210,23 @@ describe("SceneForm", () => {
   });
 
   describe("given a recording scene", () => {
+    it.effect("selects a focus region without changing the source recording", () =>
+      Effect.gen(function* () {
+        const s = yield* scene(propsFor(clip));
+        s.expectMount(ShowClipFrame({ from: 0 }))
+          .expectMount(TrackPicker())
+          .mounted(TrackPicker, { _tag: "Pressed", x: 0.2, y: 0.1 })
+          .mounted(TrackPicker, { _tag: "Dragged", x: 0.6, y: 0.5 })
+          .mounted(TrackPicker, { _tag: "Released" })
+          .emitted(changed({ ...clip, focus: { x: 0.2, y: 0.1, w: 0.4, h: 0.4 } }));
+      }),
+    );
     it.effect("trims the start, and shows where it starts once the recording is loaded", () =>
       Effect.gen(function* () {
         const s = yield* scene(propsFor(clip));
         const trimmer = HtmlLocator.role("slider", { name: "Where the recording starts" });
-        s.expectMount(ShowClipFrame({ from: 0 }))
+        s.expectMount(TrackPicker())
+          .expectMount(ShowClipFrame({ from: 0 }))
           .mounted(ShowClipFrame, 12)
           .expect(trimmer)
           .toHaveAttribute("max", "11.5")
@@ -232,7 +244,8 @@ describe("SceneForm", () => {
     it.effect("keeps its own sound when asked", () =>
       Effect.gen(function* () {
         const s = yield* scene(propsFor(clip));
-        s.expectMount(ShowClipFrame({ from: 0 }))
+        s.expectMount(TrackPicker())
+          .expectMount(ShowClipFrame({ from: 0 }))
           .click(HtmlLocator.role("checkbox"))
           .emitted(changed({ ...clip, sound: true }));
       }),
@@ -242,7 +255,8 @@ describe("SceneForm", () => {
       Effect.gen(function* () {
         const s = yield* scene(propsFor({ ...clip, from: 3 }));
         const take = new File(["x"], "take.webm", { type: "video/webm" });
-        s.expectMount(ShowClipFrame({ from: 3 }))
+        s.expectMount(TrackPicker())
+          .expectMount(ShowClipFrame({ from: 3 }))
           .click(button("Film yourself for this scene"))
           .expect(button("Close the camera"))
           .toExist()

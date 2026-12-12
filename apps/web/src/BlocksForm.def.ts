@@ -78,7 +78,7 @@ export const BlocksFormMessage = UiSchema.TaggedEnum({
   ChangedMoveOption: {
     step: Schema.Number,
     index: Schema.Number,
-    key: Schema.Literals(["with", "ease", "for"]),
+    key: Schema.Literals(["with", "ease", "for", "cue"]),
     value: Schema.String,
   },
   UpdatedMoveAfter: { step: Schema.Number, index: Schema.Number, value: Schema.String },

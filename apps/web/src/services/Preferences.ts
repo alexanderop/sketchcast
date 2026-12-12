@@ -124,7 +124,7 @@ const decimal = <A extends number | null>(key: string, fallback: A): Preference<
   fallback,
 });
 
-export const Workspace = Schema.Literals(["studio", "script", "design", "timing"]);
+export const Workspace = Schema.Literals(["studio", "script", "design", "timing", "storyboard"]);
 export const VideoLayout = Schema.Struct({
   workspace: Workspace,
   timelineView: Schema.Literals(["collapsed", "compact", "expanded"]),

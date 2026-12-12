@@ -10,9 +10,9 @@ pnpm editor                # http://localhost:4173
 
 ## Starting a new video
 
-In the editor, press **+ New video** and type the idea: a release, a feature, a question. Claude looks up the real sources and answers in the chat with three ways to make the video, in the LearnVue format. Pick one, and it captures the screenshots and writes the script. Then you play it, edit it and record your voice.
+In **+ New video**, enter an idea or article link. Choose **Brainstorm first** to explore the storyboard together, **Draft right away** for a complete script, or **Start blank** to write it yourself. A reference video can give the model context about the topic. The model chooses the structure, visuals and pacing around your brief.
 
-The same works in a terminal: start `claude` in this repo and say "make a video about …". Both use the `new-video` skill in `.claude/skills/new-video/`, which holds the steps and a shot-by-shot analysis of a LearnVue video.
+For terminal work, see [Sketchcast’s visual language and tools](docs/authoring.md).
 
 ## How it works
 
@@ -117,6 +117,41 @@ It needs the `claude` command installed and signed in. The agent may read and ed
 ## Exporting
 
 **Export MP4** in the editor renders the video if the preview is out of date and saves it to your downloads under the video's title. The same file is at `videos/<name>/out/<name>.mp4`.
+
+## Animate a scene with TypeScript
+
+Choose **+ Scene → Animated flow** or **Animated meter** in the editor. In the Inspector, pick the word that triggers each move. Adding a delay keeps the word cue. Dragging the move on the timeline switches it to a fixed time in the sentence.
+
+To start from code, use a fresh project name and Node 26.
+
+```bash
+pnpm video motion-demo motion
+node videos/motion-demo/motion.ts --apply
+pnpm video motion-demo stills
+pnpm editor
+```
+
+Edit `motion.ts` in your code editor. Run it without flags to validate and write `motion.preview.json`. Use `--apply` for the first generation, then `--merge` to preserve visual edits. An explicit `--apply` replaces the script and resets the merge baseline. See [the editing workflow](docs/authoring.md#directing-a-shot) and [the narrated tour source](videos/studio-tour/motion.ts). The editor loads ordinary canvas layers. It never executes project TypeScript.
+
+The [animation helpers](packages/core/src/motion.ts) compose ordinary moves. For example, use the following imports and scene in the generated file.
+
+```ts
+import { canvas, card, enter, onWord, say, sequence, tween } from "../../packages/core/src/motion.ts";
+
+const demo = canvas(
+  [card("job", "Build", [0.1, 0.4, 0.25, 0.2])],
+  say(
+    "Build the change, then send it for review.",
+    onWord("build", enter("job", "zoom")),
+    onWord("send", sequence(tween("job", { x: 0.65 }), tween("job", { color: "good" }))),
+  ),
+);
+```
+
+- Coordinates are fractions of the frame in left, top, width, height order.
+- Use `onWord("go#2", ...)` for the second “go”. Before narration is available, timing follows the word’s position in the sentence. After alignment, it follows the actual take. Run `pnpm video motion-demo check` to catch missing cues.
+- Wrap a group with `onWord`. Use `parallel` for simultaneous moves, `sequence` for consecutive ones, and `stagger(0.15, ...)` for overlapping starts. Durations are in seconds.
+- `flow` arranges two to four cards. `send` draws a connector and moves a dot along it. `meter` animates a value against a threshold. Each layer stays independently editable.
 
 ## Commands
 

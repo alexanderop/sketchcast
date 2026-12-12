@@ -719,7 +719,7 @@ describe("focused playback", () => {
       assert.deepInclude(s.model, { playing: true, time: 4, preview: "loop" });
       s.send(EditorMessage.ChoseWorkspace({ workspace: "timing" }));
       assert.deepInclude(s.model, {
-        hideScript: true,
+        hideScript: false,
         hideInspector: true,
         selectedScene: 1,
         preview: "loop",

@@ -82,6 +82,7 @@ export const ProgramClip = Schema.Struct({
   volume: Schema.Number,
   rate: Schema.Number,
   line: Schema.optionalKey(Schema.Number),
+  cues: Schema.optionalKey(Schema.Array(SpokenWord)),
 });
 export interface ProgramClip extends Schema.Schema.Type<typeof ProgramClip> {}
 
@@ -150,7 +151,7 @@ export const VideoSummary = Schema.Struct({
 });
 export interface VideoSummary extends Schema.Schema.Type<typeof VideoSummary> {}
 
-// A video on YouTube that matches an idea: a candidate for the model a new video follows.
+// A video on YouTube that matches an idea: optional background for a new video.
 export const FoundVideo = Schema.Struct({
   id: Schema.String,
   title: Schema.String,

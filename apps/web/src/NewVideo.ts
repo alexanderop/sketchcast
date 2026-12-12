@@ -21,8 +21,7 @@ const viewsOf = (views: number) =>
       ? `${Math.round(views / 1_000)}K views`
       : `${views} views`;
 
-// Videos by other people on the same idea. One of them can be the model for how yours is made:
-// its pace, its cuts and its order, never its words.
+// Optional context for the idea.
 const references = EditorDef.fragment((h, drafting: DraftingModel) =>
   h.div.class("new-video-refs").children(
     h.div.class("new-video-refs-head").children(
@@ -30,8 +29,8 @@ const references = EditorDef.fragment((h, drafting: DraftingModel) =>
         .class("meta")
         .children(
           drafting.reference === null
-            ? "Optional: pick a video whose style yours should follow."
-            : "The draft will follow the style of the picked video.",
+            ? "Optional: add a video for background on the topic."
+            : "The selected video gives the draft context about the topic.",
         ),
       h.button
         .attr("type", "button")
@@ -82,9 +81,9 @@ const references = EditorDef.fragment((h, drafting: DraftingModel) =>
                     .attr("type", "button")
                     .class("btn", picked ? "solid" : "ghost", "small")
                     .attr("aria-pressed", picked ? "true" : "false")
-                    .attr("aria-label", `Use the style of ${video.title}`)
+                    .attr("aria-label", `Use as context: ${video.title}`)
                     .on("click", EditorMessage.PickedReference({ id: video.id }))
-                    .children(picked ? "Picked" : "Use this style"),
+                    .children(picked ? "Picked" : "Use as context"),
                 ),
               ),
             );

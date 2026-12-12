@@ -1,3 +1,5 @@
+import * as NodeUtil from "node:util";
+import { decodeVideoSync } from "@sketchcast/contracts/video";
 import type { ScriptEdit, VideoState } from "@sketchcast/contracts/state";
 
 import { editLine } from "../history/scriptDiff.logic.ts";
@@ -117,3 +119,32 @@ export const replaced = (
   if (found === 0 || (found > 1 && !all)) return { found };
   return { text: all ? text.replaceAll(old, () => next) : text.replace(old, () => next) };
 };
+
+// Run inside the same history transaction as the proposed edit.
+export function protectedChange(before: string, after: string) {
+  const read = (text: string) => decodeVideoSync(JSON.parse(text)).parts.flatMap((p) => p.scenes);
+  try {
+    const previous = read(before);
+    const changed = read(after);
+    const at = previous.findIndex((scene, i) => {
+      const next = scene.sceneId ? changed.find((s) => s.sceneId === scene.sceneId) : changed[i];
+      if (scene.approved) return !NodeUtil.isDeepStrictEqual(scene, next);
+      return (
+        scene.type === "canvas" &&
+        scene.items.some(
+          (item) =>
+            item.locked &&
+            (next?.type !== "canvas" ||
+              !NodeUtil.isDeepStrictEqual(
+                item,
+                next.items.find((other) => other.id === item.id),
+              )),
+        )
+      );
+    });
+    return at < 0 ? undefined : at + 1;
+  } catch {
+    // Malformed drafts are handled by the normal script decoder.
+    return undefined;
+  }
+}

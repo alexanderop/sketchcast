@@ -84,7 +84,7 @@ const bars = EditorDef.fragment((h, model: EditorModel) => {
       ? h.div.class("draft").children(
           h.p.children(
             h.strong("Brainstorm."),
-            " Claude asks you questions in the chat about the story, the hook and what to show. Nothing is written yet. Answer as long as it helps, then:",
+            " Explore the storyboard with Claude in chat. When you’re ready, turn your ideas into a script.",
           ),
           h.div.class("row").children(
             h.button
@@ -108,7 +108,7 @@ const bars = EditorDef.fragment((h, model: EditorModel) => {
             .children(
               h.p.children(
                 h.strong("This is a draft."),
-                " It has no voice yet, and a draft from an idea has no real sources yet. Read it, change what you want, then:",
+                " The voice and any missing sources come next. Review the storyboard and change anything you like.",
               ),
               h.div
                 .class("row")

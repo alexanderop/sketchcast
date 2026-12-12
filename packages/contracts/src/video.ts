@@ -1,7 +1,5 @@
+import { Direction, Lens, Illustration } from "./director.ts";
 import * as Schema from "effect/Schema";
-
-// Field order is the order keys are written to script.json, so it follows how scripts are
-// written by hand: the type first, what is said last.
 
 const Spoken = {
   say: Schema.String,
@@ -24,7 +22,7 @@ export const SceneTransition = Schema.Literals([
   "zoom",
 ]);
 export type SceneTransition = typeof SceneTransition.Type;
-const Into = Schema.optionalKey(SceneTransition);
+const transition = { ...Direction, into: Schema.optionalKey(SceneTransition) };
 
 // You on camera, filmed with the voice in the teleprompter, over a scene. `size` is how much of
 // the picture the bubble takes ("full" is all of it), `x` and `y` are where its middle is, as
@@ -58,7 +56,7 @@ export interface Verdict extends Schema.Schema.Type<typeof Verdict> {}
 
 export const KeywordScene = Schema.Struct({
   type: Schema.tag("keyword"),
-  into: Into,
+  ...transition,
   camera: OnCamera,
   kicker: Kicker,
   text: Schema.String,
@@ -68,7 +66,7 @@ export interface KeywordScene extends Schema.Schema.Type<typeof KeywordScene> {}
 
 export const StatementScene = Schema.Struct({
   type: Schema.tag("statement"),
-  into: Into,
+  ...transition,
   camera: OnCamera,
   kicker: Kicker,
   text: Schema.String,
@@ -78,7 +76,7 @@ export interface StatementScene extends Schema.Schema.Type<typeof StatementScene
 
 export const CodeScene = Schema.Struct({
   type: Schema.tag("code"),
-  into: Into,
+  ...transition,
   camera: OnCamera,
   lang: Schema.String,
   code: Schema.String,
@@ -122,7 +120,7 @@ export interface SketchStep extends Schema.Schema.Type<typeof SketchStep> {}
 
 export const SketchScene = Schema.Struct({
   type: Schema.tag("sketch"),
-  into: Into,
+  ...transition,
   camera: OnCamera,
   title: Schema.optionalKey(Schema.String),
   rows: Schema.Array(Schema.Union([SketchRow, Schema.Array(SketchNode)])),
@@ -248,7 +246,7 @@ export type Diagram = typeof Diagram.Type;
 
 export const DiagramScene = Schema.Struct({
   type: Schema.tag("diagram"),
-  into: Into,
+  ...transition,
   camera: OnCamera,
   title: Schema.optionalKey(Schema.String),
   diagram: Diagram,
@@ -267,7 +265,7 @@ export interface Focus extends Schema.Schema.Type<typeof Focus> {}
 
 export const ShotScene = Schema.Struct({
   type: Schema.tag("shot"),
-  into: Into,
+  ...transition,
   camera: OnCamera,
   image: Schema.String,
   focus: Schema.optionalKey(Focus),
@@ -278,10 +276,11 @@ export interface ShotScene extends Schema.Schema.Type<typeof ShotScene> {}
 
 export const ClipScene = Schema.Struct({
   type: Schema.tag("clip"),
-  into: Into,
+  ...transition,
   camera: OnCamera,
   video: Schema.String,
   from: Schema.optionalKey(Schema.Finite),
+  focus: Schema.optionalKey(Focus),
   label: Schema.optionalKey(Schema.String),
   // Filmed footage keeps its own sound, gets no voice, and lasts as long as the footage.
   sound: Schema.optionalKey(Schema.Boolean),
@@ -414,7 +413,7 @@ export interface Cut extends Schema.Schema.Type<typeof Cut> {}
 // Several pictures under one sentence, cut hard from one to the next.
 export const CutsScene = Schema.Struct({
   type: Schema.tag("cuts"),
-  into: Into,
+  ...transition,
   camera: OnCamera,
   cuts: Schema.Array(Cut),
   ...Spoken,
@@ -593,9 +592,10 @@ export const Move = Schema.Struct({
   how: Schema.optionalKey(How),
   // `move`: where it goes.
   place: Schema.optionalKey(Place),
-  // Seconds after the sentence starts. Left out, the move happens as the sentence starts.
+  // Spoken word, optionally numbered like "go#2". The delay is relative to this cue.
+  cue: Schema.optionalKey(Schema.String),
   after: Schema.optionalKey(Schema.Finite),
-  // How long the transition takes, in seconds. Left out, each kind has its own length.
+  // Duration in seconds. Left out, each kind has its own length.
   for: Schema.optionalKey(Schema.Finite),
   ease: Schema.optionalKey(Ease),
 });
@@ -609,7 +609,7 @@ export interface BlocksStep extends Schema.Schema.Type<typeof BlocksStep> {}
 
 export const BlocksScene = Schema.Struct({
   type: Schema.tag("blocks"),
-  into: Into,
+  ...transition,
   camera: OnCamera,
   layout: Schema.optionalKey(Schema.Literals(["stack", "split"])),
   blocks: Schema.Array(Block),
@@ -650,17 +650,17 @@ export type CanvasAlign = typeof CanvasAlign.Type;
 export const CanvasMask = Schema.Literals(["circle", "round"]);
 export type CanvasMask = typeof CanvasMask.Type;
 
-// One thing on a canvas, placed by hand. `x`, `y`, `w` and `h` are shares of the picture: its
-// left and top edge and its size. A line or an arrow runs from (x, y) to (x + w, y + h), so its
+// Frame fractions. A line or an arrow runs from (x, y) to (x + w, y + h), so its
 // `w` and `h` may be negative. A text is as tall as `h` and as wide as its words.
 export const CanvasItem = Schema.Struct({
   id: Id,
   is: CanvasKind,
+  locked: Schema.optionalKey(Schema.Boolean),
+  art: Schema.optionalKey(Illustration),
   x: Schema.Finite,
   y: Schema.Finite,
   w: Schema.Finite,
   h: Schema.Finite,
-  // The words of a text, the words inside a rect or an ellipse, or the code.
   text: Schema.optionalKey(Schema.String),
   lang: Schema.optionalKey(Schema.String),
   image: Schema.optionalKey(Schema.String),
@@ -683,7 +683,7 @@ export const CanvasItem = Schema.Struct({
   // A text in bold, and how its lines line up with each other.
   weight: Schema.optionalKey(Schema.Literals(["bold"])),
   align: Schema.optionalKey(CanvasAlign),
-  // How much of it shows, from 0.1 to 1, before any move dims or fades it.
+  framed: Schema.optionalKey(Schema.Boolean),
   opacity: Schema.optionalKey(Schema.Finite),
   // Degrees it is turned by.
   turn: Schema.optionalKey(Schema.Finite),
@@ -699,10 +699,10 @@ export interface CanvasItem extends Schema.Schema.Type<typeof CanvasItem> {}
 // on each sentence.
 export const CanvasScene = Schema.Struct({
   type: Schema.tag("canvas"),
-  into: Into,
+  ...transition,
   camera: OnCamera,
   items: Schema.Array(CanvasItem),
-  steps: Schema.Array(BlocksStep),
+  steps: Schema.Array(Schema.Struct({ ...BlocksStep.fields, lens: Schema.optionalKey(Lens) })),
 });
 export interface CanvasScene extends Schema.Schema.Type<typeof CanvasScene> {}
 
@@ -712,7 +712,7 @@ export interface CanvasScene extends Schema.Schema.Type<typeof CanvasScene> {}
 // always "full".
 export const CameraScene = Schema.Struct({
   type: Schema.tag("camera"),
-  into: Into,
+  ...transition,
   camera: OnCamera,
   ...Spoken,
 });
@@ -743,8 +743,7 @@ export const Thumbnail = Schema.Struct({
 });
 export interface Thumbnail extends Schema.Schema.Type<typeof Thumbnail> {}
 
-// How a video teaches. An explainer moves fast over real pages and demos; a tutorial builds one
-// small example step by step; a report tells a news story with a new picture every few seconds.
+// The video category selected by the author.
 export const VideoStyle = Schema.Literals(["explainer", "tutorial", "report"]);
 export type VideoStyle = typeof VideoStyle.Type;
 

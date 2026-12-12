@@ -35,3 +35,7 @@ videos/*/demo/dist
 
 # A copy of the code a subagent works in, made by Claude Code.
 .claude/worktrees/
+
+# Local previews and the undo copy from TypeScript generation. Keep motion.base.json for merges.
+videos/*/motion.previous.json
+videos/*/motion.preview.json

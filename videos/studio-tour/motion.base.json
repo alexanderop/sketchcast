@@ -1,0 +1,1163 @@
+{
+  "title": "Sketchcast in motion",
+  "format": "full",
+  "parts": [
+    {
+      "name": "The review",
+      "scenes": [
+        {
+          "type": "canvas",
+          "items": [
+            {
+              "id": "tag",
+              "is": "text",
+              "text": "Sketchcast   /   Studio tour",
+              "x": 0.12,
+              "y": 0.105,
+              "w": 0.76,
+              "h": 0.045,
+              "font": "mono",
+              "color": "accent",
+              "align": "center",
+              "weight": "bold",
+              "framed": true
+            },
+            {
+              "id": "title",
+              "is": "text",
+              "text": "From issue to approval",
+              "x": 0.06,
+              "y": 0.185,
+              "w": 0.88,
+              "h": 0.102,
+              "font": "sans",
+              "color": "ink",
+              "align": "center",
+              "weight": "bold",
+              "framed": true
+            },
+            {
+              "id": "issue",
+              "is": "rect",
+              "text": "Issue   #42",
+              "x": 0.06,
+              "y": 0.42625,
+              "w": 0.22333333333333336,
+              "h": 0.1675,
+              "color": "blue",
+              "corner": "round",
+              "rough": "clean",
+              "font": "sans",
+              "shadow": true
+            },
+            {
+              "id": "builder",
+              "is": "rect",
+              "text": "Builder",
+              "x": 0.38833333333333336,
+              "y": 0.42625,
+              "w": 0.22333333333333336,
+              "h": 0.1675,
+              "color": "ink",
+              "corner": "round",
+              "rough": "clean",
+              "font": "sans",
+              "shadow": true
+            },
+            {
+              "id": "reviewer",
+              "is": "rect",
+              "text": "Reviewer",
+              "x": 0.7166666666666668,
+              "y": 0.42625,
+              "w": 0.22333333333333336,
+              "h": 0.1675,
+              "color": "accent",
+              "corner": "round",
+              "rough": "clean",
+              "font": "sans",
+              "shadow": true
+            },
+            {
+              "id": "submit",
+              "is": "arrow",
+              "x": 0.29533333333333334,
+              "y": 0.51,
+              "w": 0.08100000000000002,
+              "h": 0,
+              "rough": "clean",
+              "color": "blue",
+              "stroke": "bold"
+            },
+            {
+              "id": "submit-dot",
+              "is": "ellipse",
+              "x": 0.28633333333333333,
+              "y": 0.494,
+              "w": 0.018,
+              "h": 0.032,
+              "color": "blue",
+              "fill": "solid",
+              "rough": "clean",
+              "shadow": true
+            },
+            {
+              "id": "handoff",
+              "is": "arrow",
+              "x": 0.6236666666666667,
+              "y": 0.51,
+              "w": 0.08100000000000007,
+              "h": 0,
+              "rough": "clean",
+              "color": "accent",
+              "stroke": "bold"
+            },
+            {
+              "id": "handoff-dot",
+              "is": "ellipse",
+              "x": 0.6146666666666667,
+              "y": 0.494,
+              "w": 0.018,
+              "h": 0.032,
+              "color": "accent",
+              "fill": "solid",
+              "rough": "clean",
+              "shadow": true
+            },
+            {
+              "id": "stuck",
+              "is": "rect",
+              "text": "Changes requested",
+              "x": 0.32,
+              "y": 0.73,
+              "w": 0.36,
+              "h": 0.115,
+              "color": "bad",
+              "corner": "round",
+              "rough": "clean",
+              "font": "sans",
+              "shadow": true
+            }
+          ],
+          "steps": [
+            {
+              "say": "This review is stuck. Let's see why, using the new tools in Sketchcast.",
+              "moves": [
+                {
+                  "on": "issue",
+                  "do": "enter",
+                  "how": "zoom",
+                  "for": 0.4,
+                  "ease": "back",
+                  "after": 0
+                },
+                {
+                  "on": "builder",
+                  "do": "enter",
+                  "how": "zoom",
+                  "for": 0.4,
+                  "ease": "back",
+                  "after": 0.09
+                },
+                {
+                  "on": "reviewer",
+                  "do": "enter",
+                  "how": "zoom",
+                  "for": 0.4,
+                  "ease": "back",
+                  "after": 0.18
+                },
+                {
+                  "on": "submit",
+                  "do": "enter",
+                  "how": "draw",
+                  "for": 0.65,
+                  "ease": "out"
+                },
+                {
+                  "on": "submit-dot",
+                  "do": "enter",
+                  "how": "zoom",
+                  "for": 0.18,
+                  "ease": "back"
+                },
+                {
+                  "on": "submit-dot",
+                  "do": "move",
+                  "place": {
+                    "x": 0.36733333333333335,
+                    "y": 0.494
+                  },
+                  "for": 0.65,
+                  "ease": "out"
+                },
+                {
+                  "on": "submit-dot",
+                  "do": "leave",
+                  "how": "fade",
+                  "for": 0.2,
+                  "after": 0.65
+                },
+                {
+                  "on": "handoff",
+                  "do": "enter",
+                  "how": "draw",
+                  "for": 0.65,
+                  "ease": "out",
+                  "cue": "stuck"
+                },
+                {
+                  "on": "handoff-dot",
+                  "do": "enter",
+                  "how": "zoom",
+                  "for": 0.18,
+                  "ease": "back",
+                  "cue": "stuck"
+                },
+                {
+                  "on": "handoff-dot",
+                  "do": "move",
+                  "place": {
+                    "x": 0.6956666666666668,
+                    "y": 0.494
+                  },
+                  "for": 0.65,
+                  "ease": "out",
+                  "cue": "stuck"
+                },
+                {
+                  "on": "handoff-dot",
+                  "do": "leave",
+                  "how": "fade",
+                  "for": 0.2,
+                  "after": 0.65,
+                  "cue": "stuck"
+                },
+                {
+                  "on": "stuck",
+                  "do": "enter",
+                  "how": "rise",
+                  "for": 0.4,
+                  "ease": "out",
+                  "cue": "see"
+                }
+              ]
+            }
+          ],
+          "sceneId": "shot-0"
+        }
+      ]
+    },
+    {
+      "name": "Storyboard",
+      "scenes": [
+        {
+          "type": "clip",
+          "video": "clips/storyboard.mp4",
+          "say": "In the storyboard, I can see what each scene shows, rearrange the story, and open a shot for editing.",
+          "sceneId": "shot-1"
+        }
+      ]
+    },
+    {
+      "name": "Follow the request",
+      "scenes": [
+        {
+          "type": "canvas",
+          "items": [
+            {
+              "id": "tag",
+              "is": "text",
+              "text": "Sketchcast   /   Motion",
+              "x": 0.12,
+              "y": 0.105,
+              "w": 0.76,
+              "h": 0.045,
+              "font": "mono",
+              "color": "accent",
+              "align": "center",
+              "weight": "bold",
+              "framed": true
+            },
+            {
+              "id": "title",
+              "is": "text",
+              "text": "Why is this review stuck?",
+              "x": 0.06,
+              "y": 0.185,
+              "w": 0.88,
+              "h": 0.102,
+              "font": "sans",
+              "color": "ink",
+              "align": "center",
+              "weight": "bold",
+              "framed": true
+            },
+            {
+              "id": "issue",
+              "is": "rect",
+              "text": "Issue   #42",
+              "x": 0.06,
+              "y": 0.42625,
+              "w": 0.22333333333333336,
+              "h": 0.1675,
+              "color": "blue",
+              "corner": "round",
+              "rough": "clean",
+              "font": "sans",
+              "shadow": true
+            },
+            {
+              "id": "builder",
+              "is": "rect",
+              "text": "Builder",
+              "x": 0.38833333333333336,
+              "y": 0.42625,
+              "w": 0.22333333333333336,
+              "h": 0.1675,
+              "color": "ink",
+              "corner": "round",
+              "rough": "clean",
+              "font": "sans",
+              "shadow": true
+            },
+            {
+              "id": "reviewer",
+              "is": "rect",
+              "text": "Reviewer",
+              "x": 0.7166666666666668,
+              "y": 0.42625,
+              "w": 0.22333333333333336,
+              "h": 0.1675,
+              "color": "accent",
+              "corner": "round",
+              "rough": "clean",
+              "font": "sans",
+              "shadow": true
+            },
+            {
+              "id": "submit",
+              "is": "arrow",
+              "x": 0.29533333333333334,
+              "y": 0.51,
+              "w": 0.08100000000000002,
+              "h": 0,
+              "rough": "clean",
+              "color": "blue",
+              "stroke": "bold"
+            },
+            {
+              "id": "submit-dot",
+              "is": "ellipse",
+              "x": 0.28633333333333333,
+              "y": 0.494,
+              "w": 0.018,
+              "h": 0.032,
+              "color": "blue",
+              "fill": "solid",
+              "rough": "clean",
+              "shadow": true
+            },
+            {
+              "id": "handoff",
+              "is": "arrow",
+              "x": 0.6236666666666667,
+              "y": 0.51,
+              "w": 0.08100000000000007,
+              "h": 0,
+              "rough": "clean",
+              "color": "accent",
+              "stroke": "bold"
+            },
+            {
+              "id": "handoff-dot",
+              "is": "ellipse",
+              "x": 0.6146666666666667,
+              "y": 0.494,
+              "w": 0.018,
+              "h": 0.032,
+              "color": "accent",
+              "fill": "solid",
+              "rough": "clean",
+              "shadow": true
+            },
+            {
+              "id": "retry",
+              "is": "ellipse",
+              "x": 0.805,
+              "y": 0.606,
+              "w": 0.02,
+              "h": 0.035,
+              "rough": "clean",
+              "color": "accent",
+              "fill": "solid"
+            },
+            {
+              "id": "failure",
+              "is": "rect",
+              "text": "Reload failed",
+              "x": 0.69,
+              "y": 0.67,
+              "w": 0.26,
+              "h": 0.1,
+              "color": "bad",
+              "corner": "round",
+              "rough": "clean",
+              "font": "sans",
+              "shadow": true
+            },
+            {
+              "id": "return",
+              "is": "text",
+              "text": "Back to the builder",
+              "x": 0.24,
+              "y": 0.81,
+              "w": 0.52,
+              "h": 0.064,
+              "font": "sans",
+              "color": "accent",
+              "align": "center",
+              "weight": "bold",
+              "framed": true
+            }
+          ],
+          "steps": [
+            {
+              "say": "These three cards are laid out automatically. Watch the pink request travel from the builder to the reviewer.",
+              "moves": [
+                {
+                  "on": "tag",
+                  "do": "enter",
+                  "how": "fade",
+                  "for": 0.4,
+                  "ease": "out"
+                },
+                {
+                  "on": "title",
+                  "do": "enter",
+                  "how": "fade",
+                  "for": 0.4,
+                  "ease": "out"
+                },
+                {
+                  "on": "issue",
+                  "do": "enter",
+                  "how": "rise",
+                  "for": 0.4,
+                  "ease": "out",
+                  "after": 0
+                },
+                {
+                  "on": "builder",
+                  "do": "enter",
+                  "how": "rise",
+                  "for": 0.4,
+                  "ease": "out",
+                  "after": 0.14
+                },
+                {
+                  "on": "reviewer",
+                  "do": "enter",
+                  "how": "rise",
+                  "for": 0.4,
+                  "ease": "out",
+                  "after": 0.28
+                },
+                {
+                  "on": "submit",
+                  "do": "enter",
+                  "how": "draw",
+                  "for": 0.65,
+                  "ease": "out",
+                  "cue": "automatically"
+                },
+                {
+                  "on": "submit-dot",
+                  "do": "enter",
+                  "how": "zoom",
+                  "for": 0.18,
+                  "ease": "back",
+                  "cue": "automatically"
+                },
+                {
+                  "on": "submit-dot",
+                  "do": "move",
+                  "place": {
+                    "x": 0.36733333333333335,
+                    "y": 0.494
+                  },
+                  "for": 0.65,
+                  "ease": "out",
+                  "cue": "automatically"
+                },
+                {
+                  "on": "submit-dot",
+                  "do": "leave",
+                  "how": "fade",
+                  "for": 0.2,
+                  "after": 0.65,
+                  "cue": "automatically"
+                },
+                {
+                  "on": "handoff",
+                  "do": "enter",
+                  "how": "draw",
+                  "for": 0.65,
+                  "ease": "out",
+                  "cue": "builder"
+                },
+                {
+                  "on": "handoff-dot",
+                  "do": "enter",
+                  "how": "zoom",
+                  "for": 0.18,
+                  "ease": "back",
+                  "cue": "builder"
+                },
+                {
+                  "on": "handoff-dot",
+                  "do": "move",
+                  "place": {
+                    "x": 0.6956666666666668,
+                    "y": 0.494
+                  },
+                  "for": 0.65,
+                  "ease": "out",
+                  "cue": "builder"
+                },
+                {
+                  "on": "handoff-dot",
+                  "do": "leave",
+                  "how": "fade",
+                  "for": 0.2,
+                  "after": 0.65,
+                  "cue": "builder"
+                }
+              ]
+            },
+            {
+              "say": "When I say reviewer, the camera moves in to show the decision.",
+              "moves": [
+                {
+                  "on": "tag",
+                  "do": "leave",
+                  "how": "fade",
+                  "for": 0.3
+                },
+                {
+                  "on": "title",
+                  "do": "leave",
+                  "how": "fade",
+                  "for": 0.3
+                },
+                {
+                  "on": "issue",
+                  "do": "leave",
+                  "how": "fade",
+                  "for": 0.3
+                },
+                {
+                  "on": "builder",
+                  "do": "leave",
+                  "how": "fade",
+                  "for": 0.3
+                },
+                {
+                  "on": "submit",
+                  "do": "leave",
+                  "how": "fade",
+                  "for": 0.3
+                },
+                {
+                  "on": "handoff",
+                  "do": "leave",
+                  "how": "fade",
+                  "for": 0.3
+                },
+                {
+                  "on": "failure",
+                  "do": "enter",
+                  "how": "zoom",
+                  "for": 0.4,
+                  "ease": "back",
+                  "cue": "show"
+                }
+              ],
+              "lens": {
+                "target": "reviewer",
+                "zoom": 1.65,
+                "cue": "reviewer"
+              }
+            },
+            {
+              "say": "The check failed. Let's follow that same request back to the code.",
+              "moves": [
+                {
+                  "on": "tag",
+                  "do": "bright",
+                  "after": 0.55
+                },
+                {
+                  "on": "title",
+                  "do": "bright",
+                  "after": 0.55
+                },
+                {
+                  "on": "issue",
+                  "do": "bright",
+                  "after": 0.55
+                },
+                {
+                  "on": "builder",
+                  "do": "bright",
+                  "after": 0.55
+                },
+                {
+                  "on": "submit",
+                  "do": "bright",
+                  "after": 0.55
+                },
+                {
+                  "on": "handoff",
+                  "do": "bright",
+                  "after": 0.55
+                },
+                {
+                  "on": "return",
+                  "do": "enter",
+                  "how": "rise",
+                  "for": 0.4,
+                  "ease": "out",
+                  "cue": "follow"
+                },
+                {
+                  "on": "retry",
+                  "do": "enter",
+                  "how": "zoom",
+                  "for": 0.4,
+                  "ease": "back",
+                  "cue": "follow"
+                },
+                {
+                  "on": "retry",
+                  "do": "move",
+                  "place": {
+                    "x": 0.49
+                  },
+                  "for": 1.15,
+                  "ease": "inOut",
+                  "cue": "follow"
+                },
+                {
+                  "on": "builder",
+                  "do": "move",
+                  "place": {
+                    "color": "accent"
+                  },
+                  "for": 0.55,
+                  "ease": "inOut",
+                  "cue": "request"
+                }
+              ],
+              "lens": {
+                "target": "*",
+                "zoom": 1
+              }
+            }
+          ],
+          "sceneId": "shot-2"
+        }
+      ]
+    },
+    {
+      "name": "The fix",
+      "scenes": [
+        {
+          "type": "canvas",
+          "items": [
+            {
+              "id": "tag",
+              "is": "text",
+              "text": "Code   /   Extract by content",
+              "x": 0.12,
+              "y": 0.105,
+              "w": 0.76,
+              "h": 0.045,
+              "font": "mono",
+              "color": "accent",
+              "align": "center",
+              "weight": "bold",
+              "framed": true
+            },
+            {
+              "id": "title",
+              "is": "text",
+              "text": "What survives a reload?",
+              "x": 0.06,
+              "y": 0.185,
+              "w": 0.88,
+              "h": 0.102,
+              "font": "sans",
+              "color": "ink",
+              "align": "center",
+              "weight": "bold",
+              "framed": true
+            },
+            {
+              "id": "memory",
+              "is": "rect",
+              "x": 0.065,
+              "y": 0.34,
+              "w": 0.41,
+              "h": 0.32,
+              "color": "#232b36",
+              "corner": "round",
+              "rough": "clean",
+              "fill": "solid"
+            },
+            {
+              "id": "storage",
+              "is": "rect",
+              "x": 0.525,
+              "y": 0.34,
+              "w": 0.41,
+              "h": 0.32,
+              "color": "#232b36",
+              "corner": "round",
+              "rough": "clean",
+              "fill": "solid"
+            },
+            {
+              "id": "before",
+              "is": "code",
+              "lang": "ts",
+              "x": 0.105,
+              "y": 0.43,
+              "w": 0.35,
+              "h": 0.155,
+              "text": "function save(theme) {\n  current = theme\n}"
+            },
+            {
+              "id": "patch",
+              "is": "code",
+              "text": "localStorage.theme = theme",
+              "x": 0.545,
+              "y": 0.476,
+              "w": 0.36,
+              "h": 0.052,
+              "lang": "ts"
+            },
+            {
+              "id": "a",
+              "is": "text",
+              "text": "Memory only",
+              "x": 0.075,
+              "y": 0.71,
+              "w": 0.39,
+              "h": 0.06,
+              "font": "sans",
+              "color": "bad",
+              "align": "center",
+              "weight": "bold",
+              "framed": true
+            },
+            {
+              "id": "b",
+              "is": "text",
+              "text": "Persistent storage",
+              "x": 0.525,
+              "y": 0.71,
+              "w": 0.41,
+              "h": 0.06,
+              "font": "sans",
+              "color": "good",
+              "align": "center",
+              "weight": "bold",
+              "framed": true
+            }
+          ],
+          "steps": [
+            {
+              "say": "Here's the bug. We save the theme in memory, so a reload forgets it.",
+              "moves": [
+                {
+                  "on": "before",
+                  "do": "enter",
+                  "how": "type",
+                  "for": 1.25,
+                  "ease": "out"
+                },
+                {
+                  "on": "a",
+                  "do": "enter",
+                  "how": "rise",
+                  "for": 0.4,
+                  "ease": "out",
+                  "cue": "memory"
+                }
+              ]
+            },
+            {
+              "say": "I can pick a line by its contents and reveal the fix right beside it.",
+              "moves": [
+                {
+                  "on": "storage",
+                  "do": "enter",
+                  "how": "rise",
+                  "for": 0.4,
+                  "ease": "out"
+                },
+                {
+                  "on": "patch",
+                  "do": "enter",
+                  "how": "type",
+                  "for": 1,
+                  "ease": "out",
+                  "cue": "contents"
+                },
+                {
+                  "on": "b",
+                  "do": "enter",
+                  "how": "rise",
+                  "for": 0.4,
+                  "ease": "out",
+                  "cue": "fix"
+                }
+              ]
+            }
+          ],
+          "sceneId": "shot-3"
+        }
+      ]
+    },
+    {
+      "name": "Run the example",
+      "scenes": [
+        {
+          "type": "clip",
+          "video": "clips/theme.mp4",
+          "say": "Now let's try the real interface. I'll choose dark mode, then reload the page.",
+          "sceneId": "shot-4"
+        }
+      ]
+    },
+    {
+      "name": "Reload",
+      "scenes": [
+        {
+          "type": "clip",
+          "video": "clips/theme.mp4",
+          "from": 5.45,
+          "say": "The choice survives. That interaction can be recorded again whenever the app changes.",
+          "sceneId": "shot-5"
+        }
+      ]
+    },
+    {
+      "name": "Camera controls",
+      "scenes": [
+        {
+          "type": "clip",
+          "video": "clips/inspector.mp4",
+          "say": "In the motion inspector, I can change where the camera lands and when the move begins.",
+          "sceneId": "shot-6"
+        }
+      ]
+    },
+    {
+      "name": "Motion inspection",
+      "scenes": [
+        {
+          "type": "canvas",
+          "items": [
+            {
+              "id": "tag",
+              "is": "text",
+              "text": "Sketchcast   /   motion",
+              "x": 0.12,
+              "y": 0.105,
+              "w": 0.76,
+              "h": 0.045,
+              "font": "mono",
+              "color": "accent",
+              "align": "center",
+              "weight": "bold",
+              "framed": true
+            },
+            {
+              "id": "title",
+              "is": "text",
+              "text": "Check the in-between frames",
+              "x": 0.06,
+              "y": 0.185,
+              "w": 0.88,
+              "h": 0.102,
+              "font": "sans",
+              "color": "ink",
+              "align": "center",
+              "weight": "bold",
+              "framed": true
+            },
+            {
+              "id": "preview",
+              "is": "image",
+              "image": "shots/motion.png",
+              "x": 0.095,
+              "y": 0.32,
+              "w": 0.81,
+              "h": 0.625,
+              "shadow": true
+            }
+          ],
+          "steps": [
+            {
+              "say": "I can also check the frames between two poses, where an overlap might otherwise go unnoticed.",
+              "moves": [
+                {
+                  "on": "preview",
+                  "do": "enter",
+                  "how": "rise",
+                  "for": 0.6,
+                  "ease": "out"
+                }
+              ]
+            }
+          ],
+          "sceneId": "shot-7"
+        }
+      ]
+    },
+    {
+      "name": "Approval",
+      "scenes": [
+        {
+          "type": "canvas",
+          "items": [
+            {
+              "id": "tag",
+              "is": "text",
+              "text": "Sketchcast   /   Motion",
+              "x": 0.12,
+              "y": 0.105,
+              "w": 0.76,
+              "h": 0.045,
+              "font": "mono",
+              "color": "accent",
+              "align": "center",
+              "weight": "bold",
+              "framed": true
+            },
+            {
+              "id": "title",
+              "is": "text",
+              "text": "The preference survives",
+              "x": 0.06,
+              "y": 0.185,
+              "w": 0.88,
+              "h": 0.102,
+              "font": "sans",
+              "color": "ink",
+              "align": "center",
+              "weight": "bold",
+              "framed": true
+            },
+            {
+              "id": "issue",
+              "is": "rect",
+              "text": "Issue   #42",
+              "x": 0.06,
+              "y": 0.42625,
+              "w": 0.22333333333333336,
+              "h": 0.1675,
+              "color": "blue",
+              "corner": "round",
+              "rough": "clean",
+              "font": "sans",
+              "shadow": true
+            },
+            {
+              "id": "builder",
+              "is": "rect",
+              "text": "Builder",
+              "x": 0.38833333333333336,
+              "y": 0.42625,
+              "w": 0.22333333333333336,
+              "h": 0.1675,
+              "color": "ink",
+              "corner": "round",
+              "rough": "clean",
+              "font": "sans",
+              "shadow": true
+            },
+            {
+              "id": "reviewer",
+              "is": "rect",
+              "text": "Reviewer",
+              "x": 0.7166666666666668,
+              "y": 0.42625,
+              "w": 0.22333333333333336,
+              "h": 0.1675,
+              "color": "accent",
+              "corner": "round",
+              "rough": "clean",
+              "font": "sans",
+              "shadow": true
+            },
+            {
+              "id": "submit",
+              "is": "arrow",
+              "x": 0.29533333333333334,
+              "y": 0.51,
+              "w": 0.08100000000000002,
+              "h": 0,
+              "rough": "clean",
+              "color": "blue",
+              "stroke": "bold"
+            },
+            {
+              "id": "submit-dot",
+              "is": "ellipse",
+              "x": 0.28633333333333333,
+              "y": 0.494,
+              "w": 0.018,
+              "h": 0.032,
+              "color": "blue",
+              "fill": "solid",
+              "rough": "clean",
+              "shadow": true
+            },
+            {
+              "id": "handoff",
+              "is": "arrow",
+              "x": 0.6236666666666667,
+              "y": 0.51,
+              "w": 0.08100000000000007,
+              "h": 0,
+              "rough": "clean",
+              "color": "accent",
+              "stroke": "bold"
+            },
+            {
+              "id": "handoff-dot",
+              "is": "ellipse",
+              "x": 0.6146666666666667,
+              "y": 0.494,
+              "w": 0.018,
+              "h": 0.032,
+              "color": "accent",
+              "fill": "solid",
+              "rough": "clean",
+              "shadow": true
+            },
+            {
+              "id": "passed",
+              "is": "rect",
+              "text": "Review passed",
+              "x": 0.32,
+              "y": 0.73,
+              "w": 0.36,
+              "h": 0.115,
+              "color": "good",
+              "corner": "round",
+              "rough": "clean",
+              "font": "sans",
+              "shadow": true
+            }
+          ],
+          "steps": [
+            {
+              "say": "The review passes. And every card, label and path in this diagram is still editable.",
+              "moves": [
+                {
+                  "on": "submit",
+                  "do": "enter",
+                  "how": "draw",
+                  "for": 0.65,
+                  "ease": "out"
+                },
+                {
+                  "on": "submit-dot",
+                  "do": "enter",
+                  "how": "zoom",
+                  "for": 0.18,
+                  "ease": "back"
+                },
+                {
+                  "on": "submit-dot",
+                  "do": "move",
+                  "place": {
+                    "x": 0.36733333333333335,
+                    "y": 0.494
+                  },
+                  "for": 0.65,
+                  "ease": "out"
+                },
+                {
+                  "on": "submit-dot",
+                  "do": "leave",
+                  "how": "fade",
+                  "for": 0.2,
+                  "after": 0.65
+                },
+                {
+                  "on": "handoff",
+                  "do": "enter",
+                  "how": "draw",
+                  "for": 0.65,
+                  "ease": "out",
+                  "cue": "passes"
+                },
+                {
+                  "on": "handoff-dot",
+                  "do": "enter",
+                  "how": "zoom",
+                  "for": 0.18,
+                  "ease": "back",
+                  "cue": "passes"
+                },
+                {
+                  "on": "handoff-dot",
+                  "do": "move",
+                  "place": {
+                    "x": 0.6956666666666668,
+                    "y": 0.494
+                  },
+                  "for": 0.65,
+                  "ease": "out",
+                  "cue": "passes"
+                },
+                {
+                  "on": "handoff-dot",
+                  "do": "leave",
+                  "how": "fade",
+                  "for": 0.2,
+                  "after": 0.65,
+                  "cue": "passes"
+                },
+                {
+                  "on": "passed",
+                  "do": "enter",
+                  "how": "zoom",
+                  "for": 0.4,
+                  "ease": "back",
+                  "cue": "passes"
+                },
+                {
+                  "on": "reviewer",
+                  "do": "move",
+                  "place": {
+                    "color": "good"
+                  },
+                  "for": 0.55,
+                  "ease": "inOut",
+                  "cue": "label"
+                }
+              ]
+            }
+          ],
+          "sceneId": "shot-8"
+        }
+      ]
+    }
+  ]
+}

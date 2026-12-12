@@ -40,8 +40,11 @@ export class NothingToRestore extends Schema.TaggedError<NothingToRestore>()("No
 export class EditNotApplied extends Schema.TaggedError<EditNotApplied>()("EditNotApplied", {
   video: Schema.String,
   found: Schema.Number,
+  protectedScene: Schema.optionalKey(Schema.Number),
 }) {
   override get message(): string {
+    if (this.protectedScene !== undefined)
+      return `Scene ${this.protectedScene} is approved or contains a protected layer. The owner can unlock it in the editor.`;
     return this.found === 0
       ? `old_text is not in videos/${this.video}/script.json. Read the file again and copy the text exactly.`
       : `old_text is in videos/${this.video}/script.json ${this.found} times. Give more of the text around it, or set replace_all.`;

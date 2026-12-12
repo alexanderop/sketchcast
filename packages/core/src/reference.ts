@@ -1,8 +1,6 @@
-// Reference videos: other people's videos on the same topic, found on YouTube, and the one the
-// owner picked measured, so a draft can match how it is made. Only the format is taken from a
-// reference: its pace, its cuts and its order. Never its words or its pictures.
+// Optional research material for a video topic.
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 export interface FoundVideo {
@@ -91,7 +89,7 @@ export function overlap(query: string, title: string): number {
  * The videos to offer, from what the search found. A title that shares two words with the search
  * is about the topic; one that shares a single word may only share a name ("Vapor" is also a
  * product), so those come last and only fill what is missing. One video per channel, so the
- * choice is between styles and not between uploads.
+ * results cover different channels.
  */
 export function chooseFound(
   query: string,
@@ -157,11 +155,7 @@ export function measured(
   };
 }
 
-/**
- * Measures a video and writes what a draft needs into the video's folder: `reference.json` (the
- * numbers, which the critic reads), `reference.md` (the same for the agent, with what to do
- * next), and in `reference/` the transcript and a frame every 8 seconds as contact sheets.
- */
+/** Save measurements, a transcript and contact sheets for research. */
 export function measureReference(dir: string, address: string): Reference {
   const id = videoId(address);
   const work = join(dir, "reference");
@@ -247,58 +241,16 @@ function countCuts(file: string): number {
   return report.stderr.split("\n").filter((line) => /\] n:\s*\d+/.test(line)).length;
 }
 
-/** The style that fits a reference best, and the speed of the voice to set with it. */
-export function styleFor(reference: Pick<Reference, "wordsPerMinute" | "secondsPerCut">): {
-  style: "explainer" | "report";
-  speed: number;
-} {
-  // The AI voice speaks about 170 words a minute at speed 1.
-  const speed = Math.min(1.3, Math.max(1, Math.round((reference.wordsPerMinute / 170) * 20) / 20));
-  return { style: reference.secondsPerCut <= 6.5 && speed >= 1.1 ? "report" : "explainer", speed };
-}
-
 export function describeReference(reference: Reference): string {
-  const fit = styleFor(reference);
   const minutes = `${Math.floor(reference.seconds / 60)}:${String(reference.seconds % 60).padStart(2, "0")}`;
   return `# Reference: ${reference.title}
 
 By ${reference.channel}. https://www.youtube.com/watch?v=${reference.id}
 
-The owner picked this video as the model for how this one is made. Take its format: the pace,
-how often the picture changes, the order of its sections. Never its words, its jokes or its
-pictures.
+- Length: ${minutes}
+- Speaking speed: ${reference.wordsPerMinute} words a minute
+- Hard cuts: ${reference.hardCuts}
 
-## Measured
-
-| | This reference | What it means for the script |
-| --- | --- | --- |
-| Length | ${minutes} | aim for about the same |
-| Speaking speed | ${reference.wordsPerMinute} words a minute | \`"speed": ${fit.speed}\` |
-| Hard cuts | ${reference.hardCuts}, one every ${reference.secondsPerCut} s | ${fit.style === "report" ? '`"style": "report"`, most scenes as `cuts` with two or three pictures' : "one picture per sentence is enough; an explainer"} |
-
-The critic compares the draft with these numbers (\`reference.json\`).
-
-## Still to do, by the agent
-
-1. Read \`reference/transcript.txt\` and write the order of its sections under "Sections" below:
-   what each one does and about how many words it takes.
-2. Look at every \`reference/sheet-*.png\` (a frame every 8 seconds) and write under "Pictures"
-   what the frames are made of: pages, code, drawn graphics, a face, and what is drawn on top.
-3. Draft the script so its parts follow those sections and its pictures use the same devices.
-
-## Sections
-
-## Pictures
+The transcript and contact sheets are in reference/.
 `;
-}
-
-/** The numbers of the reference a video was drafted from, when it has one. */
-export function readReference(dir: string): Reference | undefined {
-  const file = join(dir, "reference.json");
-  if (!existsSync(file)) return undefined;
-  try {
-    return JSON.parse(readFileSync(file, "utf8")) as Reference;
-  } catch {
-    return undefined;
-  }
 }

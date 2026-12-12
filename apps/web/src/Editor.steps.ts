@@ -727,7 +727,8 @@ export const review = (s: S): S => ask(s, reviewRequest, "look", true);
 /** One of `SCENE_ACTIONS`, about the selected scene, counted from one. */
 export const sceneAction = (s: S, label: string): S => {
   const action = SCENE_ACTIONS.find((each) => each.label === label);
-  return action === undefined ? s : ask(s, action.request(s.model.selectedScene + 1), "edit", true);
+  if (!action) return s;
+  return ask(s, action.request(s.model.selectedScene + 1), action.level ?? "edit", true);
 };
 
 export const firstVersion = (s: S): S =>

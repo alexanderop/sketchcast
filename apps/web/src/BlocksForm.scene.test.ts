@@ -271,7 +271,7 @@ describe("BlocksForm", () => {
           .emitted(changed(withItems({ call: { dash: true } })))
           .change(combobox("Size of the words inside"), "large")
           .emitted(changed(withItems({ page: { textSize: "large" } })))
-          .change(nth(combobox("Opacity"), 2), "0.5")
+          .change(combobox("Opacity of note"), "0.5")
           .emitted(changed(withItems({ note: { opacity: 0.5 } })));
       }),
     );

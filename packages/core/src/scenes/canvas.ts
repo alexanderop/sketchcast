@@ -1,6 +1,8 @@
+import { illustration, animateArt, floatTweens } from "../sketch/illustrations.ts";
 // A whiteboard: shapes, words, code and pictures placed by hand, drawn with the pen of the
 // diagrams. Every item sits where its shares of the picture say, and the moves of a blocks scene
 // bring it in, push it around and take it away.
+import { lensTweens } from "./lens.ts";
 import { codeToTokens, type BundledLanguage } from "shiki";
 import { CANVAS_FONTS, CODE_LINE, HAND_LINE, colorValue, wordsSize } from "../canvasLook.ts";
 import {
@@ -40,8 +42,6 @@ import {
 import { esc, sceneFile, t } from "./shared.ts";
 import { SHIFT_PAINTER, shiftPlan, shiftTweens, wordsHtml, wordsOf } from "./shift.ts";
 
-// The pen is tuned for a drawing half this size, so a shape is drawn at half scale and shown
-// doubled: the same wobble and the same line as a sketch.
 const PEN = 2;
 
 const DRAWN = new Set(["rect", "ellipse", "line", "arrow", "pen"]);
@@ -72,7 +72,6 @@ const radiusOf = (item: CanvasItem, w: number, h: number) =>
 const CLIP_MARGIN = 64;
 // How far a floating item bobs up and down, in pixels of the wide picture, and how long one
 // bob takes at the least: each item takes a little longer, by its name, so two never bob as one.
-const FLOAT = { lift: 7, period: 3.4 };
 
 /** A dash and the gap after it, in the pen's units: longer and wider apart as the line is heavier. */
 const dashOf = (weight: number): [dash: number, gap: number] => [weight * 2.5 + 3, weight * 2 + 4];
@@ -274,10 +273,10 @@ export async function canvasScene(
   // Everything is sized for a board 1920 wide and shrinks with a narrower one.
   const unit = board.width / 1920;
   const clock = clockOf(plan);
-  const moves = movesOf(scene.steps);
+  const moves = movesOf(scene.steps, plan);
   const el = (item: CanvasItem) => `${id}-${item.id}`;
   const html: string[] = [];
-  const timeline: string[] = [];
+  const timeline = lensTweens(scene, plan, id, board);
   const boxOf = (item: CanvasItem): Required<Box> => {
     const between = item.is === "line" || item.is === "arrow";
     return {
@@ -593,7 +592,7 @@ export async function canvasScene(
         item.is !== "code" &&
         item.is !== "image"
       ) {
-        const part = drawn ? `#${el(item)} svg` : `#${el(item)} .${id}-words`;
+        const part = drawn || item.art ? `#${el(item)} svg` : `#${el(item)} .${id}-words`;
         lines.push(
           `    tl.fromTo("${part}", { color: "${colorOf(from)}" }, { color: "${colorOf(to)}", ${paced} }, ${t(at)});`,
         );
@@ -627,7 +626,7 @@ export async function canvasScene(
   };
 
   for (const item of scene.items) {
-    const drawn = DRAWN.has(item.is);
+    const drawn = !item.art && DRAWN.has(item.is);
     const paths: string[] = [];
     const between = item.is === "line" || item.is === "arrow";
     const { left, top, width, height } = boxOf(item);
@@ -636,7 +635,10 @@ export async function canvasScene(
     let sized = `width: ${width.toFixed(1)}px; height: ${height.toFixed(1)}px;`;
     let chars = 12;
 
-    if (drawn) {
+    if (item.art) {
+      inner = illustration(item.art, color);
+      timeline.push(...animateArt(item.art, "#" + el(item), plan.duration));
+    } else if (drawn) {
       const scale = PEN * unit;
       const [w, h] = [width / scale, height / scale];
       const weight = STROKE[item.stroke ?? "usual"];
@@ -664,7 +666,7 @@ export async function canvasScene(
       const lines = (item.text ?? "").split("\n");
       chars = Math.max(...lines.map((each) => each.length));
       const size = wordsSize(height, lines.length, false);
-      sized = `height: ${height.toFixed(1)}px;`;
+      if (!item.framed) sized = `height: ${height.toFixed(1)}px;`;
       const words = shifted.has(item.id)
         ? wordsHtml(item.text ?? "", unitOf(item), `${id}-u`)
         : esc(item.text ?? "");
@@ -820,7 +822,8 @@ export async function canvasScene(
       }
     }
     timeline.push(...movedTweens(item, own, chars, paths.length > 0));
-    if (item.float) timeline.push(...floatTweens(`#${el(item)}-f`, item, plan.duration, unit));
+    if (item.float)
+      timeline.push(...floatTweens(`#${el(item)}-f`, seedOf(item.id), plan.duration, unit));
   }
 
   if (shifts.length) timeline.unshift(SHIFT_PAINTER);
@@ -853,28 +856,8 @@ ${[...html, ...layers].join("\n")}
       </div>
     </div>`,
     timeline.join("\n"),
+    !scene.steps.some((step) => step.lens),
   );
-}
-
-/**
- * The bob of a floating item: up and down by a few pixels for as long as the scene lasts, one
- * sine wave from its place at the first frame. It is written on the timeline, a quarter of a bob
- * up and then halves that turn around, so every frame follows from the second it is at.
- */
-function floatTweens(target: string, item: CanvasItem, duration: number, unit: number): string[] {
-  const lift = Math.round(FLOAT.lift * unit * 10) / 10;
-  const period = FLOAT.period + (seedOf(item.id) % 7) * 0.12;
-  const quarter = period / 4;
-  const half = period / 2;
-  const halves = Math.floor((duration - quarter) / half);
-  if (halves < 1)
-    return [
-      `    tl.fromTo("${target}", { y: 0 }, { y: ${-lift}, duration: ${t(Math.max(0.1, duration))}, ease: "sine.inOut" }, 0);`,
-    ];
-  return [
-    `    tl.fromTo("${target}", { y: 0 }, { y: ${-lift}, duration: ${t(quarter)}, ease: "sine.out" }, 0);`,
-    `    tl.fromTo("${target}", { y: ${-lift} }, { y: ${lift}, duration: ${t(half)}, ease: "sine.inOut", repeat: ${halves - 1}, yoyo: true, immediateRender: false }, ${t(quarter)});`,
-  ];
 }
 
 /** A path of the pen with each of its points moved, every number kept where it was. */

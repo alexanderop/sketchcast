@@ -2,6 +2,7 @@
 // reads this through `pnpm video schema` before it writes a script, and the
 // editor offers the same examples as starting points. A test builds every
 // example, so the catalogue cannot drift away from what the renderer accepts.
+import { illustrations } from "@sketchcast/contracts/director";
 import { EASES } from "./ease.ts";
 import { LIMITS } from "./limits.ts";
 import type { Block, Move, Scene } from "./types.ts";
@@ -39,7 +40,7 @@ export const SCENES: Entry<Scene>[] = [
   },
   {
     name: "clip",
-    use: 'A screen recording of the thing working. The strongest proof a video has. With "sound": true it is filmed footage of a person talking: it keeps its own sound, lasts as long as the footage, and "say" is the caption.',
+    use: 'A screen recording. Optional "focus": { "x", "y", "w", "h" } zooms into a region of the footage. With "sound": true it is filmed footage of a person talking: it keeps its own sound, lasts as long as the footage, and "say" is the caption.',
     example: {
       type: "clip",
       video: "clips/demo.webm",
@@ -50,7 +51,7 @@ export const SCENES: Entry<Scene>[] = [
   },
   {
     name: "cuts",
-    use: 'Several pictures under one sentence, cut hard from one to the next, each filling the frame. The scene of a "report". A picture is an "image" or a "video", comes in on the word named in "on", and may carry "zoom" (a region it pushes in on), "marks" (regions a marker pen runs over), a "caption" (a few loud words), a "tag" (a name tag) and a "cutout" (a picture with a transparent background that pops up in the corner). "tilt": true floats a page at an angle on the dark ground. In place of a file a picture can be a "graphic" that is drawn: { "kind": "grid", "count", "lit": [...], "label"? } for some out of many, { "kind": "line", "from", "to", "points": [{ "at", "label" }], "band"?: { "from", "to", "label" } } for points on a line of numbers or years, { "kind": "compare", "bars": [{ "label", "value", "text" }] } for two to four sizes, { "kind": "count", "to", "unit", "prefix"? } for one number that counts up, { "kind": "logos", "logos": [files], "joiner"?: "+" | "vs" | "to", "label"? } for one logo, two against each other or a wall of them, and { "kind": "quote", "text", "mark"?, "by" } for what someone said, set as a card with the marker over "mark". Any picture also takes "notes", drawn on by hand one after the other: { "note": "arrow", "from": { "x", "y" }, "to": { "x", "y" }, "text"? }, { "note": "box", "x", "y", "w", "h" }, { "note": "sticker", "text", "x", "y", "color"?: "red" | "yellow" | "green", "turn"? } and { "note": "point", "x", "y" }; "header" (a label across the top), "dim": true (darkens it under the words), "in": "push" | "rise" | "zoom" | "wipe" | "glitch" | "cut" (how the picture comes in; a report picks one for about every third picture when you name none), "punch": true (snaps in, for a punchline) and "cutoutSide": "left" | "center" | "right".',
+    use: 'Several pictures under one sentence, cut hard from one to the next, each filling the frame. A picture is an "image" or a "video", comes in on the word named in "on", and may carry "zoom" (a region it pushes in on), "marks" (regions a marker pen runs over), a "caption" (a few loud words), a "tag" (a name tag) and a "cutout" (a picture with a transparent background that pops up in the corner). "tilt": true floats a page at an angle on the dark ground. In place of a file a picture can be a "graphic" that is drawn: { "kind": "grid", "count", "lit": [...], "label"? } for some out of many, { "kind": "line", "from", "to", "points": [{ "at", "label" }], "band"?: { "from", "to", "label" } } for points on a line of numbers or years, { "kind": "compare", "bars": [{ "label", "value", "text" }] } for two to four sizes, { "kind": "count", "to", "unit", "prefix"? } for one number that counts up, { "kind": "logos", "logos": [files], "joiner"?: "+" | "vs" | "to", "label"? } for one logo, two against each other or a wall of them, and { "kind": "quote", "text", "mark"?, "by" } for what someone said, set as a card with the marker over "mark". Any picture also takes "notes", drawn on by hand one after the other: { "note": "arrow", "from": { "x", "y" }, "to": { "x", "y" }, "text"? }, { "note": "box", "x", "y", "w", "h" }, { "note": "sticker", "text", "x", "y", "color"?: "red" | "yellow" | "green", "turn"? } and { "note": "point", "x", "y" }; "header" (a label across the top), "dim": true (darkens it under the words), "in": "push" | "rise" | "zoom" | "wipe" | "glitch" | "cut" (how the picture comes in; a report picks one for about every third picture when you name none), "punch": true (snaps in, for a punchline) and "cutoutSide": "left" | "center" | "right".',
     example: {
       type: "cuts",
       cuts: [
@@ -348,7 +349,7 @@ export function describeCatalog(): string {
     entries
       .map((entry) => `- ${entry.name}: ${entry.use}\n  ${JSON.stringify(entry.example)}`)
       .join("\n");
-  return `A script is { "title", "parts": [{ "name", "scenes": [...] }] }. Optional: "style": "tutorial" (a step by step tutorial) or "report" (a news story with a new picture every few seconds; left out, a fast explainer), "format": "full" (only the wide video, no Shorts) or "short" (only a vertical Short of the whole video, under a minute, which "render" makes in place of the wide video; left out, both), "pronounce", "speed" (how fast the AI voice speaks, 0.8 to 1.5; a report uses 1.2), "sound": false, "captions": false (no captions in a Short), "camera": { "size": "small" | "large" | "full" } (in a Short, "full" fills the tall picture with the owner on camera), "music": { "file", "volume" }.
+  return `A script is { "title", "parts": [{ "name", "scenes": [...] }] }. Optional: "style": "explainer" (default), "tutorial" or "report", "format": "full" (only the wide video, no Shorts) or "short" (only a vertical Short of the whole video, under a minute, which "render" makes in place of the wide video; left out, both), "pronounce", "speed" (how fast the AI voice speaks, 0.8 to 1.5), "sound": false, "captions": false (no captions in a Short), "camera": { "size": "small" | "large" | "full" } (in a Short, "full" fills the tall picture with the owner on camera), "music": { "file", "volume" }.
 Any scene takes "into": "fade", "push", "rise", "wipe", "dissolve" or "zoom": the transition from the scene before it. Left out, it is a hard cut, which is the usual.
 Every scene has "say": one sentence the voice speaks. "sketch", "diagram", "blocks" and "canvas" scenes have "steps" instead, each with its own "say".
 
@@ -358,7 +359,10 @@ ${list(SCENES)}
 BLOCKS (inside a "blocks" scene; each has an "id", "side": "right" in the "split" layout, and an optional "nudge": { "x", "y" } that pushes it from its place by shares of the picture)
 ${list(BLOCKS)}
 
-MOVES (inside a step of a "blocks" or a "canvas" scene: "moves": [...]. Any move takes "after": seconds into its sentence, when it should not happen as the sentence starts)
+CANVAS ILLUSTRATIONS: A rect without text can carry "art": {"kind":"astronaut","state":"success"}. Kinds: ${illustrations.join(", ")}. Orbit is a 16:9 backdrop. Optional states: idle, working, success, error. Use color for the accent, turn for angle and float for gentle drift. Animate like any layer. Use a separate text item for labels.
+CANVAS CAMERA: Each canvas step may have "lens": { "target": "item-id", "zoom": 1.8, "cue": "word", "for": 0.8, "after": 0 }. Use target "*" and zoom 1 to return to the whole frame. Each scene can store "sceneId", "intent" and "approved" for storyboard review and motion regeneration.
+
+MOVES (inside a step of a "blocks" or a "canvas" scene: "moves": [...]. Any move takes "cue" for a spoken word (use "go#2" for the second go), plus "after" in seconds from that word or the sentence start. A canvas text with "framed": true aligns inside its full width)
 ${list(MOVES)}
 
 LIMITS (the check fails above these)

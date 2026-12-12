@@ -27,20 +27,22 @@ primitives:
     code:
       [
         packages/core/src/rules.ts,
+        packages/core/src/moveRules.ts,
+        packages/core/src/scriptRules.ts,
         packages/core/src/limits.ts,
         packages/core/src/advice.ts,
         packages/core/src/catalog.ts,
         packages/core/src/files.ts,
         packages/core/src/files.node.ts,
       ]
-    docs: [.claude/skills/new-video/SKILL.md]
+    docs: [docs/authoring.md]
     adrs: []
   - id: sources
     name: Real material (screenshots and reference videos)
     group: script
-    summary: capture.ts takes a screenshot of a real page and measures the focus box on the page itself. reference.ts finds and measures a reference video so a draft can match its pace. Any new way to bring outside material into a video goes here.
+    summary: capture.ts takes a screenshot of a real page and measures the focus box on the page itself. reference.ts finds videos on a topic and can extract measurements, transcripts and frames. Any new way to bring outside material into a video goes here.
     code: [packages/core/src/capture.ts, packages/core/src/reference.ts]
-    docs: [.claude/skills/new-video/SKILL.md]
+    docs: [docs/authoring.md]
     adrs: []
   - id: scenes
     name: Scene types
@@ -66,6 +68,11 @@ primitives:
         packages/core/src/theme.ts,
         packages/core/src/ease.ts,
         packages/core/src/pace.ts,
+        packages/core/src/motion.ts,
+        packages/core/src/director.ts,
+        packages/core/src/ink.ts,
+        packages/core/src/regenerate.ts,
+        packages/core/src/motion.node.ts,
         packages/core/src/shortZones.ts,
         packages/core/src/snap.logic.ts,
       ]
@@ -82,6 +89,7 @@ primitives:
         packages/core/src/facts.ts,
         packages/core/src/record.ts,
         packages/core/src/align.ts,
+        packages/core/src/cues.ts,
         packages/core/src/follow.ts,
         packages/core/src/camera.ts,
         packages/core/src/timeline.ts,
@@ -102,6 +110,8 @@ primitives:
     summary: pipeline.ts holds the steps from a script to a video, used by the command line (cli.ts) and the editor. build.ts writes the HyperFrames page of each scene, segments.ts renders one cached segment per scene by content hash, job.ts runs one slow step as its own process. program.ts is the live program monitor, the whole video as one page the browser plays without rendering.
     code:
       [
+        scripts/demo.mjs,
+        scripts/inspect.mjs,
         packages/core/src/pipeline.ts,
         packages/core/src/build.ts,
         packages/core/src/segments.ts,

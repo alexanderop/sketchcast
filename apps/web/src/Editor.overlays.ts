@@ -30,7 +30,7 @@ export const overlaysUpdate = {
     rememberLayout(
       $.evolve({
         workspace,
-        hideScript: workspace === "design" || workspace === "timing",
+        hideScript: workspace === "design" || workspace === "storyboard",
         hideInspector: true,
         timelineView: workspace === "timing" ? "expanded" : "compact",
       }),

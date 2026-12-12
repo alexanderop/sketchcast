@@ -1,3 +1,4 @@
+import { cueDelay, spokenCues } from "../cues.ts";
 // What a move does to a block of a blocks scene or an item of a canvas, and when. Both scenes
 // speak the same moves, so an entrance, a place and a delay mean the same in either.
 import { gsapEase, type EaseUse } from "../ease.ts";
@@ -12,10 +13,20 @@ export interface StepMove extends Move {
   readonly step: number;
 }
 
+const LEAD = 0.05;
 export const movesOf = (
-  steps: ReadonlyArray<{ readonly moves?: ReadonlyArray<Move> | undefined }>,
+  steps: ReadonlyArray<{ readonly say: string; readonly moves?: ReadonlyArray<Move> }>,
+  plan: ScenePlan,
 ): StepMove[] =>
-  steps.flatMap((step, index) => (step.moves ?? []).map((move) => ({ ...move, step: index })));
+  steps.flatMap((step, index) => {
+    const beat = plan.beats[index]!;
+    const cues = spokenCues(step, beat);
+    return (step.moves ?? []).map((move) => {
+      if (move.cue === undefined) return { ...move, step: index };
+      const after = (index === 0 ? beat.at : LEAD) + cueDelay(cues, move.cue) + (move.after ?? 0);
+      return { ...move, step: index, after };
+    });
+  });
 
 export interface Clock {
   /** When a step starts. The first is on screen from the first frame. */
@@ -24,7 +35,7 @@ export interface Clock {
   when: (move: StepMove, usual?: number) => number;
 }
 
-export function clockOf(plan: ScenePlan, lead = 0.05): Clock {
+export function clockOf(plan: ScenePlan, lead = LEAD): Clock {
   const at = (step: number) => (step === 0 ? 0 : plan.beats[step]!.at - lead);
   return {
     at,

@@ -1,0 +1,56 @@
+[
+  {
+    "at": 0,
+    "action": 0.625,
+    "seconds": 2.1,
+    "position": {
+      "x": 1248,
+      "y": 720
+    }
+  },
+  {
+    "at": 2.125,
+    "action": 2.75,
+    "target": "#dark",
+    "click": true,
+    "zoom": 1.34,
+    "seconds": 2.25,
+    "expect": "Saved",
+    "position": {
+      "x": 1026,
+      "y": 521
+    }
+  },
+  {
+    "at": 4.375,
+    "action": 5,
+    "reload": true,
+    "seconds": 2.3,
+    "expect": "Restored after reload",
+    "caption": "Reload page",
+    "position": {
+      "x": 1026,
+      "y": 521
+    }
+  },
+  {
+    "at": 6.708333333333333,
+    "action": 7.333333333333333,
+    "target": "#saved",
+    "zoom": 1.28,
+    "seconds": 1.8,
+    "position": {
+      "x": 1101.375,
+      "y": 674.5
+    }
+  },
+  {
+    "at": 8.541666666666666,
+    "action": 9.166666666666666,
+    "seconds": 1.4,
+    "position": {
+      "x": 1101.375,
+      "y": 674.5
+    }
+  }
+]

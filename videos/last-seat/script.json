@@ -1,0 +1,1700 @@
+{
+  "title": "The last seat",
+  "music": {
+    "file": "orbit.m4a",
+    "volume": 0.21
+  },
+  "parts": [
+    {
+      "name": "The last seat",
+      "scenes": [
+        {
+          "type": "canvas",
+          "sceneId": "seat-0",
+          "items": [
+            {
+              "id": "sky",
+              "is": "rect",
+              "art": {
+                "kind": "orbit",
+                "state": "idle"
+              },
+              "x": 0,
+              "y": 0,
+              "w": 1,
+              "h": 1,
+              "color": "accent"
+            },
+            {
+              "id": "series",
+              "is": "text",
+              "x": 0.04,
+              "y": 0.15,
+              "w": 0.46,
+              "h": 0.05,
+              "text": "CONCURRENCY    /    01",
+              "color": "#6de5cf",
+              "font": "mono",
+              "weight": "bold",
+              "align": "center",
+              "framed": true
+            },
+            {
+              "id": "headline",
+              "is": "text",
+              "x": 0.023,
+              "y": 0.238,
+              "w": 0.57,
+              "h": 0.158,
+              "text": "The last seat",
+              "color": "#fff1cc",
+              "font": "sans",
+              "weight": "bold",
+              "align": "center",
+              "framed": true
+            },
+            {
+              "id": "ink",
+              "is": "rect",
+              "art": {
+                "kind": "underline",
+                "state": "idle"
+              },
+              "x": 0.3134821428571428,
+              "y": 0.38499999999999995,
+              "w": 0.23303571428571432,
+              "h": 0.058,
+              "color": "#ffc95c"
+            },
+            {
+              "id": "question",
+              "is": "text",
+              "x": 0.08978999999999998,
+              "y": 0.49150000000000005,
+              "w": 0.42042,
+              "h": 0.077,
+              "text": "Who gets home?",
+              "color": "#ffc95c",
+              "font": "hand",
+              "weight": "bold",
+              "align": "center",
+              "framed": true,
+              "turn": -4
+            },
+            {
+              "id": "ship",
+              "is": "rect",
+              "art": {
+                "kind": "rocket",
+                "state": "idle"
+              },
+              "x": 0.5606249999999999,
+              "y": 0.09999999999999998,
+              "w": 0.34875,
+              "h": 0.62,
+              "color": "#ff785f",
+              "turn": 24,
+              "float": true
+            },
+            {
+              "id": "a",
+              "is": "rect",
+              "art": {
+                "kind": "astronaut",
+                "state": "idle"
+              },
+              "x": 0.14,
+              "y": 0.61,
+              "w": 0.146,
+              "h": 0.26,
+              "color": "#6de5cf",
+              "float": true
+            },
+            {
+              "id": "b",
+              "is": "rect",
+              "art": {
+                "kind": "astronaut",
+                "state": "idle"
+              },
+              "x": 0.345,
+              "y": 0.61,
+              "w": 0.146,
+              "h": 0.26,
+              "color": "#ffc95c",
+              "float": true
+            },
+            {
+              "id": "one",
+              "is": "rect",
+              "art": {
+                "kind": "ticket",
+                "state": "idle"
+              },
+              "x": 0.2105625,
+              "y": 0.693,
+              "w": 0.106875,
+              "h": 0.19,
+              "color": "#fff1cc",
+              "turn": -12
+            },
+            {
+              "id": "two",
+              "is": "rect",
+              "art": {
+                "kind": "ticket",
+                "state": "idle"
+              },
+              "x": 0.41956249999999995,
+              "y": 0.693,
+              "w": 0.106875,
+              "h": 0.19,
+              "color": "#fff1cc",
+              "turn": 10
+            }
+          ],
+          "steps": [
+            {
+              "say": "There's one seat left on the last rocket home.",
+              "moves": [
+                {
+                  "on": "series",
+                  "do": "enter",
+                  "how": "fade",
+                  "for": 0.4,
+                  "ease": "out"
+                },
+                {
+                  "on": "headline",
+                  "do": "enter",
+                  "how": "rise",
+                  "for": 0.6,
+                  "ease": "out"
+                },
+                {
+                  "on": "ink",
+                  "do": "enter",
+                  "how": "wipe",
+                  "cue": "seat",
+                  "for": 0.4,
+                  "ease": "out"
+                },
+                {
+                  "on": "ship",
+                  "do": "move",
+                  "place": {
+                    "x": 0.58,
+                    "y": 0.084
+                  },
+                  "for": 2.6,
+                  "ease": "out"
+                },
+                {
+                  "on": "question",
+                  "do": "enter",
+                  "how": "wipe",
+                  "cue": "home",
+                  "for": 0.4,
+                  "ease": "out"
+                }
+              ]
+            },
+            {
+              "say": "Somehow, both of these astronauts have a ticket.",
+              "moves": [
+                {
+                  "on": "a",
+                  "do": "enter",
+                  "how": "zoom",
+                  "after": 0,
+                  "for": 0.4,
+                  "ease": "back"
+                },
+                {
+                  "on": "b",
+                  "do": "enter",
+                  "how": "zoom",
+                  "after": 0.16,
+                  "for": 0.4,
+                  "ease": "back"
+                },
+                {
+                  "on": "one",
+                  "do": "enter",
+                  "how": "zoom",
+                  "cue": "a",
+                  "after": 0,
+                  "for": 0.4,
+                  "ease": "back"
+                },
+                {
+                  "on": "two",
+                  "do": "enter",
+                  "how": "zoom",
+                  "cue": "a",
+                  "after": 0.12,
+                  "for": 0.4,
+                  "ease": "back"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "The read",
+      "scenes": [
+        {
+          "type": "canvas",
+          "sceneId": "seat-1",
+          "items": [
+            {
+              "id": "sky",
+              "is": "rect",
+              "art": {
+                "kind": "orbit",
+                "state": "idle"
+              },
+              "x": 0,
+              "y": 0,
+              "w": 1,
+              "h": 1,
+              "color": "accent"
+            },
+            {
+              "id": "cap",
+              "is": "text",
+              "x": 0.12,
+              "y": 0.075,
+              "w": 0.76,
+              "h": 0.048,
+              "text": "01   /   READ",
+              "color": "#ffc95c",
+              "font": "mono",
+              "weight": "bold",
+              "align": "center",
+              "framed": true
+            },
+            {
+              "id": "title",
+              "is": "text",
+              "x": 0.06,
+              "y": 0.153,
+              "w": 0.88,
+              "h": 0.102,
+              "text": "One seat left",
+              "color": "#fff1cc",
+              "font": "sans",
+              "weight": "bold",
+              "align": "center",
+              "framed": true
+            },
+            {
+              "id": "a",
+              "is": "rect",
+              "art": {
+                "kind": "astronaut",
+                "state": "idle"
+              },
+              "x": 0.069375,
+              "y": 0.39,
+              "w": 0.19125,
+              "h": 0.34,
+              "color": "#6de5cf",
+              "float": true
+            },
+            {
+              "id": "b",
+              "is": "rect",
+              "art": {
+                "kind": "astronaut",
+                "state": "idle"
+              },
+              "x": 0.739375,
+              "y": 0.39,
+              "w": 0.19125,
+              "h": 0.34,
+              "color": "#ffc95c",
+              "float": true
+            },
+            {
+              "id": "store",
+              "is": "rect",
+              "art": {
+                "kind": "database",
+                "state": "working"
+              },
+              "x": 0.41000000000000003,
+              "y": 0.38,
+              "w": 0.18,
+              "h": 0.32,
+              "color": "#b7a3ff"
+            },
+            {
+              "id": "read-a",
+              "is": "pen",
+              "x": 0.26,
+              "y": 0.415,
+              "w": 0.16599999999999998,
+              "h": 0.08500000000000002,
+              "points": [
+                0,
+                1,
+                0.04166666666666676,
+                0.8447712418300652,
+                0.08333333333333319,
+                0.7026143790849673,
+                0.12499999999999996,
+                0.573529411764706,
+                0.1666666666666667,
+                0.45751633986928125,
+                0.20833333333333348,
+                0.35457516339869327,
+                0.24999999999999992,
+                0.26470588235294135,
+                0.2916666666666667,
+                0.1879084967320261,
+                0.3333333333333334,
+                0.12418300653594751,
+                0.3749999999999999,
+                0.07352941176470561,
+                0.41666666666666663,
+                0.03594771241830104,
+                0.4583333333333334,
+                0.011437908496731852,
+                0.49999999999999983,
+                0,
+                0.5416666666666666,
+                0.0016339869281048302,
+                0.5833333333333334,
+                0.01633986928104569,
+                0.6250000000000001,
+                0.044117647058823886,
+                0.6666666666666665,
+                0.0849673202614381,
+                0.7083333333333334,
+                0.138888888888889,
+                0.7500000000000001,
+                0.2058823529411766,
+                0.7916666666666665,
+                0.28594771241830086,
+                0.8333333333333333,
+                0.3790849673202612,
+                0.875,
+                0.48529411764705815,
+                0.9166666666666669,
+                0.6045751633986931,
+                0.9583333333333336,
+                0.7369281045751634,
+                1,
+                0.8823529411764706
+              ],
+              "color": "#6de5cf",
+              "stroke": "thin",
+              "dash": true
+            },
+            {
+              "id": "read-a-mail",
+              "is": "rect",
+              "art": {
+                "kind": "envelope",
+                "state": "idle"
+              },
+              "x": 0.23440625,
+              "y": 0.4545,
+              "w": 0.0511875,
+              "h": 0.091,
+              "color": "#6de5cf"
+            },
+            {
+              "id": "read-b",
+              "is": "pen",
+              "x": 0.574,
+              "y": 0.415,
+              "w": 0.16600000000000004,
+              "h": 0.08500000000000002,
+              "points": [
+                1,
+                1,
+                0.9583333333333333,
+                0.8447712418300652,
+                0.9166666666666665,
+                0.7026143790849673,
+                0.8749999999999998,
+                0.573529411764706,
+                0.833333333333333,
+                0.45751633986928125,
+                0.791666666666667,
+                0.35457516339869327,
+                0.7500000000000002,
+                0.26470588235294135,
+                0.7083333333333334,
+                0.1879084967320261,
+                0.6666666666666666,
+                0.12418300653594751,
+                0.6249999999999999,
+                0.07352941176470561,
+                0.5833333333333331,
+                0.03594771241830104,
+                0.5416666666666664,
+                0.011437908496731852,
+                0.5000000000000003,
+                0,
+                0.4583333333333336,
+                0.0016339869281048302,
+                0.41666666666666685,
+                0.01633986928104569,
+                0.3750000000000001,
+                0.044117647058823886,
+                0.3333333333333333,
+                0.0849673202614381,
+                0.2916666666666666,
+                0.138888888888889,
+                0.24999999999999983,
+                0.2058823529411766,
+                0.2083333333333331,
+                0.28594771241830086,
+                0.16666666666666632,
+                0.3790849673202612,
+                0.12499999999999958,
+                0.48529411764705815,
+                0.0833333333333335,
+                0.6045751633986931,
+                0.04166666666666675,
+                0.7369281045751634,
+                0,
+                0.8823529411764706
+              ],
+              "color": "#ffc95c",
+              "stroke": "thin",
+              "dash": true
+            },
+            {
+              "id": "read-b-mail",
+              "is": "rect",
+              "art": {
+                "kind": "envelope",
+                "state": "idle"
+              },
+              "x": 0.71440625,
+              "y": 0.4545,
+              "w": 0.0511875,
+              "h": 0.091,
+              "color": "#ffc95c"
+            },
+            {
+              "id": "yes-a",
+              "is": "text",
+              "x": 0.24869999999999998,
+              "y": 0.6055,
+              "w": 0.13260000000000002,
+              "h": 0.085,
+              "text": "Yes!",
+              "color": "#6de5cf",
+              "font": "hand",
+              "weight": "bold",
+              "align": "center",
+              "framed": true,
+              "turn": -9
+            },
+            {
+              "id": "yes-b",
+              "is": "text",
+              "x": 0.6187,
+              "y": 0.6055,
+              "w": 0.13260000000000002,
+              "h": 0.085,
+              "text": "Yes!",
+              "color": "#ffc95c",
+              "font": "hand",
+              "weight": "bold",
+              "align": "center",
+              "framed": true,
+              "turn": 8
+            }
+          ],
+          "steps": [
+            {
+              "say": "Here's how it happened. Each astronaut asked the booking system the same question.",
+              "moves": [
+                {
+                  "on": "store",
+                  "do": "enter",
+                  "how": "zoom",
+                  "for": 0.4,
+                  "ease": "back"
+                },
+                {
+                  "on": "read-a",
+                  "do": "enter",
+                  "how": "draw",
+                  "cue": "asked",
+                  "for": 0.5599999999999999,
+                  "ease": "out"
+                },
+                {
+                  "on": "read-a-mail",
+                  "do": "enter",
+                  "how": "zoom",
+                  "cue": "asked",
+                  "for": 0.15,
+                  "ease": "back"
+                },
+                {
+                  "on": "read-a-mail",
+                  "do": "move",
+                  "place": {
+                    "x": 0.27590625,
+                    "y": 0.392
+                  },
+                  "cue": "asked",
+                  "after": 0,
+                  "for": 0.2,
+                  "ease": "even"
+                },
+                {
+                  "on": "read-a-mail",
+                  "do": "move",
+                  "place": {
+                    "x": 0.31740625,
+                    "y": 0.3695
+                  },
+                  "cue": "asked",
+                  "after": 0.2,
+                  "for": 0.2,
+                  "ease": "even"
+                },
+                {
+                  "on": "read-a-mail",
+                  "do": "move",
+                  "place": {
+                    "x": 0.35890625,
+                    "y": 0.387
+                  },
+                  "cue": "asked",
+                  "after": 0.4,
+                  "for": 0.2,
+                  "ease": "even"
+                },
+                {
+                  "on": "read-a-mail",
+                  "do": "move",
+                  "place": {
+                    "x": 0.40040624999999996,
+                    "y": 0.4445
+                  },
+                  "cue": "asked",
+                  "after": 0.6,
+                  "for": 0.2,
+                  "ease": "even"
+                },
+                {
+                  "on": "read-a-mail",
+                  "do": "leave",
+                  "how": "fade",
+                  "cue": "asked",
+                  "after": 0.8,
+                  "for": 0.16
+                },
+                {
+                  "on": "read-b",
+                  "do": "enter",
+                  "how": "draw",
+                  "cue": "asked",
+                  "after": 0.2,
+                  "for": 0.5599999999999999,
+                  "ease": "out"
+                },
+                {
+                  "on": "read-b-mail",
+                  "do": "enter",
+                  "how": "zoom",
+                  "cue": "asked",
+                  "after": 0.2,
+                  "for": 0.15,
+                  "ease": "back"
+                },
+                {
+                  "on": "read-b-mail",
+                  "do": "move",
+                  "place": {
+                    "x": 0.67290625,
+                    "y": 0.392
+                  },
+                  "cue": "asked",
+                  "after": 0.2,
+                  "for": 0.2,
+                  "ease": "even"
+                },
+                {
+                  "on": "read-b-mail",
+                  "do": "move",
+                  "place": {
+                    "x": 0.6314062500000001,
+                    "y": 0.3695
+                  },
+                  "cue": "asked",
+                  "after": 0.4,
+                  "for": 0.2,
+                  "ease": "even"
+                },
+                {
+                  "on": "read-b-mail",
+                  "do": "move",
+                  "place": {
+                    "x": 0.58990625,
+                    "y": 0.387
+                  },
+                  "cue": "asked",
+                  "after": 0.6,
+                  "for": 0.2,
+                  "ease": "even"
+                },
+                {
+                  "on": "read-b-mail",
+                  "do": "move",
+                  "place": {
+                    "x": 0.54840625,
+                    "y": 0.4445
+                  },
+                  "cue": "asked",
+                  "after": 0.8,
+                  "for": 0.2,
+                  "ease": "even"
+                },
+                {
+                  "on": "read-b-mail",
+                  "do": "leave",
+                  "how": "fade",
+                  "cue": "asked",
+                  "after": 1,
+                  "for": 0.16
+                }
+              ]
+            },
+            {
+              "say": "Is there a seat left?",
+              "moves": [
+                {
+                  "on": "store",
+                  "do": "move",
+                  "place": {
+                    "scale": 1.13
+                  },
+                  "for": 0.18,
+                  "ease": "out"
+                },
+                {
+                  "on": "store",
+                  "do": "move",
+                  "place": {
+                    "scale": 1
+                  },
+                  "after": 0.18,
+                  "for": 0.28,
+                  "ease": "inOut"
+                }
+              ],
+              "lens": {
+                "target": "store",
+                "zoom": 1.16
+              }
+            },
+            {
+              "say": "Both requests got the same answer. Yes.",
+              "moves": [
+                {
+                  "on": "yes-a",
+                  "do": "enter",
+                  "how": "zoom",
+                  "cue": "same",
+                  "for": 0.4,
+                  "ease": "back"
+                },
+                {
+                  "on": "yes-b",
+                  "do": "enter",
+                  "how": "zoom",
+                  "cue": "same",
+                  "after": 0.1,
+                  "for": 0.4,
+                  "ease": "back"
+                }
+              ],
+              "lens": {
+                "target": "*",
+                "zoom": 1
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "The race",
+      "scenes": [
+        {
+          "type": "canvas",
+          "sceneId": "seat-2",
+          "items": [
+            {
+              "id": "sky",
+              "is": "rect",
+              "art": {
+                "kind": "orbit",
+                "state": "idle"
+              },
+              "x": 0,
+              "y": 0,
+              "w": 1,
+              "h": 1,
+              "color": "accent"
+            },
+            {
+              "id": "cap",
+              "is": "text",
+              "x": 0.12,
+              "y": 0.075,
+              "w": 0.76,
+              "h": 0.048,
+              "text": "02   /   WRITE",
+              "color": "#ffc95c",
+              "font": "mono",
+              "weight": "bold",
+              "align": "center",
+              "framed": true
+            },
+            {
+              "id": "title",
+              "is": "text",
+              "x": 0.06,
+              "y": 0.153,
+              "w": 0.88,
+              "h": 0.102,
+              "text": "Both write zero",
+              "color": "#fff1cc",
+              "font": "sans",
+              "weight": "bold",
+              "align": "center",
+              "framed": true
+            },
+            {
+              "id": "a",
+              "is": "rect",
+              "art": {
+                "kind": "astronaut",
+                "state": "idle"
+              },
+              "x": 0.069375,
+              "y": 0.39,
+              "w": 0.19125,
+              "h": 0.34,
+              "color": "#6de5cf",
+              "float": true
+            },
+            {
+              "id": "b",
+              "is": "rect",
+              "art": {
+                "kind": "astronaut",
+                "state": "idle"
+              },
+              "x": 0.739375,
+              "y": 0.39,
+              "w": 0.19125,
+              "h": 0.34,
+              "color": "#ffc95c",
+              "float": true
+            },
+            {
+              "id": "store",
+              "is": "rect",
+              "art": {
+                "kind": "database",
+                "state": "working"
+              },
+              "x": 0.41000000000000003,
+              "y": 0.38,
+              "w": 0.18,
+              "h": 0.32,
+              "color": "#b7a3ff"
+            },
+            {
+              "id": "one",
+              "is": "text",
+              "x": 0.32,
+              "y": 0.725,
+              "w": 0.36,
+              "h": 0.069,
+              "text": "seats = 1",
+              "color": "#fff1cc",
+              "font": "mono",
+              "weight": "bold",
+              "align": "center",
+              "framed": true
+            },
+            {
+              "id": "zero",
+              "is": "text",
+              "x": 0.32,
+              "y": 0.725,
+              "w": 0.36,
+              "h": 0.069,
+              "text": "seats = 0",
+              "color": "#fff1cc",
+              "font": "mono",
+              "weight": "bold",
+              "align": "center",
+              "framed": true
+            },
+            {
+              "id": "first",
+              "is": "rect",
+              "art": {
+                "kind": "ticket",
+                "state": "idle"
+              },
+              "x": 0.1615625,
+              "y": 0.62,
+              "w": 0.106875,
+              "h": 0.19,
+              "color": "#fff1cc",
+              "turn": -10
+            },
+            {
+              "id": "second",
+              "is": "rect",
+              "art": {
+                "kind": "ticket",
+                "state": "idle"
+              },
+              "x": 0.7315625,
+              "y": 0.62,
+              "w": 0.106875,
+              "h": 0.19,
+              "color": "#fff1cc",
+              "turn": 12
+            },
+            {
+              "id": "stale",
+              "is": "text",
+              "x": 0.6697200000000001,
+              "y": 0.29800000000000004,
+              "w": 0.27455999999999997,
+              "h": 0.064,
+              "text": "still saw 1",
+              "color": "#ffc95c",
+              "font": "hand",
+              "weight": "bold",
+              "align": "center",
+              "framed": true,
+              "turn": 6
+            },
+            {
+              "id": "race",
+              "is": "text",
+              "x": 0.20750000000000002,
+              "y": 0.15499999999999997,
+              "w": 0.585,
+              "h": 0.1,
+              "text": "Race condition!",
+              "color": "#ff785f",
+              "font": "hand",
+              "weight": "bold",
+              "align": "center",
+              "framed": true,
+              "turn": -4
+            }
+          ],
+          "steps": [
+            {
+              "say": "The first booking changed the count from one to zero.",
+              "moves": [
+                {
+                  "on": "a",
+                  "do": "move",
+                  "place": {
+                    "scale": 1.13
+                  },
+                  "cue": "booking",
+                  "for": 0.18,
+                  "ease": "out"
+                },
+                {
+                  "on": "a",
+                  "do": "move",
+                  "place": {
+                    "scale": 1
+                  },
+                  "cue": "booking",
+                  "after": 0.18,
+                  "for": 0.28,
+                  "ease": "inOut"
+                },
+                {
+                  "on": "one",
+                  "do": "swap",
+                  "with": "zero",
+                  "how": "dissolve",
+                  "cue": "zero",
+                  "for": 0.22
+                },
+                {
+                  "on": "first",
+                  "do": "enter",
+                  "how": "zoom",
+                  "cue": "zero",
+                  "for": 0.4,
+                  "ease": "back"
+                }
+              ]
+            },
+            {
+              "say": "The second booking used its old answer, and wrote zero again.",
+              "moves": [
+                {
+                  "on": "stale",
+                  "do": "enter",
+                  "how": "wipe",
+                  "cue": "old",
+                  "for": 0.4,
+                  "ease": "out"
+                },
+                {
+                  "on": "zero",
+                  "do": "move",
+                  "place": {
+                    "scale": 1.13
+                  },
+                  "cue": "zero",
+                  "for": 0.18,
+                  "ease": "out"
+                },
+                {
+                  "on": "zero",
+                  "do": "move",
+                  "place": {
+                    "scale": 1
+                  },
+                  "cue": "zero",
+                  "after": 0.18,
+                  "for": 0.28,
+                  "ease": "inOut"
+                },
+                {
+                  "on": "second",
+                  "do": "enter",
+                  "how": "zoom",
+                  "cue": "zero",
+                  "for": 0.4,
+                  "ease": "back"
+                }
+              ]
+            },
+            {
+              "say": "Two tickets. One seat. That's a race condition.",
+              "moves": [
+                {
+                  "on": "first",
+                  "do": "move",
+                  "place": {
+                    "scale": 1.13
+                  },
+                  "for": 0.18,
+                  "ease": "out"
+                },
+                {
+                  "on": "first",
+                  "do": "move",
+                  "place": {
+                    "scale": 1
+                  },
+                  "after": 0.18,
+                  "for": 0.28,
+                  "ease": "inOut"
+                },
+                {
+                  "on": "second",
+                  "do": "move",
+                  "place": {
+                    "scale": 1.13
+                  },
+                  "after": 0.24,
+                  "for": 0.18,
+                  "ease": "out"
+                },
+                {
+                  "on": "second",
+                  "do": "move",
+                  "place": {
+                    "scale": 1
+                  },
+                  "after": 0.42,
+                  "for": 0.28,
+                  "ease": "inOut"
+                },
+                {
+                  "on": "title",
+                  "do": "leave",
+                  "how": "fade",
+                  "cue": "seat",
+                  "for": 0.25
+                },
+                {
+                  "on": "stale",
+                  "do": "leave",
+                  "how": "fade",
+                  "cue": "seat",
+                  "for": 0.25
+                },
+                {
+                  "on": "race",
+                  "do": "enter",
+                  "how": "zoom",
+                  "cue": "race",
+                  "for": 0.4,
+                  "ease": "back"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "The update",
+      "scenes": [
+        {
+          "type": "canvas",
+          "sceneId": "seat-3",
+          "items": [
+            {
+              "id": "sky",
+              "is": "rect",
+              "art": {
+                "kind": "orbit",
+                "state": "idle"
+              },
+              "x": 0,
+              "y": 0,
+              "w": 1,
+              "h": 1,
+              "color": "accent"
+            },
+            {
+              "id": "cap",
+              "is": "text",
+              "x": 0.12,
+              "y": 0.075,
+              "w": 0.76,
+              "h": 0.048,
+              "text": "03   /   ATOMIC UPDATE",
+              "color": "#ffc95c",
+              "font": "mono",
+              "weight": "bold",
+              "align": "center",
+              "framed": true
+            },
+            {
+              "id": "title",
+              "is": "text",
+              "x": 0.06,
+              "y": 0.153,
+              "w": 0.88,
+              "h": 0.102,
+              "text": "Check and write together",
+              "color": "#fff1cc",
+              "font": "sans",
+              "weight": "bold",
+              "align": "center",
+              "framed": true
+            },
+            {
+              "id": "console",
+              "is": "rect",
+              "x": 0.064,
+              "y": 0.336,
+              "w": 0.581,
+              "h": 0.413,
+              "color": "#202d45",
+              "fill": "solid",
+              "corner": "round",
+              "rough": "clean"
+            },
+            {
+              "id": "set",
+              "is": "code",
+              "x": 0.102,
+              "y": 0.39,
+              "w": 0.57,
+              "h": 0.17,
+              "text": "UPDATE flights\nSET seats = seats - 1",
+              "lang": "sql"
+            },
+            {
+              "id": "guard",
+              "is": "code",
+              "x": 0.102,
+              "y": 0.565,
+              "w": 0.57,
+              "h": 0.085,
+              "text": "WHERE id = 7 AND seats > 0",
+              "lang": "sql"
+            },
+            {
+              "id": "ink",
+              "is": "rect",
+              "art": {
+                "kind": "underline",
+                "state": "idle"
+              },
+              "x": 0.4315446428571429,
+              "y": 0.6415000000000001,
+              "w": 0.20491071428571428,
+              "h": 0.051,
+              "color": "#ffc95c"
+            },
+            {
+              "id": "guard-icon",
+              "is": "rect",
+              "art": {
+                "kind": "shield",
+                "state": "success"
+              },
+              "x": 0.69653125,
+              "y": 0.35350000000000004,
+              "w": 0.1929375,
+              "h": 0.343,
+              "color": "#6de5cf"
+            },
+            {
+              "id": "why",
+              "is": "text",
+              "x": 0.5807850000000001,
+              "y": 0.7415,
+              "w": 0.40442999999999996,
+              "h": 0.061,
+              "text": "Only if available",
+              "color": "#6de5cf",
+              "font": "hand",
+              "weight": "bold",
+              "align": "center",
+              "framed": true,
+              "turn": -4
+            }
+          ],
+          "steps": [
+            {
+              "say": "The trick is to stop asking first.",
+              "moves": [
+                {
+                  "on": "console",
+                  "do": "enter",
+                  "how": "rise",
+                  "for": 0.4,
+                  "ease": "out"
+                },
+                {
+                  "on": "title",
+                  "do": "enter",
+                  "how": "rise",
+                  "for": 0.4,
+                  "ease": "out"
+                },
+                {
+                  "on": "set",
+                  "do": "enter",
+                  "how": "type",
+                  "for": 1.2,
+                  "ease": "out"
+                }
+              ]
+            },
+            {
+              "say": "Have the database take a seat only if there's still one left, in a single update.",
+              "moves": [
+                {
+                  "on": "guard",
+                  "do": "enter",
+                  "how": "type",
+                  "cue": "only",
+                  "for": 1,
+                  "ease": "out"
+                },
+                {
+                  "on": "ink",
+                  "do": "enter",
+                  "how": "wipe",
+                  "cue": "still",
+                  "for": 0.4,
+                  "ease": "out"
+                },
+                {
+                  "on": "guard-icon",
+                  "do": "enter",
+                  "how": "zoom",
+                  "cue": "still",
+                  "for": 0.4,
+                  "ease": "back"
+                },
+                {
+                  "on": "why",
+                  "do": "enter",
+                  "how": "wipe",
+                  "cue": "single",
+                  "for": 0.4,
+                  "ease": "out"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "The result",
+      "scenes": [
+        {
+          "type": "canvas",
+          "sceneId": "seat-4",
+          "items": [
+            {
+              "id": "sky",
+              "is": "rect",
+              "art": {
+                "kind": "orbit",
+                "state": "idle"
+              },
+              "x": 0,
+              "y": 0,
+              "w": 1,
+              "h": 1,
+              "color": "accent"
+            },
+            {
+              "id": "cap",
+              "is": "text",
+              "x": 0.12,
+              "y": 0.075,
+              "w": 0.76,
+              "h": 0.048,
+              "text": "04   /   RESULT",
+              "color": "#ffc95c",
+              "font": "mono",
+              "weight": "bold",
+              "align": "center",
+              "framed": true
+            },
+            {
+              "id": "title",
+              "is": "text",
+              "x": 0.06,
+              "y": 0.153,
+              "w": 0.88,
+              "h": 0.102,
+              "text": "Check the affected row count",
+              "color": "#fff1cc",
+              "font": "sans",
+              "weight": "bold",
+              "align": "center",
+              "framed": true
+            },
+            {
+              "id": "a",
+              "is": "rect",
+              "art": {
+                "kind": "astronaut",
+                "state": "idle"
+              },
+              "x": 0.069375,
+              "y": 0.39,
+              "w": 0.19125,
+              "h": 0.34,
+              "color": "#6de5cf",
+              "float": true
+            },
+            {
+              "id": "b",
+              "is": "rect",
+              "art": {
+                "kind": "astronaut",
+                "state": "idle"
+              },
+              "x": 0.739375,
+              "y": 0.39,
+              "w": 0.19125,
+              "h": 0.34,
+              "color": "#ffc95c",
+              "float": true
+            },
+            {
+              "id": "store",
+              "is": "rect",
+              "art": {
+                "kind": "database",
+                "state": "working"
+              },
+              "x": 0.41000000000000003,
+              "y": 0.38,
+              "w": 0.18,
+              "h": 0.32,
+              "color": "#b7a3ff"
+            },
+            {
+              "id": "yes",
+              "is": "text",
+              "x": 0.2398,
+              "y": 0.326,
+              "w": 0.1404,
+              "h": 0.072,
+              "text": "1 row",
+              "color": "#6de5cf",
+              "font": "hand",
+              "weight": "bold",
+              "align": "center",
+              "framed": true,
+              "turn": -4
+            },
+            {
+              "id": "no",
+              "is": "text",
+              "x": 0.60576,
+              "y": 0.326,
+              "w": 0.16848,
+              "h": 0.072,
+              "text": "0 rows",
+              "color": "#ff785f",
+              "font": "hand",
+              "weight": "bold",
+              "align": "center",
+              "framed": true,
+              "turn": 6
+            },
+            {
+              "id": "first",
+              "is": "rect",
+              "art": {
+                "kind": "ticket",
+                "state": "idle"
+              },
+              "x": 0.1615625,
+              "y": 0.62,
+              "w": 0.106875,
+              "h": 0.19,
+              "color": "#fff1cc",
+              "turn": -10
+            },
+            {
+              "id": "sad",
+              "is": "rect",
+              "art": {
+                "kind": "astronaut",
+                "state": "error"
+              },
+              "x": 0.739375,
+              "y": 0.39,
+              "w": 0.19125,
+              "h": 0.34,
+              "color": "#ffc95c",
+              "float": true
+            },
+            {
+              "id": "badge",
+              "is": "rect",
+              "art": {
+                "kind": "shield",
+                "state": "error"
+              },
+              "x": 0.7228125,
+              "y": 0.637,
+              "w": 0.08437499999999999,
+              "h": 0.15,
+              "color": "#ff785f"
+            },
+            {
+              "id": "zero",
+              "is": "text",
+              "x": 0.32,
+              "y": 0.725,
+              "w": 0.36,
+              "h": 0.069,
+              "text": "seats = 0",
+              "color": "#fff1cc",
+              "font": "mono",
+              "weight": "bold",
+              "align": "center",
+              "framed": true
+            }
+          ],
+          "steps": [
+            {
+              "say": "Now the first request changes one row, and gets the ticket.",
+              "moves": [
+                {
+                  "on": "store",
+                  "do": "move",
+                  "place": {
+                    "scale": 1.13
+                  },
+                  "cue": "request",
+                  "for": 0.18,
+                  "ease": "out"
+                },
+                {
+                  "on": "store",
+                  "do": "move",
+                  "place": {
+                    "scale": 1
+                  },
+                  "cue": "request",
+                  "after": 0.18,
+                  "for": 0.28,
+                  "ease": "inOut"
+                },
+                {
+                  "on": "yes",
+                  "do": "enter",
+                  "how": "wipe",
+                  "cue": "one",
+                  "for": 0.4,
+                  "ease": "out"
+                },
+                {
+                  "on": "zero",
+                  "do": "enter",
+                  "how": "zoom",
+                  "cue": "one",
+                  "for": 0.4,
+                  "ease": "back"
+                },
+                {
+                  "on": "first",
+                  "do": "enter",
+                  "how": "zoom",
+                  "cue": "ticket",
+                  "for": 0.4,
+                  "ease": "back"
+                }
+              ]
+            },
+            {
+              "say": "The second changes zero rows. No ticket.",
+              "moves": [
+                {
+                  "on": "no",
+                  "do": "enter",
+                  "how": "wipe",
+                  "cue": "zero",
+                  "for": 0.4,
+                  "ease": "out"
+                },
+                {
+                  "on": "b",
+                  "do": "swap",
+                  "with": "sad",
+                  "how": "dissolve",
+                  "cue": "zero",
+                  "for": 0.22
+                },
+                {
+                  "on": "badge",
+                  "do": "enter",
+                  "how": "zoom",
+                  "cue": "no",
+                  "for": 0.4,
+                  "ease": "back"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Liftoff",
+      "scenes": [
+        {
+          "type": "canvas",
+          "sceneId": "seat-5",
+          "items": [
+            {
+              "id": "sky",
+              "is": "rect",
+              "art": {
+                "kind": "orbit",
+                "state": "idle"
+              },
+              "x": 0,
+              "y": 0,
+              "w": 1,
+              "h": 1,
+              "color": "accent"
+            },
+            {
+              "id": "cap",
+              "is": "text",
+              "x": 0.12,
+              "y": 0.075,
+              "w": 0.76,
+              "h": 0.048,
+              "text": "THE LAST SEAT   /   01",
+              "color": "#ffc95c",
+              "font": "mono",
+              "weight": "bold",
+              "align": "center",
+              "framed": true
+            },
+            {
+              "id": "end",
+              "is": "text",
+              "x": 0.03,
+              "y": 0.3,
+              "w": 0.53,
+              "h": 0.305,
+              "text": "One seat.\nOne ticket.",
+              "color": "#fff1cc",
+              "font": "sans",
+              "weight": "bold",
+              "align": "center",
+              "framed": true
+            },
+            {
+              "id": "line",
+              "is": "rect",
+              "art": {
+                "kind": "underline",
+                "state": "idle"
+              },
+              "x": 0.17125892857142858,
+              "y": 0.5885,
+              "w": 0.3334821428571429,
+              "h": 0.083,
+              "color": "#6de5cf"
+            },
+            {
+              "id": "endnote",
+              "is": "text",
+              "x": 0.043279999999999985,
+              "y": 0.728,
+              "w": 0.50544,
+              "h": 0.072,
+              "text": "One atomic update.",
+              "color": "#6de5cf",
+              "font": "hand",
+              "weight": "bold",
+              "align": "center",
+              "framed": true,
+              "turn": -4
+            },
+            {
+              "id": "ship",
+              "is": "rect",
+              "art": {
+                "kind": "rocket",
+                "state": "idle"
+              },
+              "x": 0.5606249999999999,
+              "y": 0.23,
+              "w": 0.34875,
+              "h": 0.62,
+              "color": "#ff785f",
+              "turn": 10,
+              "float": true
+            },
+            {
+              "id": "flare",
+              "is": "rect",
+              "art": {
+                "kind": "burst",
+                "state": "idle"
+              },
+              "x": 0.5296875,
+              "y": 0.11499999999999999,
+              "w": 0.410625,
+              "h": 0.73,
+              "color": "#ffc95c"
+            }
+          ],
+          "steps": [
+            {
+              "say": "The difference is tiny. Who gets to decide?",
+              "moves": [
+                {
+                  "on": "end",
+                  "do": "enter",
+                  "how": "rise",
+                  "for": 0.4,
+                  "ease": "out"
+                },
+                {
+                  "on": "ship",
+                  "do": "enter",
+                  "how": "rise",
+                  "for": 0.4,
+                  "ease": "out"
+                },
+                {
+                  "on": "flare",
+                  "do": "enter",
+                  "how": "zoom",
+                  "cue": "decide",
+                  "for": 0.4,
+                  "ease": "back"
+                }
+              ]
+            },
+            {
+              "say": "Let the database check and change the seat count in the same operation.",
+              "moves": [
+                {
+                  "on": "line",
+                  "do": "enter",
+                  "how": "wipe",
+                  "cue": "database",
+                  "for": 0.4,
+                  "ease": "out"
+                },
+                {
+                  "on": "flare",
+                  "do": "leave",
+                  "how": "fade",
+                  "cue": "database",
+                  "for": 0.25
+                },
+                {
+                  "on": "endnote",
+                  "do": "enter",
+                  "how": "wipe",
+                  "cue": "change",
+                  "for": 0.4,
+                  "ease": "out"
+                },
+                {
+                  "on": "ship",
+                  "do": "move",
+                  "place": {
+                    "x": 0.622,
+                    "y": 0,
+                    "scale": 0.32
+                  },
+                  "cue": "same",
+                  "for": 1.42,
+                  "ease": "in"
+                },
+                {
+                  "on": "ship",
+                  "do": "leave",
+                  "how": "fade",
+                  "cue": "same",
+                  "after": 1.05,
+                  "for": 0.25
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

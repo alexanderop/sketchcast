@@ -21,6 +21,7 @@ export function sceneFile(
   style: string,
   body: string,
   timeline: string,
+  driftEnabled = true,
 ): string {
   // In a tall picture the top belongs to the title and the bottom to the caption.
   // A stage that centres its content does so in the room between them.
@@ -42,7 +43,7 @@ ${body}
   <script>
     const tl = gsap.timeline({ paused: true });
     // A slow push-in for the whole scene, so the picture never stands completely still.
-    tl.fromTo("#${drift}", { scale: 1 }, { scale: 1.04, duration: ${duration}, ease: "none" }, 0);
+    ${!driftEnabled ? "" : `tl.fromTo("#${drift}", { scale: 1 }, { scale: 1.04, duration: ${duration}, ease: "none" }, 0);`}
 ${timeline}
     window.__timelines["${id}"] = tl;
   </script>

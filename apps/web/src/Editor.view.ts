@@ -9,6 +9,7 @@ import * as Stream from "effect/Stream";
 import { clock60 } from "./App.logic.ts";
 import { keysOf } from "./actions.logic.ts";
 import { EditorDef, EditorMessage, type EditorModel } from "./Editor.def.ts";
+import { storyboard, motionPanel } from "./Director.ts";
 import { inspector } from "./Editor.inspector.ts";
 import {
   timelineKey,
@@ -155,11 +156,16 @@ const header = EditorDef.fragment((h, model: EditorModel) => {
         .on("change", ({ value }) =>
           EditorMessage.ChoseWorkspace({
             workspace:
-              value === "script" || value === "design" || value === "timing" ? value : "studio",
+              value === "storyboard" ||
+              value === "script" ||
+              value === "design" ||
+              value === "timing"
+                ? value
+                : "studio",
           }),
         )
         .children(
-          (["studio", "script", "design", "timing"] as const).map((name) =>
+          (["studio", "script", "design", "timing", "storyboard"] as const).map((name) =>
             h.option
               .key(name)
               .attr("value", name)
@@ -391,8 +397,12 @@ export const editorView = EditorDef.view((h, model) => {
                 .attr("data-workspace", model.workspace)
                 .attr("data-timeline", model.focusMode ? "collapsed" : model.timelineView)
                 .children(
-                  scriptPanel(h, model, state, draft),
-                  picturePanel(h, model, state, draft),
+                  model.workspace === "timing"
+                    ? motionPanel(h, model, draft)
+                    : scriptPanel(h, model, state, draft),
+                  model.workspace === "storyboard"
+                    ? storyboard(h, model, draft)
+                    : picturePanel(h, model, state, draft),
                   inspector(h, model, state),
                   edges(h, model),
                   dock(h, model, state, draft),

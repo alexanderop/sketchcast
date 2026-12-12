@@ -1,4 +1,5 @@
 // What the editor knows about each kind of scene: its name, and what a new one starts as.
+import { canvas, say, flow, label, meter, onWord, enter } from "@sketchcast/core/motion";
 import { LIMITS } from "@sketchcast/core/limits";
 import type { SceneData } from "./domain/Draft.ts";
 import type { Look } from "./ui/KindLook.ts";
@@ -253,6 +254,50 @@ export const KINDS: {
         },
       ],
     }),
+  },
+  {
+    type: "canvas",
+    label: "Animated flow",
+    group: "diagram",
+    look: "canvas",
+    hint: "Pass a signal between cards on spoken words",
+    blank: () => {
+      const route = flow([
+        { id: "request", text: "Request", cue: "request" },
+        { id: "build", text: "Build", cue: "build", color: "accent" },
+        { id: "review", text: "Review", cue: "review", color: "good" },
+      ]);
+      return {
+        ...canvas(
+          route.items,
+          say("Start with a request, build the change, then review it.", route.moves),
+        ),
+      };
+    },
+  },
+  {
+    type: "canvas",
+    label: "Animated meter",
+    group: "diagram",
+    look: "canvas",
+    hint: "Animate a value past a threshold",
+    blank: () => {
+      const gauge = meter("score", [0.14, 0.47, 0.72, 0.06], 20, 100, 70);
+      return {
+        ...canvas(
+          [
+            ...gauge.items,
+            label("goal", "Target 70%", [0.49, 0.62, 0.31, 0.06], "yellow"),
+            label("result", "90%", [0.3, 0.19, 0.4, 0.15], "good"),
+          ],
+          say(
+            "Our score rises above the target to ninety percent.",
+            onWord("rises", gauge.to(90, 1.1)),
+            onWord("ninety", enter("result", "zoom")),
+          ),
+        ),
+      };
+    },
   },
   {
     type: "diagram",

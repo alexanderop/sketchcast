@@ -133,7 +133,7 @@ export const DraftingModel = Schema.Struct({
   ),
   phase: DraftPhase,
   agentWorking: Schema.Boolean,
-  // Videos on YouTube that match the idea, and the one picked as the model for this video.
+  // Videos on YouTube that match the idea, and the one picked as context for this video.
   references: Schema.Array(FoundVideo),
   finding: Schema.Boolean,
   findFailed: Schema.NullOr(Schema.String),
@@ -319,7 +319,7 @@ export const EditorMessage = UiSchema.TaggedEnum({
   PickedFormat: { format: MadeAs },
   StartedBlank: {},
   SubmittedIdea: {},
-  // Reference videos: found for the idea, played in the dialog, and one picked as the model.
+  // Reference videos: found for the idea, played in the dialog, and one picked as context.
   ClickedFindReferences: {},
   SucceededFindReferences: { videos: Schema.Array(FoundVideo) },
   FailedFindReferences: { message: Schema.String },

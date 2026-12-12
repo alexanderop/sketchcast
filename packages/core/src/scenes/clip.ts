@@ -34,6 +34,10 @@ export function clipScene(
   const rate = scene.sound
     ? 1
     : Math.min(1, Math.max(0.5, Math.round((left / plan.duration) * 100) / 100));
+  const focus = scene.focus;
+  const scale = focus ? Math.max(1, Math.min(4, 0.9 / Math.max(focus.w, focus.h))) : 1;
+  const translate = (center: number, size: number) =>
+    size * Math.max((1 - scale) / 2, Math.min((scale - 1) / 2, (0.5 - center) * scale));
   const labelAt = beat.at + beat.length * 0.5;
   if (scene.label) {
     cue(labelAt + 0.15, "pop");
@@ -61,6 +65,9 @@ export function clipScene(
     </div>`,
     [
       `    tl.fromTo("#${id}-frame", { y: 30 }, { y: 0, duration: 0.5, ease: "power3.out" }, 0);`,
+      focus
+        ? `    tl.to("#${id}-video", { scale: ${t(scale)}, x: ${t(translate(focus.x + focus.w / 2, width))}, y: ${t(translate(focus.y + focus.h / 2, height))}, duration: ${t(Math.min(0.75, plan.duration * 0.3))}, ease: "power2.inOut" }, ${t(plan.duration * 0.2)});`
+        : "",
       scene.label
         ? `    tl.fromTo("#${id}-label", { opacity: 0, scale: 0.7 }, { opacity: 1, scale: 1, duration: 0.35, ease: "back.out(2.4)" }, ${t(labelAt)});`
         : "",

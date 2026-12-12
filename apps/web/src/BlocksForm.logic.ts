@@ -31,6 +31,7 @@ export interface AnyMove {
   readonly lines?: ReadonlyArray<number>;
   readonly how?: string;
   readonly with?: string;
+  readonly cue?: string;
   readonly after?: number;
   readonly for?: number;
   readonly ease?: string;
@@ -349,13 +350,12 @@ export const setMoveHow = (scene: SceneData, at: number, index: number, how: str
     return how === "" ? rest : { ...rest, how };
   });
 
-// The partner of a swap, the feel of a transition, or its length in seconds. An emptied field is
-// the usual, which the script leaves out.
+// Clearing a field restores the default.
 export const setMoveOption = (
   scene: SceneData,
   at: number,
   index: number,
-  key: "with" | "ease" | "for",
+  key: "with" | "ease" | "for" | "cue",
   typed: string,
 ): SceneData =>
   mapMove(scene, at, index, (move) => {

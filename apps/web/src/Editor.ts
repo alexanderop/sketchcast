@@ -107,7 +107,7 @@ export const initialModel = ({
   openingFrame: false,
   quickPrompt: null,
   focusMode: false,
-  hideScript: remembered.workspace === "design" || remembered.workspace === "timing",
+  hideScript: remembered.workspace === "design" || remembered.workspace === "storyboard",
   hideInspector: true,
   timelineView: remembered.workspace === "timing" ? "expanded" : "compact",
   preview: "off",

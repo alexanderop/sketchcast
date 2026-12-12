@@ -7,10 +7,7 @@ import { drawGraphic } from "./graphics.ts";
 import { drawNotes } from "./notes.ts";
 import { esc, sceneFile, t } from "./shared.ts";
 
-// A report changes the picture every few seconds while one sentence runs. Each picture fills the
-// frame, cuts in hard and never stands still. What sits on top of it (a marker over a quote, a
-// few loud words, a name tag, a cut-out figure) lands a moment after the cut, so the eye has
-// somewhere to go.
+// A cut can change the full-frame picture within a sentence. Overlays land just after it.
 
 const MARKER = "rgba(255, 221, 51, 0.42)";
 
@@ -46,9 +43,7 @@ const OVERLAP = 0.3;
 type Entrance = NonNullable<Cut["in"]>;
 
 /**
- * The entrance a report gives a picture that names none. Measured on Fireship's videos, about
- * two cuts in three are hard and the rest move, so this does the same, and never twice alike in
- * a row. The first picture of a scene has nothing under it, so it does not slide.
+ * Default entrances for existing report scripts. The first picture has no layer underneath to slide over.
  */
 export function autoEntrance(scene: number, index: number): Entrance {
   const turn = scene * 2 + index;

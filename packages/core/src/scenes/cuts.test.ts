@@ -106,7 +106,7 @@ it("every picture of a scene is a timed layer that ends where the next begins", 
   expect(sounds).toEqual(["pop"]);
 });
 
-it("the critic holds a report to a new picture every few seconds", () => {
+it("report pacing and voice speed are creative choices", () => {
   const still = video(
     Array.from({ length: 6 }, () => ({
       ...cuts([{ image: "a.png" }]),
@@ -114,7 +114,7 @@ it("the critic holds a report to a new picture every few seconds", () => {
     })),
     "report",
   );
-  expect(advise(still).join("\n")).toMatch(/A picture stays for about/);
+  expect(advise(still)).toEqual([]);
   const quick = video(
     Array.from({ length: 6 }, () =>
       cuts([
@@ -124,7 +124,7 @@ it("the critic holds a report to a new picture every few seconds", () => {
     ),
     "report",
   );
-  expect(advise(quick).join("\n")).toMatch(/set "speed": 1.2/);
+  expect(advise(quick)).toEqual([]);
   expect(advise({ ...quick, speed: 1.2 })).toEqual([]);
 });
 

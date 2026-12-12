@@ -1,0 +1,2982 @@
+{
+  "title": "What Is a Software Factory? Build One from Scratch with Warp’s Open Factory Spec",
+  "style": "tutorial",
+  "speed": 1.04,
+  "format": "full",
+  "thumbnail": {
+    "kicker": "From scratch",
+    "text": "Software Factory"
+  },
+  "parts": [
+    {
+      "name": "What is a software factory?",
+      "scenes": [
+        {
+          "type": "clip",
+          "video": "clips/hero.mp4",
+          "say": "A software factory is a repeatable way to turn a request into a change that someone can review."
+        },
+        {
+          "type": "blocks",
+          "layout": "stack",
+          "blocks": [
+            {
+              "id": "b0",
+              "block": "text",
+              "text": "You + a coding agent",
+              "style": "hand"
+            },
+            {
+              "id": "b1",
+              "block": "terminal",
+              "lines": [
+                "Fix the checkout bug.",
+                "Run the tests.",
+                "The $50 order still fails."
+              ]
+            }
+          ],
+          "steps": [
+            {
+              "say": "Think about the last time you asked a coding agent to fix something.",
+              "moves": [
+                {
+                  "on": "b1",
+                  "do": "reveal",
+                  "after": 0
+                }
+              ]
+            },
+            {
+              "say": "It wrote some code, and then you probably asked it to run the tests.",
+              "moves": [
+                {
+                  "on": "b1",
+                  "do": "reveal",
+                  "after": 0
+                }
+              ]
+            },
+            {
+              "say": "Maybe you found a problem, pasted the error back into the chat, and asked it to try again.",
+              "moves": [
+                {
+                  "on": "b1",
+                  "do": "reveal",
+                  "after": 0
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "blocks",
+          "layout": "split",
+          "blocks": [
+            {
+              "id": "b0",
+              "block": "text",
+              "text": "Product",
+              "style": "mono"
+            },
+            {
+              "id": "b1",
+              "block": "text",
+              "text": "What should happen?",
+              "style": "hand"
+            },
+            {
+              "id": "b2",
+              "block": "text",
+              "text": "Coordination",
+              "style": "mono",
+              "side": "right"
+            },
+            {
+              "id": "b3",
+              "block": "text",
+              "text": "What happens next?",
+              "style": "hand",
+              "side": "right"
+            }
+          ],
+          "steps": [
+            {
+              "say": "Notice how much of that work you did yourself."
+            },
+            {
+              "say": "You were deciding what the software should do, and you were keeping track of what had to happen next.",
+              "moves": [
+                {
+                  "on": "b2",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "rise",
+                  "for": 0.55
+                },
+                {
+                  "on": "b3",
+                  "do": "enter",
+                  "after": 0.35,
+                  "how": "rise",
+                  "for": 0.55
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "canvas",
+          "items": [
+            {
+              "id": "cap",
+              "text": "Repeatable work",
+              "x": 0.09,
+              "y": 0.16,
+              "w": 0.9,
+              "h": 0.047,
+              "color": "accent",
+              "font": "mono",
+              "is": "text",
+              "align": "center",
+              "weight": "bold"
+            },
+            {
+              "id": "a",
+              "is": "rect",
+              "text": "Request",
+              "x": 0.075,
+              "y": 0.405,
+              "w": 0.21,
+              "h": 0.16,
+              "color": "blue",
+              "corner": "round",
+              "font": "sans",
+              "rough": "clean",
+              "fill": true,
+              "shadow": true
+            },
+            {
+              "id": "b",
+              "is": "rect",
+              "text": "Build",
+              "x": 0.395,
+              "y": 0.405,
+              "w": 0.21,
+              "h": 0.16,
+              "color": "accent",
+              "corner": "round",
+              "font": "sans",
+              "rough": "clean",
+              "fill": true,
+              "shadow": true
+            },
+            {
+              "id": "c",
+              "is": "rect",
+              "text": "Review",
+              "x": 0.715,
+              "y": 0.405,
+              "w": 0.21,
+              "h": 0.16,
+              "color": "good",
+              "corner": "round",
+              "font": "sans",
+              "rough": "clean",
+              "fill": true,
+              "shadow": true
+            },
+            {
+              "id": "ab",
+              "is": "arrow",
+              "x": 0.299,
+              "y": 0.485,
+              "w": 0.08,
+              "h": 0,
+              "color": "quiet",
+              "rough": "clean",
+              "stroke": "bold"
+            },
+            {
+              "id": "bc",
+              "is": "arrow",
+              "x": 0.619,
+              "y": 0.485,
+              "w": 0.08,
+              "h": 0,
+              "color": "quiet",
+              "rough": "clean",
+              "stroke": "bold"
+            },
+            {
+              "id": "dot",
+              "is": "rect",
+              "text": "",
+              "x": 0.16,
+              "y": 0.65,
+              "w": 0.04,
+              "h": 0.055,
+              "color": "yellow",
+              "corner": "pill",
+              "rough": "clean",
+              "fill": true,
+              "shadow": true
+            }
+          ],
+          "steps": [
+            {
+              "say": "A factory takes over that second job.",
+              "moves": [
+                {
+                  "on": "a",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "rise",
+                  "for": 0.55
+                },
+                {
+                  "on": "ab",
+                  "do": "enter",
+                  "after": 0.55,
+                  "how": "draw",
+                  "for": 0.55
+                },
+                {
+                  "on": "b",
+                  "do": "enter",
+                  "after": 1,
+                  "how": "rise",
+                  "for": 0.55
+                },
+                {
+                  "on": "dot",
+                  "do": "move",
+                  "place": {
+                    "x": 0.48
+                  },
+                  "after": 0.6,
+                  "for": 0.72
+                }
+              ]
+            },
+            {
+              "say": "You write down the steps, who does each one, and what happens when something goes wrong.",
+              "moves": [
+                {
+                  "on": "bc",
+                  "do": "enter",
+                  "after": 0.25,
+                  "how": "draw",
+                  "for": 0.55
+                },
+                {
+                  "on": "c",
+                  "do": "enter",
+                  "after": 0.85,
+                  "how": "rise",
+                  "for": 0.55
+                },
+                {
+                  "on": "dot",
+                  "do": "move",
+                  "place": {
+                    "x": 0.8
+                  },
+                  "after": 0.6,
+                  "for": 0.72
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "canvas",
+          "items": [
+            {
+              "id": "cap",
+              "text": "Who does the work?",
+              "x": 0.09,
+              "y": 0.16,
+              "w": 0.9,
+              "h": 0.047,
+              "color": "accent",
+              "font": "mono",
+              "is": "text",
+              "align": "center",
+              "weight": "bold"
+            },
+            {
+              "id": "a",
+              "is": "rect",
+              "text": "Person",
+              "x": 0.075,
+              "y": 0.405,
+              "w": 0.21,
+              "h": 0.16,
+              "color": "blue",
+              "corner": "round",
+              "font": "sans",
+              "rough": "clean",
+              "fill": true,
+              "shadow": true
+            },
+            {
+              "id": "b",
+              "is": "rect",
+              "text": "Program",
+              "x": 0.395,
+              "y": 0.405,
+              "w": 0.21,
+              "h": 0.16,
+              "color": "accent",
+              "corner": "round",
+              "font": "sans",
+              "rough": "clean",
+              "fill": true,
+              "shadow": true
+            },
+            {
+              "id": "c",
+              "is": "rect",
+              "text": "Agent",
+              "x": 0.715,
+              "y": 0.405,
+              "w": 0.21,
+              "h": 0.16,
+              "color": "good",
+              "corner": "round",
+              "font": "sans",
+              "rough": "clean",
+              "fill": true,
+              "shadow": true
+            }
+          ],
+          "steps": [
+            {
+              "say": "A person can do a step, a program can do it, or you can give it to an agent.",
+              "moves": [
+                {
+                  "on": "a",
+                  "do": "enter",
+                  "after": 0.15,
+                  "how": "rise",
+                  "for": 0.55
+                },
+                {
+                  "on": "b",
+                  "do": "enter",
+                  "after": 1.1,
+                  "how": "rise",
+                  "for": 0.55
+                },
+                {
+                  "on": "c",
+                  "do": "enter",
+                  "after": 2.1,
+                  "how": "rise",
+                  "for": 0.55
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "The promise at checkout",
+      "scenes": [
+        {
+          "into": "push",
+          "type": "canvas",
+          "items": [
+            {
+              "id": "cap",
+              "text": "Build a factory",
+              "x": 0.09,
+              "y": 0.16,
+              "w": 0.9,
+              "h": 0.047,
+              "color": "accent",
+              "font": "mono",
+              "is": "text",
+              "align": "center",
+              "weight": "bold"
+            },
+            {
+              "id": "a",
+              "is": "image",
+              "image": "shots/cart6000.png",
+              "x": 0.045,
+              "y": 0.285,
+              "w": 0.44,
+              "h": 0.44,
+              "mask": "round",
+              "shadow": true
+            },
+            {
+              "id": "b",
+              "is": "image",
+              "image": "shots/editor.png",
+              "x": 0.515,
+              "y": 0.285,
+              "w": 0.44,
+              "h": 0.44,
+              "mask": "round",
+              "shadow": true
+            },
+            {
+              "id": "t",
+              "text": "Local demo",
+              "x": 0.045,
+              "y": 0.76,
+              "w": 0.44,
+              "h": 0.057,
+              "color": "ink",
+              "font": "sans",
+              "is": "text",
+              "align": "center",
+              "weight": "bold"
+            },
+            {
+              "id": "u",
+              "text": "Sketchcast",
+              "x": 0.515,
+              "y": 0.76,
+              "w": 0.44,
+              "h": 0.057,
+              "color": "ink",
+              "font": "sans",
+              "is": "text",
+              "align": "center",
+              "weight": "bold"
+            }
+          ],
+          "steps": [
+            {
+              "say": "Let's build one that you can run on your laptop, and then see how we use the same ideas in our video editor.",
+              "moves": [
+                {
+                  "on": "a",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "rise",
+                  "for": 0.55
+                },
+                {
+                  "on": "t",
+                  "do": "enter",
+                  "after": 0.2,
+                  "how": "rise",
+                  "for": 0.55
+                },
+                {
+                  "on": "b",
+                  "do": "enter",
+                  "after": 1.8,
+                  "how": "rise",
+                  "for": 0.55
+                },
+                {
+                  "on": "u",
+                  "do": "enter",
+                  "after": 2,
+                  "how": "rise",
+                  "for": 0.55
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "shot",
+          "image": "shots/cart6000.png",
+          "focus": {
+            "x": 0.21,
+            "y": 0.34,
+            "w": 0.58,
+            "h": 0.13
+          },
+          "say": "Imagine you run an online store and you want to offer free shipping on orders of $50 or more.",
+          "speak": "Imagine you run an online store and you want to offer free shipping on orders of fifty dollars or more."
+        },
+        {
+          "type": "shot",
+          "image": "shots/cart6000.png",
+          "focus": {
+            "x": 0.218,
+            "y": 0.485,
+            "w": 0.565,
+            "h": 0.24
+          },
+          "label": "Above the threshold",
+          "say": "You try an order for $60, see free shipping, and everything looks fine.",
+          "speak": "You try an order for sixty dollars, see free shipping, and everything looks fine."
+        },
+        {
+          "type": "shot",
+          "image": "shots/cart5000.png",
+          "focus": {
+            "x": 0.218,
+            "y": 0.485,
+            "w": 0.565,
+            "h": 0.24
+          },
+          "label": "Exactly $50",
+          "say": "But what happens when somebody spends exactly $50?",
+          "speak": "But what happens when somebody spends exactly fifty?"
+        },
+        {
+          "type": "statement",
+          "text": "What happens at $50?",
+          "kicker": "The boundary",
+          "say": "That's the first thing I'd write down, before picking a model or installing any tools."
+        }
+      ]
+    },
+    {
+      "name": "Turn a request into examples",
+      "scenes": [
+        {
+          "into": "push",
+          "type": "shot",
+          "image": "shots/request.png",
+          "focus": {
+            "x": 0.212,
+            "y": 0.12,
+            "w": 0.578,
+            "h": 0.0978
+          },
+          "label": "request.md",
+          "say": "Our request goes in a file called request.md.",
+          "speak": "Our request goes in a file called request dot M D."
+        },
+        {
+          "type": "canvas",
+          "items": [
+            {
+              "id": "cap",
+              "text": "Whole cents",
+              "x": 0.09,
+              "y": 0.16,
+              "w": 0.9,
+              "h": 0.047,
+              "color": "accent",
+              "font": "mono",
+              "is": "text",
+              "align": "center",
+              "weight": "bold"
+            },
+            {
+              "id": "cash",
+              "text": "$50.00",
+              "x": 0.25,
+              "y": 0.34,
+              "w": 0.5,
+              "h": 0.18,
+              "color": "ink",
+              "font": "sans",
+              "is": "text",
+              "align": "center",
+              "weight": "bold"
+            },
+            {
+              "id": "cent",
+              "text": "5,000 cents",
+              "x": 0.58,
+              "y": 0.398,
+              "w": 0.36,
+              "h": 0.09,
+              "color": "good",
+              "font": "sans",
+              "is": "text",
+              "align": "center",
+              "weight": "bold"
+            },
+            {
+              "id": "go",
+              "is": "arrow",
+              "x": 0.38,
+              "y": 0.445,
+              "w": 0.145,
+              "h": 0,
+              "color": "quiet",
+              "rough": "clean",
+              "stroke": "bold"
+            }
+          ],
+          "steps": [
+            {
+              "say": "We count money in cents, so our threshold is 5,000 cents.",
+              "moves": [
+                {
+                  "on": "cash",
+                  "do": "move",
+                  "place": {
+                    "x": 0.09,
+                    "y": 0.394,
+                    "w": 0.25,
+                    "h": 0.105
+                  },
+                  "after": 0,
+                  "for": 0.72
+                },
+                {
+                  "on": "go",
+                  "do": "enter",
+                  "after": 0.6,
+                  "how": "draw",
+                  "for": 0.55
+                },
+                {
+                  "on": "cent",
+                  "do": "enter",
+                  "after": 1.12,
+                  "how": "rise",
+                  "for": 0.55
+                }
+              ],
+              "speak": "We count money in cents, so our threshold is five thousand cents."
+            }
+          ]
+        },
+        {
+          "type": "canvas",
+          "items": [
+            {
+              "id": "cap",
+              "text": "Acceptance criteria",
+              "x": 0.09,
+              "y": 0.16,
+              "w": 0.9,
+              "h": 0.047,
+              "color": "accent",
+              "font": "mono",
+              "is": "text",
+              "align": "center",
+              "weight": "bold"
+            },
+            {
+              "id": "top",
+              "text": "Free shipping?",
+              "x": 0.1,
+              "y": 0.24,
+              "w": 0.8,
+              "h": 0.092,
+              "color": "ink",
+              "font": "sans",
+              "is": "text",
+              "align": "center",
+              "weight": "bold"
+            },
+            {
+              "id": "a",
+              "is": "rect",
+              "text": "$49.99",
+              "x": 0.075,
+              "y": 0.43,
+              "w": 0.21,
+              "h": 0.135,
+              "color": "bad",
+              "corner": "round",
+              "font": "sans",
+              "rough": "clean",
+              "fill": true,
+              "shadow": true
+            },
+            {
+              "id": "b",
+              "is": "rect",
+              "text": "$50.00",
+              "x": 0.395,
+              "y": 0.43,
+              "w": 0.21,
+              "h": 0.135,
+              "color": "good",
+              "corner": "round",
+              "font": "sans",
+              "rough": "clean",
+              "fill": true,
+              "shadow": true
+            },
+            {
+              "id": "c",
+              "is": "rect",
+              "text": "$50.01",
+              "x": 0.715,
+              "y": 0.43,
+              "w": 0.21,
+              "h": 0.135,
+              "color": "good",
+              "corner": "round",
+              "font": "sans",
+              "rough": "clean",
+              "fill": true,
+              "shadow": true
+            },
+            {
+              "id": "aa",
+              "text": "No",
+              "x": 0.075,
+              "y": 0.62,
+              "w": 0.21,
+              "h": 0.079,
+              "color": "bad",
+              "font": "sans",
+              "is": "text",
+              "align": "center",
+              "weight": "bold"
+            },
+            {
+              "id": "bb",
+              "text": "Yes",
+              "x": 0.395,
+              "y": 0.62,
+              "w": 0.21,
+              "h": 0.079,
+              "color": "good",
+              "font": "sans",
+              "is": "text",
+              "align": "center",
+              "weight": "bold"
+            },
+            {
+              "id": "cc",
+              "text": "Yes",
+              "x": 0.715,
+              "y": 0.62,
+              "w": 0.21,
+              "h": 0.079,
+              "color": "good",
+              "font": "sans",
+              "is": "text",
+              "align": "center",
+              "weight": "bold"
+            }
+          ],
+          "steps": [
+            {
+              "say": "Now we can turn the promise we made to our customers into three examples.",
+              "moves": [
+                {
+                  "on": "a",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "rise",
+                  "for": 0.55
+                },
+                {
+                  "on": "b",
+                  "do": "enter",
+                  "after": 0.4,
+                  "how": "rise",
+                  "for": 0.55
+                },
+                {
+                  "on": "c",
+                  "do": "enter",
+                  "after": 0.8,
+                  "how": "rise",
+                  "for": 0.55
+                }
+              ]
+            },
+            {
+              "say": "One cent below the limit, shipping still costs money.",
+              "moves": [
+                {
+                  "on": "aa",
+                  "do": "enter",
+                  "after": 0.4,
+                  "how": "rise",
+                  "for": 0.55
+                }
+              ]
+            },
+            {
+              "say": "At the limit and one cent above it, shipping is free.",
+              "moves": [
+                {
+                  "on": "bb",
+                  "do": "enter",
+                  "after": 0.3,
+                  "how": "rise",
+                  "for": 0.55
+                },
+                {
+                  "on": "cc",
+                  "do": "enter",
+                  "after": 0.94,
+                  "how": "rise",
+                  "for": 0.55
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "shot",
+          "image": "shots/check.png",
+          "focus": {
+            "x": 0.212,
+            "y": 0.12,
+            "w": 0.28,
+            "h": 0.2444
+          },
+          "label": "Three concrete examples",
+          "say": "Those examples are our acceptance criteria, the conditions a change needs to meet."
+        }
+      ]
+    },
+    {
+      "name": "Write the check",
+      "scenes": [
+        {
+          "into": "push",
+          "type": "blocks",
+          "layout": "stack",
+          "blocks": [
+            {
+              "id": "b0",
+              "block": "tree",
+              "lines": [
+                "shipping/",
+                "  request.md",
+                "  check.mjs",
+                "  shipping.mjs",
+                "  factory.yaml",
+                "  run.mjs"
+              ]
+            }
+          ],
+          "steps": [
+            {
+              "say": "In the project folder, open the file that checks the shipping rule.",
+              "moves": [
+                {
+                  "on": "b0",
+                  "do": "highlight",
+                  "lines": [
+                    3
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "code",
+          "code": "const examples = [\n  [4999, false],\n  [5000, true],\n  [5001, true],\n]",
+          "focus": [
+            2,
+            3,
+            4
+          ],
+          "lang": "ts",
+          "say": "Each row pairs an order total with the answer we expect."
+        },
+        {
+          "type": "shot",
+          "image": "shots/loop.png",
+          "focus": {
+            "x": 0.212,
+            "y": 0.5111,
+            "w": 0.6442,
+            "h": 0.2444
+          },
+          "label": "Compare every result",
+          "say": "The check takes a function, gives it each of those totals, and compares its answer with the expected one."
+        },
+        {
+          "type": "shot",
+          "image": "shots/candidate.png",
+          "focus": {
+            "x": 0.212,
+            "y": 0.2178,
+            "w": 0.2955,
+            "h": 0.0489
+          },
+          "label": "First attempt",
+          "say": "Here's the first version of the function."
+        }
+      ]
+    },
+    {
+      "name": "Can you spot the bug?",
+      "scenes": [
+        {
+          "into": "push",
+          "type": "canvas",
+          "items": [
+            {
+              "id": "cap",
+              "text": "Predict the result",
+              "x": 0.09,
+              "y": 0.16,
+              "w": 0.9,
+              "h": 0.047,
+              "color": "accent",
+              "font": "mono",
+              "is": "text",
+              "align": "center",
+              "weight": "bold"
+            },
+            {
+              "id": "q",
+              "text": "cents > 5000",
+              "x": 0.1,
+              "y": 0.28,
+              "w": 0.8,
+              "h": 0.12,
+              "color": "ink",
+              "font": "mono",
+              "is": "text",
+              "align": "center",
+              "weight": "bold"
+            },
+            {
+              "id": "n0",
+              "is": "rect",
+              "text": "4999",
+              "x": 0.075,
+              "y": 0.56,
+              "w": 0.21,
+              "h": 0.15,
+              "color": "blue",
+              "corner": "round",
+              "font": "sans",
+              "rough": "clean",
+              "fill": true,
+              "shadow": true
+            },
+            {
+              "id": "n1",
+              "is": "rect",
+              "text": "5000",
+              "x": 0.395,
+              "y": 0.56,
+              "w": 0.21,
+              "h": 0.15,
+              "color": "accent",
+              "corner": "round",
+              "font": "sans",
+              "rough": "clean",
+              "fill": true,
+              "shadow": true
+            },
+            {
+              "id": "n2",
+              "is": "rect",
+              "text": "5001",
+              "x": 0.715,
+              "y": 0.56,
+              "w": 0.21,
+              "h": 0.15,
+              "color": "blue",
+              "corner": "round",
+              "font": "sans",
+              "rough": "clean",
+              "fill": true,
+              "shadow": true
+            },
+            {
+              "id": "result",
+              "text": "false",
+              "x": 0.35,
+              "y": 0.76,
+              "w": 0.3,
+              "h": 0.08,
+              "color": "bad",
+              "font": "mono",
+              "is": "text",
+              "align": "center",
+              "weight": "bold"
+            }
+          ],
+          "steps": [
+            {
+              "say": "Pause for a second and see if you can predict which row will fail.",
+              "moves": [
+                {
+                  "on": "n0",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "rise",
+                  "for": 0.55
+                },
+                {
+                  "on": "n1",
+                  "do": "enter",
+                  "after": 0.3,
+                  "how": "rise",
+                  "for": 0.55
+                },
+                {
+                  "on": "n2",
+                  "do": "enter",
+                  "after": 0.6,
+                  "how": "rise",
+                  "for": 0.55
+                }
+              ]
+            },
+            {
+              "say": "Greater than 5,000 leaves out 5,000 itself.",
+              "moves": [
+                {
+                  "on": "n1",
+                  "do": "move",
+                  "place": {
+                    "color": "bad",
+                    "scale": 1.13
+                  },
+                  "after": 0,
+                  "for": 0.72
+                },
+                {
+                  "on": "result",
+                  "do": "enter",
+                  "after": 0.6,
+                  "how": "type",
+                  "for": 0.55
+                }
+              ],
+              "speak": "Greater than five thousand leaves out five thousand itself."
+            }
+          ]
+        },
+        {
+          "type": "blocks",
+          "layout": "stack",
+          "blocks": [
+            {
+              "id": "b0",
+              "block": "code",
+              "lang": "ts",
+              "code": "cents => cents > 5000\n// 5000 → false   FAIL"
+            }
+          ],
+          "steps": [
+            {
+              "say": "So the middle row fails, even though the other two pass."
+            },
+            {
+              "say": "Change that comparison to greater than or equal, and the same three examples all pass.",
+              "moves": [
+                {
+                  "on": "b0",
+                  "do": "morph",
+                  "to": "cents => cents >= 5000\n// 5000 → true    PASS"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "blocks",
+          "layout": "split",
+          "blocks": [
+            {
+              "id": "b0",
+              "block": "text",
+              "text": "shipping.mjs",
+              "style": "mono"
+            },
+            {
+              "id": "b1",
+              "block": "text",
+              "text": "Propose a rule",
+              "style": "hand"
+            },
+            {
+              "id": "b2",
+              "block": "text",
+              "text": "check.mjs",
+              "style": "mono",
+              "side": "right"
+            },
+            {
+              "id": "b3",
+              "block": "text",
+              "text": "Test the promise",
+              "style": "hand",
+              "side": "right"
+            }
+          ],
+          "steps": [
+            {
+              "say": "Keep those examples separate from the code that proposes a fix."
+            },
+            {
+              "say": "That way, the person or agent writing the change has a clear target, and you can review any change to the target separately.",
+              "moves": [
+                {
+                  "on": "b2",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "rise",
+                  "for": 0.55
+                },
+                {
+                  "on": "b3",
+                  "do": "enter",
+                  "after": 0.35,
+                  "how": "rise",
+                  "for": 0.55
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Warp’s Open Factory Spec",
+      "scenes": [
+        {
+          "into": "push",
+          "type": "clip",
+          "video": "clips/line.mp4",
+          "say": "Now we need a way to describe the order of the work."
+        },
+        {
+          "type": "shot",
+          "image": "shots/warp.png",
+          "focus": {
+            "x": 0.144,
+            "y": 0.213,
+            "w": 0.26,
+            "h": 0.164
+          },
+          "say": "The team at Warp published a format called the Open Factory Specification."
+        },
+        {
+          "type": "shot",
+          "image": "shots/repo.png",
+          "focus": {
+            "x": 0.115,
+            "y": 0.284,
+            "w": 0.28,
+            "h": 0.412
+          },
+          "label": "Versioned with the code",
+          "say": "It's an open format for keeping the definition of a software factory in your repository."
+        },
+        {
+          "type": "shot",
+          "image": "shots/warp.png",
+          "focus": {
+            "x": 0.15,
+            "y": 0.745,
+            "w": 0.35,
+            "h": 0.245
+          },
+          "say": "It gives us a common way to describe workers, how work moves between them, and what starts a run."
+        }
+      ]
+    },
+    {
+      "name": "Two different specs",
+      "scenes": [
+        {
+          "into": "push",
+          "type": "statement",
+          "text": "Which spec?",
+          "kicker": "Two meanings",
+          "say": "The word specification can mean two different things here."
+        },
+        {
+          "type": "blocks",
+          "layout": "split",
+          "blocks": [
+            {
+              "id": "b0",
+              "block": "text",
+              "text": "request.md",
+              "style": "mono"
+            },
+            {
+              "id": "b1",
+              "block": "text",
+              "text": "What do we want?",
+              "style": "hand"
+            },
+            {
+              "id": "b2",
+              "block": "text",
+              "text": "factory.yaml",
+              "style": "mono",
+              "side": "right"
+            },
+            {
+              "id": "b3",
+              "block": "text",
+              "text": "How do we work?",
+              "style": "hand",
+              "side": "right"
+            }
+          ],
+          "steps": [
+            {
+              "say": "The shipping request describes what customers should get."
+            },
+            {
+              "say": "The second specification describes how the team delivers that feature.",
+              "moves": [
+                {
+                  "on": "b2",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "rise",
+                  "for": 0.55
+                },
+                {
+                  "on": "b3",
+                  "do": "enter",
+                  "after": 0.35,
+                  "how": "rise",
+                  "for": 0.55
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "canvas",
+          "items": [
+            {
+              "id": "cap",
+              "text": "Definition and execution",
+              "x": 0.09,
+              "y": 0.16,
+              "w": 0.9,
+              "h": 0.047,
+              "color": "accent",
+              "font": "mono",
+              "is": "text",
+              "align": "center",
+              "weight": "bold"
+            },
+            {
+              "id": "a",
+              "is": "rect",
+              "text": "factory.yaml",
+              "x": 0.09,
+              "y": 0.39,
+              "w": 0.31,
+              "h": 0.2,
+              "color": "blue",
+              "corner": "round",
+              "font": "sans",
+              "rough": "clean",
+              "fill": true,
+              "shadow": true
+            },
+            {
+              "id": "b",
+              "is": "rect",
+              "text": "run.mjs",
+              "x": 0.6,
+              "y": 0.39,
+              "w": 0.31,
+              "h": 0.2,
+              "color": "good",
+              "corner": "round",
+              "font": "sans",
+              "rough": "clean",
+              "fill": true,
+              "shadow": true
+            },
+            {
+              "id": "go",
+              "is": "arrow",
+              "x": 0.42,
+              "y": 0.49,
+              "w": 0.16,
+              "h": 0,
+              "color": "quiet",
+              "rough": "clean",
+              "stroke": "bold"
+            },
+            {
+              "id": "label",
+              "text": "reads",
+              "x": 0.41,
+              "y": 0.4,
+              "w": 0.18,
+              "h": 0.05,
+              "color": "quiet",
+              "font": "mono",
+              "is": "text",
+              "align": "center",
+              "weight": "bold"
+            },
+            {
+              "id": "v",
+              "text": "OFS 0.1  /  subset",
+              "x": 0.13,
+              "y": 0.72,
+              "w": 0.74,
+              "h": 0.065,
+              "color": "accent",
+              "font": "mono",
+              "is": "text",
+              "align": "center",
+              "weight": "bold"
+            }
+          ],
+          "steps": [
+            {
+              "say": "On the left is the definition, and on the right is the program that reads it and actually runs the steps.",
+              "moves": [
+                {
+                  "on": "go",
+                  "do": "enter",
+                  "after": 0.25,
+                  "how": "draw",
+                  "for": 0.55
+                },
+                {
+                  "on": "b",
+                  "do": "enter",
+                  "after": 0.8,
+                  "how": "rise",
+                  "for": 0.55
+                }
+              ]
+            },
+            {
+              "say": "Warp has its own implementation, but we're going to write a tiny one ourselves.",
+              "moves": [
+                {
+                  "on": "b",
+                  "do": "move",
+                  "place": {
+                    "scale": 1.1
+                  },
+                  "after": 0,
+                  "for": 0.72
+                }
+              ]
+            },
+            {
+              "say": "Our demo implements a small subset of version 0.1.",
+              "moves": [
+                {
+                  "on": "v",
+                  "do": "enter",
+                  "after": 0.3,
+                  "how": "type",
+                  "for": 0.55
+                }
+              ],
+              "speak": "Our demo implements a small subset of version zero point one."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Write the blueprint",
+      "scenes": [
+        {
+          "into": "push",
+          "type": "shot",
+          "image": "shots/yaml.png",
+          "label": "factory.yaml",
+          "say": "Open the factory file in the main project folder.",
+          "focus": {
+            "x": 0.013,
+            "y": 0.162,
+            "w": 0.18,
+            "h": 0.049
+          }
+        },
+        {
+          "type": "shot",
+          "image": "shots/yaml.png",
+          "focus": {
+            "x": 0.212,
+            "y": 0.12,
+            "w": 0.28,
+            "h": 0.0978
+          },
+          "label": "Format version",
+          "say": "The version at the top tells you which format we're using."
+        },
+        {
+          "type": "shot",
+          "image": "shots/start.png",
+          "focus": {
+            "x": 0.212,
+            "y": 0.5111,
+            "w": 0.28,
+            "h": 0.1467
+          },
+          "label": "Entry point",
+          "say": "The blueprint is the part that tells you where to start and where you can go next."
+        },
+        {
+          "type": "shot",
+          "image": "shots/build.png",
+          "focus": {
+            "x": 0.212,
+            "y": 0.3644,
+            "w": 0.578,
+            "h": 0.1956
+          },
+          "say": "Our first stage is called build, and the worker assigned to it is the builder."
+        },
+        {
+          "type": "blocks",
+          "layout": "split",
+          "blocks": [
+            {
+              "id": "b0",
+              "block": "text",
+              "text": "Stage",
+              "style": "mono"
+            },
+            {
+              "id": "b1",
+              "block": "text",
+              "text": "build",
+              "style": "hand"
+            },
+            {
+              "id": "b2",
+              "block": "text",
+              "text": "Worker",
+              "style": "mono",
+              "side": "right"
+            },
+            {
+              "id": "b3",
+              "block": "text",
+              "text": "builder",
+              "style": "hand",
+              "side": "right"
+            }
+          ],
+          "steps": [
+            {
+              "say": "A stage is a job, and a worker is who you give that job to.",
+              "moves": [
+                {
+                  "on": "b2",
+                  "do": "enter",
+                  "after": 0.8,
+                  "how": "rise",
+                  "for": 0.55
+                },
+                {
+                  "on": "b3",
+                  "do": "enter",
+                  "after": 1.2,
+                  "how": "rise",
+                  "for": 0.55
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Workers and destinations",
+      "scenes": [
+        {
+          "into": "push",
+          "type": "blocks",
+          "layout": "stack",
+          "blocks": [
+            {
+              "id": "b0",
+              "block": "tree",
+              "lines": [
+                "workers/",
+                "  builder/",
+                "    worker.md",
+                "  foreman/",
+                "    worker.md"
+              ]
+            }
+          ],
+          "steps": [
+            {
+              "say": "Open the builder's folder and you'll see its instructions.",
+              "moves": [
+                {
+                  "on": "b0",
+                  "do": "highlight",
+                  "lines": [
+                    2,
+                    3
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "shot",
+          "image": "shots/worker.png",
+          "focus": {
+            "x": 0.212,
+            "y": 0.2667,
+            "w": 0.708,
+            "h": 0.0978
+          },
+          "say": "It gets the request and any failing example, and its job is to propose a shipping rule."
+        },
+        {
+          "type": "code",
+          "code": "build:\n  worker: builder\n  to: check",
+          "focus": [
+            3
+          ],
+          "lang": "yaml",
+          "say": "Back in the blueprint, the build stage always goes to check."
+        },
+        {
+          "type": "blocks",
+          "layout": "stack",
+          "blocks": [
+            {
+              "id": "b0",
+              "block": "code",
+              "lang": "yaml",
+              "code": "check:\n  worker: foreman\n  to:"
+            }
+          ],
+          "steps": [
+            {
+              "say": "After check, we have a choice."
+            },
+            {
+              "say": "A pass takes us to review, and a failure takes us back to build with the result.",
+              "moves": [
+                {
+                  "on": "b0",
+                  "do": "morph",
+                  "to": "check:\n  worker: foreman\n  to:\n    - { stage: review, when: pass }\n    - { stage: build, when: rework }"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "shot",
+          "image": "shots/review.png",
+          "focus": {
+            "x": 0.212,
+            "y": 0.7067,
+            "w": 0.5393,
+            "h": 0.1956
+          },
+          "label": "Human decision",
+          "say": "The last stage shows the proposal to a human and ends the run."
+        }
+      ]
+    },
+    {
+      "name": "Read and run the blueprint",
+      "scenes": [
+        {
+          "into": "push",
+          "type": "shot",
+          "image": "shots/runner.png",
+          "label": "run.mjs",
+          "say": "Let's open the runner and connect those arrows to real code.",
+          "focus": {
+            "x": 0.013,
+            "y": 0.403,
+            "w": 0.18,
+            "h": 0.049
+          }
+        },
+        {
+          "type": "blocks",
+          "layout": "stack",
+          "blocks": [
+            {
+              "id": "b0",
+              "block": "code",
+              "lang": "ts",
+              "code": "const { blueprint } = parse(\n  read('factory.yaml')\n)"
+            }
+          ],
+          "steps": [
+            {
+              "say": "The YAML parser converts the contents of the file into a JavaScript object."
+            },
+            {
+              "say": "We use the starting name to find the first stage in that object.",
+              "moves": [
+                {
+                  "on": "b0",
+                  "do": "morph",
+                  "to": "const { blueprint } = parse(\n  read('factory.yaml')\n)\nconst { stages, start } = blueprint\nlet stage = start.to"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "shot",
+          "image": "shots/stage.png",
+          "focus": {
+            "x": 0.212,
+            "y": 0.3644,
+            "w": 0.5305,
+            "h": 0.1467
+          },
+          "label": "One job per iteration",
+          "say": "The loop handles one stage at a time."
+        },
+        {
+          "type": "shot",
+          "image": "shots/supply.png",
+          "focus": {
+            "x": 0.212,
+            "y": 0.6578,
+            "w": 0.4467,
+            "h": 0.0978
+          },
+          "say": "For the first run, our builder just takes the next of two prepared proposals."
+        },
+        {
+          "type": "shot",
+          "image": "shots/fix.png",
+          "focus": {
+            "x": 0.212,
+            "y": 0.218,
+            "w": 0.314,
+            "h": 0.098
+          },
+          "label": "Two prepared proposals",
+          "say": "That lets you reproduce the mistake and the fix without an account or an API key."
+        }
+      ]
+    },
+    {
+      "name": "Choose the next stage",
+      "scenes": [
+        {
+          "into": "push",
+          "type": "code",
+          "code": "result = check(candidate)\n// 'pass' or 'rework'",
+          "focus": [
+            1,
+            2
+          ],
+          "lang": "ts",
+          "say": "The check stage calls the function we wrote earlier and gets back either pass or rework."
+        },
+        {
+          "type": "shot",
+          "image": "shots/routes.png",
+          "focus": {
+            "x": 0.212,
+            "y": 0.6578,
+            "w": 0.543,
+            "h": 0.1467
+          },
+          "say": "Here's the line that makes the whole thing work."
+        },
+        {
+          "type": "blocks",
+          "layout": "stack",
+          "blocks": [
+            {
+              "id": "b0",
+              "block": "code",
+              "lang": "ts",
+              "code": "stage = typeof to === 'string'\n  ? to\n  : …"
+            }
+          ],
+          "steps": [
+            {
+              "say": "If the destination is a name, we just go there."
+            },
+            {
+              "say": "If it's a list, we find the entry whose condition matches the result and read its stage.",
+              "moves": [
+                {
+                  "on": "b0",
+                  "do": "morph",
+                  "to": "stage = typeof to === 'string'\n  ? to\n  : to.find(edge =>\n      edge.when === result)?.stage"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "shot",
+          "image": "shots/branch.png",
+          "focus": {
+            "x": 0.212,
+            "y": 0.56,
+            "w": 0.448,
+            "h": 0.1467
+          },
+          "label": "Exact matches here",
+          "say": "Matching those exact words is a convention we chose for this little runner."
+        }
+      ]
+    },
+    {
+      "name": "Bound the retry loop",
+      "scenes": [
+        {
+          "into": "push",
+          "type": "canvas",
+          "items": [
+            {
+              "id": "cap",
+              "text": "Retry budget",
+              "x": 0.09,
+              "y": 0.16,
+              "w": 0.9,
+              "h": 0.047,
+              "color": "accent",
+              "font": "mono",
+              "is": "text",
+              "align": "center",
+              "weight": "bold"
+            },
+            {
+              "id": "a",
+              "is": "rect",
+              "text": "Build",
+              "x": 0.105,
+              "y": 0.36,
+              "w": 0.25,
+              "h": 0.19,
+              "color": "blue",
+              "corner": "round",
+              "font": "sans",
+              "rough": "clean",
+              "fill": true,
+              "shadow": true
+            },
+            {
+              "id": "b",
+              "is": "rect",
+              "text": "Check",
+              "x": 0.645,
+              "y": 0.36,
+              "w": 0.25,
+              "h": 0.19,
+              "color": "accent",
+              "corner": "round",
+              "font": "sans",
+              "rough": "clean",
+              "fill": true,
+              "shadow": true
+            },
+            {
+              "id": "go",
+              "is": "arrow",
+              "x": 0.37,
+              "y": 0.415,
+              "w": 0.26,
+              "h": 0,
+              "color": "blue",
+              "rough": "clean",
+              "stroke": "bold"
+            },
+            {
+              "id": "back",
+              "is": "arrow",
+              "x": 0.63,
+              "y": 0.515,
+              "w": -0.26,
+              "h": 0,
+              "color": "bad",
+              "rough": "clean",
+              "stroke": "bold"
+            },
+            {
+              "id": "yes",
+              "text": "proposal",
+              "x": 0.37,
+              "y": 0.33,
+              "w": 0.26,
+              "h": 0.057,
+              "color": "blue",
+              "font": "mono",
+              "is": "text",
+              "align": "center",
+              "weight": "bold"
+            },
+            {
+              "id": "no",
+              "text": "rework → try again",
+              "x": 0.26,
+              "y": 0.645,
+              "w": 0.48,
+              "h": 0.06,
+              "color": "bad",
+              "font": "mono",
+              "is": "text",
+              "align": "center",
+              "weight": "bold"
+            }
+          ],
+          "steps": [
+            {
+              "say": "Now consider what happens if the builder makes the same mistake every time.",
+              "moves": [
+                {
+                  "on": "go",
+                  "do": "enter",
+                  "after": 0.15,
+                  "how": "draw",
+                  "for": 0.55
+                },
+                {
+                  "on": "b",
+                  "do": "enter",
+                  "after": 0.65,
+                  "how": "rise",
+                  "for": 0.55
+                },
+                {
+                  "on": "yes",
+                  "do": "enter",
+                  "after": 0.4,
+                  "how": "rise",
+                  "for": 0.55
+                },
+                {
+                  "on": "back",
+                  "do": "enter",
+                  "after": 1.4,
+                  "how": "draw",
+                  "for": 0.55
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "shot",
+          "image": "shots/limit.png",
+          "focus": {
+            "x": 0.212,
+            "y": 0.4133,
+            "w": 0.6455,
+            "h": 0.1956
+          },
+          "label": "Two attempts maximum",
+          "say": "We stop after two attempts and ask for help, so a bad request can't keep the builder busy forever."
+        }
+      ]
+    },
+    {
+      "name": "Run the factory",
+      "scenes": [
+        {
+          "into": "push",
+          "type": "blocks",
+          "layout": "stack",
+          "blocks": [
+            {
+              "id": "b0",
+              "block": "terminal",
+              "lines": [
+                "$ npm ci",
+                "$ node run.mjs"
+              ]
+            }
+          ],
+          "steps": [
+            {
+              "say": "In the starter folder, install the dependencies and run the entry file with Node.",
+              "moves": [
+                {
+                  "on": "b0",
+                  "do": "reveal",
+                  "after": 0
+                },
+                {
+                  "on": "b0",
+                  "do": "reveal",
+                  "after": 1.2
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "shot",
+          "image": "shots/first.png",
+          "focus": {
+            "x": 0.211,
+            "y": 0.413,
+            "w": 0.264,
+            "h": 0.147
+          },
+          "label": "First attempt",
+          "say": "Follow the middle row on the first attempt."
+        },
+        {
+          "type": "clip",
+          "video": "clips/retry.mp4",
+          "say": "5,000 comes back false, so the runner picks rework and calls the builder a second time.",
+          "speak": "Five thousand comes back false, so the runner picks rework and calls the builder a second time."
+        },
+        {
+          "type": "shot",
+          "image": "shots/second.png",
+          "focus": {
+            "x": 0.211,
+            "y": 0.56,
+            "w": 0.47,
+            "h": 0.29
+          },
+          "label": "Second attempt",
+          "say": "This time the middle row is true, and we reach human review."
+        }
+      ]
+    },
+    {
+      "name": "Force a failure",
+      "scenes": [
+        {
+          "type": "blocks",
+          "layout": "stack",
+          "blocks": [
+            {
+              "id": "b0",
+              "block": "code",
+              "lang": "ts",
+              "code": "cents => cents >= 5000"
+            }
+          ],
+          "steps": [
+            {
+              "say": "Now try a little experiment."
+            },
+            {
+              "say": "Change the second proposal so it makes the same mistake as the first, and run it again.",
+              "moves": [
+                {
+                  "on": "b0",
+                  "do": "morph",
+                  "to": "cents => cents > 5000"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "shot",
+          "image": "shots/stop.png",
+          "focus": {
+            "x": 0.211,
+            "y": 0.51,
+            "w": 0.36,
+            "h": 0.296
+          },
+          "label": "Retry budget exhausted",
+          "say": "Both attempts fail, and the process stops without offering a change for review."
+        },
+        {
+          "type": "shot",
+          "image": "shots/fix.png",
+          "focus": {
+            "x": 0.212,
+            "y": 0.2667,
+            "w": 0.3043,
+            "h": 0.0489
+          },
+          "label": "Restore the equals sign",
+          "say": "Remember to restore the original comparison when you finish."
+        }
+      ]
+    },
+    {
+      "name": "Connect a coding agent",
+      "scenes": [
+        {
+          "into": "push",
+          "type": "canvas",
+          "items": [
+            {
+              "id": "cap",
+              "text": "Replace one piece",
+              "x": 0.09,
+              "y": 0.16,
+              "w": 0.9,
+              "h": 0.047,
+              "color": "accent",
+              "font": "mono",
+              "is": "text",
+              "align": "center",
+              "weight": "bold"
+            },
+            {
+              "id": "a",
+              "is": "rect",
+              "text": "Builder",
+              "x": 0.075,
+              "y": 0.405,
+              "w": 0.21,
+              "h": 0.16,
+              "color": "blue",
+              "corner": "round",
+              "font": "sans",
+              "rough": "clean",
+              "fill": true,
+              "shadow": true
+            },
+            {
+              "id": "b",
+              "is": "rect",
+              "text": "Check",
+              "x": 0.395,
+              "y": 0.405,
+              "w": 0.21,
+              "h": 0.16,
+              "color": "accent",
+              "corner": "round",
+              "font": "sans",
+              "rough": "clean",
+              "fill": true,
+              "shadow": true
+            },
+            {
+              "id": "c",
+              "is": "rect",
+              "text": "Review",
+              "x": 0.715,
+              "y": 0.405,
+              "w": 0.21,
+              "h": 0.16,
+              "color": "good",
+              "corner": "round",
+              "font": "sans",
+              "rough": "clean",
+              "fill": true,
+              "shadow": true
+            },
+            {
+              "id": "ab",
+              "is": "arrow",
+              "x": 0.299,
+              "y": 0.485,
+              "w": 0.08,
+              "h": 0,
+              "color": "quiet",
+              "rough": "clean",
+              "stroke": "bold"
+            },
+            {
+              "id": "bc",
+              "is": "arrow",
+              "x": 0.619,
+              "y": 0.485,
+              "w": 0.08,
+              "h": 0,
+              "color": "quiet",
+              "rough": "clean",
+              "stroke": "bold"
+            },
+            {
+              "id": "dot",
+              "is": "rect",
+              "text": "",
+              "x": 0.16,
+              "y": 0.65,
+              "w": 0.04,
+              "h": 0.055,
+              "color": "yellow",
+              "corner": "pill",
+              "rough": "clean",
+              "fill": true,
+              "shadow": true
+            }
+          ],
+          "steps": [
+            {
+              "say": "So where would a real coding agent fit into this?",
+              "moves": [
+                {
+                  "on": "ab",
+                  "do": "enter",
+                  "after": 0.3,
+                  "how": "draw",
+                  "for": 0.55
+                },
+                {
+                  "on": "bc",
+                  "do": "enter",
+                  "after": 0.7,
+                  "how": "draw",
+                  "for": 0.55
+                }
+              ]
+            },
+            {
+              "say": "Keep the check and the routing exactly as they are, and replace the part that supplies the candidate.",
+              "moves": [
+                {
+                  "on": "a",
+                  "do": "move",
+                  "place": {
+                    "color": "yellow",
+                    "scale": 1.09
+                  },
+                  "after": 0,
+                  "for": 0.72
+                },
+                {
+                  "on": "dot",
+                  "do": "move",
+                  "place": {
+                    "x": 0.48
+                  },
+                  "after": 1,
+                  "for": 0.72
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "blocks",
+          "layout": "stack",
+          "blocks": [
+            {
+              "id": "b0",
+              "block": "text",
+              "text": "Agent input",
+              "style": "hand"
+            },
+            {
+              "id": "b1",
+              "block": "list",
+              "items": [
+                "The request",
+                "Worker instructions",
+                "The failing example"
+              ]
+            }
+          ],
+          "steps": [
+            {
+              "say": "Here's a simple way to try that with a coding assistant you already use."
+            },
+            {
+              "say": "Give it the request, the builder instructions, and the actual failure from the last attempt.",
+              "moves": [
+                {
+                  "on": "b1",
+                  "do": "reveal",
+                  "after": 0
+                },
+                {
+                  "on": "b1",
+                  "do": "reveal",
+                  "after": 0.55
+                },
+                {
+                  "on": "b1",
+                  "do": "reveal",
+                  "after": 1.1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "shot",
+          "image": "shots/response.png",
+          "focus": {
+            "x": 0.212,
+            "y": 0.12,
+            "w": 0.302,
+            "h": 0.1955
+          },
+          "label": "proposal.json",
+          "say": "Ask for a small piece of data that describes the rule, like this."
+        },
+        {
+          "type": "code",
+          "code": "{\n  \"comparison\": \"gte\",\n  \"threshold\": 5000\n}",
+          "focus": [
+            2,
+            3
+          ],
+          "lang": "json",
+          "say": "Our optional adapter accepts a comparison and a threshold in cents."
+        },
+        {
+          "type": "shot",
+          "image": "shots/adapter.png",
+          "focus": {
+            "x": 0.212,
+            "y": 0.2178,
+            "w": 0.6555,
+            "h": 0.2444
+          },
+          "label": "Validate the response",
+          "say": "It checks both values and turns them into a function using code we control."
+        }
+      ]
+    },
+    {
+      "name": "The agent boundary",
+      "scenes": [
+        {
+          "into": "push",
+          "type": "blocks",
+          "layout": "stack",
+          "blocks": [
+            {
+              "id": "b0",
+              "block": "terminal",
+              "lines": [
+                "$ node run.mjs proposal.json"
+              ]
+            }
+          ],
+          "steps": [
+            {
+              "say": "Save the response as a proposal file and run the same factory with that file as an argument.",
+              "moves": [
+                {
+                  "on": "b0",
+                  "do": "reveal",
+                  "after": 0
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "shot",
+          "image": "shots/saved.png",
+          "focus": {
+            "x": 0.212,
+            "y": 0.5111,
+            "w": 0.28,
+            "h": 0.2444
+          },
+          "label": "Saved response",
+          "say": "Here I'm using a saved example response, so you can run this part offline too."
+        },
+        {
+          "type": "shot",
+          "image": "shots/read.png",
+          "focus": {
+            "x": 0.212,
+            "y": 0.462,
+            "w": 0.69,
+            "h": 0.1467
+          },
+          "label": "Replace this input",
+          "say": "For a fully automated version, a call to your model would go where we read that response."
+        },
+        {
+          "type": "canvas",
+          "items": [
+            {
+              "id": "cap",
+              "text": "Keep control in the runner",
+              "x": 0.09,
+              "y": 0.16,
+              "w": 0.9,
+              "h": 0.047,
+              "color": "accent",
+              "font": "mono",
+              "is": "text",
+              "align": "center",
+              "weight": "bold"
+            },
+            {
+              "id": "a",
+              "is": "rect",
+              "text": "Agent",
+              "x": 0.105,
+              "y": 0.36,
+              "w": 0.25,
+              "h": 0.19,
+              "color": "blue",
+              "corner": "round",
+              "font": "sans",
+              "rough": "clean",
+              "fill": true,
+              "shadow": true
+            },
+            {
+              "id": "b",
+              "is": "rect",
+              "text": "Check",
+              "x": 0.645,
+              "y": 0.36,
+              "w": 0.25,
+              "h": 0.19,
+              "color": "accent",
+              "corner": "round",
+              "font": "sans",
+              "rough": "clean",
+              "fill": true,
+              "shadow": true
+            },
+            {
+              "id": "go",
+              "is": "arrow",
+              "x": 0.37,
+              "y": 0.415,
+              "w": 0.26,
+              "h": 0,
+              "color": "blue",
+              "rough": "clean",
+              "stroke": "bold"
+            },
+            {
+              "id": "back",
+              "is": "arrow",
+              "x": 0.63,
+              "y": 0.515,
+              "w": -0.26,
+              "h": 0,
+              "color": "bad",
+              "rough": "clean",
+              "stroke": "bold"
+            },
+            {
+              "id": "yes",
+              "text": "proposal",
+              "x": 0.37,
+              "y": 0.33,
+              "w": 0.26,
+              "h": 0.057,
+              "color": "blue",
+              "font": "mono",
+              "is": "text",
+              "align": "center",
+              "weight": "bold"
+            }
+          ],
+          "steps": [
+            {
+              "say": "Send back the failed example on the next attempt, and keep the retry limit outside the model.",
+              "moves": [
+                {
+                  "on": "go",
+                  "do": "enter",
+                  "after": 0.15,
+                  "how": "draw",
+                  "for": 0.55
+                },
+                {
+                  "on": "b",
+                  "do": "enter",
+                  "after": 0.65,
+                  "how": "rise",
+                  "for": 0.55
+                },
+                {
+                  "on": "yes",
+                  "do": "enter",
+                  "after": 0.4,
+                  "how": "rise",
+                  "for": 0.55
+                },
+                {
+                  "on": "back",
+                  "do": "enter",
+                  "after": 1.45,
+                  "how": "draw",
+                  "for": 0.55
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "blocks",
+          "layout": "stack",
+          "blocks": [
+            {
+              "id": "b0",
+              "block": "text",
+              "text": "Agent workspace",
+              "style": "hand"
+            },
+            {
+              "id": "b1",
+              "block": "verdict",
+              "ok": true,
+              "text": "Isolated checkout"
+            },
+            {
+              "id": "b2",
+              "block": "verdict",
+              "ok": false,
+              "text": "Publishing credentials"
+            }
+          ],
+          "steps": [
+            {
+              "say": "If you let an agent edit an entire repository, use an isolated checkout and keep publishing credentials out of that environment.",
+              "moves": [
+                {
+                  "on": "b1",
+                  "do": "enter",
+                  "after": 0.4,
+                  "how": "rise",
+                  "for": 0.55
+                },
+                {
+                  "on": "b2",
+                  "do": "enter",
+                  "after": 1.4,
+                  "how": "rise",
+                  "for": 0.55
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Inside Sketchcast",
+      "scenes": [
+        {
+          "into": "push",
+          "type": "shot",
+          "image": "shots/editor.png",
+          "label": "Sketchcast",
+          "say": "Now take a look at the same pieces in Sketchcast.",
+          "focus": {
+            "x": 0,
+            "y": 0,
+            "w": 0.129,
+            "h": 0.054
+          }
+        },
+        {
+          "type": "shot",
+          "image": "shots/trigger.png",
+          "focus": {
+            "x": 0.212,
+            "y": 0.6444,
+            "w": 0.3143,
+            "h": 0.0978
+          },
+          "label": "Owner adds the label",
+          "say": "Instead of starting the run from a terminal, the repository owner can add a label to a GitHub issue."
+        },
+        {
+          "type": "clip",
+          "video": "clips/intake.mp4",
+          "say": "An intake agent writes acceptance criteria and chooses the next stage."
+        },
+        {
+          "type": "blocks",
+          "layout": "split",
+          "blocks": [
+            {
+              "id": "b0",
+              "block": "text",
+              "text": "Bug fix",
+              "style": "mono"
+            },
+            {
+              "id": "b1",
+              "block": "text",
+              "text": "Reproduce",
+              "style": "hand"
+            },
+            {
+              "id": "b2",
+              "block": "text",
+              "text": "Standard feature",
+              "style": "mono",
+              "side": "right"
+            },
+            {
+              "id": "b3",
+              "block": "text",
+              "text": "Plan",
+              "style": "hand",
+              "side": "right"
+            }
+          ],
+          "steps": [
+            {
+              "say": "If someone reports a bug, we try to reproduce it first."
+            },
+            {
+              "say": "For a standard feature, we start by planning the change.",
+              "moves": [
+                {
+                  "on": "b2",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "rise",
+                  "for": 0.55
+                },
+                {
+                  "on": "b3",
+                  "do": "enter",
+                  "after": 0.35,
+                  "how": "rise",
+                  "for": 0.55
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "canvas",
+          "items": [
+            {
+              "id": "cap",
+              "text": "The shared route",
+              "x": 0.09,
+              "y": 0.16,
+              "w": 0.9,
+              "h": 0.047,
+              "color": "accent",
+              "font": "mono",
+              "is": "text",
+              "align": "center",
+              "weight": "bold"
+            },
+            {
+              "id": "b0",
+              "is": "rect",
+              "text": "Build",
+              "x": 0.05,
+              "y": 0.414,
+              "w": 0.19,
+              "h": 0.17,
+              "color": "blue",
+              "corner": "round",
+              "font": "sans",
+              "rough": "clean",
+              "fill": true,
+              "shadow": true
+            },
+            {
+              "id": "b1",
+              "is": "rect",
+              "text": "Checks",
+              "x": 0.287,
+              "y": 0.414,
+              "w": 0.19,
+              "h": 0.17,
+              "color": "accent",
+              "corner": "round",
+              "font": "sans",
+              "rough": "clean",
+              "fill": true,
+              "shadow": true
+            },
+            {
+              "id": "b2",
+              "is": "rect",
+              "text": "Review",
+              "x": 0.524,
+              "y": 0.414,
+              "w": 0.19,
+              "h": 0.17,
+              "color": "yellow",
+              "corner": "round",
+              "font": "sans",
+              "rough": "clean",
+              "fill": true,
+              "shadow": true
+            },
+            {
+              "id": "b3",
+              "is": "rect",
+              "text": "Verify",
+              "x": 0.761,
+              "y": 0.414,
+              "w": 0.19,
+              "h": 0.17,
+              "color": "good",
+              "corner": "round",
+              "font": "sans",
+              "rough": "clean",
+              "fill": true,
+              "shadow": true
+            }
+          ],
+          "steps": [
+            {
+              "say": "Both routes come back together at build, then go through automated checks, review, and verification.",
+              "moves": [
+                {
+                  "on": "b0",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "rise",
+                  "for": 0.55
+                },
+                {
+                  "on": "b1",
+                  "do": "enter",
+                  "after": 0.64,
+                  "how": "rise",
+                  "for": 0.55
+                },
+                {
+                  "on": "b2",
+                  "do": "enter",
+                  "after": 1.28,
+                  "how": "rise",
+                  "for": 0.55
+                },
+                {
+                  "on": "b3",
+                  "do": "enter",
+                  "after": 1.92,
+                  "how": "rise",
+                  "for": 0.55
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Project-specific rules",
+      "scenes": [
+        {
+          "into": "push",
+          "type": "shot",
+          "image": "shots/ext.png",
+          "label": "factory.yaml",
+          "say": "Here's a detail you'll notice if you open our factory file.",
+          "focus": {
+            "x": 0.212,
+            "y": 0.12,
+            "w": 0.58,
+            "h": 0.196
+          }
+        },
+        {
+          "type": "keyword",
+          "text": "x-sketchcast",
+          "say": "The fields under this key are extensions that our own runner understands."
+        },
+        {
+          "type": "shot",
+          "image": "shots/ext.png",
+          "focus": {
+            "x": 0.212,
+            "y": 0.497,
+            "w": 0.36,
+            "h": 0.099
+          },
+          "label": "Executed by the runner",
+          "say": "For example, this is where we tell it to run the project's check command."
+        },
+        {
+          "type": "shot",
+          "image": "shots/verify.png",
+          "focus": {
+            "x": 0.212,
+            "y": 0.12,
+            "w": 0.7843,
+            "h": 0.2667
+          },
+          "label": "Real editor verification",
+          "say": "Passing those checks still leaves a question about what the user actually sees."
+        }
+      ]
+    },
+    {
+      "name": "What the recording catches",
+      "scenes": [
+        {
+          "into": "push",
+          "type": "clip",
+          "video": "clips/arrow.webm",
+          "from": 3.88,
+          "say": "Watch the little arrow on the right as this editor switches to German."
+        },
+        {
+          "type": "shot",
+          "image": "shots/editor.png",
+          "focus": {
+            "x": 0.79,
+            "y": 0,
+            "w": 0.21,
+            "h": 0.078
+          },
+          "label": "Clipped in German",
+          "say": "The translated labels fit our tests, but they pushed the arrow outside the window."
+        },
+        {
+          "type": "blocks",
+          "layout": "stack",
+          "blocks": [
+            {
+              "id": "b0",
+              "block": "terminal",
+              "lines": [
+                "Window       1600 px",
+                "Header       1618 px",
+                "Overflow       18 px"
+              ]
+            }
+          ],
+          "steps": [
+            {
+              "say": "So our verifier recorded the problem, and the report gives the builder a measurement it can work with.",
+              "moves": [
+                {
+                  "on": "b0",
+                  "do": "reveal",
+                  "after": 0
+                },
+                {
+                  "on": "b0",
+                  "do": "reveal",
+                  "after": 0.6
+                },
+                {
+                  "on": "b0",
+                  "do": "reveal",
+                  "after": 1.2
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "clip",
+          "video": "clips/proof.mp4",
+          "say": "On a successful run the pull request includes a recording, so a human can review the behavior alongside the code."
+        }
+      ]
+    },
+    {
+      "name": "Build yours",
+      "scenes": [
+        {
+          "into": "push",
+          "type": "blocks",
+          "layout": "stack",
+          "blocks": [
+            {
+              "id": "b0",
+              "block": "text",
+              "text": "Your last review",
+              "style": "hand"
+            },
+            {
+              "id": "b1",
+              "block": "terminal",
+              "lines": [
+                "What did you ask for twice?",
+                "Can you make it fail?"
+              ]
+            }
+          ],
+          "steps": [
+            {
+              "say": "If you're building your own, take the last issue you finished and open the review comments.",
+              "moves": [
+                {
+                  "on": "b1",
+                  "do": "reveal",
+                  "after": 0
+                }
+              ]
+            },
+            {
+              "say": "Find one thing you had to ask for twice, and turn it into a check that can fail.",
+              "moves": [
+                {
+                  "on": "b1",
+                  "do": "reveal",
+                  "after": 0
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "canvas",
+          "items": [
+            {
+              "id": "cap",
+              "text": "Your first factory",
+              "x": 0.09,
+              "y": 0.16,
+              "w": 0.9,
+              "h": 0.047,
+              "color": "accent",
+              "font": "mono",
+              "is": "text",
+              "align": "center",
+              "weight": "bold"
+            },
+            {
+              "id": "a",
+              "is": "rect",
+              "text": "Check",
+              "x": 0.075,
+              "y": 0.405,
+              "w": 0.21,
+              "h": 0.16,
+              "color": "blue",
+              "corner": "round",
+              "font": "sans",
+              "rough": "clean",
+              "fill": true,
+              "shadow": true
+            },
+            {
+              "id": "b",
+              "is": "rect",
+              "text": "Retry",
+              "x": 0.395,
+              "y": 0.405,
+              "w": 0.21,
+              "h": 0.16,
+              "color": "accent",
+              "corner": "round",
+              "font": "sans",
+              "rough": "clean",
+              "fill": true,
+              "shadow": true
+            },
+            {
+              "id": "c",
+              "is": "rect",
+              "text": "Ask for help",
+              "x": 0.715,
+              "y": 0.405,
+              "w": 0.21,
+              "h": 0.16,
+              "color": "good",
+              "corner": "round",
+              "font": "sans",
+              "rough": "clean",
+              "fill": true,
+              "shadow": true
+            },
+            {
+              "id": "ab",
+              "is": "arrow",
+              "x": 0.299,
+              "y": 0.485,
+              "w": 0.08,
+              "h": 0,
+              "color": "quiet",
+              "rough": "clean",
+              "stroke": "bold"
+            },
+            {
+              "id": "bc",
+              "is": "arrow",
+              "x": 0.619,
+              "y": 0.485,
+              "w": 0.08,
+              "h": 0,
+              "color": "quiet",
+              "rough": "clean",
+              "stroke": "bold"
+            },
+            {
+              "id": "dot",
+              "is": "rect",
+              "text": "",
+              "x": 0.16,
+              "y": 0.65,
+              "w": 0.04,
+              "h": 0.055,
+              "color": "yellow",
+              "corner": "pill",
+              "rough": "clean",
+              "fill": true,
+              "shadow": true
+            }
+          ],
+          "steps": [
+            {
+              "say": "Give that failure a destination and decide when the factory should stop and ask you for help.",
+              "moves": [
+                {
+                  "on": "a",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "rise",
+                  "for": 0.55
+                },
+                {
+                  "on": "ab",
+                  "do": "enter",
+                  "after": 0.55,
+                  "how": "draw",
+                  "for": 0.55
+                },
+                {
+                  "on": "b",
+                  "do": "enter",
+                  "after": 1,
+                  "how": "rise",
+                  "for": 0.55
+                },
+                {
+                  "on": "dot",
+                  "do": "move",
+                  "place": {
+                    "x": 0.48
+                  },
+                  "after": 0.6,
+                  "for": 0.72
+                }
+              ]
+            },
+            {
+              "say": "Then run a broken change through it on purpose.",
+              "moves": [
+                {
+                  "on": "bc",
+                  "do": "enter",
+                  "after": 0.25,
+                  "how": "draw",
+                  "for": 0.55
+                },
+                {
+                  "on": "c",
+                  "do": "enter",
+                  "after": 0.85,
+                  "how": "rise",
+                  "for": 0.55
+                },
+                {
+                  "on": "dot",
+                  "do": "move",
+                  "place": {
+                    "x": 0.8
+                  },
+                  "after": 0.6,
+                  "for": 0.72
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "statement",
+          "text": "Break it first",
+          "say": "If you can see exactly why it stopped, you're ready to give it the next real issue."
+        }
+      ]
+    }
+  ]
+}

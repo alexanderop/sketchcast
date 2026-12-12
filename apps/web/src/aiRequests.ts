@@ -21,6 +21,7 @@ export interface SceneAction {
   fits: (scene: SceneData) => boolean;
   // Only worth a click while the check or the critic says something about the scene.
   needsNotes?: boolean;
+  level?: "look";
   request: (scene: number) => string;
 }
 
@@ -50,6 +51,14 @@ export const SCENE_ACTIONS: ReadonlyArray<SceneAction> = [
       `Scene ${scene} makes a claim on a typed card. Find the real source for it (release notes, docs, pull request), capture a screenshot into this video's shots folder and turn the scene into a shot with the right line in focus. If there is no source, say so and leave the scene.`,
   },
   {
+    label: "Visual ideas",
+    level: "look",
+    title: "Suggest visual alternatives without editing",
+    fits: always,
+    request: (scene) =>
+      `Explore different ways to visualize scene ${scene}. Read its intent and narration. Explain how each option would look and move using Sketchcast tools. Wait for my choice before editing.`,
+  },
+  {
     label: "Fix problems",
     title: "Fix what the check says about this scene",
     fits: always,
@@ -71,17 +80,17 @@ export const STYLES: ReadonlyArray<{
   {
     value: "explainer",
     label: "Explainer",
-    hint: "LearnVue style: fast, on real pages and demos, one to three minutes",
+    hint: "Explain a concept or answer a question",
   },
   {
     value: "tutorial",
     label: "Tutorial",
-    hint: "Matt Pocock style: one small example built step by step, three to five minutes",
+    hint: "Teach the viewer how to do something",
   },
   {
     value: "report",
     label: "Report",
-    hint: "Fireship style: a news story told fast, a new picture every few seconds, three to six minutes",
+    hint: "Explore an event or a development",
   },
 ];
 
@@ -103,39 +112,44 @@ export const FORMATS: ReadonlyArray<{
 // Added to the first request of a new video that is not made both ways.
 export const formatNote = (format: MadeAs) =>
   format === "short"
-    ? '\n\nThis video is made only as a vertical Short: keep "format": "short" in the script. Write one part of 3 to 5 scenes, under a minute: one hook sentence, the one thing, the result.'
+    ? '\n\nKeep "format": "short" for a vertical Short under a minute.'
     : format === "full"
       ? '\n\nThis video is made only as a full 16:9 video, never as a Short: keep "format": "full" in the script.'
       : "";
 
-export const draftRequest = (idea: string, style: VideoStyle) =>
-  `Draft a new video from this idea, in the ${style} style. Use the new-video skill in draft mode: pick the storyline you would recommend and write the whole script now, without stopping for my pick. Set "style": "${style}" at the top of the script.\n\n${idea}`;
+const draft =
+  "Report stage draft with report_stage and write the full script now. Mark missing assets with SOURCE NEEDED or PROOF NEEDED cards. Leave voice generation for the first version.";
 
-// The video the owner picked as the model, added to the first request of a new video.
+export const draftRequest = (idea: string, style: VideoStyle) =>
+  `Create an original storyboard from this idea. ${draft} Set "style": "${style}".\n\n${idea}`;
+
 export const referenceNote = (
   video: { readonly id: string; readonly title: string; readonly channel: string } | undefined,
 ) =>
   video === undefined
     ? ""
-    : `\n\nReference video: https://www.youtube.com/watch?v=${video.id} ("${video.title}" by ${video.channel}). I picked it as the model for how this video is made. Follow the section "With a reference video" of the new-video skill: measure it first with \`pnpm video <this video> reference <that address>\`, then match its format. Never copy its words or its pictures.`;
+    : `\n\nReference video: https://www.youtube.com/watch?v=${video.id} ("${video.title}" by ${video.channel}). Use it only as background on the topic.`;
 
-export const articleRequest = (url: string, note: string) =>
-  `Make a short video that shares what this article teaches: ${url}\n\nUse the new-video skill, section "From an article": read the whole article, capture its headline and the passages you point at, and write the full script now without stopping for my pick.${note ? `\n\nWhat I want from it: ${note}` : ""}`;
+const article = (url: string, note: string) =>
+  `Read the full article at ${url} and credit its author in the video. Keep its URL in "source".${note ? `\n\nWhat I want from it: ${note}` : ""}`;
+
+export const articleRequest = (url: string, note: string, style: VideoStyle) =>
+  draftRequest(article(url, note), style);
 
 export const firstVersionRequest =
-  "Turn this draft into the first version, the way the new-video skill says for the kind of draft this is: replace every SOURCE NEEDED and PROOF NEEDED card with the real thing if there are any, run the check until it passes, then look at your own work as the skill's step 6 says (build the stills, look at every frame, fix, at most three rounds), and then make the AI voice with generate_voice. Report each stage with report_stage, and finish with stage done.";
+  "Make the first version. Report progress with report_stage. At sources, resolve any SOURCE NEEDED or PROOF NEEDED cards with verified material and flag anything unavailable. Check the script and inspect the stills for visual problems. Report voice, call generate_voice, then report done.";
 
 export const otherAngleRequest =
-  "Try another angle. Tell me in two lines each the two storylines you did not pick for this draft, and wait for me to choose one. Do not change the script yet.";
+  "Suggest a different way to tell this story and explain what it would show. Wait for my feedback before changing the script.";
 
 const brainstormTurn =
-  'Use the new-video skill, section "Brainstorm mode": give me the idea in one sentence, the rough story with what each part shows, the opening line, and then ask me one question at a time with numbered answers and your recommendation. Do not write the script yet.';
+  "Explore an original storyboard with me. Ask about any decisions that would help shape the video. Do not write the script yet.";
 
 export const brainstormRequest = (idea: string, style: VideoStyle) =>
-  `Let's brainstorm a new video from this idea, in the ${style} style. ${brainstormTurn}\n\n${idea}`;
+  `Let's brainstorm a new ${style} video. ${brainstormTurn}\n\n${idea}`;
 
-export const articleBrainstormRequest = (url: string, note: string) =>
-  `Let's brainstorm a short video that shares what this article teaches: ${url}\n\nIt is an article recap (section "From an article" decides its shape), so read the whole article first. ${brainstormTurn}${note ? `\n\nWhat I want from it: ${note}` : ""}`;
+export const articleBrainstormRequest = (url: string, note: string, style: VideoStyle) =>
+  brainstormRequest(article(url, note), style);
 
 export const draftFromBriefRequest = (style: VideoStyle) =>
-  `Go: draft the video from our brainstorm. Use the new-video skill, section "Draft from the brief": save the brief as brief.md in this video's folder, then write the whole script from it now. Set "style": "${style}" at the top of the script, and keep its "format" if it has one.`;
+  `Save our brainstorm as brief.md in this video's folder. Follow our decisions. ${draft} Set "style": "${style}" and preserve the chosen format.`;

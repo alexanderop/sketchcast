@@ -1,3 +1,4 @@
+import { moveTiming } from "./BlocksForm.timing.ts";
 // Edit a blocks scene by hand, every choice a control: the pieces on screen and what happens to
 // them in each sentence. Each edit asks the owner to take the new scene (`RequestedChange`).
 import { Select } from "@effect/ui-kit";
@@ -641,18 +642,8 @@ const moveRow = BlocksFormDef.fragment(
                 h.option.attr("value", "").children("the usual way"),
                 hows.map((how) => h.option.key(how).attr("value", how).children(how)),
               ),
-          h.label.class("after").children(
-            "after",
-            h.input
-              .attrs({ type: "number", min: "0", max: "10", step: "0.05", placeholder: "0" })
-              .attr("aria-label", "Seconds into the sentence")
-              .value(move.after === undefined ? "" : String(move.after))
-              .on("input", ({ value }) =>
-                BlocksFormMessage.UpdatedMoveAfter({ step, index: m, value }),
-              ),
-            "s",
-          ),
         ),
+        moveTiming(h, step, move, m),
         isPaced(move) &&
           h.div.class("pair", "timing").children(
             h.label.class("after").children(
@@ -910,7 +901,7 @@ const itemBody = BlocksFormDef.fragment((h, item: Thing) => {
             ),
         h.select
           .class("opacity")
-          .attr("aria-label", "Opacity")
+          .attr("aria-label", "Opacity of " + item.id)
           .value(item["opacity"] === undefined ? "" : String(item["opacity"]))
           .on("change", ({ value }) => style("opacity")(value))
           .children(
@@ -1166,7 +1157,7 @@ export const BlocksForm = BlocksFormDef.make({
       ChangedMoveOption: ({ step, index, key, value }) =>
         emit(setMoveOption(scene, step, index, key, value)),
       UpdatedMoveAfter: ({ step, index, value }) =>
-        emit(setMoveAfter(scene, step, index, Number.parseFloat(value) || 0)),
+        emit(setMoveAfter(scene, step, index, Number.parseFloat(value) || 0, true)),
       UpdatedMovePlace: ({ step, index, key, value }) =>
         emit(setMovePlace(scene, step, index, key, value)),
       RequestedOpenEase: ({ step, index }) => $.evolve({ listOpen: `ease:${step}:${index}` }),

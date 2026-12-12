@@ -1,0 +1,698 @@
+{
+  "title": "How Our Software Factory Caught a Bug After 1,273 Tests Passed",
+  "format": "full",
+  "thumbnail": {
+    "kicker": "1,273 tests passed",
+    "text": "Why it failed"
+  },
+  "speed": 1.13,
+  "parts": [
+    {
+      "name": "Would you ship it?",
+      "scenes": [
+        {
+          "type": "clip",
+          "video": "clips/switch.webm",
+          "from": 3.8,
+          "say": "Watch the top of our video editor as I switch from English to German.",
+          "label": "Sketchcast  /  Local run"
+        },
+        {
+          "type": "shot",
+          "image": "shots/03-deutsch-after-reload.png",
+          "focus": {
+            "x": 0.71,
+            "y": 0,
+            "w": 0.29,
+            "h": 0.12
+          },
+          "say": "Even after a reload, the buttons and tabs are still in German.",
+          "label": "After reload"
+        },
+        {
+          "type": "blocks",
+          "layout": "stack",
+          "blocks": [
+            {
+              "block": "terminal",
+              "lines": [
+                "pnpm check",
+                "1,088 unit tests",
+                "  185 browser tests"
+              ],
+              "id": "b0"
+            },
+            {
+              "block": "verdict",
+              "ok": false,
+              "text": "Verification failed",
+              "id": "b1"
+            }
+          ],
+          "steps": [
+            {
+              "say": "Over twelve hundred tests passed, so would you ship it?"
+            },
+            {
+              "say": "Our software factory sent this change back.",
+              "moves": [
+                {
+                  "on": "b1",
+                  "do": "enter"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "statement",
+          "kicker": "Inside Sketchcast",
+          "text": "What did the tests miss?",
+          "say": "How does the factory turn an issue into a pull request?"
+        }
+      ]
+    },
+    {
+      "name": "From a request to a test",
+      "scenes": [
+        {
+          "type": "blocks",
+          "layout": "stack",
+          "blocks": [
+            {
+              "block": "text",
+              "text": "Add a language switch",
+              "style": "hand",
+              "id": "b0"
+            },
+            {
+              "block": "text",
+              "text": "Translate the video?",
+              "style": "mono",
+              "id": "b1"
+            }
+          ],
+          "steps": [
+            {
+              "say": "Here’s the tricky part of asking a coding agent to add a language switch."
+            },
+            {
+              "say": "If I open an English video and pick German, should the script change too?",
+              "moves": [
+                {
+                  "on": "b1",
+                  "do": "enter"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "shot",
+          "image": "shots/02-deutsch.png",
+          "focus": {
+            "x": 0.335,
+            "y": 0.29,
+            "w": 0.33,
+            "h": 0.2
+          },
+          "say": "So the editor switches to German, but the video stays in English.",
+          "label": "Video stays in English"
+        },
+        {
+          "type": "keyword",
+          "text": "factory:go",
+          "say": "On GitHub, I start the factory by adding this label to the issue as the repository owner."
+        },
+        {
+          "type": "sketch",
+          "title": "Intake",
+          "rows": [
+            [
+              {
+                "text": "Issue",
+                "id": "n0",
+                "box": true,
+                "accent": false
+              },
+              {
+                "text": "Spec",
+                "id": "n1",
+                "box": true,
+                "accent": false
+              },
+              {
+                "text": "Route",
+                "id": "n2",
+                "box": true,
+                "accent": true
+              }
+            ]
+          ],
+          "lines": [
+            {
+              "from": "n0",
+              "to": "n1",
+              "arrow": true
+            },
+            {
+              "from": "n1",
+              "to": "n2",
+              "arrow": true
+            }
+          ],
+          "steps": [
+            {
+              "say": "The first agent reads the issue and my comments.",
+              "show": [
+                "n0"
+              ]
+            },
+            {
+              "say": "It writes a spec, a list of things we can check when the work comes back.",
+              "show": [
+                "n0-n1",
+                "n1"
+              ]
+            },
+            {
+              "say": "It picks a route based on the type and size of the job.",
+              "show": [
+                "n1-n2",
+                "n2"
+              ]
+            }
+          ]
+        },
+        {
+          "type": "blocks",
+          "layout": "split",
+          "blocks": [
+            {
+              "block": "text",
+              "text": "Bug fix",
+              "style": "hand",
+              "id": "b0"
+            },
+            {
+              "block": "verdict",
+              "ok": true,
+              "text": "See it fail",
+              "id": "b1"
+            },
+            {
+              "block": "text",
+              "text": "New feature",
+              "style": "hand",
+              "id": "b2",
+              "side": "right"
+            },
+            {
+              "block": "verdict",
+              "ok": true,
+              "text": "Plan the change",
+              "id": "b3",
+              "side": "right"
+            }
+          ],
+          "steps": [
+            {
+              "say": "For a bug, we first have to reproduce it."
+            },
+            {
+              "say": "For a standard feature like ours, we start with a plan.",
+              "moves": [
+                {
+                  "on": "b2",
+                  "do": "enter"
+                },
+                {
+                  "on": "b3",
+                  "do": "enter",
+                  "after": 0.5
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "How agents share the work",
+      "scenes": [
+        {
+          "type": "blocks",
+          "layout": "stack",
+          "blocks": [
+            {
+              "block": "tree",
+              "lines": [
+                ".factory/",
+                "  issue.md",
+                "  spec.md",
+                "  plan.md"
+              ],
+              "id": "b0"
+            },
+            {
+              "block": "verdict",
+              "ok": true,
+              "text": "spec.md sets the scope",
+              "id": "b1"
+            }
+          ],
+          "steps": [
+            {
+              "say": "So how do fresh agents share what they learned?"
+            },
+            {
+              "say": "They pass these files along, and the spec tells the builder what counts as done.",
+              "moves": [
+                {
+                  "on": "b1",
+                  "do": "enter"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "blocks",
+          "layout": "stack",
+          "blocks": [
+            {
+              "id": "catalog",
+              "block": "code",
+              "lang": "ts",
+              "code": "undo: \"Undo\",\nredo: \"Redo\","
+            }
+          ],
+          "steps": [
+            {
+              "say": "Take these two buttons from the English catalog."
+            },
+            {
+              "say": "The German catalog uses the same keys, so a button can look up its label in either language.",
+              "moves": [
+                {
+                  "on": "catalog",
+                  "do": "morph",
+                  "to": "undo: \"Rückgängig\",\nredo: \"Wiederholen\","
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "shot",
+          "image": "shots/03-deutsch-after-reload.png",
+          "focus": {
+            "x": 0.75,
+            "y": 0,
+            "w": 0.25,
+            "h": 0.115
+          },
+          "say": "We also need the editor to remember which catalog to use the next time we open it.",
+          "label": "Remember my choice"
+        },
+        {
+          "type": "blocks",
+          "layout": "stack",
+          "blocks": [
+            {
+              "block": "text",
+              "text": "sketchcast-language",
+              "style": "mono",
+              "id": "b0"
+            },
+            {
+              "block": "terminal",
+              "lines": [
+                "sketchcast-language = \"de\""
+              ],
+              "id": "b1"
+            }
+          ],
+          "steps": [
+            {
+              "say": "So the builder saves the choice in the browser under this key."
+            },
+            {
+              "say": "Pick German, and the browser stores the letters D E.",
+              "moves": [
+                {
+                  "on": "b1",
+                  "do": "enter"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "What the tests missed",
+      "scenes": [
+        {
+          "type": "blocks",
+          "layout": "stack",
+          "blocks": [
+            {
+              "block": "terminal",
+              "lines": [
+                "$ pnpm check"
+              ],
+              "id": "b0"
+            },
+            {
+              "block": "verdict",
+              "ok": false,
+              "text": "Two failures → back to build",
+              "id": "b1"
+            }
+          ],
+          "steps": [
+            {
+              "say": "Now the factory itself runs the project checks."
+            },
+            {
+              "say": "If they fail twice in a row, the builder gets the failing lines back.",
+              "moves": [
+                {
+                  "on": "b1",
+                  "do": "enter"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "sketch",
+          "title": "Standard feature review",
+          "rows": [
+            [
+              {
+                "text": "Patch",
+                "id": "n0",
+                "box": true,
+                "accent": false
+              },
+              {
+                "text": "Review",
+                "id": "n1",
+                "box": true,
+                "accent": false
+              },
+              {
+                "text": "Verify",
+                "id": "n2",
+                "box": true,
+                "accent": true
+              }
+            ]
+          ],
+          "lines": [
+            {
+              "from": "n0",
+              "to": "n1",
+              "arrow": true
+            },
+            {
+              "from": "n1",
+              "to": "n2",
+              "arrow": true
+            }
+          ],
+          "steps": [
+            {
+              "say": "Our language switch passed those checks.",
+              "show": [
+                "n0"
+              ]
+            },
+            {
+              "say": "But would a broken translation fail a test?",
+              "show": [
+                "n0-n1",
+                "n1"
+              ]
+            },
+            {
+              "say": "One of our two reviewers removed the translation lookup, and a test failed as expected.",
+              "show": [
+                "n1-n2",
+                "n2"
+              ]
+            }
+          ]
+        },
+        {
+          "type": "clip",
+          "video": "clips/arrow.webm",
+          "from": 4.15,
+          "say": "Now watch the actual recording again, and keep an eye on the arrow beside English."
+        }
+      ]
+    },
+    {
+      "name": "The missing arrow",
+      "scenes": [
+        {
+          "type": "shot",
+          "image": "shots/01-english-default.png",
+          "focus": {
+            "x": 0.804,
+            "y": 0,
+            "w": 0.196,
+            "h": 0.066
+          },
+          "say": "In English, there’s room for the arrow and a small gap before the edge of the window.",
+          "label": "English fits"
+        },
+        {
+          "type": "shot",
+          "image": "shots/02-deutsch.png",
+          "focus": {
+            "x": 0.804,
+            "y": 0,
+            "w": 0.196,
+            "h": 0.066
+          },
+          "say": "In German, the longer labels push the arrow right off the screen.",
+          "label": "The arrow is gone"
+        },
+        {
+          "type": "blocks",
+          "layout": "stack",
+          "blocks": [
+            {
+              "block": "text",
+              "text": "Window     1,600 px",
+              "style": "mono",
+              "id": "b0"
+            },
+            {
+              "block": "text",
+              "text": "Header     1,618 px",
+              "style": "mono",
+              "id": "b1"
+            },
+            {
+              "block": "verdict",
+              "ok": false,
+              "text": "18 px outside the window",
+              "id": "b2"
+            }
+          ],
+          "steps": [
+            {
+              "say": "The verifier recorded this run in a window sixteen hundred pixels wide."
+            },
+            {
+              "say": "Our layout check measured the German header at 1618.",
+              "moves": [
+                {
+                  "on": "b1",
+                  "do": "enter"
+                }
+              ],
+              "speak": "Our layout check measured the German header at sixteen hundred and eighteen."
+            },
+            {
+              "say": "Those eighteen pixels are enough to fail verification.",
+              "moves": [
+                {
+                  "on": "b2",
+                  "do": "enter"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "blocks",
+          "layout": "split",
+          "blocks": [
+            {
+              "block": "text",
+              "text": "Feature test",
+              "style": "hand",
+              "id": "b0"
+            },
+            {
+              "block": "verdict",
+              "ok": true,
+              "text": "German labels",
+              "id": "b1"
+            },
+            {
+              "block": "text",
+              "text": "Layout check",
+              "style": "hand",
+              "id": "b2",
+              "side": "right"
+            },
+            {
+              "block": "verdict",
+              "ok": false,
+              "text": "Clipped switch",
+              "id": "b3",
+              "side": "right"
+            }
+          ],
+          "steps": [
+            {
+              "say": "The test asked whether the right words appeared."
+            },
+            {
+              "say": "The layout check asked whether the whole control was still inside the window.",
+              "moves": [
+                {
+                  "on": "b2",
+                  "do": "enter"
+                },
+                {
+                  "on": "b3",
+                  "do": "enter",
+                  "after": 0.5
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Where the change goes next",
+      "scenes": [
+        {
+          "type": "code",
+          "lang": "yaml",
+          "code": "to:\n  - { stage: ship, when: pass }\n  - { stage: feature-build, when: rework }\n  - { stage: blocked, when: blocked }",
+          "focus": [
+            2,
+            3
+          ],
+          "say": "Here’s the rule in our factory configuration that routes a failed verification back to the builder."
+        },
+        {
+          "type": "blocks",
+          "layout": "stack",
+          "blocks": [
+            {
+              "block": "terminal",
+              "lines": [
+                "cut off by 18 px: select \"Sprache\""
+              ],
+              "id": "b0"
+            },
+            {
+              "block": "verdict",
+              "ok": true,
+              "text": "Up to 2 rework rounds",
+              "id": "b1"
+            }
+          ],
+          "steps": [
+            {
+              "say": "Now the builder has a measurement and the exact control to fix."
+            },
+            {
+              "say": "We cap the automatic rework at two rounds, because each attempt costs time and money.",
+              "moves": [
+                {
+                  "on": "b1",
+                  "do": "enter"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "blocks",
+          "layout": "stack",
+          "blocks": [
+            {
+              "block": "tree",
+              "lines": [
+                "change.patch",
+                "report.md",
+                "proof.webm",
+                "shots/"
+              ],
+              "id": "b0"
+            },
+            {
+              "block": "verdict",
+              "ok": true,
+              "text": "Ready for human review",
+              "id": "b1"
+            }
+          ],
+          "steps": [
+            {
+              "say": "On a successful run, the factory packages the change with the report, screenshots, and a recording."
+            },
+            {
+              "say": "I can watch the recording alongside the code before deciding whether to merge.",
+              "moves": [
+                {
+                  "on": "b1",
+                  "do": "enter"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "The human decision",
+      "scenes": [
+        {
+          "type": "keyword",
+          "text": "factory:rework",
+          "say": "To send it back, I leave review comments and add this label to the issue."
+        },
+        {
+          "type": "shot",
+          "image": "shots/03-deutsch-after-reload.png",
+          "focus": {
+            "x": 0.75,
+            "y": 0,
+            "w": 0.25,
+            "h": 0.12
+          },
+          "say": "For this change, I’d check that the dropdown arrow stays visible after a reload in German.",
+          "label": "What I’d check next"
+        },
+        {
+          "type": "statement",
+          "kicker": "Writing issues",
+          "text": "What should the recording show?",
+          "say": "So try writing your next issue around the moment you want to see in that recording."
+        }
+      ]
+    }
+  ]
+}

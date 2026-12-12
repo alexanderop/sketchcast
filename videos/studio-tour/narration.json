@@ -1,0 +1,10 @@
+[
+["This review is stuck. Let's see why, using the new tools in Sketchcast."],
+["In the storyboard, I can see what each scene shows, rearrange the story, and open a shot for editing."],
+["These three cards are laid out automatically. Watch the pink request travel from the builder to the reviewer.","When I say reviewer, the camera moves in to show the decision.","The check failed. Let's follow that same request back to the code."],
+["Here's the bug. We save the theme in memory, so a reload forgets it.","I can pick a line by its contents and reveal the fix right beside it."],
+["Now let's try the real interface. I'll choose dark mode, then reload the page.","The choice survives. That interaction can be recorded again whenever the app changes."],
+["In the motion inspector, I can change where the camera lands and when the move begins."],
+["I can also check the frames between two poses, where an overlap might otherwise go unnoticed."],
+["The review passes. And every card, label and path in this diagram is still editable."]
+]
