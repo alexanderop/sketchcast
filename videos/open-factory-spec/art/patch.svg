@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1458" height="561" viewBox="0 0 486 187">
+<rect x="1" y="1" width="484" height="185" rx="12" fill="#202935" stroke="#43536b" stroke-width="1.6"/>
+<text x="21" y="34" fill="#ff78de" font-family="monospace" font-size="17" font-weight="700">skills/check-settings/SKILL.md</text>
+<path d="M2 51H483" stroke="#43536b" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="21" y="83" fill="#aab9cd" font-family="monospace" font-size="18" font-weight="700">  Change the setting.</text>
+<rect x="13" y="101" width="460" height="68" rx="5" fill="#173935" stroke="none" stroke-width="1.6"/>
+<text x="21" y="127" fill="#7fe7b4" font-family="monospace" font-size="18" font-weight="700">+ Reload the page.</text>
+<text x="21" y="154" fill="#7fe7b4" font-family="monospace" font-size="18" font-weight="700">+ Check the saved value.</text>
+</svg>

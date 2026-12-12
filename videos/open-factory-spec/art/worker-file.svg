@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1350" height="744" viewBox="0 0 450 248">
+<rect x="2" y="2" width="446" height="244" rx="15" fill="#19212c" stroke="#43536b" stroke-width="1.6"/>
+<circle cx="25" cy="27" r="5" fill="#ff78de"/>
+<text x="43" y="33" fill="#ff78de" font-family="monospace" font-size="16" font-weight="700">workers/reviewer/worker.md</text>
+<path d="M3 52H447" stroke="#43536b" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="20" y="88" fill="#778ca8" font-family="monospace" font-size="16" font-weight="700">1</text>
+<text x="54" y="88" fill="#f7f8fb" font-family="monospace" font-size="18" font-weight="700">---</text>
+<text x="20" y="122" fill="#778ca8" font-family="monospace" font-size="16" font-weight="700">2</text>
+<text x="54" y="122" fill="#84caff" font-family="monospace" font-size="18" font-weight="700">harness:</text>
+<text x="140.72" y="122" fill="#f7f8fb" font-family="monospace" font-size="18" font-weight="700">
+</text>
+<text x="20" y="156" fill="#778ca8" font-family="monospace" font-size="16" font-weight="700">3</text>
+<text x="54" y="156" fill="#84caff" font-family="monospace" font-size="18" font-weight="700">&#160;&#160;model:</text>
+<text x="140.72" y="156" fill="#f7f8fb" font-family="monospace" font-size="18" font-weight="700">&#160;sonnet</text>
+<text x="20" y="190" fill="#778ca8" font-family="monospace" font-size="16" font-weight="700">4</text>
+<text x="54" y="190" fill="#f7f8fb" font-family="monospace" font-size="18" font-weight="700">---</text>
+<text x="20" y="224" fill="#778ca8" font-family="monospace" font-size="16" font-weight="700">5</text>
+<text x="54" y="224" fill="#f7f8fb" font-family="monospace" font-size="18" font-weight="700">Ask for evidence before passing.</text>
+</svg>

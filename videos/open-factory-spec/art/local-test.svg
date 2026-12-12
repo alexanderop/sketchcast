@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="822" height="432" viewBox="0 0 274 144">
+<rect x="2" y="2" width="270" height="140" rx="12" fill="#202935" stroke="#43536b" stroke-width="1.6"/>
+<text x="20" y="33" fill="#84caff" font-family="monospace" font-size="18" font-weight="700">Local setup A</text>
+<path d="M19 48H255" stroke="#43536b" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="31" cy="74" r="12" fill="#7fe7b4"/>
+<path d="M26 74l4 4 7 -8" stroke="#101720" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="54" y="81" fill="#f7f8fb" font-family="Arial" font-size="20" font-weight="700">Unit tests</text>
+<circle cx="31" cy="112" r="12" fill="#7fe7b4"/>
+<path d="M26 112l4 4 7 -8" stroke="#101720" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="54" y="119" fill="#f7f8fb" font-family="Arial" font-size="20" font-weight="700">Browser reload</text>
+</svg>

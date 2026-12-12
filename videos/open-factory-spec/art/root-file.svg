@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1776" height="744" viewBox="0 0 592 248">
+<rect x="2" y="2" width="588" height="244" rx="15" fill="#19212c" stroke="#43536b" stroke-width="1.6"/>
+<circle cx="25" cy="27" r="5" fill="#ff78de"/>
+<text x="43" y="33" fill="#ff78de" font-family="monospace" font-size="16" font-weight="700">factory.yaml</text>
+<path d="M3 52H589" stroke="#43536b" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="20" y="88" fill="#778ca8" font-family="monospace" font-size="16" font-weight="700">1</text>
+<text x="54" y="88" fill="#84caff" font-family="monospace" font-size="18" font-weight="700">schemaVersion:</text>
+<text x="205.76" y="88" fill="#f7f8fb" font-family="monospace" font-size="18" font-weight="700">&#160;"0.1"</text>
+<text x="20" y="122" fill="#778ca8" font-family="monospace" font-size="16" font-weight="700">2</text>
+<text x="54" y="122" fill="#84caff" font-family="monospace" font-size="18" font-weight="700">name:</text>
+<text x="108.2" y="122" fill="#f7f8fb" font-family="monospace" font-size="18" font-weight="700">&#160;theme-factory</text>
+<text x="20" y="156" fill="#778ca8" font-family="monospace" font-size="16" font-weight="700">3</text>
+<text x="54" y="156" fill="#84caff" font-family="monospace" font-size="18" font-weight="700">repositories:</text>
+<text x="194.92" y="156" fill="#f7f8fb" font-family="monospace" font-size="18" font-weight="700">&#160;[{owner:&#160;demo,&#160;name:&#160;editor}]</text>
+<text x="20" y="190" fill="#778ca8" font-family="monospace" font-size="16" font-weight="700">4</text>
+<text x="54" y="190" fill="#84caff" font-family="monospace" font-size="18" font-weight="700">workerDefaults:</text>
+<text x="216.6" y="190" fill="#f7f8fb" font-family="monospace" font-size="18" font-weight="700">
+</text>
+<text x="20" y="224" fill="#778ca8" font-family="monospace" font-size="16" font-weight="700">5</text>
+<text x="54" y="224" fill="#84caff" font-family="monospace" font-size="18" font-weight="700">&#160;&#160;harness:</text>
+<text x="162.4" y="224" fill="#f7f8fb" font-family="monospace" font-size="18" font-weight="700">&#160;{type:&#160;claude-code,&#160;model:&#160;opus}</text>
+</svg>

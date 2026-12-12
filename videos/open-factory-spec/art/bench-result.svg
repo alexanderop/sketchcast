@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="876" height="510" viewBox="0 0 292 170">
+<rect x="1" y="1" width="290" height="168" rx="12" fill="#202935" stroke="#43536b" stroke-width="1.6"/>
+<text x="19" y="33" fill="#7fe7b4" font-family="monospace" font-size="17" font-weight="700">Compare both runs</text>
+<path d="M2 50H290" stroke="#43536b" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="20" y="87" fill="#f7f8fb" font-family="Arial" font-size="20" font-weight="700">Fixes that pass</text>
+<text x="20" y="131" fill="#f7f8fb" font-family="Arial" font-size="20" font-weight="700">Cost per run</text>
+<path d="M237 85h30m-7 -6 7 6 -7 6M237 126h30m-7 -6 7 6 -7 6" stroke="#ff78de" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

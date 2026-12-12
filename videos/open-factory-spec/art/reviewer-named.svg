@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="900" viewBox="0 0 240 300">
+<path d="M52 203Q50 154 86 148H143Q176 152 177 204Q122 232 52 203Z" fill="#ff78de" stroke="#0b1424" stroke-width="5"/>
+<rect x="91" y="140" width="44" height="24" rx="9" fill="#25354d" stroke="#0b1424" stroke-width="5"/>
+<path d="M77 179V209M150 177V209" fill="none" stroke="#0b1424" stroke-width="4"/>
+<rect x="92" y="179" width="42" height="18" rx="8" fill="#25354d" stroke="#0b1424" stroke-width="5"/>
+<circle cx="104" cy="188" r="4" fill="#7cebbd" stroke="none" stroke-width="5"/>
+<path d="M115 188h10" fill="none" stroke="#fff1cb" stroke-width="3"/>
+<g transform="rotate(-5 113 105)">
+<rect x="26" y="79" width="177" height="49" rx="12" fill="#ff78de" stroke="#0b1424" stroke-width="5"/>
+<rect x="39" y="44" width="150" height="111" rx="37" fill="#fff1cb" stroke="#0b1424" stroke-width="5"/>
+<path d="M42 117Q50 143 78 143H157Q182 140 186 112Q189 151 157 152H74Q45 151 42 117" fill="#e7b77d" stroke="none" stroke-width="5"/>
+<rect x="53" y="63" width="122" height="75" rx="25" fill="#0b1424" stroke="#0b1424" stroke-width="5"/>
+<path d="M61 94Q60 71 83 70H151L137 84H85Q69 84 61 94" fill="#25354d" stroke="none" stroke-width="5"/>
+<rect x="77" y="92" width="12" height="24" rx="6" fill="#ff78de" stroke="none" stroke-width="5"/>
+<circle cx="82" cy="97" r="2.4" fill="#fff9e9" stroke="none" stroke-width="5"/>
+<path d="M72 83l19 5" fill="none" stroke="#ff78de" stroke-width="4"/>
+<path d="M104 146l3 -4m5 4 3 -4m5 4 3 -4" fill="none" stroke="#0b1424" stroke-width="2.4"/>
+<path d="M80 44L68 22" fill="none" stroke="#ff78de" stroke-width="6"/>
+<circle cx="66" cy="19" r="11" fill="#ff78de" stroke="#0b1424" stroke-width="5"/>
+</g>
+<circle cx="150" cy="105" r="43" fill="#ff78de" stroke="#0b1424" stroke-width="5"/>
+<circle cx="150" cy="105" r="34" fill="#1c344b" stroke="#0b1424" stroke-width="4"/>
+<rect x="139" y="88" width="12" height="24" rx="6" fill="#ff78de" stroke="none" stroke-width="5"/>
+<circle cx="144" cy="93" r="2.4" fill="#fff9e9" stroke="none" stroke-width="5"/>
+<path d="M126 94Q130 84 142 81" fill="none" stroke="#fff9e9" stroke-width="4"/>
+<path d="M178 138l32 40" fill="none" stroke="#0b1424" stroke-width="20"/>
+<path d="M178 138l32 40" fill="none" stroke="#ffd05a" stroke-width="10"/>
+<g transform="rotate(-36 198 174)">
+<rect x="180" y="157" width="31" height="37" rx="13" fill="#fff1cb" stroke="#0b1424" stroke-width="5"/>
+<path d="M189 169h13M189 180h12" fill="none" stroke="#0b1424" stroke-width="3"/>
+</g>
+<rect x="32" y="169" width="40" height="35" rx="15" fill="#fff1cb" stroke="#0b1424" stroke-width="5"/>
+<path d="M45 179v13M55 179v13" fill="none" stroke="#0b1424" stroke-width="3"/>
+<text x="43" y="279" fill="#ff78de" font-family="Arial" font-size="33" font-weight="700">Reviewer</text>
+</svg>

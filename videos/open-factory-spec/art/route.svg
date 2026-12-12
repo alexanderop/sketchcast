@@ -1,0 +1,3 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1032" height="90" viewBox="0 0 344 30">
+<text x="6" y="21" font-family="Arial" font-size="16" font-weight="bold" text-anchor="start" fill="#89cfff">Build</text><path d="M59 16h47l-7 -5m7 5-7 5" stroke="#a8b1c2" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><text x="136" y="21" font-family="Arial" font-size="16" font-weight="bold" text-anchor="start" fill="#ff78df">Review</text><path d="M218 16h47l-7 -5m7 5-7 5" stroke="#a8b1c2" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><text x="289" y="21" font-family="Arial" font-size="16" font-weight="bold" text-anchor="start" fill="#77e5b3">Verify</text>
+</svg>

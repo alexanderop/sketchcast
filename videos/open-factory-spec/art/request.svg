@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="720" viewBox="0 0 240 240" stroke-linecap="round" stroke-linejoin="round">
+<g transform="rotate(-7 120 122)">
+<path d="M20 70Q20 52 39 52H201Q220 52 220 70V103C193 103 193 143 220 143V172Q220 188 201 188H39Q20 188 20 172V143C47 143 47 103 20 103Z" fill="#ffd05a" stroke="#0b1424" stroke-width="5"/>
+<path d="M164 62v14m0 12v14m0 12v14m0 12v14m0 12v14M180 86h18M180 105h13M180 124h15M180 143h18" fill="none" stroke="#0b1424" stroke-width="4"/>
+<path d="M107 80C63 110 101 164 139 125C126 189 42 155 63 105Q74 80 107 80Z" fill="#25354d" stroke="#0b1424" stroke-width="5"/>
+</g>
+<rect x="83" y="156" width="147" height="48" rx="24" fill="#19212c" stroke="#77e5b3" stroke-width="3"/><text x="156" y="188" text-anchor="middle" fill="#77e5b3" font-family="monospace" font-size="26" font-weight="bold">factory</text></svg>

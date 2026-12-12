@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1326" height="612" viewBox="0 0 442 204">
+<rect x="2" y="2" width="438" height="200" rx="17" fill="#f9f8f6" stroke="#c5ceda" stroke-width="2"/>
+<circle cx="25" cy="23" r="5" fill="#ff9083"/>
+<circle cx="42" cy="23" r="5" fill="#ffda78"/>
+<circle cx="59" cy="23" r="5" fill="#7fe7b4"/>
+<text x="94" y="28" fill="#505d6e" font-family="monospace" font-size="14" font-weight="700">editor / preferences</text>
+<path d="M409 19a8 8 0 1 0 1 8m-1 -14v7h-7" stroke="#505d6e" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M3 43H439" stroke="#c5ceda" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="24" y="92" fill="#101720" font-family="Arial" font-size="28" font-weight="700">Appearance</text>
+<rect x="22" y="112" width="396" height="65" rx="11" fill="#e9edf4" stroke="#c5ceda" stroke-width="1"/>
+<text x="45" y="153" fill="#101720" font-family="Arial" font-size="22" font-weight="700">Dark mode</text>
+<rect x="335" y="127" width="63" height="34" rx="18" fill="#95a1b3" stroke="none" stroke-width="1.6"/>
+<circle cx="352" cy="144" r="13" fill="#f7f8fb"/>
+</svg>

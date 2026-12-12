@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="888" height="513" viewBox="0 0 296 171">
+<rect x="1" y="1" width="294" height="169" rx="12" fill="#202935" stroke="#43536b" stroke-width="1.6"/>
+<text x="23" y="33" fill="#84caff" font-family="monospace" font-size="17" font-weight="700">Benchmark tasks</text>
+<circle cx="31" cy="68" r="5" fill="#ff78de"/>
+<text x="52" y="75" fill="#f7f8fb" font-family="Arial" font-size="20" font-weight="700">Language</text>
+<circle cx="31" cy="104" r="5" fill="#ffda78"/>
+<text x="52" y="111" fill="#f7f8fb" font-family="Arial" font-size="20" font-weight="700">Font size</text>
+<circle cx="31" cy="140" r="5" fill="#7fe7b4"/>
+<text x="52" y="147" fill="#f7f8fb" font-family="Arial" font-size="20" font-weight="700">Theme</text>
+</svg>

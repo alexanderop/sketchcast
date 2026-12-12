@@ -1,0 +1,4586 @@
+{
+  "title": "Beyond Coding Agents: Software Factories Explained",
+  "format": "full",
+  "speed": 1.07,
+  "thumbnail": {
+    "kicker": "Open Factory Spec",
+    "text": "factory.yaml"
+  },
+  "parts": [
+    {
+      "name": "Ten developers, ten agent setups",
+      "scenes": [
+        {
+          "type": "canvas",
+          "items": [
+            {
+              "id": "title",
+              "is": "text",
+              "text": "Ten developers. Ten agent setups.",
+              "x": 0.041666666666666664,
+              "y": 0.07654320987654321,
+              "w": 0.9166666666666666,
+              "h": 0.08395061728395062,
+              "color": "ink",
+              "font": "sans",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "top",
+              "is": "image",
+              "image": "art/team-0.svg",
+              "x": 0.07361111111111111,
+              "y": 0.2271604938271605,
+              "w": 0.8541666666666666,
+              "h": 0.22469135802469137
+            },
+            {
+              "id": "bottom",
+              "is": "image",
+              "image": "art/team-1.svg",
+              "x": 0.07361111111111111,
+              "y": 0.4888888888888889,
+              "w": 0.8541666666666666,
+              "h": 0.22469135802469137
+            },
+            {
+              "id": "mark",
+              "is": "image",
+              "image": "art/checked-laptop.svg",
+              "x": 0.5819444444444445,
+              "y": 0.21481481481481482,
+              "w": 0.175,
+              "h": 0.24691358024691357
+            },
+            {
+              "id": "note",
+              "is": "text",
+              "text": "Only one checks after a reload.",
+              "color": "good",
+              "font": "hand",
+              "align": "center",
+              "framed": true,
+              "weight": "bold",
+              "x": 0.04722222222222222,
+              "y": 0.7876543209876543,
+              "w": 0.9055555555555556,
+              "h": 0.07407407407407407
+            }
+          ],
+          "steps": [
+            {
+              "say": "Imagine ten developers on your team, each with a different coding agent setup.",
+              "moves": [
+                {
+                  "on": "bottom",
+                  "do": "enter",
+                  "after": 0.35,
+                  "how": "wipe",
+                  "for": 0.43,
+                  "cue": "developers"
+                }
+              ]
+            },
+            {
+              "say": "Only one of them has taught their agent to reload the page after changing a setting.",
+              "moves": [
+                {
+                  "on": "mark",
+                  "do": "enter",
+                  "after": 0.08,
+                  "how": "zoom",
+                  "for": 0.43
+                },
+                {
+                  "on": "note",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "rise",
+                  "for": 0.43,
+                  "cue": "reload"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "canvas",
+          "items": [
+            {
+              "id": "title",
+              "is": "text",
+              "text": "Every test is green…",
+              "x": 0.041666666666666664,
+              "y": 0.07654320987654321,
+              "w": 0.9166666666666666,
+              "h": 0.08395061728395062,
+              "color": "ink",
+              "font": "sans",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "light",
+              "is": "image",
+              "image": "art/light-mode.svg",
+              "x": 0.19305555555555556,
+              "y": 0.22962962962962963,
+              "w": 0.6138888888888889,
+              "h": 0.5037037037037037
+            },
+            {
+              "id": "dark",
+              "is": "image",
+              "image": "art/dark-mode.svg",
+              "x": 0.19305555555555556,
+              "y": 0.22962962962962963,
+              "w": 0.6138888888888889,
+              "h": 0.5037037037037037
+            },
+            {
+              "id": "loading",
+              "is": "image",
+              "image": "art/reload.svg",
+              "x": 0.19305555555555556,
+              "y": 0.22962962962962963,
+              "w": 0.6138888888888889,
+              "h": 0.5037037037037037
+            },
+            {
+              "id": "reset",
+              "is": "image",
+              "image": "art/reset-mode.svg",
+              "x": 0.19305555555555556,
+              "y": 0.22962962962962963,
+              "w": 0.6138888888888889,
+              "h": 0.5037037037037037
+            },
+            {
+              "id": "pointer",
+              "is": "image",
+              "image": "art/pointer.svg",
+              "x": 0.6041666666666666,
+              "y": 0.6493827160493827,
+              "w": 0.04027777777777778,
+              "h": 0.08641975308641975
+            },
+            {
+              "id": "result",
+              "is": "text",
+              "text": "Back to light mode.",
+              "x": 0.04861111111111111,
+              "y": 0.8024691358024691,
+              "w": 0.9027777777777778,
+              "h": 0.0691358024691358,
+              "color": "#ff9083",
+              "font": "hand",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "before",
+              "is": "text",
+              "text": "Dark mode on",
+              "x": 0.04861111111111111,
+              "y": 0.8024691358024691,
+              "w": 0.9027777777777778,
+              "h": 0.0691358024691358,
+              "color": "good",
+              "font": "hand",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            }
+          ],
+          "steps": [
+            {
+              "say": "Your coding agent has just built a dark mode switch. Every test is green.",
+              "moves": [
+                {
+                  "on": "pointer",
+                  "do": "move",
+                  "place": {
+                    "x": 0.6958333333333333,
+                    "y": 0.5876543209876544
+                  },
+                  "after": 0.62,
+                  "for": 0.8,
+                  "ease": "inOut"
+                },
+                {
+                  "on": "dark",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "fade",
+                  "for": 0.14,
+                  "cue": "dark"
+                },
+                {
+                  "on": "before",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "rise",
+                  "for": 0.48,
+                  "cue": "mode"
+                },
+                {
+                  "on": "before",
+                  "do": "leave",
+                  "how": "fade",
+                  "after": 0.18,
+                  "for": 0.24,
+                  "cue": "green"
+                }
+              ]
+            },
+            {
+              "say": "You refresh the page. Light mode is back.",
+              "moves": [
+                {
+                  "on": "pointer",
+                  "do": "move",
+                  "place": {
+                    "x": 0.7513888888888889,
+                    "y": 0.2814814814814815
+                  },
+                  "after": 0,
+                  "for": 0.31,
+                  "ease": "inOut"
+                },
+                {
+                  "on": "loading",
+                  "do": "enter",
+                  "after": 0.34,
+                  "how": "fade",
+                  "for": 0.1
+                },
+                {
+                  "on": "reset",
+                  "do": "enter",
+                  "after": 0.76,
+                  "how": "fade",
+                  "for": 0.14
+                },
+                {
+                  "on": "result",
+                  "do": "enter",
+                  "after": 0.86,
+                  "how": "rise",
+                  "for": 0.23
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "canvas",
+          "items": [
+            {
+              "id": "title",
+              "is": "text",
+              "text": "What if the whole team got that check?",
+              "x": 0.041666666666666664,
+              "y": 0.07654320987654321,
+              "w": 0.9166666666666666,
+              "h": 0.08395061728395062,
+              "color": "ink",
+              "font": "sans",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "file",
+              "is": "image",
+              "image": "art/shared-check.svg",
+              "x": 0.2111111111111111,
+              "y": 0.23703703703703705,
+              "w": 0.5777777777777777,
+              "h": 0.2074074074074074
+            },
+            {
+              "id": "arrow",
+              "is": "arrow",
+              "color": "accent",
+              "x": 0.5,
+              "y": 0.4567901234567901,
+              "w": 0,
+              "h": 0.08395061728395062
+            },
+            {
+              "id": "team",
+              "is": "image",
+              "image": "art/shared-team.svg",
+              "x": 0.15833333333333333,
+              "y": 0.5580246913580247,
+              "w": 0.6833333333333333,
+              "h": 0.36049382716049383
+            }
+          ],
+          "steps": [
+            {
+              "say": "What if one pull request could teach every agent on your team to catch this bug?",
+              "moves": [
+                {
+                  "on": "arrow",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "draw",
+                  "for": 0.43,
+                  "cue": "request"
+                },
+                {
+                  "on": "team",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "wipe",
+                  "for": 0.43,
+                  "cue": "every"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Two agents, two kinds of work",
+      "scenes": [
+        {
+          "type": "canvas",
+          "items": [
+            {
+              "id": "icon",
+              "is": "image",
+              "x": 0.07900000000000001,
+              "y": 0.23155555555000001,
+              "w": 0.302,
+              "h": 0.5368888889,
+              "image": "art/factory.svg",
+              "float": true
+            },
+            {
+              "id": "k",
+              "is": "text",
+              "text": "A software factory",
+              "x": 0.42,
+              "y": 0.22,
+              "w": 0.52,
+              "h": 0.049,
+              "color": "accent",
+              "font": "mono",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "l0",
+              "is": "text",
+              "text": "One shared workflow",
+              "x": 0.4,
+              "y": 0.36,
+              "w": 0.56,
+              "h": 0.076,
+              "color": "ink",
+              "font": "sans",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "l1",
+              "is": "text",
+              "text": "For every agent",
+              "x": 0.4,
+              "y": 0.485,
+              "w": 0.56,
+              "h": 0.076,
+              "color": "ink",
+              "font": "sans",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "l2",
+              "is": "text",
+              "text": "For the whole team",
+              "x": 0.4,
+              "y": 0.61,
+              "w": 0.56,
+              "h": 0.076,
+              "color": "accent",
+              "font": "hand",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            }
+          ],
+          "steps": [
+            {
+              "say": "That’s what I want from a software factory. A team agrees on how its agents build and check changes.",
+              "moves": [
+                {
+                  "on": "l0",
+                  "do": "enter",
+                  "after": 0.55,
+                  "how": "rise",
+                  "for": 0.48
+                },
+                {
+                  "on": "l1",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "rise",
+                  "for": 0.48,
+                  "cue": "agents"
+                },
+                {
+                  "on": "icon",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "zoom",
+                  "for": 0.4
+                }
+              ]
+            },
+            {
+              "say": "Then even someone who doesn’t write code can get a fix shipped through that same process.",
+              "moves": [
+                {
+                  "on": "l2",
+                  "do": "enter",
+                  "after": 0.3,
+                  "how": "rise",
+                  "for": 0.48
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "canvas",
+          "items": [
+            {
+              "id": "title",
+              "is": "text",
+              "text": "One issue, two agents",
+              "x": 0.030555555555555555,
+              "y": 0.07901234567901234,
+              "w": 0.9388888888888889,
+              "h": 0.08395061728395062,
+              "color": "ink",
+              "font": "sans",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "request",
+              "is": "image",
+              "image": "art/request.svg",
+              "x": 0.0875,
+              "y": 0.2938271604938272,
+              "w": 0.17222222222222222,
+              "h": 0.30617283950617286
+            },
+            {
+              "id": "task",
+              "is": "text",
+              "text": "PM files an issue",
+              "x": 0.03611111111111111,
+              "y": 0.654320987654321,
+              "w": 0.275,
+              "h": 0.06419753086419754,
+              "color": "yellow",
+              "font": "hand",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "handoff",
+              "is": "arrow",
+              "color": "accent",
+              "x": 0.2708333333333333,
+              "y": 0.4469135802469136,
+              "w": 0.11527777777777778,
+              "h": 0
+            },
+            {
+              "id": "builder",
+              "is": "image",
+              "image": "art/builder.svg",
+              "x": 0.4027777777777778,
+              "y": 0.2740740740740741,
+              "w": 0.19444444444444445,
+              "h": 0.345679012345679
+            },
+            {
+              "id": "build",
+              "is": "text",
+              "text": "Implement",
+              "x": 0.3625,
+              "y": 0.654320987654321,
+              "w": 0.275,
+              "h": 0.06419753086419754,
+              "color": "blue",
+              "font": "hand",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "toQA",
+              "is": "arrow",
+              "color": "accent",
+              "x": 0.6138888888888889,
+              "y": 0.4469135802469136,
+              "w": 0.1125,
+              "h": 0
+            },
+            {
+              "id": "reviewer",
+              "is": "image",
+              "image": "art/reviewer.svg",
+              "x": 0.7277777777777777,
+              "y": 0.2740740740740741,
+              "w": 0.19444444444444445,
+              "h": 0.345679012345679
+            },
+            {
+              "id": "qa",
+              "is": "text",
+              "text": "Check the result",
+              "x": 0.6875,
+              "y": 0.654320987654321,
+              "w": 0.275,
+              "h": 0.06419753086419754,
+              "color": "accent",
+              "font": "hand",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "example",
+              "is": "text",
+              "text": "“Keep dark mode on after a reload.”",
+              "x": 0.075,
+              "y": 0.817283950617284,
+              "w": 0.85,
+              "h": 0.06419753086419754,
+              "color": "ink",
+              "font": "hand",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            }
+          ],
+          "steps": [
+            {
+              "say": "Our product manager opens an issue and adds the factory label. Keep dark mode on after a reload.",
+              "moves": [
+                {
+                  "on": "example",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "type",
+                  "for": 0.9,
+                  "cue": "Keep"
+                }
+              ]
+            },
+            {
+              "say": "The first agent changes the code to save that preference.",
+              "moves": [
+                {
+                  "on": "handoff",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "draw",
+                  "for": 0.5
+                },
+                {
+                  "on": "builder",
+                  "do": "enter",
+                  "after": 0.35,
+                  "how": "rise",
+                  "for": 0.5
+                },
+                {
+                  "on": "build",
+                  "do": "enter",
+                  "after": 0.65,
+                  "how": "rise",
+                  "for": 0.5
+                }
+              ]
+            },
+            {
+              "say": "A second agent handles quality assurance. It picks dark mode, reloads the page, and checks the result.",
+              "moves": [
+                {
+                  "on": "toQA",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "draw",
+                  "for": 0.48
+                },
+                {
+                  "on": "reviewer",
+                  "do": "enter",
+                  "after": 0.38,
+                  "how": "rise",
+                  "for": 0.48
+                },
+                {
+                  "on": "qa",
+                  "do": "enter",
+                  "after": 0.83,
+                  "how": "rise",
+                  "for": 0.48
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "canvas",
+          "items": [
+            {
+              "id": "title",
+              "is": "text",
+              "text": "What happens before coding?",
+              "x": 0.030555555555555555,
+              "y": 0.07901234567901234,
+              "w": 0.9388888888888889,
+              "h": 0.08395061728395062,
+              "color": "ink",
+              "font": "sans",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "bug",
+              "is": "rect",
+              "text": "Bug fix",
+              "x": 0.07361111111111111,
+              "y": 0.28888888888888886,
+              "w": 0.28194444444444444,
+              "h": 0.15308641975308643,
+              "corner": "round",
+              "font": "sans",
+              "color": "yellow",
+              "fill": true,
+              "textSize": "large"
+            },
+            {
+              "id": "bugExample",
+              "is": "text",
+              "text": "“It resets on reload.”",
+              "x": 0.04861111111111111,
+              "y": 0.4641975308641975,
+              "w": 0.3333333333333333,
+              "h": 0.05925925925925926,
+              "color": "ink",
+              "font": "hand",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "top",
+              "is": "arrow",
+              "color": "yellow",
+              "x": 0.3736111111111111,
+              "y": 0.362962962962963,
+              "w": 0.09444444444444444,
+              "h": 0
+            },
+            {
+              "id": "reproduce",
+              "is": "text",
+              "text": "Reproduce the bug",
+              "x": 0.4861111111111111,
+              "y": 0.30864197530864196,
+              "w": 0.46805555555555556,
+              "h": 0.08395061728395062,
+              "color": "yellow",
+              "font": "sans",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "test",
+              "is": "text",
+              "text": "Write a test that fails",
+              "x": 0.475,
+              "y": 0.41975308641975306,
+              "w": 0.49027777777777776,
+              "h": 0.05925925925925926,
+              "color": "ink",
+              "font": "hand",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "feature",
+              "is": "rect",
+              "text": "Feature request",
+              "x": 0.07361111111111111,
+              "y": 0.6419753086419753,
+              "w": 0.28194444444444444,
+              "h": 0.15308641975308643,
+              "corner": "round",
+              "font": "sans",
+              "color": "blue",
+              "fill": true,
+              "textSize": "large"
+            },
+            {
+              "id": "newExample",
+              "is": "text",
+              "text": "“Follow my system theme.”",
+              "x": 0.044444444444444446,
+              "y": 0.8197530864197531,
+              "w": 0.34305555555555556,
+              "h": 0.05925925925925926,
+              "color": "ink",
+              "font": "hand",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "bottom",
+              "is": "arrow",
+              "color": "blue",
+              "x": 0.3736111111111111,
+              "y": 0.7160493827160493,
+              "w": 0.09444444444444444,
+              "h": 0
+            },
+            {
+              "id": "clarify",
+              "is": "text",
+              "text": "Agree on the behavior",
+              "x": 0.4777777777777778,
+              "y": 0.6592592592592592,
+              "w": 0.49027777777777776,
+              "h": 0.08395061728395062,
+              "color": "blue",
+              "font": "sans",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "plan",
+              "is": "text",
+              "text": "Plan the change",
+              "x": 0.4861111111111111,
+              "y": 0.7703703703703704,
+              "w": 0.46805555555555556,
+              "h": 0.05925925925925926,
+              "color": "ink",
+              "font": "hand",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            }
+          ],
+          "steps": [
+            {
+              "say": "For a bug fix, we need to see what’s broken before we touch the code.",
+              "moves": []
+            },
+            {
+              "say": "First, make the bug happen again. Then write a test that catches it.",
+              "moves": [
+                {
+                  "on": "top",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "draw",
+                  "for": 0.48
+                },
+                {
+                  "on": "reproduce",
+                  "do": "enter",
+                  "after": 0.35,
+                  "how": "rise",
+                  "for": 0.48
+                },
+                {
+                  "on": "test",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "rise",
+                  "for": 0.48,
+                  "cue": "test"
+                }
+              ]
+            },
+            {
+              "say": "But what if the request is a new feature? Make the editor follow my computer’s theme.",
+              "moves": [
+                {
+                  "on": "feature",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "rise",
+                  "for": 0.5
+                },
+                {
+                  "on": "newExample",
+                  "do": "enter",
+                  "after": 0.45,
+                  "how": "rise",
+                  "for": 0.5
+                }
+              ]
+            },
+            {
+              "say": "Should a manual choice override the system setting? We want the agent to ask, then plan the change.",
+              "moves": [
+                {
+                  "on": "bottom",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "draw",
+                  "for": 0.5
+                },
+                {
+                  "on": "clarify",
+                  "do": "enter",
+                  "after": 0.45,
+                  "how": "rise",
+                  "for": 0.5
+                },
+                {
+                  "on": "plan",
+                  "do": "enter",
+                  "after": 2.7,
+                  "how": "rise",
+                  "for": 0.5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "canvas",
+          "items": [
+            {
+              "id": "title",
+              "is": "text",
+              "text": "Two paths, one quality check",
+              "x": 0.030555555555555555,
+              "y": 0.07901234567901234,
+              "w": 0.9388888888888889,
+              "h": 0.08395061728395062,
+              "color": "ink",
+              "font": "sans",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "bug",
+              "is": "text",
+              "text": "Reproduce the bug",
+              "x": 0.04861111111111111,
+              "y": 0.2518518518518518,
+              "w": 0.29583333333333334,
+              "h": 0.06172839506172839,
+              "color": "yellow",
+              "font": "sans",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "a",
+              "is": "arrow",
+              "color": "yellow",
+              "x": 0.35,
+              "y": 0.3234567901234568,
+              "w": 0.075,
+              "h": 0.09876543209876543
+            },
+            {
+              "id": "feature",
+              "is": "text",
+              "text": "Agree on the feature",
+              "x": 0.04722222222222222,
+              "y": 0.6172839506172839,
+              "w": 0.30416666666666664,
+              "h": 0.06172839506172839,
+              "color": "blue",
+              "font": "sans",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "b",
+              "is": "arrow",
+              "color": "blue",
+              "x": 0.35138888888888886,
+              "y": 0.6074074074074074,
+              "w": 0.07361111111111111,
+              "h": -0.10123456790123457
+            },
+            {
+              "id": "builder",
+              "is": "image",
+              "image": "art/builder.svg",
+              "x": 0.425,
+              "y": 0.3160493827160494,
+              "w": 0.16805555555555557,
+              "h": 0.29876543209876544
+            },
+            {
+              "id": "build",
+              "is": "text",
+              "text": "Implement",
+              "x": 0.3888888888888889,
+              "y": 0.6296296296296297,
+              "w": 0.2361111111111111,
+              "h": 0.05925925925925926,
+              "color": "blue",
+              "font": "hand",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "check",
+              "is": "arrow",
+              "color": "accent",
+              "x": 0.6,
+              "y": 0.4666666666666667,
+              "w": 0.10555555555555556,
+              "h": 0
+            },
+            {
+              "id": "reviewer",
+              "is": "image",
+              "image": "art/reviewer.svg",
+              "x": 0.7138888888888889,
+              "y": 0.3160493827160494,
+              "w": 0.16805555555555557,
+              "h": 0.29876543209876544
+            },
+            {
+              "id": "qa",
+              "is": "text",
+              "text": "Review",
+              "x": 0.6861111111111111,
+              "y": 0.6296296296296297,
+              "w": 0.22361111111111112,
+              "h": 0.05925925925925926,
+              "color": "accent",
+              "font": "hand",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            }
+          ],
+          "steps": [
+            {
+              "say": "So a bug starts with a failing test, and a feature starts with an agreed plan.",
+              "moves": [
+                {
+                  "on": "a",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "draw",
+                  "for": 0.48
+                },
+                {
+                  "on": "b",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "draw",
+                  "for": 0.48,
+                  "cue": "feature"
+                },
+                {
+                  "on": "builder",
+                  "do": "enter",
+                  "after": 0.1,
+                  "how": "rise",
+                  "for": 0.48,
+                  "cue": "agreed"
+                }
+              ]
+            },
+            {
+              "say": "From there, one agent implements the change. Another checks it in the browser. A developer reviews the evidence.",
+              "moves": [
+                {
+                  "on": "build",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "rise",
+                  "for": 0.48
+                },
+                {
+                  "on": "check",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "draw",
+                  "for": 0.48,
+                  "cue": "implements"
+                },
+                {
+                  "on": "reviewer",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "rise",
+                  "for": 0.48,
+                  "cue": "another"
+                },
+                {
+                  "on": "qa",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "rise",
+                  "for": 0.48,
+                  "cue": "checks"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "canvas",
+          "items": [
+            {
+              "id": "icon",
+              "is": "image",
+              "image": "art/branch.svg",
+              "x": 0.08600000000000002,
+              "y": 0.26,
+              "w": 0.288,
+              "h": 0.48
+            },
+            {
+              "id": "k",
+              "is": "text",
+              "text": "The team decides",
+              "x": 0.42,
+              "y": 0.22,
+              "w": 0.52,
+              "h": 0.049,
+              "color": "blue",
+              "font": "mono",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "l0",
+              "is": "text",
+              "text": "No copy and paste",
+              "x": 0.4,
+              "y": 0.36,
+              "w": 0.56,
+              "h": 0.076,
+              "color": "ink",
+              "font": "sans",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "l1",
+              "is": "text",
+              "text": "Share your workflow",
+              "x": 0.4,
+              "y": 0.485,
+              "w": 0.56,
+              "h": 0.076,
+              "color": "ink",
+              "font": "sans",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "l2",
+              "is": "text",
+              "text": "Where does it live?",
+              "x": 0.4,
+              "y": 0.61,
+              "w": 0.56,
+              "h": 0.076,
+              "color": "blue",
+              "font": "hand",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            }
+          ],
+          "steps": [
+            {
+              "say": "The next time a bug comes in, nobody has to remember which instructions to paste into a chat.",
+              "moves": [
+                {
+                  "on": "l0",
+                  "do": "enter",
+                  "after": 0.38,
+                  "how": "rise",
+                  "for": 0.48
+                },
+                {
+                  "on": "l1",
+                  "do": "enter",
+                  "after": 2,
+                  "how": "rise",
+                  "for": 0.48
+                },
+                {
+                  "on": "icon",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "zoom",
+                  "for": 0.4
+                }
+              ]
+            },
+            {
+              "say": "But where does the team put those instructions so everyone can review and improve them?",
+              "moves": [
+                {
+                  "on": "l2",
+                  "do": "enter",
+                  "after": 0.6,
+                  "how": "rise",
+                  "for": 0.48
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "The Open Factory Spec",
+      "scenes": [
+        {
+          "type": "shot",
+          "image": "shots/spec.png",
+          "focus": {
+            "x": 0.124,
+            "y": 0.75,
+            "w": 0.49,
+            "h": 0.16
+          },
+          "label": "Warp / GitHub",
+          "say": "The team at Warp has published a format for exactly this. They call it the Open Factory Spec.",
+          "into": "dissolve"
+        },
+        {
+          "type": "shot",
+          "image": "shots/warp.png",
+          "focus": {
+            "x": 0.27,
+            "y": 0.365,
+            "w": 0.481,
+            "h": 0.136
+          },
+          "label": "Warp Docs / Definition",
+          "say": "We write the workflow in YAML and Markdown. A program called a runtime reads those files, starts the workers, and coordinates the handoffs."
+        },
+        {
+          "type": "canvas",
+          "items": [
+            {
+              "id": "question",
+              "is": "text",
+              "text": "Where does the team set its defaults?",
+              "x": 0.059722222222222225,
+              "y": 0.07901234567901234,
+              "w": 0.9027777777777778,
+              "h": 0.08395061728395062,
+              "font": "sans",
+              "color": "ink",
+              "align": "left",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "tree",
+              "is": "image",
+              "image": "art/tree-0.svg",
+              "x": 0.059722222222222225,
+              "y": 0.23703703703703705,
+              "w": 0.2708333333333333,
+              "h": 0.6049382716049383
+            },
+            {
+              "id": "arrow",
+              "is": "arrow",
+              "x": 0.29638888888888887,
+              "y": 0.37037037037037035,
+              "w": 0.11611111111111114,
+              "h": 0.14074074074074075,
+              "color": "accent"
+            },
+            {
+              "id": "config",
+              "is": "image",
+              "image": "art/settings.svg",
+              "x": 0.4513888888888889,
+              "y": 0.2641975308641975,
+              "w": 0.4777777777777778,
+              "h": 0.4888888888888889,
+              "turn": -2
+            },
+            {
+              "id": "note",
+              "is": "text",
+              "text": "Shared settings",
+              "x": 0.42083333333333334,
+              "y": 0.7950617283950617,
+              "w": 0.5430555555555555,
+              "h": 0.06666666666666667,
+              "font": "hand",
+              "color": "accent",
+              "align": "center",
+              "framed": true
+            }
+          ],
+          "steps": [
+            {
+              "say": "The file at the top defines shared settings, like our default model.",
+              "moves": [
+                {
+                  "on": "arrow",
+                  "do": "enter",
+                  "after": 0.1,
+                  "how": "draw",
+                  "for": 0.54
+                },
+                {
+                  "on": "config",
+                  "do": "enter",
+                  "after": 0.42,
+                  "how": "slide",
+                  "for": 0.54
+                },
+                {
+                  "on": "note",
+                  "do": "enter",
+                  "after": 1.4,
+                  "how": "rise",
+                  "for": 0.54
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "canvas",
+          "items": [
+            {
+              "id": "question",
+              "is": "text",
+              "text": "Who does the work?",
+              "x": 0.059722222222222225,
+              "y": 0.07901234567901234,
+              "w": 0.9027777777777778,
+              "h": 0.08395061728395062,
+              "font": "sans",
+              "color": "ink",
+              "align": "left",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "tree",
+              "is": "image",
+              "image": "art/tree-1.svg",
+              "x": 0.059722222222222225,
+              "y": 0.23703703703703705,
+              "w": 0.2708333333333333,
+              "h": 0.6049382716049383
+            },
+            {
+              "id": "arrow",
+              "is": "arrow",
+              "x": 0.23416666666666666,
+              "y": 0.454320987654321,
+              "w": 0.17833333333333334,
+              "h": 0.056790123456790124,
+              "color": "accent"
+            },
+            {
+              "id": "bot0",
+              "is": "image",
+              "image": "art/foreman-named.svg",
+              "x": 0.43472222222222223,
+              "y": 0.30864197530864196,
+              "w": 0.1527777777777778,
+              "h": 0.33950617283950624
+            },
+            {
+              "id": "bot1",
+              "is": "image",
+              "image": "art/builder-named.svg",
+              "x": 0.6111111111111112,
+              "y": 0.30864197530864196,
+              "w": 0.1527777777777778,
+              "h": 0.33950617283950624
+            },
+            {
+              "id": "bot2",
+              "is": "image",
+              "image": "art/reviewer-named.svg",
+              "x": 0.7875,
+              "y": 0.30864197530864196,
+              "w": 0.1527777777777778,
+              "h": 0.33950617283950624
+            },
+            {
+              "id": "note",
+              "is": "text",
+              "text": "Each worker has a role",
+              "x": 0.42083333333333334,
+              "y": 0.7950617283950617,
+              "w": 0.5430555555555555,
+              "h": 0.06666666666666667,
+              "font": "hand",
+              "color": "accent",
+              "align": "center",
+              "framed": true
+            }
+          ],
+          "steps": [
+            {
+              "say": "Workers are the agents that take on different jobs.",
+              "moves": [
+                {
+                  "on": "arrow",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "draw",
+                  "for": 0.48
+                },
+                {
+                  "on": "bot0",
+                  "do": "enter",
+                  "after": 0.25,
+                  "how": "rise",
+                  "for": 0.48
+                },
+                {
+                  "on": "bot1",
+                  "do": "enter",
+                  "after": 0.8,
+                  "how": "rise",
+                  "for": 0.48
+                },
+                {
+                  "on": "bot2",
+                  "do": "enter",
+                  "after": 1.3,
+                  "how": "rise",
+                  "for": 0.48
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "canvas",
+          "items": [
+            {
+              "id": "question",
+              "is": "text",
+              "text": "What does a reviewer actually do?",
+              "x": 0.059722222222222225,
+              "y": 0.07901234567901234,
+              "w": 0.9027777777777778,
+              "h": 0.08395061728395062,
+              "font": "sans",
+              "color": "ink",
+              "align": "left",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "tree",
+              "is": "image",
+              "image": "art/tree-2.svg",
+              "x": 0.059722222222222225,
+              "y": 0.23703703703703705,
+              "w": 0.2708333333333333,
+              "h": 0.6049382716049383
+            },
+            {
+              "id": "arrow",
+              "is": "arrow",
+              "x": 0.2186111111111111,
+              "y": 0.5382716049382716,
+              "w": 0.19388888888888892,
+              "h": -0.027160493827160494,
+              "color": "accent"
+            },
+            {
+              "id": "flow",
+              "is": "image",
+              "image": "art/route.svg",
+              "x": 0.4444444444444444,
+              "y": 0.19506172839506172,
+              "w": 0.4777777777777778,
+              "h": 0.07407407407407407
+            },
+            {
+              "id": "review",
+              "is": "image",
+              "image": "art/review.svg",
+              "x": 0.4513888888888889,
+              "y": 0.2814814814814815,
+              "w": 0.4777777777777778,
+              "h": 0.4888888888888889,
+              "turn": -2
+            },
+            {
+              "id": "note",
+              "is": "text",
+              "text": "The assignment for this step",
+              "x": 0.42083333333333334,
+              "y": 0.7950617283950617,
+              "w": 0.5430555555555555,
+              "h": 0.06666666666666667,
+              "font": "hand",
+              "color": "accent",
+              "align": "center",
+              "framed": true
+            }
+          ],
+          "steps": [
+            {
+              "say": "Our review stage tells the reviewer which skill to use for settings changes.",
+              "moves": [
+                {
+                  "on": "arrow",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "draw",
+                  "for": 0.48
+                },
+                {
+                  "on": "flow",
+                  "do": "enter",
+                  "after": 0.24,
+                  "how": "wipe",
+                  "for": 0.48
+                },
+                {
+                  "on": "review",
+                  "do": "enter",
+                  "after": 0.6,
+                  "how": "slide",
+                  "for": 0.48
+                },
+                {
+                  "on": "note",
+                  "do": "enter",
+                  "after": 1.25,
+                  "how": "rise",
+                  "for": 0.48
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Skills, scoring and factory.yaml",
+      "scenes": [
+        {
+          "type": "canvas",
+          "items": [
+            {
+              "id": "question",
+              "is": "text",
+              "text": "What can the agents share?",
+              "x": 0.059722222222222225,
+              "y": 0.07901234567901234,
+              "w": 0.9027777777777778,
+              "h": 0.08395061728395062,
+              "font": "sans",
+              "color": "ink",
+              "align": "left",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "tree",
+              "is": "image",
+              "image": "art/tree-3.svg",
+              "x": 0.059722222222222225,
+              "y": 0.23703703703703705,
+              "w": 0.2708333333333333,
+              "h": 0.6049382716049383
+            },
+            {
+              "id": "arrow",
+              "is": "arrow",
+              "x": 0.2186111111111111,
+              "y": 0.6222222222222222,
+              "w": 0.19388888888888892,
+              "h": -0.1111111111111111,
+              "color": "accent"
+            },
+            {
+              "id": "builder",
+              "is": "image",
+              "image": "art/builder.svg",
+              "x": 0.4236111111111111,
+              "y": 0.1925925925925926,
+              "w": 0.14166666666666666,
+              "h": 0.2518518518518518
+            },
+            {
+              "id": "reviewer",
+              "is": "image",
+              "image": "art/reviewer.svg",
+              "x": 0.8125,
+              "y": 0.1925925925925926,
+              "w": 0.14166666666666666,
+              "h": 0.2518518518518518
+            },
+            {
+              "id": "skill",
+              "is": "image",
+              "image": "art/procedure.svg",
+              "x": 0.4861111111111111,
+              "y": 0.5209876543209877,
+              "w": 0.2388888888888889,
+              "h": 0.2518518518518518,
+              "turn": -4
+            },
+            {
+              "id": "note",
+              "is": "text",
+              "text": "One reusable procedure",
+              "x": 0.42083333333333334,
+              "y": 0.7950617283950617,
+              "w": 0.5430555555555555,
+              "h": 0.06666666666666667,
+              "font": "hand",
+              "color": "accent",
+              "align": "center",
+              "framed": true
+            },
+            {
+              "id": "name1",
+              "is": "text",
+              "x": 0.4136111111111111,
+              "y": 0.4474444444444444,
+              "w": 0.16166666666666665,
+              "h": 0.048,
+              "font": "hand",
+              "color": "blue",
+              "framed": true,
+              "align": "center",
+              "text": "Builder"
+            },
+            {
+              "id": "name2",
+              "is": "text",
+              "x": 0.8025,
+              "y": 0.4474444444444444,
+              "w": 0.16166666666666665,
+              "h": 0.048,
+              "font": "hand",
+              "color": "accent",
+              "framed": true,
+              "align": "center",
+              "text": "Reviewer"
+            }
+          ],
+          "steps": [
+            {
+              "say": "Skills are procedures that several workers can share.",
+              "moves": [
+                {
+                  "on": "arrow",
+                  "do": "enter",
+                  "after": 0.1,
+                  "how": "draw",
+                  "for": 0.54
+                },
+                {
+                  "on": "skill",
+                  "do": "enter",
+                  "after": 0.5,
+                  "how": "rise",
+                  "for": 0.54
+                },
+                {
+                  "on": "skill",
+                  "do": "move",
+                  "after": 1.24,
+                  "place": {
+                    "x": 0.6652777777777777,
+                    "y": 0.5209876543209877
+                  },
+                  "for": 0.68,
+                  "ease": "inOut"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "canvas",
+          "items": [
+            {
+              "id": "question",
+              "is": "text",
+              "text": "Did the reviewer follow through?",
+              "x": 0.059722222222222225,
+              "y": 0.07901234567901234,
+              "w": 0.9027777777777778,
+              "h": 0.08395061728395062,
+              "font": "sans",
+              "color": "ink",
+              "align": "left",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "tree",
+              "is": "image",
+              "image": "art/tree-4.svg",
+              "x": 0.059722222222222225,
+              "y": 0.23703703703703705,
+              "w": 0.2708333333333333,
+              "h": 0.6049382716049383
+            },
+            {
+              "id": "arrow",
+              "is": "arrow",
+              "x": 0.23416666666666666,
+              "y": 0.7061728395061728,
+              "w": 0.17833333333333334,
+              "h": -0.19506172839506172,
+              "color": "accent"
+            },
+            {
+              "id": "grade",
+              "is": "image",
+              "image": "art/grade.svg",
+              "x": 0.475,
+              "y": 0.2345679012345679,
+              "w": 0.4305555555555556,
+              "h": 0.49876543209876545
+            },
+            {
+              "id": "one",
+              "is": "image",
+              "image": "art/tick.svg",
+              "x": 0.8222222222222222,
+              "y": 0.45185185185185184,
+              "w": 0.03888888888888889,
+              "h": 0.0691358024691358
+            },
+            {
+              "id": "two",
+              "is": "image",
+              "image": "art/pass.svg",
+              "x": 0.8222222222222222,
+              "y": 0.5679012345679012,
+              "w": 0.03888888888888889,
+              "h": 0.0691358024691358
+            },
+            {
+              "id": "note",
+              "is": "text",
+              "text": "Score one run",
+              "x": 0.42083333333333334,
+              "y": 0.7950617283950617,
+              "w": 0.5430555555555555,
+              "h": 0.06666666666666667,
+              "font": "hand",
+              "color": "accent",
+              "align": "center",
+              "framed": true
+            }
+          ],
+          "steps": [
+            {
+              "say": "A scorer grades a run against criteria you choose.",
+              "moves": [
+                {
+                  "on": "arrow",
+                  "do": "enter",
+                  "after": 0.1,
+                  "how": "draw",
+                  "for": 0.54
+                },
+                {
+                  "on": "grade",
+                  "do": "enter",
+                  "after": 0.4,
+                  "how": "rise",
+                  "for": 0.54
+                },
+                {
+                  "on": "one",
+                  "do": "enter",
+                  "after": 0.97,
+                  "how": "zoom",
+                  "for": 0.54
+                },
+                {
+                  "on": "two",
+                  "do": "enter",
+                  "after": 1.6099999999999999,
+                  "how": "zoom",
+                  "for": 0.54
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "canvas",
+          "items": [
+            {
+              "id": "question",
+              "is": "text",
+              "text": "Does the skill improve our results?",
+              "x": 0.059722222222222225,
+              "y": 0.07901234567901234,
+              "w": 0.9027777777777778,
+              "h": 0.08395061728395062,
+              "font": "sans",
+              "color": "ink",
+              "align": "left",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "tree",
+              "is": "image",
+              "image": "art/tree-5.svg",
+              "x": 0.059722222222222225,
+              "y": 0.23703703703703705,
+              "w": 0.2708333333333333,
+              "h": 0.6049382716049383
+            },
+            {
+              "id": "arrow",
+              "is": "arrow",
+              "x": 0.2808333333333333,
+              "y": 0.7901234567901234,
+              "w": 0.13166666666666668,
+              "h": -0.27901234567901234,
+              "color": "accent"
+            },
+            {
+              "id": "test",
+              "is": "image",
+              "image": "art/compare.svg",
+              "x": 0.44166666666666665,
+              "y": 0.2716049382716049,
+              "w": 0.4888888888888889,
+              "h": 0.4617283950617284
+            },
+            {
+              "id": "a",
+              "is": "image",
+              "image": "art/baseline.svg",
+              "x": 0.4722222222222222,
+              "y": 0.49135802469135803,
+              "w": 0.19305555555555556,
+              "h": 0.03209876543209877
+            },
+            {
+              "id": "b",
+              "is": "image",
+              "image": "art/variant.svg",
+              "x": 0.4722222222222222,
+              "y": 0.6419753086419753,
+              "w": 0.3541666666666667,
+              "h": 0.03209876543209877
+            },
+            {
+              "id": "note",
+              "is": "text",
+              "text": "Example · fixes that pass",
+              "x": 0.42083333333333334,
+              "y": 0.7950617283950617,
+              "w": 0.5430555555555555,
+              "h": 0.06666666666666667,
+              "font": "hand",
+              "color": "accent",
+              "align": "center",
+              "framed": true
+            }
+          ],
+          "steps": [
+            {
+              "say": "Benchmarks let you compare different setups on the same tasks.",
+              "moves": [
+                {
+                  "on": "arrow",
+                  "do": "enter",
+                  "after": 0.1,
+                  "how": "draw",
+                  "for": 0.54
+                },
+                {
+                  "on": "test",
+                  "do": "enter",
+                  "after": 0.36,
+                  "how": "rise",
+                  "for": 0.54
+                },
+                {
+                  "on": "a",
+                  "do": "enter",
+                  "after": 0.97,
+                  "how": "wipe",
+                  "for": 0.54
+                },
+                {
+                  "on": "b",
+                  "do": "enter",
+                  "after": 1.6099999999999999,
+                  "how": "wipe",
+                  "for": 0.54
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "canvas",
+          "items": [
+            {
+              "id": "code",
+              "is": "image",
+              "image": "art/root-file.svg",
+              "x": 0.08888888888888889,
+              "y": 0.15555555555555556,
+              "w": 0.8222222222222222,
+              "h": 0.6123456790123457
+            },
+            {
+              "id": "mark",
+              "is": "rect",
+              "x": 0.14722222222222223,
+              "y": 0.3135802469135803,
+              "w": 0.7347222222222223,
+              "h": 0.16296296296296298,
+              "rough": "clean",
+              "color": "accent",
+              "corner": "round",
+              "stroke": "thin"
+            },
+            {
+              "id": "root",
+              "is": "text",
+              "text": "The factory name and spec version",
+              "x": 0.04861111111111111,
+              "y": 0.817283950617284,
+              "w": 0.9027777777777778,
+              "h": 0.0691358024691358,
+              "color": "accent",
+              "font": "hand",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "repo",
+              "is": "text",
+              "text": "Claude Code + Opus",
+              "x": 0.04861111111111111,
+              "y": 0.817283950617284,
+              "w": 0.9027777777777778,
+              "h": 0.0691358024691358,
+              "color": "accent",
+              "font": "hand",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            }
+          ],
+          "steps": [
+            {
+              "say": "Let’s open the file at the root. This example uses version zero point one of the spec.",
+              "moves": [
+                {
+                  "on": "mark",
+                  "do": "enter",
+                  "after": 0.4,
+                  "how": "draw",
+                  "for": 0.45
+                },
+                {
+                  "on": "root",
+                  "do": "enter",
+                  "after": 0.72,
+                  "how": "rise",
+                  "for": 0.48
+                }
+              ]
+            },
+            {
+              "say": "Our repository is called editor. Under worker defaults, the harness tells us which tool runs the agent. We chose Anthropic’s Claude Code with the Opus model.",
+              "moves": [
+                {
+                  "on": "root",
+                  "do": "leave",
+                  "how": "fade",
+                  "after": 0,
+                  "for": 0.24
+                },
+                {
+                  "on": "mark",
+                  "do": "move",
+                  "place": {
+                    "y": 0.48148148148148145,
+                    "h": 0.254320987654321
+                  },
+                  "after": 0,
+                  "for": 0.56,
+                  "ease": "inOut"
+                },
+                {
+                  "on": "repo",
+                  "do": "enter",
+                  "after": 0.51,
+                  "how": "rise",
+                  "for": 0.48
+                }
+              ]
+            }
+          ],
+          "into": "dissolve"
+        }
+      ]
+    },
+    {
+      "name": "Workers and skills",
+      "scenes": [
+        {
+          "type": "shot",
+          "image": "shots/workers.png",
+          "focus": {
+            "x": 0.27,
+            "y": 0.365,
+            "w": 0.48,
+            "h": 0.135
+          },
+          "label": "Warp Docs / Workers",
+          "say": "A worker is an agent with a particular job, and the Foreman is the worker that coordinates the request."
+        },
+        {
+          "type": "canvas",
+          "items": [
+            {
+              "id": "title",
+              "is": "text",
+              "text": "Who does what?",
+              "x": 0.05,
+              "y": 0.1,
+              "w": 0.9,
+              "h": 0.085,
+              "color": "ink",
+              "font": "sans",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "a0",
+              "is": "image",
+              "x": 0.08000000000000002,
+              "y": 0.242666666665,
+              "w": 0.24,
+              "h": 0.42666666667,
+              "image": "art/foreman.svg"
+            },
+            {
+              "id": "b0",
+              "is": "text",
+              "text": "Foreman",
+              "x": 0.06,
+              "y": 0.69,
+              "w": 0.28,
+              "h": 0.063,
+              "color": "yellow",
+              "font": "hand",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "a1",
+              "is": "image",
+              "x": 0.38,
+              "y": 0.242666666665,
+              "w": 0.24,
+              "h": 0.42666666667,
+              "image": "art/builder.svg"
+            },
+            {
+              "id": "b1",
+              "is": "text",
+              "text": "Builder",
+              "x": 0.36,
+              "y": 0.69,
+              "w": 0.28,
+              "h": 0.063,
+              "color": "blue",
+              "font": "hand",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "a2",
+              "is": "image",
+              "x": 0.68,
+              "y": 0.242666666665,
+              "w": 0.24,
+              "h": 0.42666666667,
+              "image": "art/reviewer.svg"
+            },
+            {
+              "id": "b2",
+              "is": "text",
+              "text": "Reviewer",
+              "x": 0.6599999999999999,
+              "y": 0.69,
+              "w": 0.28,
+              "h": 0.063,
+              "color": "accent",
+              "font": "hand",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "detail0",
+              "is": "text",
+              "text": "Coordinate",
+              "x": 0.06666666666666667,
+              "y": 0.7728395061728395,
+              "w": 0.26666666666666666,
+              "h": 0.05185185185185185,
+              "color": "ink",
+              "font": "sans",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "detail1",
+              "is": "text",
+              "text": "Implement",
+              "x": 0.36666666666666664,
+              "y": 0.7728395061728395,
+              "w": 0.26666666666666666,
+              "h": 0.05185185185185185,
+              "color": "ink",
+              "font": "sans",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "detail2",
+              "is": "text",
+              "text": "Check",
+              "x": 0.6666666666666666,
+              "y": 0.7728395061728395,
+              "w": 0.26666666666666666,
+              "h": 0.05185185185185185,
+              "color": "ink",
+              "font": "sans",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            }
+          ],
+          "steps": [
+            {
+              "say": "For our bug, the Foreman can ask which browser the problem happened in.",
+              "moves": [
+                {
+                  "on": "a0",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "rise"
+                },
+                {
+                  "on": "b0",
+                  "do": "enter",
+                  "after": 0.4,
+                  "how": "rise"
+                },
+                {
+                  "on": "detail0",
+                  "do": "enter",
+                  "after": 1.08,
+                  "how": "rise",
+                  "for": 0.48
+                }
+              ]
+            },
+            {
+              "say": "The builder changes how the editor saves your choice.",
+              "moves": [
+                {
+                  "on": "a1",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "rise"
+                },
+                {
+                  "on": "b1",
+                  "do": "enter",
+                  "after": 0.4,
+                  "how": "rise"
+                },
+                {
+                  "on": "detail1",
+                  "do": "enter",
+                  "after": 1.08,
+                  "how": "rise",
+                  "for": 0.48
+                }
+              ]
+            },
+            {
+              "say": "The reviewer tries to break the fix.",
+              "moves": [
+                {
+                  "on": "a2",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "rise"
+                },
+                {
+                  "on": "b2",
+                  "do": "enter",
+                  "after": 0.4,
+                  "how": "rise"
+                },
+                {
+                  "on": "detail2",
+                  "do": "enter",
+                  "after": 1.08,
+                  "how": "rise",
+                  "for": 0.48
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "canvas",
+          "items": [
+            {
+              "id": "agent",
+              "is": "image",
+              "image": "art/reviewer.svg",
+              "x": 0.05138888888888889,
+              "y": 0.2691358024691358,
+              "w": 0.2222222222222222,
+              "h": 0.3950617283950617
+            },
+            {
+              "id": "file",
+              "is": "image",
+              "image": "art/worker-file.svg",
+              "x": 0.30277777777777776,
+              "y": 0.18518518518518517,
+              "w": 0.625,
+              "h": 0.6123456790123457
+            },
+            {
+              "id": "mark",
+              "is": "rect",
+              "x": 0.3625,
+              "y": 0.4271604938271605,
+              "w": 0.4166666666666667,
+              "h": 0.15555555555555556,
+              "rough": "clean",
+              "color": "blue",
+              "corner": "round",
+              "stroke": "thin"
+            },
+            {
+              "id": "model",
+              "is": "text",
+              "text": "Claude Code + Sonnet",
+              "x": 0.04861111111111111,
+              "y": 0.8320987654320988,
+              "w": 0.9027777777777778,
+              "h": 0.0691358024691358,
+              "color": "blue",
+              "font": "hand",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "rule",
+              "is": "text",
+              "text": "Instructions for every review",
+              "x": 0.04861111111111111,
+              "y": 0.8320987654320988,
+              "w": 0.9027777777777778,
+              "h": 0.0691358024691358,
+              "color": "accent",
+              "font": "hand",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            }
+          ],
+          "steps": [
+            {
+              "say": "At the top of the reviewer’s Markdown file, only the model changes. We switch from Opus to Sonnet and keep the same tool.",
+              "moves": [
+                {
+                  "on": "file",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "slide",
+                  "for": 0.48
+                },
+                {
+                  "on": "mark",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "draw",
+                  "for": 0.48,
+                  "cue": "top"
+                },
+                {
+                  "on": "model",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "rise",
+                  "for": 0.48,
+                  "cue": "switch"
+                }
+              ]
+            },
+            {
+              "say": "Below that, we write instructions that apply to every review, like asking for evidence before passing a change.",
+              "moves": [
+                {
+                  "on": "model",
+                  "do": "leave",
+                  "how": "fade",
+                  "after": 0,
+                  "for": 0.24
+                },
+                {
+                  "on": "mark",
+                  "do": "move",
+                  "place": {
+                    "y": 0.6790123456790124,
+                    "w": 0.5430555555555555,
+                    "h": 0.08888888888888889,
+                    "color": "accent"
+                  },
+                  "after": 0,
+                  "for": 0.57,
+                  "ease": "inOut"
+                },
+                {
+                  "on": "rule",
+                  "do": "enter",
+                  "after": 0.52,
+                  "how": "rise",
+                  "for": 0.48
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "canvas",
+          "items": [
+            {
+              "id": "title",
+              "is": "text",
+              "text": "One procedure, many workers",
+              "x": 0.041666666666666664,
+              "y": 0.07654320987654321,
+              "w": 0.9166666666666666,
+              "h": 0.08395061728395062,
+              "color": "ink",
+              "font": "sans",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "file",
+              "is": "image",
+              "image": "art/skill-card.svg",
+              "x": 0.059722222222222225,
+              "y": 0.25679012345679014,
+              "w": 0.6013888888888889,
+              "h": 0.5061728395061729
+            },
+            {
+              "id": "example",
+              "is": "image",
+              "image": "art/theme.svg",
+              "x": 0.7013888888888888,
+              "y": 0.29876543209876544,
+              "w": 0.24166666666666667,
+              "h": 0.42962962962962964
+            },
+            {
+              "id": "line",
+              "is": "rect",
+              "x": 0.13055555555555556,
+              "y": 0.4049382716049383,
+              "w": 0.4652777777777778,
+              "h": 0.1037037037037037,
+              "rough": "clean",
+              "color": "good",
+              "corner": "round",
+              "stroke": "thin"
+            },
+            {
+              "id": "tip",
+              "is": "text",
+              "text": "Use the same check for any setting.",
+              "x": 0.04861111111111111,
+              "y": 0.817283950617284,
+              "w": 0.9027777777777778,
+              "h": 0.0691358024691358,
+              "color": "accent",
+              "font": "hand",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            }
+          ],
+          "steps": [
+            {
+              "say": "The exact steps for testing a setting can live in a separate skill.",
+              "moves": [
+                {
+                  "on": "file",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "slide",
+                  "for": 0.48
+                }
+              ]
+            },
+            {
+              "say": "Change it through the interface, reload, and compare the result with what you picked.",
+              "moves": [
+                {
+                  "on": "line",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "draw",
+                  "for": 0.48
+                },
+                {
+                  "on": "line",
+                  "do": "move",
+                  "place": {
+                    "y": 0.5111111111111111
+                  },
+                  "after": 0,
+                  "for": 0.32,
+                  "ease": "inOut",
+                  "cue": "reload"
+                },
+                {
+                  "on": "line",
+                  "do": "move",
+                  "place": {
+                    "y": 0.6172839506172839
+                  },
+                  "after": 0,
+                  "for": 0.32,
+                  "ease": "inOut",
+                  "cue": "compare"
+                },
+                {
+                  "on": "tip",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "rise",
+                  "for": 0.48,
+                  "cue": "result"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Blueprints and stages",
+      "scenes": [
+        {
+          "type": "shot",
+          "image": "shots/blueprints.png",
+          "focus": {
+            "x": 0.27,
+            "y": 0.141,
+            "w": 0.49,
+            "h": 0.134
+          },
+          "label": "Warp Docs / Blueprints",
+          "say": "So who tells the builder when to hand the change to the reviewer?",
+          "into": "dissolve"
+        },
+        {
+          "type": "canvas",
+          "items": [
+            {
+              "id": "title",
+              "is": "text",
+              "text": "A blueprint connects the stages",
+              "x": 0.041666666666666664,
+              "y": 0.07654320987654321,
+              "w": 0.9166666666666666,
+              "h": 0.08395061728395062,
+              "color": "ink",
+              "font": "sans",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "p0",
+              "is": "image",
+              "image": "art/foreman.svg",
+              "x": 0.09722222222222222,
+              "y": 0.291358024691358,
+              "w": 0.18888888888888888,
+              "h": 0.3358024691358025
+            },
+            {
+              "id": "l0",
+              "is": "text",
+              "text": "Plan",
+              "x": 0.05277777777777778,
+              "y": 0.6617283950617284,
+              "w": 0.2777777777777778,
+              "h": 0.06172839506172839,
+              "color": "yellow",
+              "font": "hand",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "p1",
+              "is": "image",
+              "image": "art/builder.svg",
+              "x": 0.40555555555555556,
+              "y": 0.291358024691358,
+              "w": 0.18888888888888888,
+              "h": 0.3358024691358025
+            },
+            {
+              "id": "l1",
+              "is": "text",
+              "text": "Build",
+              "x": 0.3611111111111111,
+              "y": 0.6617283950617284,
+              "w": 0.2777777777777778,
+              "h": 0.06172839506172839,
+              "color": "blue",
+              "font": "hand",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "a1",
+              "is": "arrow",
+              "color": "accent",
+              "x": 0.29305555555555557,
+              "y": 0.4617283950617284,
+              "w": 0.09305555555555556,
+              "h": 0
+            },
+            {
+              "id": "p2",
+              "is": "image",
+              "image": "art/reviewer.svg",
+              "x": 0.7138888888888889,
+              "y": 0.291358024691358,
+              "w": 0.18888888888888888,
+              "h": 0.3358024691358025
+            },
+            {
+              "id": "l2",
+              "is": "text",
+              "text": "Review",
+              "x": 0.6694444444444444,
+              "y": 0.6617283950617284,
+              "w": 0.2777777777777778,
+              "h": 0.06172839506172839,
+              "color": "accent",
+              "font": "hand",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "a2",
+              "is": "arrow",
+              "color": "accent",
+              "x": 0.6013888888888889,
+              "y": 0.4617283950617284,
+              "w": 0.09305555555555556,
+              "h": 0
+            }
+          ],
+          "steps": [
+            {
+              "say": "That’s the job of a blueprint, an optional workflow in factory dot YAML.",
+              "moves": [
+                {
+                  "on": "p0",
+                  "do": "enter",
+                  "after": 0.18,
+                  "how": "rise",
+                  "for": 0.48
+                },
+                {
+                  "on": "l0",
+                  "do": "enter",
+                  "after": 0.35,
+                  "how": "rise",
+                  "for": 0.48
+                },
+                {
+                  "on": "a1",
+                  "do": "enter",
+                  "after": 1.25,
+                  "how": "draw",
+                  "for": 0.48
+                },
+                {
+                  "on": "p1",
+                  "do": "enter",
+                  "after": 1.65,
+                  "how": "rise",
+                  "for": 0.48
+                }
+              ]
+            },
+            {
+              "say": "You name the stages, assign each one a worker, and describe how work moves between them.",
+              "moves": [
+                {
+                  "on": "l1",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "rise",
+                  "for": 0.48
+                },
+                {
+                  "on": "a2",
+                  "do": "enter",
+                  "after": 0.37,
+                  "how": "draw",
+                  "for": 0.48
+                },
+                {
+                  "on": "p2",
+                  "do": "enter",
+                  "after": 0.76,
+                  "how": "rise",
+                  "for": 0.48
+                },
+                {
+                  "on": "l2",
+                  "do": "enter",
+                  "after": 0.98,
+                  "how": "rise",
+                  "for": 0.48
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "canvas",
+          "items": [
+            {
+              "id": "icon",
+              "is": "image",
+              "x": 0.07900000000000001,
+              "y": 0.23155555555000001,
+              "w": 0.302,
+              "h": 0.5368888889,
+              "image": "art/reviewer.svg",
+              "float": true
+            },
+            {
+              "id": "k",
+              "is": "text",
+              "text": "stages/review.md",
+              "x": 0.42,
+              "y": 0.22,
+              "w": 0.52,
+              "h": 0.049,
+              "color": "yellow",
+              "font": "mono",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "l0",
+              "is": "text",
+              "text": "Request + code change",
+              "x": 0.4,
+              "y": 0.36,
+              "w": 0.56,
+              "h": 0.076,
+              "color": "ink",
+              "font": "sans",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "l1",
+              "is": "text",
+              "text": "Follow check-settings",
+              "x": 0.4,
+              "y": 0.485,
+              "w": 0.56,
+              "h": 0.076,
+              "color": "ink",
+              "font": "sans",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "l2",
+              "is": "text",
+              "text": "Attach before and after",
+              "x": 0.4,
+              "y": 0.61,
+              "w": 0.56,
+              "h": 0.076,
+              "color": "accent",
+              "font": "hand",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            }
+          ],
+          "steps": [
+            {
+              "say": "The review stage gives the reviewer the request and the code change.",
+              "moves": [
+                {
+                  "on": "l0",
+                  "do": "enter",
+                  "after": 0.5,
+                  "how": "rise",
+                  "for": 0.48
+                },
+                {
+                  "on": "icon",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "zoom",
+                  "for": 0.4
+                }
+              ]
+            },
+            {
+              "say": "For settings changes, the prompt says to follow the check settings skill and attach the before and after results.",
+              "moves": [
+                {
+                  "on": "l1",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "rise",
+                  "for": 0.48
+                },
+                {
+                  "on": "l2",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "rise",
+                  "for": 0.48,
+                  "cue": "attach"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Transitions and gates",
+      "scenes": [
+        {
+          "type": "canvas",
+          "items": [
+            {
+              "id": "code",
+              "is": "image",
+              "image": "art/review-file.svg",
+              "x": 0.08888888888888889,
+              "y": 0.15555555555555556,
+              "w": 0.8222222222222222,
+              "h": 0.6123456790123457
+            },
+            {
+              "id": "mark",
+              "is": "rect",
+              "x": 0.14722222222222223,
+              "y": 0.3135802469135803,
+              "w": 0.7347222222222223,
+              "h": 0.16296296296296298,
+              "rough": "clean",
+              "color": "accent",
+              "corner": "round",
+              "stroke": "thin"
+            },
+            {
+              "id": "who",
+              "is": "text",
+              "text": "Worker + stage prompt",
+              "x": 0.04861111111111111,
+              "y": 0.817283950617284,
+              "w": 0.9027777777777778,
+              "h": 0.0691358024691358,
+              "color": "accent",
+              "font": "hand",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "pass",
+              "is": "text",
+              "text": "Pass → verify",
+              "x": 0.04861111111111111,
+              "y": 0.817283950617284,
+              "w": 0.9027777777777778,
+              "h": 0.0691358024691358,
+              "color": "good",
+              "font": "hand",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "fail",
+              "is": "text",
+              "text": "Rework → back to the builder",
+              "x": 0.04861111111111111,
+              "y": 0.817283950617284,
+              "w": 0.9027777777777778,
+              "h": 0.0691358024691358,
+              "color": "yellow",
+              "font": "hand",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            }
+          ],
+          "steps": [
+            {
+              "say": "In the YAML, worker picks the reviewer. Prompt points to that Markdown file.",
+              "moves": [
+                {
+                  "on": "mark",
+                  "do": "enter",
+                  "after": 0.3,
+                  "how": "draw",
+                  "for": 0.48
+                },
+                {
+                  "on": "who",
+                  "do": "enter",
+                  "after": 0.62,
+                  "how": "rise",
+                  "for": 0.48
+                }
+              ]
+            },
+            {
+              "say": "The Foreman reads the review result. Under the key named to, it checks each when condition in order. A pass leads to verify.",
+              "moves": [
+                {
+                  "on": "who",
+                  "do": "leave",
+                  "how": "fade",
+                  "after": 0,
+                  "for": 0.24
+                },
+                {
+                  "on": "mark",
+                  "do": "move",
+                  "place": {
+                    "y": 0.4839506172839506,
+                    "color": "good"
+                  },
+                  "after": 0.06,
+                  "for": 0.65,
+                  "ease": "inOut"
+                },
+                {
+                  "on": "pass",
+                  "do": "enter",
+                  "after": 0.55,
+                  "how": "rise",
+                  "for": 0.48
+                }
+              ]
+            },
+            {
+              "say": "Rework sends us back to build. We chose these conditions for our team.",
+              "moves": [
+                {
+                  "on": "pass",
+                  "do": "leave",
+                  "how": "fade",
+                  "after": 0,
+                  "for": 0.24
+                },
+                {
+                  "on": "mark",
+                  "do": "move",
+                  "place": {
+                    "y": 0.6493827160493827,
+                    "h": 0.08395061728395062,
+                    "color": "yellow"
+                  },
+                  "after": 0.08,
+                  "for": 0.65,
+                  "ease": "inOut"
+                },
+                {
+                  "on": "fail",
+                  "do": "enter",
+                  "after": 0.52,
+                  "how": "rise",
+                  "for": 0.48
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "canvas",
+          "items": [
+            {
+              "id": "title",
+              "is": "text",
+              "text": "A failed check sends the fix back",
+              "x": 0.041666666666666664,
+              "y": 0.07654320987654321,
+              "w": 0.9166666666666666,
+              "h": 0.08395061728395062,
+              "color": "ink",
+              "font": "sans",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "builder",
+              "is": "image",
+              "image": "art/builder.svg",
+              "x": 0.06527777777777778,
+              "y": 0.30617283950617286,
+              "w": 0.2013888888888889,
+              "h": 0.35802469135802467
+            },
+            {
+              "id": "reviewer",
+              "is": "image",
+              "image": "art/reviewer.svg",
+              "x": 0.7291666666666666,
+              "y": 0.30617283950617286,
+              "w": 0.2013888888888889,
+              "h": 0.35802469135802467
+            },
+            {
+              "id": "b",
+              "is": "text",
+              "text": "Builder",
+              "x": 0.05,
+              "y": 0.6864197530864198,
+              "w": 0.22777777777777777,
+              "h": 0.05925925925925926,
+              "color": "blue",
+              "font": "hand",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "r",
+              "is": "text",
+              "text": "Reviewer",
+              "x": 0.7194444444444444,
+              "y": 0.6864197530864198,
+              "w": 0.22777777777777777,
+              "h": 0.05925925925925926,
+              "color": "accent",
+              "font": "hand",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "back",
+              "is": "arrow",
+              "color": "bad",
+              "x": 0.7069444444444445,
+              "y": 0.41728395061728396,
+              "w": -0.4152777777777778,
+              "h": 0
+            },
+            {
+              "id": "bad",
+              "is": "text",
+              "text": "Lost on reload",
+              "x": 0.30277777777777776,
+              "y": 0.3037037037037037,
+              "w": 0.39444444444444443,
+              "h": 0.0691358024691358,
+              "color": "bad",
+              "font": "sans",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "forward",
+              "is": "arrow",
+              "color": "good",
+              "x": 0.29305555555555557,
+              "y": 0.5950617283950618,
+              "w": 0.4097222222222222,
+              "h": 0
+            },
+            {
+              "id": "fixed",
+              "is": "text",
+              "text": "Save the preference",
+              "x": 0.2916666666666667,
+              "y": 0.6296296296296297,
+              "w": 0.4166666666666667,
+              "h": 0.06172839506172839,
+              "color": "good",
+              "font": "sans",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "approved",
+              "is": "text",
+              "text": "Passed on the second try",
+              "x": 0.04861111111111111,
+              "y": 0.8271604938271605,
+              "w": 0.9027777777777778,
+              "h": 0.0691358024691358,
+              "color": "good",
+              "font": "hand",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "pass",
+              "is": "image",
+              "image": "art/pass.svg",
+              "x": 0.8777777777777778,
+              "y": 0.2691358024691358,
+              "w": 0.059722222222222225,
+              "h": 0.10617283950617284
+            }
+          ],
+          "steps": [
+            {
+              "say": "Watch what happens when the page turns white. The reviewer sends the bug back with the steps to reproduce it.",
+              "moves": [
+                {
+                  "on": "bad",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "rise",
+                  "for": 0.48,
+                  "cue": "white"
+                },
+                {
+                  "on": "back",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "draw",
+                  "for": 0.48,
+                  "cue": "sends"
+                }
+              ]
+            },
+            {
+              "say": "The builder saves the preference. The reviewer tries again, and this time the change moves on to verification.",
+              "moves": [
+                {
+                  "on": "fixed",
+                  "do": "enter",
+                  "after": 0.1,
+                  "how": "rise",
+                  "for": 0.48
+                },
+                {
+                  "on": "forward",
+                  "do": "enter",
+                  "after": 0.5,
+                  "how": "draw",
+                  "for": 0.48
+                },
+                {
+                  "on": "pass",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "rise",
+                  "for": 0.48,
+                  "cue": "again"
+                },
+                {
+                  "on": "approved",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "rise",
+                  "for": 0.48,
+                  "cue": "time"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "canvas",
+          "items": [
+            {
+              "id": "icon",
+              "is": "image",
+              "x": 0.07900000000000001,
+              "y": 0.23155555555000001,
+              "w": 0.302,
+              "h": 0.5368888889,
+              "image": "art/runner.svg",
+              "float": true
+            },
+            {
+              "id": "k",
+              "is": "text",
+              "text": "Verify stage",
+              "x": 0.42,
+              "y": 0.22,
+              "w": 0.52,
+              "h": 0.049,
+              "color": "yellow",
+              "font": "mono",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "l0",
+              "is": "text",
+              "text": "Start with a clean build",
+              "x": 0.4,
+              "y": 0.36,
+              "w": 0.56,
+              "h": 0.076,
+              "color": "ink",
+              "font": "sans",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "l1",
+              "is": "text",
+              "text": "Run the test suite",
+              "x": 0.4,
+              "y": 0.485,
+              "w": 0.56,
+              "h": 0.076,
+              "color": "ink",
+              "font": "sans",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "l2",
+              "is": "text",
+              "text": "Did anything else break?",
+              "x": 0.4,
+              "y": 0.61,
+              "w": 0.56,
+              "h": 0.076,
+              "color": "accent",
+              "font": "hand",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            }
+          ],
+          "steps": [
+            {
+              "say": "The reviewer just tested dark mode. The verify stage asks a broader question. Did we break anything else?",
+              "moves": [
+                {
+                  "on": "l0",
+                  "do": "enter",
+                  "after": 0.5,
+                  "how": "rise",
+                  "for": 0.48
+                },
+                {
+                  "on": "icon",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "zoom",
+                  "for": 0.4
+                }
+              ]
+            },
+            {
+              "say": "On our team, a clean build runs the full test suite, including the new reload test.",
+              "moves": [
+                {
+                  "on": "l1",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "rise",
+                  "for": 0.48
+                },
+                {
+                  "on": "l2",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "rise",
+                  "for": 0.48,
+                  "cue": "including"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "canvas",
+          "items": [
+            {
+              "id": "icon",
+              "is": "image",
+              "x": 0.07900000000000001,
+              "y": 0.23155555555000001,
+              "w": 0.302,
+              "h": 0.5368888889,
+              "image": "art/human-gate.svg",
+              "float": true
+            },
+            {
+              "id": "k",
+              "is": "text",
+              "text": "Human gate",
+              "x": 0.42,
+              "y": 0.22,
+              "w": 0.52,
+              "h": 0.049,
+              "color": "accent",
+              "font": "mono",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "l0",
+              "is": "text",
+              "text": "Save on this device?",
+              "x": 0.4,
+              "y": 0.36,
+              "w": 0.56,
+              "h": 0.076,
+              "color": "ink",
+              "font": "sans",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "l1",
+              "is": "text",
+              "text": "Sync across devices?",
+              "x": 0.4,
+              "y": 0.485,
+              "w": 0.56,
+              "h": 0.076,
+              "color": "ink",
+              "font": "sans",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "l2",
+              "is": "text",
+              "text": "Pause for approval",
+              "x": 0.4,
+              "y": 0.61,
+              "w": 0.56,
+              "h": 0.076,
+              "color": "accent",
+              "font": "hand",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            }
+          ],
+          "steps": [
+            {
+              "say": "Here’s a decision for a human. Save this preference on one device, or sync it across the account?",
+              "moves": [
+                {
+                  "on": "l0",
+                  "do": "enter",
+                  "after": 0.55,
+                  "how": "rise",
+                  "for": 0.48
+                },
+                {
+                  "on": "l1",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "rise",
+                  "for": 0.48,
+                  "cue": "sync"
+                },
+                {
+                  "on": "icon",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "zoom",
+                  "for": 0.4
+                }
+              ]
+            },
+            {
+              "say": "We can add a human gate that waits for the product manager to approve the plan.",
+              "moves": [
+                {
+                  "on": "l2",
+                  "do": "enter",
+                  "after": 0.14,
+                  "how": "rise",
+                  "for": 0.48
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Automations, webhooks and runners",
+      "scenes": [
+        {
+          "type": "canvas",
+          "items": [
+            {
+              "id": "title",
+              "is": "text",
+              "text": "How does a run start?",
+              "x": 0.05,
+              "y": 0.1,
+              "w": 0.9,
+              "h": 0.085,
+              "color": "ink",
+              "font": "sans",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "a0",
+              "is": "image",
+              "x": 0.08000000000000002,
+              "y": 0.242666666665,
+              "w": 0.24,
+              "h": 0.42666666667,
+              "image": "art/automation.svg"
+            },
+            {
+              "id": "b0",
+              "is": "text",
+              "text": "Automation",
+              "x": 0.06,
+              "y": 0.69,
+              "w": 0.28,
+              "h": 0.063,
+              "color": "accent",
+              "font": "hand",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "a1",
+              "is": "image",
+              "x": 0.38,
+              "y": 0.242666666665,
+              "w": 0.24,
+              "h": 0.42666666667,
+              "image": "art/webhook.svg"
+            },
+            {
+              "id": "b1",
+              "is": "text",
+              "text": "Webhook",
+              "x": 0.36,
+              "y": 0.69,
+              "w": 0.28,
+              "h": 0.063,
+              "color": "yellow",
+              "font": "hand",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "a2",
+              "is": "image",
+              "x": 0.68,
+              "y": 0.242666666665,
+              "w": 0.24,
+              "h": 0.42666666667,
+              "image": "art/runner.svg"
+            },
+            {
+              "id": "b2",
+              "is": "text",
+              "text": "Runner",
+              "x": 0.6599999999999999,
+              "y": 0.69,
+              "w": 0.28,
+              "h": 0.063,
+              "color": "blue",
+              "font": "hand",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "detail0",
+              "is": "text",
+              "text": "When to start",
+              "x": 0.06666666666666667,
+              "y": 0.7728395061728395,
+              "w": 0.26666666666666666,
+              "h": 0.05185185185185185,
+              "color": "ink",
+              "font": "sans",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "detail1",
+              "is": "text",
+              "text": "Incoming event",
+              "x": 0.36666666666666664,
+              "y": 0.7728395061728395,
+              "w": 0.26666666666666666,
+              "h": 0.05185185185185185,
+              "color": "ink",
+              "font": "sans",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "detail2",
+              "is": "text",
+              "text": "Where it runs",
+              "x": 0.6666666666666666,
+              "y": 0.7728395061728395,
+              "w": 0.26666666666666666,
+              "h": 0.05185185185185185,
+              "color": "ink",
+              "font": "sans",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            }
+          ],
+          "steps": [
+            {
+              "say": "An automation can start work when someone adds a particular label to an issue.",
+              "moves": [
+                {
+                  "on": "a0",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "rise"
+                },
+                {
+                  "on": "b0",
+                  "do": "enter",
+                  "after": 0.4,
+                  "how": "rise"
+                },
+                {
+                  "on": "detail0",
+                  "do": "enter",
+                  "after": 1.08,
+                  "how": "rise",
+                  "for": 0.48
+                }
+              ]
+            },
+            {
+              "say": "A webhook lets an outside system, like your support desk, tell the factory about a new report.",
+              "moves": [
+                {
+                  "on": "a1",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "rise"
+                },
+                {
+                  "on": "b1",
+                  "do": "enter",
+                  "after": 0.4,
+                  "how": "rise"
+                },
+                {
+                  "on": "detail1",
+                  "do": "enter",
+                  "after": 1.08,
+                  "how": "rise",
+                  "for": 0.48
+                }
+              ]
+            },
+            {
+              "say": "A runner describes the environment where the work happens, including the operating system and setup commands.",
+              "moves": [
+                {
+                  "on": "a2",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "rise"
+                },
+                {
+                  "on": "b2",
+                  "do": "enter",
+                  "after": 0.4,
+                  "how": "rise"
+                },
+                {
+                  "on": "detail2",
+                  "do": "enter",
+                  "after": 1.08,
+                  "how": "rise",
+                  "for": 0.48
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "canvas",
+          "items": [
+            {
+              "id": "icon",
+              "is": "image",
+              "x": 0.07900000000000001,
+              "y": 0.23155555555000001,
+              "w": 0.302,
+              "h": 0.5368888889,
+              "image": "art/runner.svg",
+              "float": true
+            },
+            {
+              "id": "k",
+              "is": "text",
+              "text": "Runner setup",
+              "x": 0.42,
+              "y": 0.22,
+              "w": 0.52,
+              "h": 0.049,
+              "color": "blue",
+              "font": "mono",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "l0",
+              "is": "text",
+              "text": "Install the browser",
+              "x": 0.4,
+              "y": 0.36,
+              "w": 0.56,
+              "h": 0.076,
+              "color": "ink",
+              "font": "sans",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "l1",
+              "is": "text",
+              "text": "Install dependencies",
+              "x": 0.4,
+              "y": 0.485,
+              "w": 0.56,
+              "h": 0.076,
+              "color": "ink",
+              "font": "sans",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "l2",
+              "is": "text",
+              "text": "Ready for review",
+              "x": 0.4,
+              "y": 0.61,
+              "w": 0.56,
+              "h": 0.076,
+              "color": "blue",
+              "font": "hand",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            }
+          ],
+          "steps": [
+            {
+              "say": "Install the browser and the project dependencies there, and the person reporting the bug needs no local setup.",
+              "moves": [
+                {
+                  "on": "l0",
+                  "do": "enter",
+                  "after": 0.26,
+                  "how": "rise",
+                  "for": 0.48
+                },
+                {
+                  "on": "l1",
+                  "do": "enter",
+                  "after": 0.67,
+                  "how": "rise",
+                  "for": 0.48
+                },
+                {
+                  "on": "l2",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "rise",
+                  "for": 0.48,
+                  "cue": "person"
+                },
+                {
+                  "on": "icon",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "zoom",
+                  "for": 0.4
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Scorers and benchmarks",
+      "scenes": [
+        {
+          "type": "shot",
+          "image": "shots/scores.png",
+          "focus": {
+            "x": 0.27,
+            "y": 0.139,
+            "w": 0.485,
+            "h": 0.14
+          },
+          "label": "Warp Docs / Scorers",
+          "say": "Now suppose we want to know how often reviewers actually follow our new procedure. That’s a question we can ask a scorer.",
+          "into": "dissolve"
+        },
+        {
+          "type": "canvas",
+          "items": [
+            {
+              "id": "icon",
+              "is": "image",
+              "x": 0.07900000000000001,
+              "y": 0.23155555555000001,
+              "w": 0.302,
+              "h": 0.5368888889,
+              "image": "art/score.svg",
+              "float": true
+            },
+            {
+              "id": "k",
+              "is": "text",
+              "text": "Scoring a run",
+              "x": 0.42,
+              "y": 0.22,
+              "w": 0.52,
+              "h": 0.049,
+              "color": "good",
+              "font": "mono",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "l0",
+              "is": "text",
+              "text": "“I checked it”",
+              "x": 0.4,
+              "y": 0.36,
+              "w": 0.56,
+              "h": 0.076,
+              "color": "ink",
+              "font": "sans",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "l1",
+              "is": "text",
+              "text": "What did you observe?",
+              "x": 0.4,
+              "y": 0.485,
+              "w": 0.56,
+              "h": 0.076,
+              "color": "ink",
+              "font": "sans",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "l2",
+              "is": "text",
+              "text": "“It stayed dark after reload.”",
+              "x": 0.4,
+              "y": 0.61,
+              "w": 0.56,
+              "h": 0.062,
+              "color": "good",
+              "font": "hand",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            }
+          ],
+          "steps": [
+            {
+              "say": "We could ask a language model to look for one thing. Did the reviewer record what happened after the refresh?",
+              "moves": [
+                {
+                  "on": "l0",
+                  "do": "enter",
+                  "after": 0.38,
+                  "how": "rise",
+                  "for": 0.48
+                },
+                {
+                  "on": "l1",
+                  "do": "enter",
+                  "after": 2,
+                  "how": "rise",
+                  "for": 0.48
+                },
+                {
+                  "on": "icon",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "zoom",
+                  "for": 0.4
+                }
+              ]
+            },
+            {
+              "say": "That score tells us what the reviewer documented. The browser test still tells us whether the feature works.",
+              "moves": [
+                {
+                  "on": "l2",
+                  "do": "enter",
+                  "after": 0.6,
+                  "how": "rise",
+                  "for": 0.48
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "shot",
+          "image": "shots/bench.png",
+          "focus": {
+            "x": 0.27,
+            "y": 0.14,
+            "w": 0.49,
+            "h": 0.135
+          },
+          "label": "Warp Docs / Benchmarks",
+          "say": "A benchmark answers a different question. Would adding this skill improve results across a whole set of tasks?"
+        },
+        {
+          "type": "canvas",
+          "items": [
+            {
+              "id": "title",
+              "is": "text",
+              "text": "Would we keep the new skill?",
+              "x": 0.041666666666666664,
+              "y": 0.07654320987654321,
+              "w": 0.9166666666666666,
+              "h": 0.08395061728395062,
+              "color": "ink",
+              "font": "sans",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "suite",
+              "is": "image",
+              "image": "art/bench-input.svg",
+              "x": 0.05555555555555555,
+              "y": 0.2740740740740741,
+              "w": 0.375,
+              "h": 0.3851851851851852
+            },
+            {
+              "id": "a",
+              "is": "arrow",
+              "color": "accent",
+              "x": 0.44027777777777777,
+              "y": 0.41728395061728396,
+              "w": 0.08472222222222223,
+              "h": -0.05432098765432099
+            },
+            {
+              "id": "b",
+              "is": "arrow",
+              "color": "accent",
+              "x": 0.44027777777777777,
+              "y": 0.528395061728395,
+              "w": 0.08472222222222223,
+              "h": 0.056790123456790124
+            },
+            {
+              "id": "one",
+              "is": "text",
+              "text": "With the skill",
+              "x": 0.5458333333333333,
+              "y": 0.3111111111111111,
+              "w": 0.3597222222222222,
+              "h": 0.08395061728395062,
+              "color": "good",
+              "font": "sans",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "two",
+              "is": "text",
+              "text": "Without the skill",
+              "x": 0.5458333333333333,
+              "y": 0.5456790123456791,
+              "w": 0.3597222222222222,
+              "h": 0.08395061728395062,
+              "color": "blue",
+              "font": "sans",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "result",
+              "is": "image",
+              "image": "art/bench-result.svg",
+              "x": 0.5194444444444445,
+              "y": 0.2691358024691358,
+              "w": 0.40555555555555556,
+              "h": 0.41975308641975306
+            },
+            {
+              "id": "compare",
+              "is": "text",
+              "text": "Same starting point. Same tests.",
+              "x": 0.04861111111111111,
+              "y": 0.7901234567901234,
+              "w": 0.9027777777777778,
+              "h": 0.0691358024691358,
+              "color": "accent",
+              "font": "hand",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            }
+          ],
+          "steps": [
+            {
+              "say": "Take three old bugs. A forgotten language setting, a font size that resets, and our dark mode bug.",
+              "moves": [
+                {
+                  "on": "suite",
+                  "do": "enter",
+                  "after": 0.22,
+                  "how": "rise",
+                  "for": 0.48
+                }
+              ]
+            },
+            {
+              "say": "Run those same tasks twice, once with the skill and once without it.",
+              "moves": [
+                {
+                  "on": "a",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "draw",
+                  "for": 0.48
+                },
+                {
+                  "on": "one",
+                  "do": "enter",
+                  "after": 0.3,
+                  "how": "rise",
+                  "for": 0.48
+                },
+                {
+                  "on": "b",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "draw",
+                  "for": 0.48,
+                  "cue": "and"
+                },
+                {
+                  "on": "two",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "rise",
+                  "for": 0.48,
+                  "cue": "without"
+                }
+              ]
+            },
+            {
+              "say": "Compare how many fixes survive a reload and what each run costs before you roll out the change.",
+              "moves": [
+                {
+                  "on": "one",
+                  "do": "leave",
+                  "how": "fade",
+                  "after": 0,
+                  "for": 0.24
+                },
+                {
+                  "on": "two",
+                  "do": "leave",
+                  "how": "fade",
+                  "after": 0,
+                  "for": 0.24
+                },
+                {
+                  "on": "result",
+                  "do": "enter",
+                  "after": 0.3,
+                  "how": "wipe",
+                  "for": 0.48
+                },
+                {
+                  "on": "compare",
+                  "do": "enter",
+                  "after": 1.3,
+                  "how": "rise",
+                  "for": 0.48
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Sharing the fix and running the factory",
+      "scenes": [
+        {
+          "type": "canvas",
+          "items": [
+            {
+              "id": "title",
+              "is": "text",
+              "text": "One pull request updates the skill",
+              "x": 0.041666666666666664,
+              "y": 0.07654320987654321,
+              "w": 0.9166666666666666,
+              "h": 0.08395061728395062,
+              "color": "ink",
+              "font": "sans",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "branch",
+              "is": "image",
+              "image": "art/factory.svg",
+              "x": 0.05555555555555555,
+              "y": 0.30864197530864196,
+              "w": 0.2152777777777778,
+              "h": 0.38271604938271603
+            },
+            {
+              "id": "patch",
+              "is": "image",
+              "image": "art/patch.svg",
+              "x": 0.2833333333333333,
+              "y": 0.25925925925925924,
+              "w": 0.6597222222222222,
+              "h": 0.45185185185185184
+            },
+            {
+              "id": "shared",
+              "is": "text",
+              "text": "Same prompt, updated procedure",
+              "x": 0.04861111111111111,
+              "y": 0.8074074074074075,
+              "w": 0.9027777777777778,
+              "h": 0.0691358024691358,
+              "color": "good",
+              "font": "hand",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "pass",
+              "is": "image",
+              "image": "art/pass.svg",
+              "x": 0.8722222222222222,
+              "y": 0.6666666666666666,
+              "w": 0.06666666666666667,
+              "h": 0.11851851851851852
+            }
+          ],
+          "steps": [
+            {
+              "say": "Here’s why I like this approach. That developer with the extra browser check can propose it in a pull request.",
+              "moves": [
+                {
+                  "on": "patch",
+                  "do": "enter",
+                  "after": 0.65,
+                  "how": "slide",
+                  "for": 0.48
+                }
+              ]
+            },
+            {
+              "say": "Once the team merges that update, every review that follows this prompt uses the new version of the skill.",
+              "moves": [
+                {
+                  "on": "pass",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "rise",
+                  "for": 0.48,
+                  "cue": "merges"
+                },
+                {
+                  "on": "shared",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "rise",
+                  "for": 0.48,
+                  "cue": "prompt"
+                }
+              ]
+            }
+          ],
+          "into": "dissolve"
+        },
+        {
+          "type": "canvas",
+          "items": [
+            {
+              "id": "title",
+              "is": "text",
+              "text": "How the dark mode fix ships",
+              "x": 0.030555555555555555,
+              "y": 0.07901234567901234,
+              "w": 0.9388888888888889,
+              "h": 0.08395061728395062,
+              "color": "ink",
+              "font": "sans",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "request",
+              "is": "image",
+              "image": "art/branch.svg",
+              "x": 0.0875,
+              "y": 0.2938271604938272,
+              "w": 0.17222222222222222,
+              "h": 0.30617283950617286
+            },
+            {
+              "id": "task",
+              "is": "text",
+              "text": "Open a pull request",
+              "x": 0.03611111111111111,
+              "y": 0.654320987654321,
+              "w": 0.275,
+              "h": 0.06419753086419754,
+              "color": "yellow",
+              "font": "hand",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "handoff",
+              "is": "arrow",
+              "color": "accent",
+              "x": 0.2708333333333333,
+              "y": 0.4469135802469136,
+              "w": 0.11527777777777778,
+              "h": 0
+            },
+            {
+              "id": "builder",
+              "is": "image",
+              "image": "art/approved.svg",
+              "x": 0.4027777777777778,
+              "y": 0.2740740740740741,
+              "w": 0.19444444444444445,
+              "h": 0.345679012345679
+            },
+            {
+              "id": "build",
+              "is": "text",
+              "text": "Review and merge",
+              "x": 0.3625,
+              "y": 0.654320987654321,
+              "w": 0.275,
+              "h": 0.06419753086419754,
+              "color": "blue",
+              "font": "hand",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "toQA",
+              "is": "arrow",
+              "color": "accent",
+              "x": 0.6138888888888889,
+              "y": 0.4469135802469136,
+              "w": 0.1125,
+              "h": 0
+            },
+            {
+              "id": "reviewer",
+              "is": "image",
+              "image": "art/deployed.svg",
+              "x": 0.7277777777777777,
+              "y": 0.2740740740740741,
+              "w": 0.19444444444444445,
+              "h": 0.345679012345679
+            },
+            {
+              "id": "qa",
+              "is": "text",
+              "text": "Deploy",
+              "x": 0.6875,
+              "y": 0.654320987654321,
+              "w": 0.275,
+              "h": 0.06419753086419754,
+              "color": "good",
+              "font": "hand",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "example",
+              "is": "text",
+              "text": "Dark mode stays on after a reload.",
+              "x": 0.075,
+              "y": 0.817283950617284,
+              "w": 0.85,
+              "h": 0.06419753086419754,
+              "color": "good",
+              "font": "hand",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            }
+          ],
+          "steps": [
+            {
+              "say": "Back to our bug. Once verification passes, our factory opens a separate pull request with the fix and the browser results.",
+              "moves": [
+                {
+                  "on": "example",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "type",
+                  "for": 0.9,
+                  "cue": "browser"
+                }
+              ]
+            },
+            {
+              "say": "A developer checks the results, reviews the code, and merges the fix.",
+              "moves": [
+                {
+                  "on": "handoff",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "draw",
+                  "for": 0.5
+                },
+                {
+                  "on": "builder",
+                  "do": "enter",
+                  "after": 0.35,
+                  "how": "rise",
+                  "for": 0.5
+                },
+                {
+                  "on": "build",
+                  "do": "enter",
+                  "after": 0.65,
+                  "how": "rise",
+                  "for": 0.5
+                }
+              ]
+            },
+            {
+              "say": "Our release pipeline deploys it to the editor.",
+              "moves": [
+                {
+                  "on": "toQA",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "draw",
+                  "for": 0.48
+                },
+                {
+                  "on": "reviewer",
+                  "do": "enter",
+                  "after": 0.38,
+                  "how": "rise",
+                  "for": 0.48
+                },
+                {
+                  "on": "qa",
+                  "do": "enter",
+                  "after": 0.83,
+                  "how": "rise",
+                  "for": 0.48
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "canvas",
+          "items": [
+            {
+              "id": "title",
+              "is": "text",
+              "text": "One last refresh",
+              "x": 0.041666666666666664,
+              "y": 0.07654320987654321,
+              "w": 0.9166666666666666,
+              "h": 0.08395061728395062,
+              "color": "ink",
+              "font": "sans",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "light",
+              "is": "image",
+              "image": "art/light-mode.svg",
+              "x": 0.19305555555555556,
+              "y": 0.22962962962962963,
+              "w": 0.6138888888888889,
+              "h": 0.5037037037037037
+            },
+            {
+              "id": "dark",
+              "is": "image",
+              "image": "art/dark-mode.svg",
+              "x": 0.19305555555555556,
+              "y": 0.22962962962962963,
+              "w": 0.6138888888888889,
+              "h": 0.5037037037037037
+            },
+            {
+              "id": "loading",
+              "is": "image",
+              "image": "art/reload.svg",
+              "x": 0.19305555555555556,
+              "y": 0.22962962962962963,
+              "w": 0.6138888888888889,
+              "h": 0.5037037037037037
+            },
+            {
+              "id": "pointer",
+              "is": "image",
+              "image": "art/pointer.svg",
+              "x": 0.6041666666666666,
+              "y": 0.6493827160493827,
+              "w": 0.04027777777777778,
+              "h": 0.08641975308641975
+            },
+            {
+              "id": "result",
+              "is": "text",
+              "text": "Still dark.",
+              "x": 0.04861111111111111,
+              "y": 0.8024691358024691,
+              "w": 0.9027777777777778,
+              "h": 0.0691358024691358,
+              "color": "good",
+              "font": "hand",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            }
+          ],
+          "steps": [
+            {
+              "say": "Now our product manager tries the same steps in the live editor. Pick dark mode. Refresh.",
+              "moves": [
+                {
+                  "on": "dark",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "fade",
+                  "for": 0.15,
+                  "cue": "Pick"
+                },
+                {
+                  "on": "pointer",
+                  "do": "move",
+                  "place": {
+                    "x": 0.7513888888888889,
+                    "y": 0.2814814814814815
+                  },
+                  "after": 0,
+                  "for": 0.41,
+                  "ease": "inOut",
+                  "cue": "mode"
+                },
+                {
+                  "on": "loading",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "fade",
+                  "for": 0.14,
+                  "cue": "Refresh"
+                },
+                {
+                  "on": "pointer",
+                  "do": "move",
+                  "place": {
+                    "x": 0.6958333333333333,
+                    "y": 0.5876543209876544
+                  },
+                  "after": 0.35,
+                  "for": 0.55,
+                  "ease": "inOut"
+                }
+              ]
+            },
+            {
+              "say": "It stays dark.",
+              "moves": [
+                {
+                  "on": "loading",
+                  "do": "leave",
+                  "how": "fade",
+                  "after": 0,
+                  "for": 0.12
+                },
+                {
+                  "on": "result",
+                  "do": "enter",
+                  "after": 0.05,
+                  "how": "rise",
+                  "for": 0.19
+                },
+                {
+                  "on": "pointer",
+                  "do": "leave",
+                  "how": "fade",
+                  "after": 0,
+                  "for": 0.24
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "canvas",
+          "items": [
+            {
+              "id": "title",
+              "is": "text",
+              "text": "One definition, different runtimes",
+              "x": 0.041666666666666664,
+              "y": 0.07654320987654321,
+              "w": 0.9166666666666666,
+              "h": 0.08395061728395062,
+              "color": "ink",
+              "font": "sans",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "spec",
+              "is": "image",
+              "image": "art/settings.svg",
+              "x": 0.05555555555555555,
+              "y": 0.3160493827160494,
+              "w": 0.3888888888888889,
+              "h": 0.39753086419753086
+            },
+            {
+              "id": "cloud",
+              "is": "arrow",
+              "color": "blue",
+              "x": 0.4652777777777778,
+              "y": 0.44938271604938274,
+              "w": 0.09722222222222222,
+              "h": -0.09876543209876543
+            },
+            {
+              "id": "own",
+              "is": "arrow",
+              "color": "accent",
+              "x": 0.4652777777777778,
+              "y": 0.5679012345679012,
+              "w": 0.09722222222222222,
+              "h": 0.1037037037037037
+            },
+            {
+              "id": "warp",
+              "is": "text",
+              "text": "Warp Factories",
+              "x": 0.5652777777777778,
+              "y": 0.2617283950617284,
+              "w": 0.3625,
+              "h": 0.08395061728395062,
+              "color": "blue",
+              "font": "sans",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "ownName",
+              "is": "text",
+              "text": "Custom runtime",
+              "x": 0.5652777777777778,
+              "y": 0.5654320987654321,
+              "w": 0.37222222222222223,
+              "h": 0.08395061728395062,
+              "color": "accent",
+              "font": "sans",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "next",
+              "is": "text",
+              "text": "Sketchcast",
+              "x": 0.5652777777777778,
+              "y": 0.674074074074074,
+              "w": 0.37222222222222223,
+              "h": 0.06172839506172839,
+              "color": "ink",
+              "font": "hand",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "credit",
+              "is": "text",
+              "text": "GitHub Actions + JavaScript",
+              "x": 0.04861111111111111,
+              "y": 0.8049382716049382,
+              "w": 0.9027777777777778,
+              "h": 0.0691358024691358,
+              "color": "accent",
+              "font": "hand",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            },
+            {
+              "id": "host",
+              "is": "text",
+              "text": "Hosted runtime",
+              "x": 0.5625,
+              "y": 0.3851851851851852,
+              "w": 0.3680555555555556,
+              "h": 0.06172839506172839,
+              "color": "ink",
+              "font": "hand",
+              "align": "center",
+              "framed": true,
+              "weight": "bold"
+            }
+          ],
+          "steps": [
+            {
+              "say": "So where can you run this factory? You need a runtime.",
+              "moves": [
+                {
+                  "on": "spec",
+                  "do": "enter",
+                  "after": 0.14,
+                  "how": "slide",
+                  "for": 0.48
+                },
+                {
+                  "on": "cloud",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "draw",
+                  "for": 0.48,
+                  "cue": "runtime"
+                }
+              ]
+            },
+            {
+              "say": "The team at Warp provides a hosted runtime. You can also build your own.",
+              "moves": [
+                {
+                  "on": "warp",
+                  "do": "enter",
+                  "after": 0.15,
+                  "how": "rise",
+                  "for": 0.48
+                },
+                {
+                  "on": "host",
+                  "do": "enter",
+                  "after": 0.52,
+                  "how": "rise",
+                  "for": 0.48
+                },
+                {
+                  "on": "ownName",
+                  "do": "enter",
+                  "after": 0.46,
+                  "how": "rise",
+                  "for": 0.48,
+                  "cue": "also"
+                },
+                {
+                  "on": "own",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "draw",
+                  "for": 0.48,
+                  "cue": "also"
+                }
+              ]
+            },
+            {
+              "say": "That’s what I’m doing in Sketchcast with GitHub Actions and JavaScript. I’ll save the code for another video.",
+              "moves": [
+                {
+                  "on": "next",
+                  "do": "enter",
+                  "after": 0.38,
+                  "how": "rise",
+                  "for": 0.48
+                },
+                {
+                  "on": "credit",
+                  "do": "enter",
+                  "after": 0,
+                  "how": "rise",
+                  "for": 0.48,
+                  "cue": "GitHub"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "music": {
+    "file": "chapter-cues.mp3",
+    "volume": 0.5
+  },
+  "sound": false
+}
