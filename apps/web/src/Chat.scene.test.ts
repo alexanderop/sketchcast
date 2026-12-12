@@ -36,6 +36,22 @@ const scene = (given: ChatProps = props) =>
   );
 
 describe("the prompt", () => {
+  it.effect("asks for a change while it is empty", () =>
+    Effect.gen(function* () {
+      const s = yield* scene();
+      s.expect(prompt)
+        .toHaveAttribute("placeholder", "Ask for a change to the video…")
+        .type(prompt, "a")
+        .expect(prompt)
+        .toHaveValue("a")
+        .type(prompt, "")
+        .expect(prompt)
+        .toHaveValue("")
+        .expect(prompt)
+        .toHaveAttribute("placeholder", "Ask for a change to the video…");
+    }),
+  );
+
   it.effect("sends on Enter, and Shift+Enter starts a new line", () =>
     Effect.gen(function* () {
       const s = yield* scene();
