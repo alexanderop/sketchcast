@@ -33,7 +33,15 @@ const fileResponse = Effect.fn("http.fileResponse")(function* (
   if (Option.isNone(info)) return notFound;
   const size = Number(info.value.size);
   const range = byteRangeOf(rangeHeader, size);
+  const contentType = contentTypeOf(file.path);
   const headers = {
+    // Keep SVG artwork inert even when opened directly as a document.
+    ...(contentType === "image/svg+xml"
+      ? {
+          "Content-Security-Policy":
+            "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:",
+        }
+      : {}),
     "Accept-Ranges": "bytes",
     "Cache-Control": "no-store",
     ...(file.downloadAs
@@ -43,7 +51,7 @@ const fileResponse = Effect.fn("http.fileResponse")(function* (
   };
   return yield* HttpServerResponse.file(file.path, {
     status: range ? 206 : 200,
-    contentType: contentTypeOf(file.path),
+    contentType,
     headers,
     ...(range ? { offset: range.start, bytesToRead: range.end - range.start + 1 } : {}),
   }).pipe(Effect.orElseSucceed(() => notFound));

@@ -4,6 +4,7 @@ const TYPES: Readonly<Record<string, string>> = {
   mov: "video/quicktime",
   mp3: "audio/mpeg",
   mp4: "video/mp4",
+  svg: "image/svg+xml",
   png: "image/png",
   jpg: "image/jpeg",
   jpeg: "image/jpeg",
@@ -23,7 +24,7 @@ export const uploadFolderOf = (file: string) =>
   /\.(webm|mp4|mov)$/i.test(file) ? "clips" : /\.(mp3|wav|m4a)$/i.test(file) ? "music" : "shots";
 
 export const isVideoMedia = (file: string) =>
-  /\.(png|jpe?g|webp|webm|mp4|mov|mp3|wav|m4a)$/i.test(file);
+  /\.(svg|png|jpe?g|webp|webm|mp4|mov|mp3|wav|m4a)$/i.test(file);
 
 export interface ByteRange {
   readonly start: number;

@@ -1,6 +1,23 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { byteRangeOf, safeName, uploadFolderOf } from "./media.logic.ts";
+import {
+  byteRangeOf,
+  contentTypeOf,
+  isVideoMedia,
+  safeName,
+  uploadFolderOf,
+} from "./media.logic.ts";
+
+describe("storyboard media", () => {
+  it.each(["art/team-0.svg", "shots/diagram.SVG"])("serves %s as an SVG image", (file) => {
+    expect(isVideoMedia(file)).toBe(true);
+    expect(contentTypeOf(file)).toBe("image/svg+xml");
+  });
+
+  it("rejects non-media files", () => {
+    expect(isVideoMedia("art/team.svg.html")).toBe(false);
+  });
+});
 
 describe("byteRangeOf", () => {
   it.each([
