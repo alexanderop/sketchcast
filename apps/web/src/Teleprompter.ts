@@ -20,6 +20,7 @@ import {
 } from "./services/Preferences.ts";
 import { KEYMAP, shortcutRows } from "./keys.logic.ts";
 import { Microphone, Studio } from "./Studio.ts";
+import * as UI from "./ui/Controls.ts";
 import "./Teleprompter.css";
 
 export const TeleprompterProps = Schema.Struct({
@@ -552,8 +553,7 @@ const view = TeleprompterDef.view((h, model) => {
                 ]
               : `TAKE ${String(takeNumber).padStart(2, "0")}`,
           ),
-        h.button
-          .class("btn", "ghost")
+        UI.Button(h, "ghost")
           .disabled(!idle)
           .on("click", TeleprompterMessage.RequestedClose())
           .children("Close ", h.kbd("Esc")),
@@ -562,7 +562,7 @@ const view = TeleprompterDef.view((h, model) => {
       h.aside(
         h.label.children(
           "Record",
-          h.select
+          UI.Select(h)
             .disabled(!idle)
             .on("change", ({ value }) =>
               TeleprompterMessage.PickedSentence({ sentence: Number(value) }),
@@ -583,7 +583,7 @@ const view = TeleprompterDef.view((h, model) => {
             ),
         ),
         h.h3("Microphone"),
-        h.select
+        UI.Select(h)
           .attr("aria-label", "Microphone")
           .disabled(!idle)
           .on("change", ({ value }) => TeleprompterMessage.PickedMicrophone({ device: value }))
@@ -602,8 +602,7 @@ const view = TeleprompterDef.view((h, model) => {
             ),
           ),
         h.label.class("camera-toggle").children(
-          h.input
-            .attr("type", "checkbox")
+          UI.Checkbox(h)
             .attr("aria-label", "Film me with the camera")
             .disabled(!idle)
             .checked(model.camera)
@@ -638,21 +637,18 @@ const view = TeleprompterDef.view((h, model) => {
         h.div
           .class("row")
           .children(
-            h.button
-              .class("btn")
+            UI.Button(h)
               .attr("aria-label", "Smaller text")
               .on("click", TeleprompterMessage.RequestedSmallerText())
               .children("A−"),
-            h.button
-              .class("btn")
+            UI.Button(h)
               .attr("aria-label", "Larger text")
               .on("click", TeleprompterMessage.RequestedLargerText())
               .children("A+"),
           ),
 
         h.h3("Before you record"),
-        h.button
-          .class("btn")
+        UI.Button(h)
           .disabled(!idle)
           .on("click", TeleprompterMessage.ClickedHearPart())
           .children(playing >= 0 ? "Stop " : "Hear this part ", h.kbd("L")),
@@ -695,8 +691,7 @@ const view = TeleprompterDef.view((h, model) => {
               h.div.class("verdict").children(
                 h.span.class("meta").children(result.found ? `${result.seconds} s` : "not found"),
                 result.found &&
-                  h.button
-                    .class("btn")
+                  UI.Button(h)
                     .attr("aria-label", `Play sentence ${i + 1}`)
                     .on("click", TeleprompterMessage.ClickedSentence({ position: i }))
                     .children(playing === i ? "■" : "▶"),
@@ -748,20 +743,16 @@ const view = TeleprompterDef.view((h, model) => {
                   ? `${missed} of ${results.length} sentences were not found. They keep their old voice.`
                   : `All ${results.length} sentences are your voice now.`,
               ),
-            h.button
-              .class("btn")
+            UI.Button(h)
               .on("click", TeleprompterMessage.RequestedPlayPart())
               .children("Play the take"),
-            h.button
-              .class("btn")
+            UI.Button(h)
               .on("click", TeleprompterMessage.RequestedDiscard())
               .children("Discard ", h.kbd("⌫")),
-            h.button
-              .class("btn", "accent")
+            UI.Button(h, "accent")
               .on("click", TeleprompterMessage.ClickedRecord())
               .children("Record again ", h.kbd("Space")),
-            h.button
-              .class("btn", "solid")
+            UI.Button(h, "solid")
               .on("click", TeleprompterMessage.RequestedKeep())
               .children(
                 next === undefined

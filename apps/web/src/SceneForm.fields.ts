@@ -10,6 +10,7 @@ import {
 } from "./SceneForm.logic.ts";
 import { CAMERA_LOOKS, cameraChoice } from "./Place.logic.ts";
 import { LIMITS, wordsIn } from "./scenes.ts";
+import * as UI from "./ui/Controls.ts";
 
 // A count against its limit, red once it is over.
 export const counted = SceneFormDef.fragment((h, over: boolean, text: string, title?: string) =>
@@ -31,7 +32,7 @@ export const sayField = SceneFormDef.fragment((h) => {
   const say = textOf(h.props.scene, "say");
   return h.label.children(
     h.span("What you say ", sayCount(h, say)),
-    h.textarea
+    UI.Textarea(h)
       .attr("data-field", "say")
       .attr("rows", "3")
       .value(say)
@@ -49,7 +50,7 @@ export const keywordField = SceneFormDef.fragment((h) => {
       "Keyword ",
       counted(h, text.length > LIMITS.keywordChars, `${text.length} / ${LIMITS.keywordChars}`),
     ),
-    h.input
+    UI.Input(h)
       .attr("data-field", "text")
       .class("mono")
       .value(text)
@@ -68,7 +69,7 @@ export const statementField = SceneFormDef.fragment((h) => {
         `${wordsIn(text)} / ${LIMITS.statementWords} words`,
       ),
     ),
-    h.textarea
+    UI.Textarea(h)
       .attr("data-field", "text")
       .attr("rows", "2")
       .value(text)
@@ -88,7 +89,7 @@ export const kickerField = SceneFormDef.fragment((h) => {
         `${kicker.length} / ${LIMITS.kickerChars}, optional, like "Tip 3"`,
       ),
     ),
-    h.input
+    UI.Input(h)
       .attr("data-field", "kicker")
       .value(kicker)
       .on("input", ({ value }) => SceneFormMessage.UpdatedField({ field: "kicker", value })),
@@ -107,7 +108,7 @@ export const labelField = SceneFormDef.fragment((h) => {
         `${wordsIn(label)} / ${LIMITS.labelWords} words, optional`,
       ),
     ),
-    h.input
+    UI.Input(h)
       .attr("data-field", "label")
       .value(label)
       .on("input", ({ value }) => SceneFormMessage.UpdatedField({ field: "label", value })),
@@ -128,7 +129,7 @@ export const codeFields = SceneFormDef.fragment((h) => {
         " ",
         counted(h, widest > LIMITS.codeColumns, `widest ${widest} / ${LIMITS.codeColumns}`),
       ),
-      h.textarea
+      UI.Textarea(h)
         .attr("data-field", "code")
         .class("mono", "code")
         .attr("rows", String(Math.max(3, lines.length)))
@@ -139,7 +140,7 @@ export const codeFields = SceneFormDef.fragment((h) => {
     h.div.class("inline").children(
       h.label.class("narrow").children(
         h.span("Language"),
-        h.select
+        UI.Select(h)
           .value(textOf(scene, "lang"))
           .on("change", ({ value }) => SceneFormMessage.UpdatedField({ field: "lang", value }))
           .children(LANGS.map((lang) => h.option.key(lang).attr("value", lang).children(lang))),
@@ -180,7 +181,7 @@ export const codeFields = SceneFormDef.fragment((h) => {
           .children("✕ bad"),
       ),
       verdict &&
-        h.input
+        UI.Input(h)
           .attr("data-field", "verdict.text")
           .attr("aria-label", "Verdict text")
           .value(verdict.text)
@@ -203,7 +204,7 @@ const TRANSITIONS: ReadonlyArray<readonly [value: string, label: string]> = [
 export const intoField = SceneFormDef.fragment((h) =>
   h.label.class("narrow").children(
     h.span("Comes in with"),
-    h.select
+    UI.Select(h)
       .attr("data-field", "into")
       .value(textOf(h.props.scene, "into"))
       .on("change", ({ value }) => SceneFormMessage.ChangedInto({ value }))
@@ -222,7 +223,7 @@ const CAMERAS = [["", "as the video shows it"] as const, ...CAMERA_LOOKS];
 export const cameraField = SceneFormDef.fragment((h) =>
   h.label.class("narrow").children(
     h.span("Camera"),
-    h.select
+    UI.Select(h)
       .attr("data-field", "camera")
       .value(cameraChoice(h.props.scene))
       .on("change", ({ value }) => SceneFormMessage.ChangedCamera({ value }))

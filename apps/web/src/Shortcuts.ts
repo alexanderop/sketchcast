@@ -13,6 +13,7 @@ import { Action } from "./domain/Editor.ts";
 import { filterSheet, sheetOf } from "./Shortcuts.logic.ts";
 import { Kbd } from "./ui/Kbd.ts";
 import { closeTip, Tip } from "./ui/Tip.ts";
+import * as UI from "./ui/Controls.ts";
 import "./Shortcuts.css";
 
 const ShortcutsProps = Schema.Struct({
@@ -124,7 +125,7 @@ export const Shortcuts = Html.component({
                   h.header.class("top").children(
                     popover.title(h.h2.class("title")).children("Shortcuts"),
                     popover.initialFocus(
-                      h.input
+                      UI.Input(h)
                         .class("filter")
                         .attr("type", "search")
                         .attr("aria-label", "Filter the shortcuts")

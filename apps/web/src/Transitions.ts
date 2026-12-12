@@ -16,6 +16,7 @@ import {
   changeMove,
 } from "./BlocksForm.logic.ts";
 import { moveChips, retimeMove, setMoveFor, entranceAt, thingAt } from "./Place.logic.ts";
+import * as UI from "./ui/Controls.ts";
 import {
   ENTRANCE,
   INTO,
@@ -262,21 +263,21 @@ export const Transitions = TransitionsDef.make({
               h.div.class("motion").children(
                 h.label.children(
                   "Start (s)",
-                  h.input
+                  UI.Input(h)
                     .attrs({ type: "number", min: "0", step: "0.05" })
                     .value(String(after))
                     .on("change", change("after")),
                 ),
                 h.label.children(
                   "Duration (s)",
-                  h.input
+                  UI.Input(h)
                     .attrs({ type: "number", min: "0.1", max: "3", step: "0.05" })
                     .value(String(length))
                     .on("change", change("for")),
                 ),
                 h.label.children(
                   "Easing",
-                  h.select
+                  UI.Select(h)
                     .value(move?.ease ?? "")
                     .on("change", change("ease"))
                     .children(
@@ -302,8 +303,7 @@ export const Transitions = TransitionsDef.make({
             h.h3(`Emphasis · sentence ${step + 1}`),
             h.div.class("motion").children(
               (["dim", "bright"] as const).map((kind) =>
-                h.button
-                  .class("btn")
+                UI.Button(h)
                   .attr(
                     "aria-pressed",
                     String(

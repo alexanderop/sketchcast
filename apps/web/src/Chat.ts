@@ -24,6 +24,7 @@ import {
   writePreference,
 } from "./services/Preferences.ts";
 import { isKey, KEYMAP } from "./keys.logic.ts";
+import * as UI from "./ui/Controls.ts";
 import "./Chat.css";
 
 // One piece of a message: what was said, a step the agent took, or a note from the editor.
@@ -812,7 +813,7 @@ export const ChatNoDeps = ChatDef.make({
       .attr("aria-label", "Ask Claude")
       .children(
         h.header.children(
-          h.select
+          UI.Select(h)
             .class("select", "model")
             .attr("aria-label", "Model")
             .value(model.agentModel)
@@ -828,7 +829,7 @@ export const ChatNoDeps = ChatDef.make({
                   .children(each),
               ),
             ),
-          h.select
+          UI.Select(h)
             .class("select", "level")
             .attrs({
               "aria-label": "What a run may do",
@@ -918,20 +919,16 @@ export const ChatNoDeps = ChatDef.make({
             model.session !== null &&
             newest?.parts.some((part) => part.type === "text") &&
             h.div.children(
-              h.button
-                .class("btn")
+              UI.Button(h)
                 .disabled(busy || model.proposalFor !== (h.props.context ?? ""))
                 .attr("title", "Ask Claude to apply the proposal with edit permission")
                 .on("click", ChatMessage.AcceptedProposal())
                 .children("Apply with Claude"),
-              h.button
-                .class("btn")
-                .on("click", ChatMessage.DiscardedProposal())
-                .children("Discard"),
+              UI.Button(h).on("click", ChatMessage.DiscardedProposal()).children("Discard"),
             ),
           canUndo &&
-            h.button
-              .class("btn", "undo")
+            UI.Button(h)
+              .class("undo")
               .attr("type", "button")
               .disabled((status !== "ready" && status !== "error") || busy)
               .on("click", ChatMessage.ClickedUndo())
@@ -940,7 +937,7 @@ export const ChatNoDeps = ChatDef.make({
             .class("prompt")
             .on("submit", ChatMessage.RequestedSend())
             .children(
-              h.textarea
+              UI.Textarea(h)
                 .attrs({
                   "aria-label": "Ask Claude",
                   placeholder: "Change the video…",

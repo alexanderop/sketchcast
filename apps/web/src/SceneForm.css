@@ -70,21 +70,10 @@
   textarea,
   select {
     width: 100%;
-    padding: 8px 10px;
-    border: 1.5px solid var(--line);
-    border-radius: var(--r-md);
-    background: var(--ground);
     line-height: 1.4;
   }
   textarea {
     field-sizing: content;
-    resize: vertical;
-  }
-  input:focus,
-  textarea:focus,
-  select:focus {
-    outline: none;
-    border-color: var(--accent);
   }
   .mono {
     font-family: var(--mono);

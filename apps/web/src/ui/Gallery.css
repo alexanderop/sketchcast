@@ -2,30 +2,61 @@
   :scope {
     display: flex;
     flex-direction: column;
-    gap: 24px;
+    gap: 16px;
     padding: 24px;
-  }
-  .row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
+    max-width: 900px;
+    margin: auto;
   }
   /* The modal's panel is in this component's markup, so the caller sizes it from here. */
   .idea-panel {
     width: min(620px, 92vw);
     padding: 22px;
   }
-  textarea {
-    width: 100%;
-    padding: 10px 12px;
-    border: 1.5px solid var(--line);
-    border-radius: var(--r-md);
-    background: var(--deep);
-    resize: vertical;
-  }
   .actions {
     display: flex;
     justify-content: flex-end;
     gap: 8px;
+  }
+  h1 {
+    font: 600 var(--text-xl) var(--hand);
+    margin-top: 6px;
+  }
+  h2 {
+    font-size: var(--text-lg);
+  }
+  .examples {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+    gap: 24px;
+  }
+  .ui-panel {
+    height: 370px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-md);
+  }
+  .ui-panel-title {
+    padding: 12px;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--line);
+    color: var(--ink);
+  }
+  .scene {
+    display: flex;
+    gap: 16px;
+    padding: 12px 4px;
+    align-items: baseline;
+    color: var(--ink-soft);
+  }
+  .scene + .scene {
+    border-top: 1px solid var(--line);
+  }
+  .fields {
+    display: flex;
+    flex-direction: column;
+    align-items: start;
+    gap: 10px;
+  }
+  .ui-field {
+    width: 100%;
   }
 }

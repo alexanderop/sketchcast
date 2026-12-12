@@ -12,6 +12,7 @@ import {
 } from "./SceneForm.logic.ts";
 import { LIMITS } from "./scenes.ts";
 import { Icon } from "./ui/Icon.ts";
+import * as UI from "./ui/Controls.ts";
 
 const firstLine = (node: SketchNode) => node.text.split("\n")[0] ?? "";
 
@@ -20,27 +21,26 @@ const nodeEditor = SceneFormDef.fragment((h, node: SketchNode, alone: boolean) =
     .key(node.id)
     .class("node")
     .children(
-      h.textarea
+      UI.Textarea(h)
         .attr("data-field", `node:${node.id}:text`)
         .attr("rows", "1")
         .attr("aria-label", "Node text")
         .value(node.text)
         .on("input", ({ value }) => SceneFormMessage.UpdatedNodeText({ id: node.id, value })),
-      h.input
+      UI.Input(h)
         .attr("data-field", `node:${node.id}:sub`)
         .attr("placeholder", "small line")
         .attr("aria-label", "Small line")
         .value(node.sub ?? "")
         .on("input", ({ value }) => SceneFormMessage.UpdatedNodeSub({ id: node.id, value })),
       h.div.class("node-tools").children(
-        h.input
+        UI.Input(h)
           .class("id", "mono")
           .attr("aria-label", "Node id")
           .value(node.id)
           .on("change", ({ value }) => SceneFormMessage.ChangedNodeId({ id: node.id, value })),
         h.label.class("check").children(
-          h.input
-            .attr("type", "checkbox")
+          UI.Checkbox(h)
             .checked(node.box === true)
             .on("change", ({ checked }) =>
               SceneFormMessage.ToggledNodeBox({ id: node.id, checked }),
@@ -48,17 +48,14 @@ const nodeEditor = SceneFormDef.fragment((h, node: SketchNode, alone: boolean) =
           " box",
         ),
         h.label.class("check").children(
-          h.input
-            .attr("type", "checkbox")
+          UI.Checkbox(h)
             .checked(node.accent === true)
             .on("change", ({ checked }) =>
               SceneFormMessage.ToggledNodeAccent({ id: node.id, checked }),
             ),
           " pink",
         ),
-        h.button
-          .attr("type", "button")
-          .class("btn", "ghost", "small")
+        UI.Button(h, "ghost", "small")
           .attr("aria-label", "Remove node")
           .disabled(alone)
           .on("click", SceneFormMessage.ClickedRemoveNode({ id: node.id }))
@@ -77,33 +74,30 @@ const lineEditor = SceneFormDef.fragment(
       .key(String(index))
       .class("line")
       .children(
-        h.select
+        UI.Select(h)
           .attr("aria-label", "From")
           .value(line.from)
           .on("change", ({ value }) => SceneFormMessage.ChangedLineFrom({ index, value }))
           .children(nodeOptions(h, nodes)),
         h.span("→"),
-        h.select
+        UI.Select(h)
           .attr("aria-label", "To")
           .value(line.to)
           .on("change", ({ value }) => SceneFormMessage.ChangedLineTo({ index, value }))
           .children(nodeOptions(h, nodes)),
-        h.input
+        UI.Input(h)
           .attr("data-field", `line:${lineId(line)}:label`)
           .attr("placeholder", "label")
           .attr("aria-label", "Line label")
           .value(line.label ?? "")
           .on("input", ({ value }) => SceneFormMessage.UpdatedLineLabel({ index, value })),
         h.label.class("check").children(
-          h.input
-            .attr("type", "checkbox")
+          UI.Checkbox(h)
             .checked(line.arrow === true)
             .on("change", ({ checked }) => SceneFormMessage.ToggledLineArrow({ index, checked })),
           " arrow",
         ),
-        h.button
-          .attr("type", "button")
-          .class("btn", "ghost", "small")
+        UI.Button(h, "ghost", "small")
           .attr("aria-label", "Remove line")
           .on("click", SceneFormMessage.ClickedRemoveLine({ index }))
           .children(Icon(h, "close")),
@@ -129,25 +123,19 @@ export const sketchFields = SceneFormDef.fragment((h) => {
           .children(
             h.span.class("meta").children(`Row ${r + 1}`),
             row.map((node) => nodeEditor(h, node, nodes.length === 1)),
-            h.button
-              .attr("type", "button")
-              .class("btn", "ghost", "small")
+            UI.Button(h, "ghost", "small")
               .on("click", SceneFormMessage.ClickedAddNode({ row: r }))
               .children("+ node"),
           ),
       ),
-      h.button
-        .attr("type", "button")
-        .class("btn", "ghost", "small")
+      UI.Button(h, "ghost", "small")
         .on("click", SceneFormMessage.ClickedAddRow())
         .children("+ row"),
     ),
     h.div.class("field").children(
       h.span("Lines"),
       lines.map((line, l) => lineEditor(h, line, l, nodes)),
-      h.button
-        .attr("type", "button")
-        .class("btn", "ghost", "small")
+      UI.Button(h, "ghost", "small")
         .disabled(nodes.length < 2)
         .on("click", SceneFormMessage.ClickedAddLine())
         .children("+ line"),
@@ -168,7 +156,7 @@ export const sketchFields = SceneFormDef.fragment((h) => {
           .class("step")
           .children(
             h.span.class("meta").children(`Sentence ${s + 1} `, sayCount(h, step.say)),
-            h.textarea
+            UI.Textarea(h)
               .attr("rows", "2")
               .attr("aria-label", `Sentence ${s + 1}`)
               .value(step.say)
@@ -193,16 +181,12 @@ export const sketchFields = SceneFormDef.fragment((h) => {
               ),
             ),
             steps.length > 1 &&
-              h.button
-                .attr("type", "button")
-                .class("btn", "ghost", "small")
+              UI.Button(h, "ghost", "small")
                 .on("click", SceneFormMessage.ClickedRemoveStep({ step: s }))
                 .children("Remove sentence"),
           ),
       ),
-      h.button
-        .attr("type", "button")
-        .class("btn", "ghost", "small")
+      UI.Button(h, "ghost", "small")
         .on("click", SceneFormMessage.ClickedAddStep())
         .children("+ sentence"),
     ),
@@ -219,7 +203,7 @@ export const diagramFields = SceneFormDef.fragment((h) => {
     ...(scene.steps ?? []).map((step, s) =>
       h.label.key(String(s)).children(
         h.span(`Sentence ${s + 1} `, sayCount(h, step.say)),
-        h.textarea
+        UI.Textarea(h)
           .attr("rows", "2")
           .attr("aria-label", `Sentence ${s + 1}`)
           .value(step.say)

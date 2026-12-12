@@ -1,0 +1,227 @@
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: 8px 14px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--r-md);
+  background: transparent;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    border-color 120ms,
+    background 120ms,
+    transform 80ms;
+}
+.btn:hover:not(:disabled) {
+  border-color: var(--ink);
+}
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.btn.accent {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.btn.accent:hover:not(:disabled) {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+.btn.solid {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.btn.solid:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+.btn.ghost {
+  border-color: transparent;
+  color: var(--dim);
+}
+.btn.ghost:hover:not(:disabled) {
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+.ui-icon-button {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1.5px solid transparent;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--dim);
+  cursor: pointer;
+}
+.ui-icon-button:hover,
+.ui-icon-button:focus-visible {
+  border-color: var(--line);
+  color: var(--ink);
+}
+@layer base, controls;
+@layer controls {
+  :where(
+    input[data-ui="input"]:is(:not([type]), [type="text"], [type="number"], [type="search"]),
+    textarea[data-ui],
+    select[data-ui]
+  ) {
+    min-width: 0;
+    padding: 6px 9px;
+    border: 1.5px solid var(--line);
+    border-radius: var(--r-md);
+    background: var(--ground);
+    color: var(--ink);
+  }
+  :where(input, textarea, select):focus-visible {
+    border-color: var(--accent);
+  }
+  :where(input, textarea, select):disabled {
+    opacity: 0.55;
+  }
+  :where(input[type="checkbox"], input[type="range"]) {
+    cursor: pointer;
+  }
+  option {
+    background: var(--panel);
+    color: var(--ink);
+  }
+}
+.ui-field {
+  display: grid;
+  gap: 5px;
+  font-size: var(--text-md);
+}
+.ui-field > span {
+  font-weight: 700;
+}
+.ui-setting {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+  cursor: pointer;
+}
+.ui-switch {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  width: 34px;
+  background: var(--line-strong);
+  border-radius: var(--r-full);
+  cursor: pointer;
+}
+.ui-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: var(--r-full);
+  background: var(--ink);
+}
+.ui-switch[data-checked] {
+  background: var(--accent);
+  justify-content: flex-end;
+}
+.ui-switch[data-checked] .ui-thumb {
+  background: var(--on-accent);
+}
+.btn.small {
+  padding: 4px 8px;
+  font-size: var(--text-sm);
+}
+.ui-segments button:focus-visible {
+  outline-offset: -2px;
+}
+.ui-segments {
+  flex: none;
+  white-space: nowrap;
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  overflow: hidden;
+  vertical-align: middle;
+}
+.ui-segments button {
+  min-height: 24px;
+  padding: 2px 9px;
+  border: 0;
+  background: transparent;
+  color: var(--dim);
+  font: inherit;
+  letter-spacing: 0;
+  cursor: pointer;
+}
+.ui-segments button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* Keep the native field, focus and keyboard contract. In high contrast the OS paints it. */
+@media (forced-colors: none) {
+  input.ui-checkbox {
+    appearance: none;
+    display: inline-grid;
+    place-content: center;
+    vertical-align: middle;
+    flex: none;
+    width: 16px;
+    height: 16px;
+    padding: 0;
+    background: var(--ground);
+    border: 1px solid var(--faint);
+    border-radius: var(--r-xs);
+  }
+  input.ui-checkbox:hover:not(:disabled) {
+    border-color: var(--accent);
+  }
+  input.ui-checkbox:checked {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+  input.ui-checkbox:checked::before {
+    content: "";
+    width: 5px;
+    height: 10px;
+    border: solid var(--on-accent);
+    border-width: 0 2px 2px 0;
+    transform: translateY(-1px) rotate(45deg);
+  }
+  input.ui-slider {
+    appearance: none;
+    height: 18px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  .ui-slider::-webkit-slider-runnable-track {
+    background: var(--line-strong);
+    border-radius: var(--r-full);
+    height: 5px;
+  }
+  .ui-slider::-webkit-slider-thumb {
+    appearance: none;
+    background: var(--accent);
+    border-radius: var(--r-full);
+    width: 15px;
+    height: 15px;
+    margin-top: -5px;
+  }
+  .ui-slider::-moz-range-track {
+    background: var(--line-strong);
+    border-radius: var(--r-full);
+    height: 5px;
+  }
+  .ui-slider::-moz-range-thumb {
+    background: var(--accent);
+    border: 0;
+    border-radius: var(--r-full);
+    width: 15px;
+    height: 15px;
+  }
+}

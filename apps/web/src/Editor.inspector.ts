@@ -40,6 +40,8 @@ import { Transitions } from "./Transitions.ts";
 import type { SceneData } from "./domain/Draft.ts";
 import type { LineState, VideoState } from "./domain/State.ts";
 import { rovedTo } from "./ui/Roving.logic.ts";
+import * as UI from "./ui/Controls.ts";
+import * as Layout from "./ui/Layout.ts";
 
 // The notes sit at the top right of the picture, so they follow the inspector's real width, which
 // is less than the chosen one in a narrow window.
@@ -87,8 +89,7 @@ const bars = EditorDef.fragment((h, model: EditorModel) => {
             " Explore the storyboard with Claude in chat. When you’re ready, turn your ideas into a script.",
           ),
           h.div.class("row").children(
-            h.button
-              .class("btn", "solid")
+            UI.Button(h, "solid")
               .disabled(!canDraftFromBrief(drafting) || busy)
               .attr(
                 "title",
@@ -113,8 +114,7 @@ const bars = EditorDef.fragment((h, model: EditorModel) => {
               h.div
                 .class("row")
                 .children(
-                  h.button
-                    .class("btn", "solid")
+                  UI.Button(h, "solid")
                     .disabled(busy)
                     .attr(
                       "title",
@@ -122,8 +122,7 @@ const bars = EditorDef.fragment((h, model: EditorModel) => {
                     )
                     .on("click", EditorMessage.ClickedFirstVersion())
                     .children("Make the first version"),
-                  h.button
-                    .class("btn", "ghost")
+                  UI.Button(h, "ghost")
                     .disabled(busy)
                     .on("click", EditorMessage.ClickedAnotherAngle())
                     .children("Try another angle"),
@@ -148,8 +147,7 @@ const voicePanel = EditorDef.fragment((h, model: EditorModel, chosen: LineState)
     h.p.class("said").children(chosen.say),
     chosen.recordedText !== undefined &&
       h.p.class("meta").children("The sentence was edited. Listen to your take to review it."),
-    h.button
-      .class("btn")
+    UI.Button(h)
       .disabled(busy)
       .on("click", EditorMessage.ToggledSentenceSilence())
       .children(sentence?.["silent"] ? "Restore narration" : "Leave sentence silent"),
@@ -159,22 +157,19 @@ const voicePanel = EditorDef.fragment((h, model: EditorModel, chosen: LineState)
         h.strong.children(h.span.class("key", "you"), " Your recording"),
         chosen.hasRecorded
           ? [
-              h.button
+              UI.Button(h)
                 .key("play")
-                .class("btn")
                 .on("click", EditorMessage.ClickedAudition({ source: "recorded" }))
                 .children(auditioning === "recorded" ? "Stop" : "Play"),
               chosen.source !== "recorded"
-                ? h.button
+                ? UI.Button(h, "accent")
                     .key("use")
-                    .class("btn", "accent")
                     .disabled(busy || sentence?.["silent"] === true)
                     .on("click", EditorMessage.ClickedUseVoice({ source: "recorded" }))
                     .children("Use this")
                 : h.span.key("used").class("meta", "used").children("in the video"),
-              h.button
+              UI.Button(h, "ghost")
                 .key("delete")
-                .class("btn", "ghost")
                 .disabled(busy)
                 .on("click", EditorMessage.ClickedRemoveTake())
                 .children("Delete"),
@@ -187,29 +182,25 @@ const voicePanel = EditorDef.fragment((h, model: EditorModel, chosen: LineState)
         .children(
           h.strong.children(h.span.class("key", "ai"), " AI draft"),
           chosen.hasAi &&
-            h.button
-              .class("btn")
+            UI.Button(h)
               .on("click", EditorMessage.ClickedAudition({ source: "ai" }))
               .children(auditioning === "ai" ? "Stop" : "Play"),
           chosen.source !== "ai"
-            ? h.button
-                .class("btn", "accent")
+            ? UI.Button(h, "accent")
                 .disabled(busy || sentence?.["silent"] === true)
                 .on("click", EditorMessage.ClickedUseVoice({ source: "ai" }))
                 .children(chosen.hasAi ? "Use this" : "Generate and use")
             : h.span.class("meta", "used").children("in the video"),
         ),
     h.div.class("row").children(
-      h.button
-        .class("btn", "accent")
+      UI.Button(h, "accent")
         .disabled(busy)
         .on("click", EditorMessage.ClickedRecordAgain())
         .children(`Record part ${chosen.part + 1} again`),
       !model.state?.video.manual &&
         part !== undefined &&
         part.recorded > 0 &&
-        h.button
-          .class("btn", "ghost")
+        UI.Button(h, "ghost")
           .disabled(busy)
           .on("click", EditorMessage.ClickedPartBackToAi())
           .children("Part back to AI"),
@@ -289,23 +280,8 @@ const chatContext = (model: EditorModel, scene: SceneData | undefined) =>
 
 // One tab of the right panel. Only the open one is a stop of Tab: the arrows reach the others.
 const tabButton = EditorDef.fragment((h, model: EditorModel, tab: Tab) =>
-  h.button
-    .ref(TabButton[tab])
-    .class("tab", model.tab === tab && "on")
-    .attrs({
-      id: `tab-${tab}`,
-      role: "tab",
-      "aria-selected": String(model.tab === tab),
-      "aria-controls": `tabpanel-${tab}`,
-      tabindex: model.tab === tab ? "0" : "-1",
-    }),
+  Layout.TabButton(h, tab, model.tab === tab).ref(TabButton[tab]),
 );
-
-const tabPanelAttrs = (tab: Tab) => ({
-  id: `tabpanel-${tab}`,
-  role: "tabpanel",
-  "aria-labelledby": `tab-${tab}`,
-});
 
 export const inspector = EditorDef.fragment((h, model: EditorModel, state: VideoState) => {
   const busy = isBusy(model);
@@ -314,15 +290,12 @@ export const inspector = EditorDef.fragment((h, model: EditorModel, state: Video
   const scene = selectedSceneOf(model);
   const { seed, seedHeld } = model.drafting;
   const remembered = h.props.initialPreferences;
-  return h.aside
-    .class("panel", "right")
+  return Layout.Panel(h, "right")
     .attrs(regionAttrs("panel"))
     .onMount(TrackInspectorWidth())
     .children(
       bars(h, model),
-      h.div
-        .class("tabs")
-        .attrs({ role: "tablist", "aria-label": "Right panel" })
+      Layout.Tabs(h, "Right panel")
         // The arrows, Home and End open the tab they move to; the page's own keys wait.
         .on(
           "keydown",
@@ -347,10 +320,9 @@ export const inspector = EditorDef.fragment((h, model: EditorModel, state: Video
             .on("click", EditorMessage.ClickedChatTab())
             .children("Ask Claude", agentWorking && h.span.class("dot", "live")),
         ),
-      h.div
-        .class("scroll", "pad")
+      Layout.ScrollArea(h, "pad")
         .attr("hidden", model.tab === "edit" ? undefined : "")
-        .attrs(tabPanelAttrs("edit"))
+        .attrs(Layout.tabPanelAttrs("edit"))
         .children(
           agentWorking &&
             h.p
@@ -386,10 +358,9 @@ export const inspector = EditorDef.fragment((h, model: EditorModel, state: Video
               }),
             ),
         ),
-      h.div
-        .class("scroll", "pad")
+      Layout.ScrollArea(h, "pad")
         .attr("hidden", model.tab === "transitions" ? undefined : "")
-        .attrs(tabPanelAttrs("transitions"))
+        .attrs(Layout.tabPanelAttrs("transitions"))
         .children(
           scene !== undefined &&
             model.draft !== null &&
@@ -410,10 +381,10 @@ export const inspector = EditorDef.fragment((h, model: EditorModel, state: Video
               }),
             ),
         ),
-      h.div
-        .class("scroll", "pad", "media")
+      Layout.ScrollArea(h, "pad")
+        .class("media")
         .attr("hidden", model.tab === "media" ? undefined : "")
-        .attrs(tabPanelAttrs("media"))
+        .attrs(Layout.tabPanelAttrs("media"))
         .children(
           // Mounted only while open, so the thumbnails load when they are looked at.
           model.tab === "media" &&
@@ -438,9 +409,9 @@ export const inspector = EditorDef.fragment((h, model: EditorModel, state: Video
             ),
         ),
       h.div
-        .class("scroll", "chat")
+        .class("chat-panel")
         .attr("hidden", model.tab === "chat" ? undefined : "")
-        .attrs(tabPanelAttrs("chat"))
+        .attrs(Layout.tabPanelAttrs("chat"))
         .children(
           Chat(h, {
             props: {

@@ -6,6 +6,7 @@ import { Html } from "@effect/ui/html";
 import * as Schema from "effect/Schema";
 
 import { VideoSummary } from "./domain/State.ts";
+import * as UI from "./ui/Controls.ts";
 import {
   countsOf,
   dayOf,
@@ -100,17 +101,13 @@ export const Library = Html.component({
       h.main.children(
         h.header.children(
           h.h1("Videos"),
-          h.input
+          UI.Input(h)
             .attr("type", "search")
             .attr("aria-label", "Search videos")
             .attr("placeholder", "Search")
             .value(model.search)
             .on("input", ({ value }) => LibraryMessage.TypedSearch({ text: value })),
-          h.button
-            .attr("type", "button")
-            .class("btn", "solid")
-            .on("click", LibraryMessage.ClickedNew())
-            .children("+ New video"),
+          UI.Button(h, "solid").on("click", LibraryMessage.ClickedNew()).children("+ New video"),
         ),
         last !== undefined &&
           model.search === "" &&

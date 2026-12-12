@@ -13,6 +13,7 @@ import {
 } from "./SceneForm.def.ts";
 import { labelField } from "./SceneForm.fields.ts";
 import { regionOf, textOf } from "./SceneForm.logic.ts";
+import * as UI from "./ui/Controls.ts";
 
 const fileDrop = SceneFormDef.fragment((h, scene: "shot" | "clip") =>
   FileDrop(h, {
@@ -40,7 +41,7 @@ const fileSelect = SceneFormDef.fragment(
     const value = textOf(h.props.scene, field);
     // A file of another folder, such as an illustration of images/ picked in the media panel.
     const other = value !== "" && !files.some((file) => `${folder}/${file}` === value);
-    return h.select
+    return UI.Select(h)
       .value(value)
       .on("change", ({ value }) => SceneFormMessage.UpdatedField({ field, value }))
       .children(
@@ -99,9 +100,7 @@ export const shotFields = SceneFormDef.fragment((h, model: SceneFormModel) => {
               }),
           ),
       zoom &&
-        h.button
-          .attr("type", "button")
-          .class("btn", "ghost", "small")
+        UI.Button(h, "ghost", "small")
           .on("click", SceneFormMessage.ClickedRemoveZoom())
           .children("Remove the zoom"),
     ),
@@ -122,9 +121,7 @@ export const clipFields = SceneFormDef.fragment((h, model: SceneFormModel) => {
         h.label.children(h.span("Recording"), fileSelect(h, "video", "clips", h.props.clips)),
       ),
     fileDrop(h, "clip"),
-    h.button
-      .attr("type", "button")
-      .class("btn", "ghost", "small")
+    UI.Button(h, "ghost", "small")
       .on("click", SceneFormMessage.ClickedCamera())
       .children(model.filming ? "Close the camera" : "Film yourself for this scene"),
     model.filming &&
@@ -175,14 +172,11 @@ export const clipFields = SceneFormDef.fragment((h, model: SceneFormModel) => {
               }),
           ),
         regionOf(scene) &&
-          h.button
-            .attr("type", "button")
-            .class("btn", "ghost", "small")
+          UI.Button(h, "ghost", "small")
             .on("click", SceneFormMessage.ClickedRemoveZoom())
             .children("Remove the zoom"),
-        h.input
+        UI.Slider(h)
           .attrs({
-            type: "range",
             min: "0",
             max: String(Math.max(0, model.clipLength - 0.5)),
             step: "0.1",
@@ -196,8 +190,7 @@ export const clipFields = SceneFormDef.fragment((h, model: SceneFormModel) => {
       ),
     labelField(h),
     h.label.class("check").children(
-      h.input
-        .attr("type", "checkbox")
+      UI.Checkbox(h)
         .checked(sound)
         .on("change", ({ checked }) => SceneFormMessage.ToggledSound({ checked })),
       " Keep its own sound (filmed footage of you talking)",

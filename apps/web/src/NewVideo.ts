@@ -3,6 +3,7 @@
 import { FORMATS, STYLES } from "./aiRequests.ts";
 import { EditorDef, EditorMessage, type DraftingModel } from "./Editor.def.ts";
 import { Modal } from "./ui/Modal.ts";
+import * as UI from "./ui/Controls.ts";
 import "./NewVideo.css";
 
 const PLACEHOLDER =
@@ -32,9 +33,7 @@ const references = EditorDef.fragment((h, drafting: DraftingModel) =>
             ? "Optional: add a video for background on the topic."
             : "The selected video gives the draft context about the topic.",
         ),
-      h.button
-        .attr("type", "button")
-        .class("btn", "ghost", "small")
+      UI.Button(h, "ghost", "small")
         .disabled(!drafting.idea.trim() || drafting.finding)
         .attr("title", drafting.idea.trim() ? undefined : NO_IDEA)
         .on("click", EditorMessage.ClickedFindReferences())
@@ -71,15 +70,11 @@ const references = EditorDef.fragment((h, drafting: DraftingModel) =>
                     `${video.channel} · ${lengthOf(video.seconds)} · ${viewsOf(video.views)}`,
                   ),
                 h.span.class("acts").children(
-                  h.button
-                    .attr("type", "button")
-                    .class("btn", "ghost", "small")
+                  UI.Button(h, "ghost", "small")
                     .attr("aria-label", `${watching ? "Stop" : "Watch"} ${video.title}`)
                     .on("click", EditorMessage.ClickedWatchReference({ id: video.id }))
                     .children(watching ? "Stop" : "Watch"),
-                  h.button
-                    .attr("type", "button")
-                    .class("btn", picked ? "solid" : "ghost", "small")
+                  UI.Button(h, picked ? "solid" : "ghost", "small")
                     .attr("aria-pressed", picked ? "true" : "false")
                     .attr("aria-label", `Use as context: ${video.title}`)
                     .on("click", EditorMessage.PickedReference({ id: video.id }))
@@ -110,7 +105,7 @@ export const NewVideo = EditorDef.fragment((h, drafting: DraftingModel, busy: bo
         .on("submit", EditorMessage.ClickedBrainstorm())
         .children(
           // The idea is what you type first, even when another field comes before it one day.
-          h.textarea
+          UI.Textarea(h)
             .attr("autofocus", "")
             .attr("rows", "5")
             .attr("placeholder", PLACEHOLDER)
@@ -121,7 +116,7 @@ export const NewVideo = EditorDef.fragment((h, drafting: DraftingModel, busy: bo
             h.legend.class("meta").children("Style"),
             STYLES.map((each) =>
               h.label.key(each.value).children(
-                h.input
+                UI.Input(h)
                   .attr("type", "radio")
                   .attr("name", "style")
                   .attr("value", each.value)
@@ -135,7 +130,7 @@ export const NewVideo = EditorDef.fragment((h, drafting: DraftingModel, busy: bo
             h.legend.class("meta").children("Made as"),
             FORMATS.map((each) =>
               h.label.key(each.value).children(
-                h.input
+                UI.Input(h)
                   .attr("type", "radio")
                   .attr("name", "format")
                   .attr("value", each.value)
@@ -148,7 +143,7 @@ export const NewVideo = EditorDef.fragment((h, drafting: DraftingModel, busy: bo
           references(h, drafting),
           h.label.class("meta").children(
             "Folder name, optional ",
-            h.input
+            UI.Input(h)
               .attr("placeholder", "vapor-mode")
               .attr("aria-label", "Folder name")
               .value(drafting.newName)
@@ -158,29 +153,20 @@ export const NewVideo = EditorDef.fragment((h, drafting: DraftingModel, busy: bo
       h.div
         .class("new-video-foot")
         .children(
-          h.button
-            .attr("type", "button")
-            .class("btn", "ghost")
-            .on("click", EditorMessage.ClosedDialog())
-            .children("Cancel"),
-          h.button
-            .attr("type", "button")
-            .class("btn", "ghost")
+          UI.Button(h, "ghost").on("click", EditorMessage.ClosedDialog()).children("Cancel"),
+          UI.Button(h, "ghost")
             .disabled(blocked)
             .attr("title", why)
             .on("click", EditorMessage.SubmittedIdea())
             .children("Draft right away"),
-          h.button
-            .attr("type", "button")
-            .class("btn")
+          UI.Button(h)
             .disabled(blocked)
             .attr("title", why)
             .on("click", EditorMessage.StartedBlank())
             .children("Start blank"),
-          h.button
+          UI.Button(h, "solid")
             .attr("type", "submit")
             .attr("form", "new-video")
-            .class("btn", "solid")
             .disabled(blocked)
             .attr("title", why)
             .children("Brainstorm first"),

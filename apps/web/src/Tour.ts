@@ -11,6 +11,7 @@ import * as Stream from "effect/Stream";
 
 import { isKey, KEYMAP } from "./keys.logic.ts";
 import { selectorOf } from "./Tour.logic.ts";
+import * as UI from "./ui/Controls.ts";
 import "./Tour.css";
 
 // The shape of `TourStep` in `Tour.logic.ts`, as a Schema for props.
@@ -207,15 +208,13 @@ export const Tour = TourDef.make({
               h.h2(step.title),
               h.p.class("body").children(step.body),
               h.div.class("row").children(
-                h.button
-                  .class("btn", "ghost", "skip")
+                UI.Button(h, "ghost")
+                  .class("skip")
                   .on("click", TourMessage.ClickedSkip())
                   .children("Skip"),
                 h.span.class("grow"),
-                index > 0 &&
-                  h.button.class("btn").on("click", TourMessage.ClickedBack()).children("Back"),
-                h.button
-                  .class("btn", "solid")
+                index > 0 && UI.Button(h).on("click", TourMessage.ClickedBack()).children("Back"),
+                UI.Button(h, "solid")
                   .attr("data-tour-next", "")
                   .on("click", TourMessage.ClickedNext())
                   .children(last ? "Done" : "Next"),

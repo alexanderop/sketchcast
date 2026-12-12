@@ -1,0 +1,76 @@
+:where(.ui-panel) {
+  min-height: 0;
+  min-width: 0;
+  /* One column no wider than the panel: its content cannot widen the track and spill over. */
+  grid-template-columns: minmax(0, 1fr);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  background: var(--sunk);
+}
+.ui-panel-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: 5px 12px;
+  font-family: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--dim);
+}
+/* Four tabs fit the narrowest inspector on one line; a still narrower one scrolls them. */
+.ui-tabs {
+  display: flex;
+  gap: 2px;
+  padding: 5px 8px 0;
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.ui-tab {
+  position: relative;
+  flex: none;
+  padding: 6px 9px;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: var(--r-md) var(--r-md) 0 0;
+  background: transparent;
+  font-family: var(--mono);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--dim);
+  cursor: pointer;
+}
+.ui-tab[aria-selected="true"] {
+  border-color: var(--line);
+  background: var(--deep);
+  color: var(--ink);
+}
+.ui-scroll {
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.ui-scroll:focus-visible {
+  outline-offset: -2px;
+}
+.ui-scroll.list {
+  padding: 8px 10px;
+}
+.ui-scroll.pad {
+  padding: 14px;
+}
+.ui-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+.ui-separator {
+  border-top: 1px solid var(--line);
+}
+
+.ui-scroll.normal {
+  padding: var(--space-md);
+}

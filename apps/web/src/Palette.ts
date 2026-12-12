@@ -11,6 +11,7 @@ import { DraftPart } from "./domain/Draft.ts";
 import { PaletteRun, paletteGroupsOf, searchPalette, type Piece } from "./Palette.logic.ts";
 import { Kbd } from "./ui/Kbd.ts";
 import { Modal } from "./ui/Modal.ts";
+import * as UI from "./ui/Controls.ts";
 import "./Palette.css";
 
 const paletteFields = {
@@ -103,7 +104,7 @@ export const PaletteSearch = Html.component({
               .class("field")
               .children(
                 combobox.input(
-                  h.input
+                  UI.Input(h)
                     .attr("placeholder", "Go to a scene, or run a command…")
                     .attr("aria-label", "Search the scenes, parts, videos and commands")
                     .attr("autofocus", ""),

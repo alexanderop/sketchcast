@@ -44,6 +44,7 @@ import { Modal } from "./ui/Modal.ts";
 import { Tip, TipGroup } from "./ui/Tip.ts";
 import "./Editor.css";
 import { Icon } from "./ui/Icon.ts";
+import * as UI from "./ui/Controls.ts";
 
 // The rendered video stops at once when its sheet closes; the sheet fades out before it goes.
 const PauseWhenClosed = Mount.make(
@@ -93,7 +94,7 @@ const header = EditorDef.fragment((h, model: EditorModel) => {
       .attr("aria-label", "All videos")
       .on("click", EditorMessage.ClickedLibrary())
       .children(Icon(h, "back"), "sketchcast"),
-    h.select
+    UI.Select(h)
       .attr("aria-label", "Video")
       .value(state?.name ?? names[0] ?? "")
       .disabled(busy)
@@ -121,8 +122,7 @@ const header = EditorDef.fragment((h, model: EditorModel) => {
       model,
       "undo",
       model.undoHint ? "Undo " + model.undoHint : "Undo",
-      h.button
-        .class("btn", "ghost")
+      UI.Button(h, "ghost")
         .disabled(busy || (!state?.history.undo && model.saving._tag === "Saved"))
         .attr("aria-label", "Undo")
         .on("click", EditorMessage.ClickedUndo())
@@ -134,8 +134,7 @@ const header = EditorDef.fragment((h, model: EditorModel) => {
       model,
       "redo",
       "Redo",
-      h.button
-        .class("btn", "ghost")
+      UI.Button(h, "ghost")
         .disabled(busy || !state?.history.redo)
         .attr("aria-label", "Redo")
         .on("click", EditorMessage.ClickedRedo())
@@ -149,7 +148,7 @@ const header = EditorDef.fragment((h, model: EditorModel) => {
     busyText !== "" &&
       h.span.class("meta", "working").children(`${busyText}… ${waitedOf(model.activity)} s`),
     state !== null &&
-      h.select
+      UI.Select(h)
         .class("workspace-picker")
         .attr("aria-label", "Workspace")
         .value(model.workspace)
@@ -172,8 +171,8 @@ const header = EditorDef.fragment((h, model: EditorModel) => {
               .children(name.charAt(0).toUpperCase() + name.slice(1)),
           ),
         ),
-    h.button
-      .class("btn", "ghost", "more-actions")
+    UI.Button(h, "ghost")
+      .class("more-actions")
       .attr("aria-label", "More video actions")
       .attr("title", "New video, review, voice and render")
       .attr("popovertarget", "video-actions")
@@ -183,15 +182,13 @@ const header = EditorDef.fragment((h, model: EditorModel) => {
       .attr("popover", "auto")
       .class("video-actions")
       .children(
-        h.button
-          .class("btn", "ghost")
+        UI.Button(h, "ghost")
           .attr("popovertarget", "video-actions")
           .attr("popovertargetaction", "hide")
           .disabled(busy)
           .on("click", EditorMessage.RequestedNewVideo())
           .children("New video"),
-        h.button
-          .class("btn", "ghost")
+        UI.Button(h, "ghost")
           .attr("popovertarget", "video-actions")
           .attr("popovertargetaction", "hide")
           .attr("title", "Claude looks at every scene and fixes what looks wrong")
@@ -201,9 +198,8 @@ const header = EditorDef.fragment((h, model: EditorModel) => {
         steps
           .filter((step) => step.id === "voice" || step.id === "render")
           .map((step) =>
-            h.button
+            UI.Button(h, "ghost")
               .key(step.id)
-              .class("btn", "ghost")
               .attr("popovertarget", "video-actions")
               .attr("popovertargetaction", "hide")
               .attr("aria-label", [step.label, step.says].join(", "))
@@ -247,8 +243,7 @@ const nothing = EditorDef.fragment((h, unreachable: boolean) =>
           title: "No videos yet",
           description: "A video starts with an idea: a topic, a release or an article.",
           actions: [
-            h.button
-              .class("btn", "solid")
+            UI.Button(h, "solid")
               .on("click", EditorMessage.RequestedNewVideo())
               .children("New video"),
           ],
@@ -290,18 +285,15 @@ const renderedSheet = EditorDef.fragment((h, model: EditorModel) => {
                 .attr("href", "/finish/" + encodeURIComponent(state.name))
                 .children("Open finishing editor"),
             state.stale &&
-              h.button
-                .class("btn")
+              UI.Button(h)
                 .disabled(busy)
                 .on("click", EditorMessage.ClickedRenderAgain())
                 .children("Render again"),
-            h.button
-              .class("btn", "solid")
+            UI.Button(h, "solid")
               .disabled(busy)
               .on("click", EditorMessage.ClickedExport())
               .children("Export MP4"),
-            h.button
-              .class("btn", "ghost")
+            UI.Button(h, "ghost")
               .on("click", EditorMessage.RequestedCloseRendered())
               .children("Close"),
           ),

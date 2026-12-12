@@ -1,0 +1,46 @@
+@scope ([data-c="Specimen"]) to (:scope [data-c] > *) {
+  :scope {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-sm);
+    padding: var(--space-lg);
+  }
+  .ui-panel {
+    height: min(390px, 70vh);
+    width: min(360px, 75vw);
+    border-radius: var(--r-md);
+    border: 1px solid var(--line);
+  }
+  .ui-panel-title {
+    padding: var(--space-md);
+    border-bottom: 1px solid var(--line);
+  }
+  .example-line,
+  .token {
+    display: flex;
+    align-items: center;
+    gap: var(--space-lg);
+    font-size: var(--text-md);
+  }
+  .example-line {
+    padding: var(--space-md) var(--space-xs);
+    color: var(--ink-soft);
+  }
+  .example-line + .example-line {
+    border-top: 1px solid var(--line);
+  }
+  .swatch {
+    width: 64px;
+    height: 24px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-sm);
+  }
+  .measure {
+    height: 16px;
+    background: var(--accent);
+    border-radius: var(--r-xs);
+  }
+  .ui-field {
+    width: min(300px, 75vw);
+  }
+}

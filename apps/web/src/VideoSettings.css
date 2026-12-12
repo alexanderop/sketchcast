@@ -4,24 +4,6 @@
   .anchor {
     display: contents;
   }
-  .gear {
-    flex-shrink: 0;
-    display: grid;
-    place-items: center;
-    width: 30px;
-    height: 30px;
-    padding: 0;
-    border: 1.5px solid transparent;
-    border-radius: var(--r-md);
-    background: transparent;
-    color: var(--dim);
-    cursor: pointer;
-  }
-  .gear:hover,
-  .gear:focus-visible {
-    border-color: var(--line);
-    color: var(--ink);
-  }
   .positioner {
     z-index: 50;
   }
@@ -79,21 +61,8 @@
   em.over {
     color: var(--rec);
   }
-  select,
-  input:not([type]) {
+  label > :is(input:not([type]), select) {
     width: 100%;
-    min-width: 0;
-    padding: 6px 9px;
-    border: 1.5px solid var(--line);
-    border-radius: var(--r-md);
-    background: var(--ground);
-    color: inherit;
-    font: inherit;
-  }
-  input:not([type]):focus,
-  select:focus {
-    outline: none;
-    border-color: var(--accent);
   }
   .check {
     flex-direction: row;

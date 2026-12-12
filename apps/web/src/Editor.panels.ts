@@ -32,6 +32,8 @@ import { VideoSettings } from "./VideoSettings.ts";
 import type { DraftVideo } from "./domain/Draft.ts";
 import type { VideoState } from "./domain/State.ts";
 import { Tip } from "./ui/Tip.ts";
+import * as UI from "./ui/Controls.ts";
+import * as Layout from "./ui/Layout.ts";
 
 export const scriptPanel = EditorDef.fragment(
   (h, model: EditorModel, state: VideoState, draft: DraftVideo) => {
@@ -53,8 +55,7 @@ export const scriptPanel = EditorDef.fragment(
     const word =
       voice &&
       line?.words?.findLast((word) => voice.start + word.at / (voice.rate || 1) <= model.time);
-    return h.aside
-      .class("panel", "left")
+    return Layout.Panel(h, "left")
       .attr("data-tour", model.hideScript ? undefined : "script")
       .attrs(regionAttrs("script"))
       .children(
@@ -103,78 +104,82 @@ export const scriptPanel = EditorDef.fragment(
               ),
           ),
         ),
-        h.div.class("scroll", "list").children(
-          (tips.length > 0 || toFix.count > 0) &&
-            h.div.class("advice-row").children(
-              tips.length > 0 &&
-                h.details
-                  .class("advice")
-                  .children(
-                    h.summary(counted(tips.length, "tip")),
-                    h.ul(tips.map((tip) => h.li.key(tip).children(tip))),
-                  ),
-              toFix.count > 0 &&
-                h.button
-                  .class("to-fix", toFix.kind)
-                  .attr(
-                    "title",
-                    `Select the next scene with a problem or a tip (${counted(toFix.count, "scene")} marked)`,
-                  )
-                  .on("click", EditorMessage.ClickedNextToFix())
-                  .children(
-                    `${counted(toFix.count, "scene")} to fix`,
-                    h.span.attr("aria-hidden", "true").children(" ›"),
-                  ),
-            ),
-          model.workspace === "script" &&
-            h.p
-              .class("writing-help")
-              .children(
-                "Click text to edit. For timed narration, click a word to seek or ✎ to edit. Enter splits unrecorded steps.",
+        Layout.ScrollArea(h, "list")
+          .attrs({ role: "region", "aria-label": "Script scenes" })
+          .children(
+            (tips.length > 0 || toFix.count > 0) &&
+              h.div.class("advice-row").children(
+                tips.length > 0 &&
+                  h.details
+                    .class("advice")
+                    .children(
+                      h.summary(counted(tips.length, "tip")),
+                      h.ul(tips.map((tip) => h.li.key(tip).children(tip))),
+                    ),
+                toFix.count > 0 &&
+                  h.button
+                    .class("to-fix", toFix.kind)
+                    .attr(
+                      "title",
+                      `Select the next scene with a problem or a tip (${counted(toFix.count, "scene")} marked)`,
+                    )
+                    .on("click", EditorMessage.ClickedNextToFix())
+                    .children(
+                      `${counted(toFix.count, "scene")} to fix`,
+                      h.span.attr("aria-hidden", "true").children(" ›"),
+                    ),
               ),
-          Outline(h, {
-            props: {
-              state,
-              parts: partsOf(model),
-              selected: model.selectedScene,
-              busy,
-              agentWorking: model.drafting.agentWorking,
-              playingPart: playingPartOf(model),
-              writing: model.workspace === "script",
-              voiceClips: voices,
-              wordTime: word && voice ? voice.start + word.at / (voice.rate || 1) : undefined,
-              activeLine: model.playing ? line?.index : undefined,
-              notes: notes.scenes,
-            },
-            onEmit: {
-              RequestedMoveSentence: ({ _tag: _, ...move }) =>
-                EditorMessage.MovedOutlineSentence(move),
-              RequestedMergeSentence: ({ _tag: _, ...merge }) =>
-                EditorMessage.MergedOutlineSentence(merge),
-              RequestedWord: ({ line, time }) => EditorMessage.SoughtWord({ line, time }),
-              RequestedPlaySentence: ({ line }) => EditorMessage.PlayedSentence({ line }),
-              RequestedSelect: ({ scene }) => EditorMessage.SelectedOutlineScene({ index: scene }),
-              RequestedAddScene: ({ part, at, kind }) =>
-                EditorMessage.RequestedAddOutlineScene({ part, at, kind }),
-              RequestedRemoveScene: ({ scene }) =>
-                EditorMessage.RequestedRemoveOutlineScene({ index: scene }),
-              RequestedMoveScene: ({ scene, by }) =>
-                EditorMessage.RequestedMoveOutlineScene({ index: scene, by }),
-              RequestedCopyScene: ({ scene }) =>
-                EditorMessage.RequestedCopyOutlineScene({ index: scene }),
-              RequestedAddPart: ({ after }) =>
-                EditorMessage.RequestedAddOutlinePart(after === undefined ? {} : { after }),
-              RequestedRenamePart: ({ part, name }) =>
-                EditorMessage.RenamedOutlinePart({ part, name }),
-              RequestedEditSentence: ({ scene, sentence, text }) =>
-                EditorMessage.EditedOutlineSentence({ scene, sentence, text }),
-              RequestedRemovePart: ({ part }) => EditorMessage.RequestedRemoveOutlinePart({ part }),
-              RequestedRecord: ({ part }) => EditorMessage.RequestedRecordOutlinePart({ part }),
-              RequestedListen: ({ part }) => EditorMessage.RequestedListenOutlinePart({ part }),
-              Chose: ({ does }) => EditorMessage.ChoseOutlineMenu({ does }),
-            },
-          }),
-        ),
+            model.workspace === "script" &&
+              h.p
+                .class("writing-help")
+                .children(
+                  "Click text to edit. For timed narration, click a word to seek or ✎ to edit. Enter splits unrecorded steps.",
+                ),
+            Outline(h, {
+              props: {
+                state,
+                parts: partsOf(model),
+                selected: model.selectedScene,
+                busy,
+                agentWorking: model.drafting.agentWorking,
+                playingPart: playingPartOf(model),
+                writing: model.workspace === "script",
+                voiceClips: voices,
+                wordTime: word && voice ? voice.start + word.at / (voice.rate || 1) : undefined,
+                activeLine: model.playing ? line?.index : undefined,
+                notes: notes.scenes,
+              },
+              onEmit: {
+                RequestedMoveSentence: ({ _tag: _, ...move }) =>
+                  EditorMessage.MovedOutlineSentence(move),
+                RequestedMergeSentence: ({ _tag: _, ...merge }) =>
+                  EditorMessage.MergedOutlineSentence(merge),
+                RequestedWord: ({ line, time }) => EditorMessage.SoughtWord({ line, time }),
+                RequestedPlaySentence: ({ line }) => EditorMessage.PlayedSentence({ line }),
+                RequestedSelect: ({ scene }) =>
+                  EditorMessage.SelectedOutlineScene({ index: scene }),
+                RequestedAddScene: ({ part, at, kind }) =>
+                  EditorMessage.RequestedAddOutlineScene({ part, at, kind }),
+                RequestedRemoveScene: ({ scene }) =>
+                  EditorMessage.RequestedRemoveOutlineScene({ index: scene }),
+                RequestedMoveScene: ({ scene, by }) =>
+                  EditorMessage.RequestedMoveOutlineScene({ index: scene, by }),
+                RequestedCopyScene: ({ scene }) =>
+                  EditorMessage.RequestedCopyOutlineScene({ index: scene }),
+                RequestedAddPart: ({ after }) =>
+                  EditorMessage.RequestedAddOutlinePart(after === undefined ? {} : { after }),
+                RequestedRenamePart: ({ part, name }) =>
+                  EditorMessage.RenamedOutlinePart({ part, name }),
+                RequestedEditSentence: ({ scene, sentence, text }) =>
+                  EditorMessage.EditedOutlineSentence({ scene, sentence, text }),
+                RequestedRemovePart: ({ part }) =>
+                  EditorMessage.RequestedRemoveOutlinePart({ part }),
+                RequestedRecord: ({ part }) => EditorMessage.RequestedRecordOutlinePart({ part }),
+                RequestedListen: ({ part }) => EditorMessage.RequestedListenOutlinePart({ part }),
+                Chose: ({ does }) => EditorMessage.ChoseOutlineMenu({ does }),
+              },
+            }),
+          ),
       );
   },
 );
@@ -185,9 +190,7 @@ const shapeTip = EditorDef.fragment(
     const on = tallOf(model) === tall;
     return Tip(
       h,
-      h.button
-        .class(on && "on")
-        .attr("aria-pressed", String(on))
+      UI.Segment(h, on)
         .on("click", tall ? EditorMessage.ClickedTall() : EditorMessage.ClickedWide())
         .children(label),
       {
@@ -209,12 +212,11 @@ export const picturePanel = EditorDef.fragment(
       ? Math.max(0, sceneIndexAt(model.program, model.time))
       : model.selectedScene;
     const duration = model.program?.scenes[showing]?.duration;
-    return h.main
-      .class("panel", "middle")
+    return Layout.Panel(h, "middle")
       .attr("data-tour", "picture")
       .attrs(regionAttrs("picture"))
       .children(
-        h.div.class("panel-title").children(
+        Layout.PanelHeader(h).children(
           h.button
             .class("panel-switch")
             .attr("aria-label", "Script panel")
@@ -225,10 +227,8 @@ export const picturePanel = EditorDef.fragment(
             .children("Script"),
           // A video made in one shape only has nothing to switch to.
           draft.format === undefined
-            ? h.span
+            ? UI.SegmentedControl(h, "Shape of the picture")
                 .class("shape")
-                .attr("role", "group")
-                .attr("aria-label", "Shape of the picture")
                 .children(
                   shapeTip(h, model, false, "The wide video, as it renders", "16:9"),
                   shapeTip(
@@ -255,7 +255,7 @@ export const picturePanel = EditorDef.fragment(
             .attr("aria-label", "Focus mode")
             .on("click", EditorMessage.PressedShortcut({ id: "focusMode" }))
             .children("⛶"),
-          h.select
+          UI.Select(h)
             .class("timeline-picker")
             .attr("aria-label", "Timeline size")
             .value(model.timelineView)
@@ -299,7 +299,7 @@ export const picturePanel = EditorDef.fragment(
             .children(
               h.label.children(
                 `Scene ${model.selectedScene + 1}${model.picked?.edit ? ` · ${model.picked.edit}` : ""}`,
-                h.input
+                UI.Input(h)
                   .ref(QuickInput)
                   .attr("aria-label", "Ask about selection")
                   .attr("placeholder", "What would you like to change?")
@@ -309,13 +309,11 @@ export const picturePanel = EditorDef.fragment(
                     key === "Escape" ? EditorMessage.ClosedQuickPrompt() : undefined,
                   ),
               ),
-              h.button
-                .class("btn")
+              UI.Button(h)
                 .attr("type", "submit")
                 .disabled(!model.quickPrompt.trim() || model.drafting.agentWorking)
                 .children("Suggest"),
-              h.button
-                .class("btn")
+              UI.Button(h)
                 .attr("type", "button")
                 .attr("aria-label", "Cancel suggestion")
                 .on("click", EditorMessage.ClosedQuickPrompt())

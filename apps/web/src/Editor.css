@@ -9,7 +9,7 @@
     background: var(--deep);
   }
   :scope.focused > header,
-  :scope.focused .panel-title {
+  :scope.focused .ui-panel-title {
     display: none;
   }
   :scope.focused .middle {
@@ -281,7 +281,7 @@
     container-type: inline-size;
   }
   @container (width < 590px) {
-    .middle .panel-title {
+    .middle .ui-panel-title {
       gap: 3px;
       padding-inline: 4px;
     }
@@ -309,15 +309,6 @@
   .no-inspector > [data-edge="inspectorWidth"] {
     display: none;
   }
-  .panel {
-    min-height: 0;
-    min-width: 0;
-    /* One column no wider than the panel: its content cannot widen the track and spill over. */
-    grid-template-columns: minmax(0, 1fr);
-    display: grid;
-    grid-template-rows: auto minmax(0, 1fr);
-    background: var(--sunk);
-  }
   .left {
     border-right: 1px solid var(--line);
   }
@@ -329,28 +320,7 @@
     position: relative;
     background: var(--deep);
   }
-  .panel-title {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 5px 12px;
-    font-family: inherit;
-    font-size: var(--text-sm);
-    font-weight: 600;
-    color: var(--dim);
-  }
-  .scroll {
-    min-height: 0;
-    overflow-y: auto;
-    padding: 12px;
-  }
-  .scroll.list {
-    padding: 8px 10px;
-  }
-  .scroll.pad {
-    padding: 14px;
-  }
-  .scroll.chat {
+  .chat-panel {
     padding: 0;
     overflow: hidden;
   }
@@ -462,26 +432,7 @@
     background: var(--good);
   }
   .shape {
-    display: inline-flex;
     margin: 0 10px;
-    border: 1px solid var(--line);
-    border-radius: var(--r-sm);
-    overflow: hidden;
-    vertical-align: middle;
-  }
-  .shape button {
-    min-height: 24px;
-    padding: 2px 9px;
-    border: 0;
-    background: transparent;
-    color: var(--dim);
-    font: inherit;
-    letter-spacing: 0;
-    cursor: pointer;
-  }
-  .shape button.on {
-    background: var(--accent-soft);
-    color: var(--accent);
   }
   /* It stays on top while the list scrolls, so the next scene to fix is one click away. */
   .advice-row {
@@ -558,35 +509,6 @@
     line-height: 1.4;
   }
 
-  /* Four tabs fit the narrowest inspector on one line; a still narrower one scrolls them. */
-  .tabs {
-    display: flex;
-    gap: 2px;
-    padding: 5px 8px 0;
-    border-bottom: 1px solid var(--line);
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .tab {
-    position: relative;
-    flex: none;
-    padding: 6px 9px;
-    border: 1px solid transparent;
-    border-bottom: 0;
-    border-radius: var(--r-md) var(--r-md) 0 0;
-    background: transparent;
-    font-family: var(--mono);
-    font-size: var(--text-sm);
-    font-weight: 600;
-    white-space: nowrap;
-    color: var(--dim);
-    cursor: pointer;
-  }
-  .tab.on {
-    border-color: var(--line);
-    background: var(--deep);
-    color: var(--ink);
-  }
   .dot {
     display: inline-block;
     width: 8px;

@@ -5,6 +5,7 @@ import { SceneFormDef, SceneFormMessage } from "./SceneForm.def.ts";
 import { counted } from "./SceneForm.fields.ts";
 import { cutsOf } from "./SceneForm.logic.ts";
 import { LIMITS, wordsIn } from "./scenes.ts";
+import * as UI from "./ui/Controls.ts";
 
 export const cutsFields = SceneFormDef.fragment((h) => {
   const cuts = cutsOf(h.props.scene);
@@ -20,7 +21,7 @@ export const cutsFields = SceneFormDef.fragment((h) => {
             `${wordsIn(value)} / ${LIMITS.labelWords} words`,
           ),
       ),
-      h.input
+      UI.Input(h)
         .attr("aria-label", `${name} of picture ${index + 1}`)
         .value(value)
         .on("input", ({ value: next }) =>
@@ -54,7 +55,7 @@ export const cutsFields = SceneFormDef.fragment((h) => {
           graphic === undefined &&
             h.label.children(
               h.span("File"),
-              h.select
+              UI.Select(h)
                 .attr("aria-label", `File of picture ${index + 1}`)
                 .value(file)
                 .on("change", ({ value }) => SceneFormMessage.ChoseCutFile({ index, value }))
@@ -73,18 +74,14 @@ export const cutsFields = SceneFormDef.fragment((h) => {
           text(index, "tag", "Name tag", cut.tag ?? ""),
           regions !== "" && h.small(`Has ${regions}. Ask the agent to move them.`),
           cuts.length > 1 &&
-            h.button
-              .attr("type", "button")
-              .class("btn", "ghost", "small")
+            UI.Button(h, "ghost", "small")
               .attr("aria-label", `Remove picture ${index + 1}`)
               .on("click", SceneFormMessage.ClickedRemoveCut({ index }))
               .children("Remove"),
         );
     }),
     cuts.length < LIMITS.cuts &&
-      h.button
-        .attr("type", "button")
-        .class("btn", "ghost", "small")
+      UI.Button(h, "ghost", "small")
         .on("click", SceneFormMessage.ClickedAddCut())
         .children("Add a picture"),
   ];

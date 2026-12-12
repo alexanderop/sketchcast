@@ -8,6 +8,7 @@ import * as Schema from "effect/Schema";
 import { MenuDo } from "./domain/Editor.ts";
 import { partMenu, sceneMenu } from "./menus.logic.ts";
 import { RightMenu, rightMenuOf } from "./RightMenu.ts";
+import * as UI from "./ui/Controls.ts";
 
 const scenes = [
   { type: "statement", text: "Scene 1", say: "First." },
@@ -65,10 +66,10 @@ export const RightMenuDemo = Html.component({
               .attr("tabindex", "-1")
               .children(
                 h.header.children(
-                  h.input
+                  UI.Input(h)
                     .attrs({ value: "Intro", "aria-label": "Name of part 1" })
                     .on("contextmenu", () => undefined),
-                  h.button.class("btn ghost").children("Listen"),
+                  UI.Button(h, "ghost").children("Listen"),
                 ),
               ),
             scenes.map((scene, index) =>

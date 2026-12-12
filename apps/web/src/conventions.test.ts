@@ -12,7 +12,7 @@ const files = (dir: string): string[] =>
 const all = files(SRC);
 
 // Global on purpose: the page's base styles, and markup drawn into the caller's tree.
-const GLOBAL_CSS = new Set(["style.css", "NewVideo.css", "RightMenu.css"]);
+const GLOBAL_CSS = new Set(["style.css", "NewVideo.css"]);
 
 // ui/ and finish/ hold shared pieces styled by their own `ui-` classes; a component sits in src/.
 it("a component's CSS is scoped to its root and stops at child components", () => {
@@ -92,4 +92,89 @@ it("a colour is a token from style.css", () => {
 
 it("a corner is one of the radius tokens", () => {
   expect(used(/border(-[a-z]+)*-radius:[^;]*\dpx/g)).toEqual([]);
+});
+
+// Specialized controls such as timeline handles and the monitor tools predate the library.
+// Retire entries as these are migrated. A new component gets no raw controls.
+const specializedButtons: Record<string, number> = {
+  "BlocksForm.ts": 24,
+  "Camera.ts": 2,
+  "Chat.ts": 7,
+  "Director.ts": 2,
+  "Editor.inspector.ts": 1,
+  "Editor.panels.ts": 5,
+  "Editor.view.ts": 2,
+  "FileDrop.ts": 1,
+  "ItemBars.ts": 1,
+  "Layers.ts": 2,
+  "Library.ts": 3,
+  "Media.ts": 1,
+  "Monitor.ts": 20,
+  "Notices.ts": 2,
+  "Outline.ts": 8,
+  "SceneForm.fields.ts": 4,
+  "SceneForm.sketch.ts": 2,
+  "Shortcuts.ts": 2,
+  "Steps.ts": 1,
+  "Teleprompter.ts": 1,
+  "Timeline.ts": 8,
+  "Transitions.ts": 1,
+  "VideoSettings.ts": 3,
+};
+
+it("editor views use ui/Controls for buttons and fields", () => {
+  const raw: Record<string, number> = {};
+  for (const file of all) {
+    const name = relative(SRC, file);
+    if (!name.endsWith(".ts") || name.endsWith(".test.ts") || /^(ui|finish)\//.test(name)) continue;
+    const source = readFileSync(file, "utf8");
+    expect(source, name).not.toMatch(/\bh\s*\.\s*(input|textarea|select)\b/);
+    const count = source.match(/\bh\s*\.\s*button\b/g)?.length ?? 0;
+    if (count) raw[name] = count;
+  }
+  expect(raw).toEqual(specializedButtons);
+});
+
+it("only the shared theme sets native control and scrollbar colours", () => {
+  expect(
+    styles
+      .filter(({ name }) => name !== "style.css" && !name.startsWith("finish/"))
+      .filter(({ css }) => /(?:color-scheme|scrollbar-color)\s*:|::-webkit-scrollbar/.test(css))
+      .map(({ name }) => name),
+  ).toEqual([]);
+});
+
+// These are existing specialized viewports, including horizontal timelines and popovers.
+// Ordinary new scrolling panes belong in Layout.ScrollArea.
+it("new feature CSS does not implement its own scroll areas", () => {
+  const viewports = styles
+    .filter(({ name }) => !/^(ui|finish)\//.test(name))
+    .flatMap(({ name, css }) =>
+      Array.from(css.matchAll(/\boverflow(?:-[xy])?\s*:[^;{}]*\b(?:auto|scroll)\b/g), () => name),
+    )
+    .sort();
+  expect(viewports).toEqual([
+    "BlocksForm.css",
+    "BlocksForm.css",
+    "Chat.css",
+    "Editor.css",
+    "Editor.css",
+    "Editor.css",
+    "Editor.css",
+    "Editor.css",
+    "ItemBars.css",
+    "Layers.css",
+    "Monitor.css",
+    "Monitor.css",
+    "Monitor.css",
+    "NewVideo.css",
+    "Palette.css",
+    "SceneForm.css",
+    "Shortcuts.css",
+    "Teleprompter.css",
+    "Teleprompter.css",
+    "Timeline.css",
+    "Timeline.css",
+    "VideoSettings.css",
+  ]);
 });

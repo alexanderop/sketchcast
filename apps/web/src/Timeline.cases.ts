@@ -84,7 +84,7 @@ const props: TimelineProps = {
 const model = { scale: 22, tip: null, room: null, scrubbing: false, itemsOpen: true };
 
 // Each case is at /__workbench/Timeline/<key> while `pnpm exec vp dev` runs.
-export const TimelineCases = Case.make(Timeline, {
+const examples = {
   tracks: { props },
   selected: {
     props: {
@@ -97,7 +97,8 @@ export const TimelineCases = Case.make(Timeline, {
   empty: { props: { ...props, program: undefined, parts: [], time: 0 } },
   zoomed: { props, model: { ...model, scale: 60 } },
   tooltip: { props, messages: [TimelineMessage.RequestedOpenTip({ key: "fit" })] },
-});
+} satisfies Record<string, Case.Input<typeof Timeline>>;
+export const TimelineCases = Case.make(Timeline, examples);
 
 const { time: _time, playing: _playing, initialZoom: _zoom, ...shown } = props;
 const tracks = { ...shown, scale: 22 };

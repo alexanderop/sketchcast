@@ -17,7 +17,7 @@ import { MenuDo } from "./domain/Editor.ts";
 import { SCENE_ACTIONS } from "./aiRequests.ts";
 import type { Menu as LogicMenu, MenuDo as LogicMenuDo, MenuItem } from "./menus.logic.ts";
 import { Kbd } from "./ui/Kbd.ts";
-import "./RightMenu.css";
+import "./ui/Menu.css";
 
 const ItemFields = {
   label: Schema.String,

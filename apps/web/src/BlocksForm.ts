@@ -87,6 +87,7 @@ import {
 } from "./BlocksForm.def.ts";
 import "./BlocksForm.css";
 import { Icon } from "./ui/Icon.ts";
+import * as UI from "./ui/Controls.ts";
 
 const fieldValue = (field: BlockField, value: string): unknown => {
   if (field === "items" || field === "lines") return rowsFromText(value);
@@ -99,13 +100,13 @@ const lineCount = (text: string) => text.split("\n").length;
 const header = BlocksFormDef.fragment((h, block: AnyBlock, at: number, count: number) =>
   h.div.class("bar").children(
     h.b(block.block),
-    h.input
+    UI.Input(h)
       .class("id", "mono")
       .attr("aria-label", "Block name")
       .value(block.id)
       .on("change", ({ value }) => BlocksFormMessage.ChangedBlockName({ id: block.id, value })),
     fieldOf(h.props.scene, "layout") === "split" &&
-      h.select
+      UI.Select(h)
         .attr("aria-label", "Side")
         .value(String(block["side"] ?? ""))
         .on("change", ({ value }) =>
@@ -145,7 +146,7 @@ const header = BlocksFormDef.fragment((h, block: AnyBlock, at: number, count: nu
 const rowsArea = BlocksFormDef.fragment(
   (h, block: AnyBlock, field: "items" | "lines", code: boolean) => {
     const rows = (block[field] as ReadonlyArray<string> | undefined) ?? [];
-    return h.textarea
+    return UI.Textarea(h)
       .class("mono", code && "code")
       .attr("data-field", `block:${block.id}:${field}`)
       .attr("rows", String(Math.max(2, rows.length)))
@@ -158,7 +159,7 @@ const rowsArea = BlocksFormDef.fragment(
 );
 
 const langSelect = BlocksFormDef.fragment((h, block: AnyBlock) =>
-  h.select
+  UI.Select(h)
     .attr("aria-label", "Language")
     .value(String(block["lang"] ?? ""))
     .on("change", ({ value }) =>
@@ -168,7 +169,7 @@ const langSelect = BlocksFormDef.fragment((h, block: AnyBlock) =>
 );
 
 const textInput = BlocksFormDef.fragment((h, block: AnyBlock) =>
-  h.input
+  UI.Input(h)
     .attr("data-field", `block:${block.id}:text`)
     .value(String(block["text"] ?? ""))
     .on("input", ({ value }) =>
@@ -179,7 +180,7 @@ const textInput = BlocksFormDef.fragment((h, block: AnyBlock) =>
 const codeBlock = BlocksFormDef.fragment((h, block: AnyBlock) => {
   const code = String(block["code"] ?? "");
   return [
-    h.textarea
+    UI.Textarea(h)
       .class("mono", "code")
       .attr("data-field", `block:${block.id}:code`)
       .attr("spellcheck", "false")
@@ -251,14 +252,14 @@ const chartBlock = BlocksFormDef.fragment((h, block: AnyBlock) => {
         .key(`bar-${n}`)
         .class("pair")
         .children(
-          h.input
+          UI.Input(h)
             .attr("aria-label", "Bar label")
             .attr("data-field", n === 0 ? `block:${block.id}:bars` : undefined)
             .value(bar.label)
             .on("input", ({ value }) =>
               BlocksFormMessage.UpdatedBarLabel({ id: block.id, index: n, value }),
             ),
-          h.input
+          UI.Input(h)
             .attrs({ type: "number", min: "0", step: "any", "aria-label": "Bar value" })
             .value(String(bar.value))
             .on("input", ({ value }) =>
@@ -283,13 +284,13 @@ const chartBlock = BlocksFormDef.fragment((h, block: AnyBlock) => {
           .disabled(bars.length >= LIMITS.bars)
           .on("click", BlocksFormMessage.ClickedAddBar({ id: block.id }))
           .children("+ bar"),
-        h.input
+        UI.Input(h)
           .attrs({ placeholder: "unit, like ' ms'", "aria-label": "Unit" })
           .value(String(block["unit"] ?? ""))
           .on("input", ({ value }) =>
             BlocksFormMessage.UpdatedBlockField({ id: block.id, field: "unit", value }),
           ),
-        h.select
+        UI.Select(h)
           .attr("aria-label", "Which bar wins")
           .value(String(block["best"] ?? ""))
           .on("change", ({ value }) =>
@@ -307,7 +308,7 @@ const chartBlock = BlocksFormDef.fragment((h, block: AnyBlock) => {
 const imageBlock = BlocksFormDef.fragment((h, block: AnyBlock) => {
   const image = String(block["image"] ?? "");
   return [
-    h.select
+    UI.Select(h)
       .attr("aria-label", "Image")
       .value(image)
       .on("change", ({ value }) =>
@@ -320,8 +321,7 @@ const imageBlock = BlocksFormDef.fragment((h, block: AnyBlock) => {
         ),
       ),
     h.label.class("check").children(
-      h.input
-        .attr("type", "checkbox")
+      UI.Checkbox(h)
         .checked(block["logo"] === true)
         .on("change", ({ checked }) => BlocksFormMessage.ToggledLogo({ id: block.id, checked })),
       " small, as a logo",
@@ -534,7 +534,7 @@ const moveRow = BlocksFormDef.fragment(
       .attr("data-move", `${step}:${m}`)
       .children(
         h.div.class("pair").children(
-          h.select
+          UI.Select(h)
             .attr("aria-label", "Block")
             .value(move.on)
             .on("change", ({ value }) =>
@@ -567,7 +567,7 @@ const moveRow = BlocksFormDef.fragment(
             ),
           ),
         move.do === "morph" &&
-          h.textarea
+          UI.Textarea(h)
             .class("mono", "code")
             .attr("spellcheck", "false")
             .attr("rows", String(Math.max(2, lineCount(move.to ?? ""))))
@@ -582,7 +582,7 @@ const moveRow = BlocksFormDef.fragment(
                 .attr("title", key === "turn" ? TURN_TITLE : undefined)
                 .children(
                   label,
-                  h.input
+                  UI.Input(h)
                     .attrs({ type: "number", step: by, "aria-label": `Move to ${label}` })
                     .attr("placeholder", placeHint(h.props.scene, move.on, step, key))
                     .value(move.place?.[key] === undefined ? "" : String(move.place[key]))
@@ -594,7 +594,7 @@ const moveRow = BlocksFormDef.fragment(
             takesColor(h.props.scene, move.on) &&
               h.label.key("color").children(
                 "colour",
-                h.select
+                UI.Select(h)
                   .attr("aria-label", "Move to colour")
                   .value(move.place?.color ?? "")
                   .on("change", ({ value }) =>
@@ -612,7 +612,7 @@ const moveRow = BlocksFormDef.fragment(
           move.do === "swap" &&
             h.label.class("after").children(
               "with",
-              h.select
+              UI.Select(h)
                 .attr("aria-label", "The item that takes its place")
                 .value(move.with ?? "")
                 .on("change", ({ value }) =>
@@ -625,7 +625,7 @@ const moveRow = BlocksFormDef.fragment(
                 ),
             ),
           hows.length > 0 &&
-            h.select
+            UI.Select(h)
               .attr(
                 "aria-label",
                 move.do === "leave"
@@ -648,7 +648,7 @@ const moveRow = BlocksFormDef.fragment(
           h.div.class("pair", "timing").children(
             h.label.class("after").children(
               "for",
-              h.input
+              UI.Input(h)
                 .attrs({ type: "number", min: "0.1", max: "3", step: "0.05" })
                 .attr("placeholder", String(lengthOf(move)))
                 .attr("aria-label", "How long it takes, in seconds")
@@ -671,7 +671,7 @@ const itemNumber = BlocksFormDef.fragment(
     const share = field !== "turn";
     return h.label.attr("title", share ? undefined : TURN_TITLE).children(
       label,
-      h.input
+      UI.Input(h)
         .attrs({ type: "number", step: share ? "0.1" : "1", "aria-label": label })
         .value(share ? percentOfShare(item[field]) : String(item[field] ?? 0))
         .on("input", ({ value }) =>
@@ -701,7 +701,7 @@ const lookSelect = BlocksFormDef.fragment(
     label: string,
     options: ReadonlyArray<readonly [value: string, text: string]>,
   ) =>
-    h.select
+    UI.Select(h)
       .key(key)
       .attr("aria-label", label)
       .value(String(item[key] ?? ""))
@@ -723,8 +723,7 @@ const moreLooks = BlocksFormDef.fragment((h, item: Thing) => {
       .key(key)
       .class("check")
       .children(
-        h.input
-          .attr("type", "checkbox")
+        UI.Checkbox(h)
           .attr("aria-label", label)
           .checked(item[key] === true)
           .on("change", ({ checked }) =>
@@ -742,7 +741,7 @@ const moreLooks = BlocksFormDef.fragment((h, item: Thing) => {
           .key("own")
           .class("pair")
           .children(
-            h.input
+            UI.Input(h)
               .class("own-color")
               .attr("type", "color")
               .attr("aria-label", "A colour of its own")
@@ -751,7 +750,7 @@ const moreLooks = BlocksFormDef.fragment((h, item: Thing) => {
                 BlocksFormMessage.ChangedItemStyle({ id: item.id, key: "color", value }),
               ),
             // Typed freely: only its first value is given, and a new colour makes a new field.
-            h.input
+            UI.Input(h)
               .key(`hex-${isHexColor(color) ? color.toLowerCase() : ""}`)
               .class("mono", "hex")
               .attr("aria-label", "Hex colour")
@@ -803,8 +802,7 @@ const moreLooks = BlocksFormDef.fragment((h, item: Thing) => {
                 .key("weight")
                 .class("check")
                 .children(
-                  h.input
-                    .attr("type", "checkbox")
+                  UI.Checkbox(h)
                     .attr("aria-label", "Bold")
                     .checked(item["weight"] === "bold")
                     .on("change", ({ checked }) =>
@@ -841,7 +839,7 @@ const itemBody = BlocksFormDef.fragment((h, item: Thing) => {
   const size = wordsSizeOf(item);
   return [
     kind === "code" &&
-      h.textarea
+      UI.Textarea(h)
         .key("code")
         .class("mono", "code")
         .attr("data-field", `item:${item.id}:code`)
@@ -851,14 +849,14 @@ const itemBody = BlocksFormDef.fragment((h, item: Thing) => {
         .value(words)
         .on("input", ({ value }) => field("text")(value)),
     kind === "code" &&
-      h.select
+      UI.Select(h)
         .key("lang")
         .attr("aria-label", "Language")
         .value(String(item["lang"] ?? "ts"))
         .on("change", ({ value }) => field("lang")(value))
         .children(LANGS.map((lang) => h.option.key(lang).attr("value", lang).children(lang))),
     (kind === "text" || kind === "rect" || kind === "ellipse") &&
-      h.input
+      UI.Input(h)
         .key("text")
         .attr("data-field", `item:${item.id}:text`)
         .attr("aria-label", kind === "text" ? "Text" : "Words inside")
@@ -866,7 +864,7 @@ const itemBody = BlocksFormDef.fragment((h, item: Thing) => {
         .value(words)
         .on("input", ({ value }) => field("text")(value)),
     kind === "image" &&
-      h.select
+      UI.Select(h)
         .key("image")
         .attr("aria-label", "Image")
         .value(image)
@@ -882,13 +880,13 @@ const itemBody = BlocksFormDef.fragment((h, item: Thing) => {
       .class("pair")
       .children(
         styleApplies(item, "color") &&
-          h.select
+          UI.Select(h)
             .attr("aria-label", "Colour")
             .value(String(item["color"] ?? "ink"))
             .on("change", ({ value }) => field("color")(value))
             .children(colorOptions(h, item["color"])),
         styleApplies(item, "fill") &&
-          h.select
+          UI.Select(h)
             .attr("aria-label", "Fill")
             .value(item["fill"] === "solid" ? "solid" : item["fill"] === true ? "hatch" : "")
             .on("change", ({ value }) =>
@@ -899,7 +897,7 @@ const itemBody = BlocksFormDef.fragment((h, item: Thing) => {
               kind !== "pen" && h.option.attr("value", "hatch").children("hatched"),
               h.option.attr("value", "solid").children("solid"),
             ),
-        h.select
+        UI.Select(h)
           .class("opacity")
           .attr("aria-label", "Opacity of " + item.id)
           .value(item["opacity"] === undefined ? "" : String(item["opacity"]))
@@ -916,7 +914,7 @@ const itemBody = BlocksFormDef.fragment((h, item: Thing) => {
         .key("pen")
         .class("pair")
         .children(
-          h.select
+          UI.Select(h)
             .attr("aria-label", "Line")
             .value(String(item["stroke"] ?? ""))
             .on("change", ({ value }) => style("stroke")(value))
@@ -926,8 +924,7 @@ const itemBody = BlocksFormDef.fragment((h, item: Thing) => {
               h.option.attr("value", "bold").children("bold line"),
             ),
           h.label.class("check").children(
-            h.input
-              .attr("type", "checkbox")
+            UI.Checkbox(h)
               .checked(item["dash"] === true)
               .on("change", ({ checked }) =>
                 BlocksFormMessage.ToggledItemDash({ id: item.id, checked }),
@@ -936,7 +933,7 @@ const itemBody = BlocksFormDef.fragment((h, item: Thing) => {
           ),
         ),
     styleApplies(item, "textSize") &&
-      h.select
+      UI.Select(h)
         .key("textSize")
         .attr("aria-label", "Size of the words inside")
         .value(String(item["textSize"] ?? ""))
@@ -1016,7 +1013,7 @@ const itemsField = BlocksFormDef.fragment((h) => {
         .children(
           h.div.class("bar").children(
             h.b(String(item["is"])),
-            h.input
+            UI.Input(h)
               .class("id", "mono")
               .attr("aria-label", "Item name")
               .value(item.id)
@@ -1084,7 +1081,7 @@ const stepsField = BlocksFormDef.fragment((h, listOpen: string | null) => {
         .class("card")
         .children(
           h.span.class("meta").children(`Sentence ${s + 1} `, sayCount(h, step.say)),
-          h.textarea
+          UI.Textarea(h)
             .attr("rows", "2")
             .attr("aria-label", `Sentence ${s + 1}`)
             .value(step.say)

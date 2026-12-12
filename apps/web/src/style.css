@@ -114,6 +114,10 @@
 }
 
 :root {
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 12px;
+  --space-lg: 16px;
   /* Surfaces, from the darkest well to a raised control. */
   --deep: #0c0f13;
   --sunk: #10141a;
@@ -179,12 +183,25 @@
   --r-md: 10px;
   --r-lg: 14px;
   --r-full: 999px;
+  color-scheme: dark;
+  --scroll-thumb: var(--faint);
+  --scroll-track: var(--sunk);
+  scrollbar-color: var(--scroll-thumb) var(--scroll-track);
   /* Checkboxes, radios and sliders take the editor's pink, not the browser's blue. */
   accent-color: var(--accent);
 }
 
 * {
   box-sizing: border-box;
+}
+::selection {
+  color: var(--ink);
+  background: var(--accent-mid);
+}
+@media (forced-colors: active) {
+  :root {
+    scrollbar-color: auto;
+  }
 }
 body {
   margin: 0;
@@ -198,57 +215,6 @@ body {
    top. */
 #app {
   isolation: isolate;
-}
-
-.btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 14px;
-  border: 1.5px solid var(--line);
-  border-radius: var(--r-md);
-  background: transparent;
-  font-weight: 700;
-  cursor: pointer;
-  transition:
-    border-color 120ms,
-    background 120ms,
-    transform 80ms;
-}
-.btn:hover:not(:disabled) {
-  border-color: var(--ink);
-}
-.btn:active:not(:disabled) {
-  transform: translateY(1px);
-}
-.btn:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
-.btn.accent {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-.btn.accent:hover:not(:disabled) {
-  background: var(--accent-soft);
-  border-color: var(--accent);
-}
-.btn.solid {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--on-accent);
-}
-.btn.solid:hover:not(:disabled) {
-  background: var(--accent-hover);
-  border-color: var(--accent-hover);
-}
-.btn.ghost {
-  border-color: transparent;
-  color: var(--dim);
-}
-.btn.ghost:hover:not(:disabled) {
-  border-color: var(--line);
-  color: var(--ink);
 }
 
 /* One ring for whatever the keyboard is on. `:where` gives it no weight, so a field that shows

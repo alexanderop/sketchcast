@@ -28,6 +28,7 @@ import {
   type MediaGroup,
 } from "./Media.logic.ts";
 import { PICTURE } from "./Transitions.logic.ts";
+import * as UI from "./ui/Controls.ts";
 import "./Media.css";
 
 const MediaProps = Schema.Struct({
@@ -283,8 +284,7 @@ export const Media = MediaDef.make({
             h.div.class("top").children(
               h.p.class("lead").children(takesOf(h.props.scene)),
               fileDrop
-                .trigger(h.button)
-                .class("btn", "small")
+                .trigger(UI.Button(h, "default", "small"))
                 .attr("title", "Pictures go to shots/, recordings to clips/. Or drop files here.")
                 .children(h.props.uploading ? "Adding…" : "Add files"),
             ),

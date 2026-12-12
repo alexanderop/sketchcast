@@ -15,6 +15,7 @@ import { closeTip, Tip } from "./ui/Tip.ts";
 import { pronounceWith, thumbnailWith } from "./VideoSettings.logic.ts";
 import "./VideoSettings.css";
 import { Icon } from "./ui/Icon.ts";
+import * as UI from "./ui/Controls.ts";
 
 export const VideoSettingsProps = Schema.Struct({
   draft: DraftVideo,
@@ -218,13 +219,13 @@ export const VideoSettings = Html.component({
         h.h2("Video"),
         h.label.children(
           h.span("Title"),
-          h.input
+          UI.Input(h)
             .value(draft.title)
             .on("input", ({ value }) => VideoSettingsMessage.UpdatedTitle({ value })),
         ),
         h.label.children(
           h.span("Made as"),
-          h.select
+          UI.Select(h)
             .value(draft.format ?? "both")
             .on("change", ({ value }) => VideoSettingsMessage.PickedFormat({ value }))
             .children(
@@ -234,15 +235,13 @@ export const VideoSettings = Html.component({
             ),
         ),
         h.label.class("check").children(
-          h.input
-            .attr("type", "checkbox")
+          UI.Checkbox(h)
             .checked(draft.manual === true)
             .on("change", ({ checked }) => VideoSettingsMessage.ToggledManual({ checked })),
           " Manual narration (unrecorded sentences stay silent)",
         ),
         h.label.class("check").children(
-          h.input
-            .attr("type", "checkbox")
+          UI.Checkbox(h)
             .checked(draft.sound !== false)
             .on("change", ({ checked }) => VideoSettingsMessage.ToggledSound({ checked })),
           " Sound effects when things move",
@@ -260,7 +259,7 @@ export const VideoSettings = Html.component({
                 : "in a Short, a bubble takes the lower half",
             ),
           ),
-          h.select
+          UI.Select(h)
             .value(choiceOfCamera(draft.camera) || "small circle")
             .on("change", ({ value }) => VideoSettingsMessage.PickedCamera({ value }))
             .children(
@@ -271,8 +270,7 @@ export const VideoSettings = Html.component({
         ),
         draft.format !== "full" &&
           h.label.class("check").children(
-            h.input
-              .attr("type", "checkbox")
+            UI.Checkbox(h)
               .checked(draft.captions !== false)
               .on("change", ({ checked }) => VideoSettingsMessage.ToggledCaptions({ checked })),
             " Captions in the Short (each sentence as text on the picture)",
@@ -284,7 +282,7 @@ export const VideoSettings = Html.component({
           draft.music ? draft.music.file.replace("music/", "") : "none",
           h.label.class("link").children(
             draft.music ? "change" : "add",
-            h.input
+            UI.Input(h)
               .attrs({ type: "file", accept: "audio/mpeg,audio/wav,audio/mp4", hidden: "" })
               .value("")
               .on("change", ({ files }) => VideoSettingsMessage.ChoseMusicFiles({ files })),
@@ -302,8 +300,8 @@ export const VideoSettings = Html.component({
               "Music volume ",
               h.em(`${Math.round((draft.music.volume ?? MUSIC_VOLUME) * 100)}%`),
             ),
-            h.input
-              .attrs({ type: "range", min: "0.02", max: "0.5", step: "0.02" })
+            UI.Slider(h)
+              .attrs({ min: "0.02", max: "0.5", step: "0.02" })
               .value(String(draft.music.volume ?? MUSIC_VOLUME))
               .on("input", ({ value }) => VideoSettingsMessage.UpdatedMusicVolume({ value })),
           ),
@@ -316,7 +314,7 @@ export const VideoSettings = Html.component({
             .class("say")
             .children(
               h.b(word),
-              h.input
+              UI.Input(h)
                 .value(spelling)
                 .attr("aria-label", `How to say ${word}`)
                 .on("change", ({ value }) => VideoSettingsMessage.ChangedSpelling({ word, value })),
@@ -332,11 +330,11 @@ export const VideoSettings = Html.component({
           .class("say")
           .on("submit", VideoSettingsMessage.SubmittedWord())
           .children(
-            h.input
+            UI.Input(h)
               .attrs({ placeholder: "WebMCP", "aria-label": "Word" })
               .value(model.word)
               .on("input", ({ value }) => VideoSettingsMessage.UpdatedNewWord({ value })),
-            h.input
+            UI.Input(h)
               .attrs({ placeholder: "web M C P", "aria-label": "How to say it" })
               .value(model.spelling)
               .on("input", ({ value }) => VideoSettingsMessage.UpdatedNewSpelling({ value })),
@@ -355,7 +353,7 @@ export const VideoSettings = Html.component({
             "Thumbnail words ",
             h.em.class(words > 5 && "over").children(`${words} / 5`),
           ),
-          h.input
+          UI.Input(h)
             .value(draft.thumbnail?.text ?? "")
             .attr("placeholder", draft.title.split(/\s+/).slice(0, 5).join(" "))
             .on("input", ({ value }) =>
@@ -364,7 +362,7 @@ export const VideoSettings = Html.component({
         ),
         h.label.children(
           h.span.children("Small line above ", h.em("optional")),
-          h.input
+          UI.Input(h)
             .value(draft.thumbnail?.kicker ?? "")
             .disabled(!draft.thumbnail)
             .attr("placeholder", "NEW IN NUXT")
@@ -374,7 +372,7 @@ export const VideoSettings = Html.component({
         ),
         h.label.children(
           h.span.children("Picture next to the words ", h.em("optional")),
-          h.select
+          UI.Select(h)
             .value(draft.thumbnail?.image ?? "")
             .disabled(!draft.thumbnail)
             .on("change", ({ value }) =>
@@ -385,9 +383,7 @@ export const VideoSettings = Html.component({
               shots.map((shot) => h.option.key(shot).attr("value", `shots/${shot}`).children(shot)),
             ),
         ),
-        h.button
-          .attr("type", "button")
-          .class("btn")
+        UI.Button(h)
           .disabled(blocked)
           .on("click", VideoSettingsMessage.ClickedMakeThumbnail())
           .children("Make thumbnail"),
@@ -402,7 +398,7 @@ export const VideoSettings = Html.component({
         draft.format === undefined && [
           h.label.children(
             h.span.children("Vertical Short ", h.em("9:16, laid out again, with captions")),
-            h.select
+            UI.Select(h)
               .value(String(model.shortPart))
               .on("change", ({ value }) => VideoSettingsMessage.PickedShortPart({ value }))
               .children(
@@ -415,9 +411,7 @@ export const VideoSettings = Html.component({
                 ),
               ),
           ),
-          h.button
-            .attr("type", "button")
-            .class("btn")
+          UI.Button(h)
             .disabled(blocked)
             .on("click", VideoSettingsMessage.ClickedMakeShort())
             .children("Make Short"),
@@ -448,7 +442,7 @@ export const VideoSettings = Html.component({
             Tip(
               h,
               popover
-                .trigger({ element: h.button.class("gear").attr("aria-label", "Video settings") })
+                .trigger({ element: UI.IconButton(h, "Video settings") })
                 .children(Icon(h, "gear")),
               {
                 key: "gear",

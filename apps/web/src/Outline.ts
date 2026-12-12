@@ -29,6 +29,7 @@ import { KindLook } from "./ui/KindLook.ts";
 import { closeTip, Tip } from "./ui/Tip.ts";
 import "./Outline.css";
 import { Icon } from "./ui/Icon.ts";
+import * as UI from "./ui/Controls.ts";
 
 // The name field of the part being renamed from the menu.
 const PartName = Html.ref("PartName", "input");
@@ -405,7 +406,7 @@ export const Outline = OutlineDef.make({
                       : null;
                   if (editing !== null)
                     return (
-                      h.textarea
+                      UI.Textarea(h)
                         .key(`edit-${s}`)
                         .class("say")
                         .ref(SentenceField)
@@ -520,7 +521,7 @@ export const Outline = OutlineDef.make({
           const naming = model.naming?.part === part.index ? model.naming : null;
           const playing = props.playingPart === part.index;
           const adding = model.adding === part.index;
-          const name = h.input
+          const name = UI.Input(h)
             .class("name")
             .attr("aria-label", `Name of part ${part.index + 1}`)
             .value(naming?.text ?? part.name)
@@ -553,8 +554,7 @@ export const Outline = OutlineDef.make({
                     h.div.class("acts").children(
                       Tip(
                         h,
-                        h.button
-                          .class("btn ghost small")
+                        UI.Button(h, "ghost", "small")
                           .disabled(props.busy)
                           .on("click", OutlineMessage.ClickedListen({ part: part.index }))
                           .attr("aria-label", playing ? "Stop" : "Listen")
@@ -568,8 +568,7 @@ export const Outline = OutlineDef.make({
                       ),
                       Tip(
                         h,
-                        h.button
-                          .class("btn small")
+                        UI.Button(h, "default", "small")
                           .disabled(props.busy)
                           .on("click", OutlineMessage.ClickedRecord({ part: part.index }))
                           .attr("aria-label", "Record part")
@@ -618,14 +617,12 @@ export const Outline = OutlineDef.make({
                   ),
                 ),
               h.footer.children(
-                h.button
-                  .class("btn ghost small")
+                UI.Button(h, "ghost", "small")
                   .on("click", OutlineMessage.ClickedAddScene({ part: part.index }))
                   .children(adding ? "Cancel" : "+ Scene"),
                 part.scenes.length === 0 &&
                   props.parts.length > 1 &&
-                  h.button
-                    .class("btn ghost small")
+                  UI.Button(h, "ghost", "small")
                     .on("click", OutlineMessage.ClickedRemovePart({ part: part.index }))
                     .children("Delete part"),
               ),
@@ -641,10 +638,7 @@ export const Outline = OutlineDef.make({
             (props.writing ? h.div.onMount(WriteScript()) : h.div)
               .class("script-parts")
               .children(props.parts.map(partSection)),
-            h.button
-              .class("btn ghost")
-              .on("click", OutlineMessage.ClickedAddPart())
-              .children("+ Part"),
+            UI.Button(h, "ghost").on("click", OutlineMessage.ClickedAddPart()).children("+ Part"),
             rightMenu.popup(h),
           );
       },

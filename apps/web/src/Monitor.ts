@@ -105,6 +105,7 @@ import {
 import { Icon } from "./ui/Icon.ts";
 import { Roving } from "./ui/Roving.ts";
 import { closeTip, Tip } from "./ui/Tip.ts";
+import * as UI from "./ui/Controls.ts";
 import "./Monitor.css";
 
 export const MonitorProps = Schema.Struct({
@@ -1358,14 +1359,14 @@ const ownColor = MonitorDef.fragment((h, at: { value: unknown; open: boolean }) 
               )
               .children(
                 h.div.class("align-row").children(
-                  h.input
+                  UI.Input(h)
                     .class("own-pick")
                     .attr("type", "color")
                     .attr("aria-label", "Pick a colour")
                     .value(own ?? CANVAS_COLORS.ink)
                     .on("change", ({ value }) => MonitorMessage.ChangedOwnColor({ value })),
                   // Typed freely: only its first value is given, and a new colour makes a new field.
-                  h.input
+                  UI.Input(h)
                     .key(`hex-${own ?? ""}`)
                     .class("own-hex")
                     .attr("aria-label", "Hex colour")
@@ -1394,7 +1395,7 @@ const quickLook = MonitorDef.fragment((h, strip: StyleStrip) => {
     strip[key].takes &&
     h.label.children(
       label,
-      h.select
+      UI.Select(h)
         .attr("aria-label", label)
         .value(String(strip[key].value ?? ""))
         .on("change", ({ value }) => MonitorMessage.ClickedStyle({ key, value }))
@@ -1440,7 +1441,7 @@ const quickLook = MonitorDef.fragment((h, strip: StyleStrip) => {
         pictures.length > 0 &&
         h.label.children(
           "Replace",
-          h.select
+          UI.Select(h)
             .attr("aria-label", "Replace image")
             .value("")
             .on("change", ({ value }) => MonitorMessage.ChangedPicture({ path: value }))
@@ -1529,7 +1530,7 @@ const styleStrip = MonitorDef.fragment(
                 }),
               ),
             strip.dash.takes && toggle("dash", "Dashed"),
-            h.input
+            UI.Input(h)
               .class("fade")
               .attrs({ type: "range", min: "0.1", max: "1", step: "0.05" })
               .attr("aria-label", "Opacity")
@@ -2320,15 +2321,14 @@ export const MonitorNoDeps = MonitorDef.make({
                           .class("tip")
                           .children(
                             "Drag to set the zoom region ",
-                            h.button
-                              .class("btn", "small")
+                            UI.Button(h, "default", "small")
                               .on("click", MonitorMessage.ClickedDoneZooming())
                               .children("Done"),
                           ),
                       ),
                   field !== null &&
                     // One kind of box for both: a line of code or a name is a box one line tall.
-                    h.textarea
+                    UI.Textarea(h)
                       .class("inline", field.mono && "mono")
                       .style({
                         left: `${field.left}px`,

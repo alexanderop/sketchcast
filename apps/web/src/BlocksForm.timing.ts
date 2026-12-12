@@ -1,12 +1,13 @@
 import { cueWords } from "@sketchcast/core/cues";
 import { BlocksFormDef, BlocksFormMessage } from "./BlocksForm.def.ts";
 import { blockStepsOf, type AnyMove } from "./BlocksForm.logic.ts";
+import * as UI from "./ui/Controls.ts";
 
 export const moveTiming = BlocksFormDef.fragment((h, step: number, move: AnyMove, m: number) => {
   const words = cueWords(blockStepsOf(h.props.scene)[step]?.say ?? "");
   const cue = move.cue?.toLowerCase() ?? "";
   return h.div.class("pair", "timing").children(
-    h.select
+    UI.Select(h)
       .attr("aria-label", "Start animation on")
       .attr("title", "Follow this word when the narration changes")
       .value(cue)
@@ -27,7 +28,7 @@ export const moveTiming = BlocksFormDef.fragment((h, step: number, move: AnyMove
       ),
     h.label.class("after").children(
       cue ? "+" : "after",
-      h.input
+      UI.Input(h)
         .attrs({ type: "number", min: "0", max: "10", step: "0.05", placeholder: "0" })
         .attr("aria-label", cue ? "Seconds after the spoken word" : "Seconds into the sentence")
         .value(move.after === undefined ? "" : String(move.after))
