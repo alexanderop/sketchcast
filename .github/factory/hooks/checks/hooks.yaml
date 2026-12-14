@@ -1,0 +1,5 @@
+afterPass:
+  - stages: [bug-fix-reproduce, bug-fix-build, feature-build, refactoring-build]
+    checks: [cleanup]
+  - stages: [bug-fix-verify, feature-verify, refactoring-verify]
+    checks: [cleanup, evidence, page, report]

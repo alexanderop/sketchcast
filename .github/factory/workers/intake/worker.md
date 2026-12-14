@@ -4,9 +4,7 @@ workerRole: triage
 harness:
   model: sonnet
   reasoningLevel: medium
-# Only line.mjs reads these: what the agent may change, the principles it works by and its tools.
 x-sketchcast:
-  may_edit: []
   # The request is text from the public. This station reads and nothing else: no shell, no network, no subagents.
   tools: [Read, Grep, Glob]
   principles:

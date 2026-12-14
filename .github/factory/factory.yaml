@@ -1,20 +1,19 @@
 # The factory: how one issue becomes a pull request with a proof video.
 #
-# This tree follows the Open Factory Spec 0.1: open-factory-spec/ has its schemas, and
+# This tree follows the Open Factory Spec 0.2.0: open-factory-spec/ has its schemas, and
 # `node .github/factory/line.mjs check` validates every file against them.
-# A key the spec does not have lives under `x-sketchcast`. Only line.mjs reads it.
+# x-sketchcast configures the line. x-factory-code selects its local adapter.
 #
-# Every request goes through intake. Intake writes the spec and picks a playbook and a size.
-# A playbook is one line of stages for one kind of work. Its stages are in `blueprint` below,
-# named with the playbook first: `feature-plan`, `bug-fix-reproduce`. `blueprint.x-sketchcast.playbooks`
-# says where each playbook starts and where the owner's review comments go back to.
+# The blueprint has three routes for bug fixes, features and refactoring.
+# Intake writes the spec and chooses a blueprint route and a size for each request.
+# Stage names start with the route name, as in `feature-plan` and `bug-fix-reproduce`.
+# `blueprint.x-sketchcast.routes` gives each route's starting stage and rework stage.
 # The size says how much of that line a request gets: a small change skips stages or makes them lighter.
 # A stage names what a size changes under `x-sketchcast.sizes`. `line.mjs check` prints every route.
 # A stage is either one fresh agent (its `worker`) or one command the line runs itself
 # (`worker: foreman` and `x-sketchcast.run`). The foreman is the line, line.mjs, not an agent.
-# The prompt that stages of several playbooks share is a file in stages/. A playbook adds sentences
-# to it with `x-sketchcast.add`.
-# What an agent is and may touch is in workers/<name>/worker.md.
+# Routes share prompts in stages/. A stage can add instructions with `x-sketchcast.add`.
+# The hooks in hooks/ enforce edit limits and run checks after successful stages.
 # How it works comes from pstack: the principles a worker names and the skills a stage names
 # are read from the pinned plugin below.
 #
@@ -24,9 +23,22 @@
 # The suites are in benchmarks/, the judge of a trial is scorers/correctness/scorer.md.
 # What starts a run is in automations/: one file per label the owner adds to an issue.
 
-schemaVersion: "0.1"
+schemaVersion: "0.2.0"
 name: sketchcast
 description: Turns a GitHub issue into a pull request with a proof video, one stage at a time.
+
+x-factory-code:
+  localRunner: sketchcast
+
+hooks:
+  - format: factory-code
+    repository: { owner: alexanderop, name: sketchcast }
+    path: .github/factory/hooks/protected
+    strict: true
+  - format: sketchcast
+    repository: { owner: alexanderop, name: sketchcast }
+    path: .github/factory/hooks/checks
+    strict: true
 
 codeForges: [github]
 repositories:
@@ -40,6 +52,11 @@ secrets:
 
 # The model and effort of every agent, unless its worker.md says otherwise.
 workerDefaults:
+  hooks:
+    - format: factory-code
+      repository: { owner: alexanderop, name: sketchcast }
+      path: .github/factory/hooks/read-only
+      strict: true
   harness:
     type: claude-code
     model: opus
@@ -96,23 +113,6 @@ x-sketchcast:
   limits:
     # How often a later stage may send the work back to an earlier one.
     rework_rounds: 2
-    # No stage may change these paths. The line stops when one does.
-    # The line adds every script a stage's `after` runs: a stage must not rewrite its own check.
-    protected:
-      - .github/
-      # These run code on the owner's machine or in CI without a review of that code.
-      - .claude/settings.json
-      - .claude/settings.local.json
-      - .claude/hooks/
-      - .codex/
-      - .mcp.json
-      - .husky/
-      - .npmrc
-      - .envrc
-      - .vscode/
-      - .devcontainer/
-      # The principles the stages work by. A stage does not rewrite its own rules.
-      - .claude/skills/principle-
     # The guard job stops a larger change before it is published.
     max_patch_mb: 20
 
@@ -127,7 +127,7 @@ x-sketchcast:
     Write plain, simple English in short sentences.
 
   # How much of the line a request gets. Intake picks the first size whose description is fully true.
-  # The last one is the full line: it runs every stage of the playbook as written.
+  # The last one is the full line: it runs every stage on the chosen route as written.
   # A stage changes for a smaller size with `x-sketchcast.sizes: {<size>: skip}`, or with a `note` for
   # the owner and an `add` for the agent. A stage that can find the size wrong has a route for the
   # outcome `bigger`: the line then goes on at the next size, from the stage that route names.
@@ -152,7 +152,7 @@ x-sketchcast:
 # with: `when` is that outcome, `pass`, `rework`, `blocked` or `bigger`.
 # `displayName` and `description` are what the status comment shows.
 # `x-sketchcast.output` is the file in .factory/ the line saves the agent's `document` to.
-# `x-sketchcast.after` lists commands that must exit 0 after the agent. A failure sends the work back as `rework`.
+# hooks/checks/hooks.yaml lists checks for successful stages. A failure routes to rework or blocks the line.
 blueprint:
   worker: foreman
   start:
@@ -161,7 +161,7 @@ blueprint:
   x-sketchcast:
     # Intake picks one by its description. `start` is its first stage, `rework` is where the
     # factory:rework label sends the owner's review comments on the pull request.
-    playbooks:
+    routes:
       bug-fix:
         description: Something that exists works wrong. The request says what happens and what should happen instead.
         start: bug-fix-reproduce
@@ -176,21 +176,21 @@ blueprint:
         rework: refactoring-build
 
   stages:
-    # The first stage of every run. It goes on to the first stage of the playbook and size it picked.
+    # Intake starts every run and picks the next stage based on the route and size.
     # `blocked` asks the owner.
     intake:
       displayName: Intake
-      description: reading the request, writing the spec and picking the playbook
+      description: reading the request, writing the spec and choosing a blueprint route and size
       worker: intake
       prompt: { file: stages/intake.md }
       x-sketchcast:
         output: .factory/spec.md
       to:
-        - { stage: bug-fix-reproduce, when: "pass, playbook bug-fix" }
+        - { stage: bug-fix-reproduce, when: "pass, blueprint route bug-fix" }
         # A small feature skips the plan.
-        - { stage: feature-build, when: "pass, playbook feature, size small" }
-        - { stage: feature-plan, when: "pass, playbook feature" }
-        - { stage: refactoring-plan, when: "pass, playbook refactoring" }
+        - { stage: feature-build, when: "pass, blueprint route feature, size small" }
+        - { stage: feature-plan, when: "pass, blueprint route feature" }
+        - { stage: refactoring-plan, when: "pass, blueprint route refactoring" }
         - { stage: blocked, when: blocked }
 
     # Bug fix: see the bug in the real app first, fix the cause, then show the same steps work.
@@ -202,8 +202,6 @@ blueprint:
       prompt: { file: stages/reproduce.md }
       x-sketchcast:
         output: .factory/repro.md
-        after:
-          - .claude/skills/verify-sketchcast/scripts/cleanup.sh
       to:
         - { stage: bug-fix-build, when: pass }
         - { stage: blocked, when: blocked }
@@ -218,9 +216,6 @@ blueprint:
         output: .factory/build.md
         # The `title` of this stage's result becomes the pull request title.
         names_pull_request: true
-        # The builder may launch the real editor to measure a layout. It must not stay running.
-        after: &build-after
-          - .claude/skills/verify-sketchcast/scripts/cleanup.sh
         add: |
           This is a bug fix. There is no plan. `.factory/repro.md` has the steps that show the bug and where it likely goes wrong.
           Follow the `tdd` skill: first a test that fails because of the bug, then the fix at the first place where the code goes wrong, then see the test pass.
@@ -269,11 +264,6 @@ blueprint:
       x-sketchcast:
         output: .factory/verify.md
         timeout_minutes: 40
-        after: &verify-after
-          - .claude/skills/verify-sketchcast/scripts/cleanup.sh
-          - .claude/skills/verify-sketchcast/scripts/check-evidence.sh
-          - .claude/skills/verify-sketchcast/scripts/page-check.mjs gate
-          - "! grep -q '| *FAIL *|' .verify/report.md"
         add: |
           This is a bug fix. Repeat the exact steps from `.factory/repro.md`. The proof shows the right behavior where the bug was. Then drive one nearby journey from the feature map to show the fix broke nothing next to it.
       to:
@@ -306,7 +296,6 @@ blueprint:
         skills: [no-comments]
         output: .factory/build.md
         names_pull_request: true
-        after: *build-after
         sizes:
           small:
             note: builds from the spec, with no plan
@@ -350,7 +339,6 @@ blueprint:
       x-sketchcast:
         output: .factory/verify.md
         timeout_minutes: 40
-        after: *verify-after
       to:
         - { stage: ship, when: pass }
         - { stage: feature-build, when: rework }
@@ -372,7 +360,7 @@ blueprint:
           - "Target shape": the files, types and calls as they should be afterwards, and what gets deleted.
           "No output may change" is stronger than any other criterion of the spec. When a criterion names a copy that gives a different output for some input, that copy stays as it is: say so in the plan and in `notes`.
           Spawn no design runners. A shared function replaces only copies that give the same output for every input: a copy that trims, rounds or floors differently stays as it is, and the plan says so.
-          Plan deletions before additions. If the request needs new behavior or hides a bug fix, the outcome is `blocked`: that is a different playbook.
+          Plan deletions before additions. If the request needs new behavior or hides a bug fix, the outcome is `blocked`: that work belongs on a different blueprint route.
       to:
         - { stage: refactoring-build, when: pass }
         - { stage: blocked, when: blocked }
@@ -386,7 +374,6 @@ blueprint:
         skills: [no-comments]
         output: .factory/build.md
         names_pull_request: true
-        after: *build-after
         add: |
           This is a refactoring. Behavior must not change. Write the pinning test first when the plan asks for one, and keep it passing after every step.
           Move every caller to the new shape and delete the old one in the same change. Leave no second path and no compatibility layer.
@@ -430,7 +417,6 @@ blueprint:
       x-sketchcast:
         output: .factory/verify.md
         timeout_minutes: 40
-        after: *verify-after
         add: |
           This is a refactoring. There is no new behavior to show. Drive the journeys in the skill's feature map that run through the changed code, and show each one behaves as the map says. The acceptance criteria you report on are those journeys.
       to:

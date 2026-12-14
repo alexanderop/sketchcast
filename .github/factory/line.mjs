@@ -79,10 +79,10 @@ function ready(out) {
   if (!gif.ok) throw new Error(`ffmpeg could not make the preview: ${gif.err}`);
 }
 
-/** Every playbook at every size, as the stations it runs. @param {Config} config */
+/** Every blueprint route at every size, as the stations it runs. @param {Config} config */
 function printRoutes(config) {
   console.log(
-    "The factory config is fine. Every request goes through intake. Intake picks a playbook and a size:",
+    "The factory config is fine. Every request goes through intake. Intake chooses a blueprint route and a size.",
   );
   /** @param {string} text @param {number} width */
   const wide = (text, width) => text.padEnd(width);

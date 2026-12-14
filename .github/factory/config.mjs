@@ -1,6 +1,6 @@
 // @ts-check
 // The factory config as the line runs it: the tree with its principles and pstack skills, the
-// line of each playbook at each size, and every problem the config has.
+// stages on each blueprint route at each size, and every problem the config has.
 import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
@@ -201,8 +201,6 @@ function stageErrors(key, stage, config, label) {
     const worker = config.workers[stage.worker];
     if (!worker) {
       errors.push(`${at}: workers/${stage.worker}/worker.md is missing or has no frontmatter`);
-    } else if (worker.may_edit !== "all" && !Array.isArray(worker.may_edit)) {
-      errors.push(`workers/${stage.worker}: may_edit is "all" or a list of path prefixes`);
     } else {
       for (const name of worker.principles ?? []) {
         if (!config.principles[name]) {
@@ -242,7 +240,7 @@ function stageErrors(key, stage, config, label) {
       }
     } else if (!names.includes(route.stage) && !ENDS.has(route.stage)) {
       errors.push(
-        `${at}: route to "${route.stage}", which is no stage of this playbook and no end`,
+        `${at}: route to "${route.stage}", which is neither a stage on this blueprint route nor an end`,
       );
     }
   }
@@ -356,13 +354,13 @@ export function configErrors(config) {
   errors.push(...lineErrors(intakeLine(config), "factory.yaml: blueprint"));
   const names = Object.keys(config.playbooks);
   if (names.length === 0) {
-    errors.push(`factory.yaml: blueprint.${OWN}.playbooks needs at least one playbook`);
+    errors.push(`factory.yaml: blueprint.${OWN}.routes needs at least one blueprint route`);
   }
   for (const name of names) {
-    const label = `factory.yaml: playbook ${name}`;
+    const label = `factory.yaml: blueprint route ${name}`;
     const playbook = /** @type {import("./shapes.mjs").Playbook} */ (config.playbooks[name]);
     if (!playbook.description) {
-      errors.push(`${label}: needs a description, intake picks the playbook by it`);
+      errors.push(`${label}: needs a description so intake can choose a blueprint route`);
     }
     const full = lineErrors(lineOf(config, name), label);
     errors.push(...full);

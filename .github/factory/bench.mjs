@@ -46,7 +46,7 @@ const REPO = path.resolve(HERE, "../..");
 const LOCAL = path.join(HERE, "local.mjs");
 const RUNS = path.join(os.tmpdir(), "sketchcast-factory");
 const KEPT = path.join(REPO, ".factory/bench");
-const CONFIG_PARTS = ["factory.yaml", "stages", "workers"];
+const CONFIG_PARTS = ["factory.yaml", "hooks", "stages", "workers"];
 
 const HELP = `Compare factory configurations on the same fixed tasks: how often each is right, and what it costs.
 
@@ -366,7 +366,7 @@ export function report({ suite, trials, passingScore, fake, at }) {
       [
         `### ${trial.id} · ${trial.task} · ${trial.configuration} · repetition ${trial.rep}`,
         `- Judge: **${verdictText(trial)}**. ${trial.verdict?.reason ?? trial.verdict?.error ?? ""}`,
-        `- Line: ${trial.shipped ? "shipped" : `stopped. ${trial.stopped ?? "See line.log."}`} · ${trial.playbook ?? "no playbook"}, size ${trial.size ?? "none"} · ${trial.reworks} rework round(s) · ${money(trial.usd)} · ${time(trial.minutes)}`,
+        `- Line: ${trial.shipped ? "shipped" : `stopped. ${trial.stopped ?? "See line.log."}`} · ${trial.playbook ?? "no blueprint route"}, size ${trial.size ?? "none"} · ${trial.reworks} rework round(s) · ${money(trial.usd)} · ${time(trial.minutes)}`,
         `- Run: \`${trial.dir}\``,
       ].join("\n"),
     ),

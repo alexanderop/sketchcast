@@ -70,7 +70,7 @@ export function promptFor(config, stage, round) {
       .map((name) => `- \`${name}\`: ${String(config.playbooks[name]?.description).trim()}`)
       .join("\n");
     parts.push(
-      `## Pick the playbook\n\n\`playbook\` names the line this request runs on. Pick the one that fits best:\n\n${list}`,
+      `## Choose a blueprint route\n\nChoose the route that best fits this request. Return its exact name in the structured result.\n\n${list}`,
     );
   }
   if (stage.picks_size) {

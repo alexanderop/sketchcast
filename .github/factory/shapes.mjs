@@ -182,7 +182,7 @@ export const shapeErrors = (schema, value, label) => validate({ [label]: schema 
 /**
  * @typedef {"skip" | { note?: string, add?: string }} SizeVariant
  * @typedef {{ description?: string, role: string, model?: string, effort?: string, instructions: string,
- *   may_edit?: "all" | string[], principles?: string[], tools?: string[], deny_tools?: string[] }} Worker
+ *   hooks: import("./hooks.mjs").Hooks, principles?: string[], tools?: string[], deny_tools?: string[] }} Worker
  */
 
 /**
@@ -210,7 +210,7 @@ export const shapeErrors = (schema, value, label) => validate({ [label]: schema 
 
 /**
  * @typedef {{ pstack?: { repo?: string, sha?: string, models: string }, sizes?: Record<string, string>,
- *   limits: { rework_rounds: number, protected?: string[], max_patch_mb?: number }, rules: string,
+ *   limits: { rework_rounds: number, max_patch_mb?: number }, rules: string,
  *   always: string }} OwnKeys
  */
 
@@ -221,7 +221,7 @@ export const shapeErrors = (schema, value, label) => validate({ [label]: schema 
  */
 
 /**
- * One playbook at one size: the stages a run walks. `grow` is the line one size bigger.
+ * One blueprint route at one size: the stages a run walks. `grow` is the line one size bigger.
  * @typedef {Config & { size?: string, prefix: string, start: string, rework?: string,
  *   stages: Record<string, Stage>, grow?: () => Line }} Line
  */

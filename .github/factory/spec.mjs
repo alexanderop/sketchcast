@@ -1,5 +1,5 @@
 // @ts-check
-// Checks a factory tree against the Open Factory Spec 0.1: each file against its schema in
+// Checks a factory tree against the Open Factory Spec 0.2.0: each file against its schema in
 // open-factory-spec/, then the rules of SPEC.md §5 that span files and no schema can express.
 import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -32,6 +32,7 @@ import { splitFrontmatter } from "./tree.mjs";
 const PARTS = [
   "factory.yaml",
   "stages",
+  "hooks",
   "workers",
   "skills",
   "automations",

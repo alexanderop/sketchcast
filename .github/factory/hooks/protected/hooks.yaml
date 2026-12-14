@@ -1,0 +1,17 @@
+afterWorker:
+  - name: Protect factory and developer settings
+    protect:
+      - .github/
+      # These run code on the owner's machine or in CI without a review of that code.
+      - .claude/settings.json
+      - .claude/settings.local.json
+      - .claude/hooks/
+      - .codex/
+      - .mcp.json
+      - .husky/
+      - .npmrc
+      - .envrc
+      - .vscode/
+      - .devcontainer/
+      # The principles the stages work by. A stage does not rewrite its own rules.
+      - .claude/skills/principle-

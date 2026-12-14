@@ -21,7 +21,7 @@ const titles = (problems) => problems.map((problem) => problem.title);
 
 test("the guard lets an ordinary change through", () => {
   const patch = diff("apps/web/src/Timeline.ts", 'export const label = "Play";');
-  assert.deepEqual(guardProblems({ patch, protectedPaths: [".github/"] }), []);
+  assert.deepEqual(guardProblems({ patch, rules: [{ name: "Test", protect: [".github/"] }] }), []);
 });
 
 test("the guard reads every file and every added line of a patch", () => {
@@ -34,7 +34,7 @@ test("the guard reads every file and every added line of a patch", () => {
 
 test("the guard stops a change to a protected path, under either name of a rename", () => {
   const patch = "diff --git a/.claude/hooks/x.sh b/tools/x.sh\nsimilarity index 100%";
-  const problems = guardProblems({ patch, protectedPaths: [".claude/hooks/"] });
+  const problems = guardProblems({ patch, rules: [{ name: "Test", protect: [".claude/hooks/"] }] });
   assert.deepEqual(titles(problems), ["The change touches protected files"]);
 });
 

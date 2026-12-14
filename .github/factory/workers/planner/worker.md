@@ -4,9 +4,7 @@ workerRole: spec
 harness:
   model: opus
   reasoningLevel: high
-# Only line.mjs reads these: what the agent may change, the principles it works by and its tools.
 x-sketchcast:
-  may_edit: []
   deny_tools: [Edit, Write, NotebookEdit, WebFetch, WebSearch]
   principles:
     - laziness-protocol

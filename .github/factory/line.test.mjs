@@ -55,7 +55,7 @@ test("the real config has no problems", () => {
   assert.deepEqual(configErrors(config), []);
 });
 
-test("there is a playbook for a feature, a bug fix and a refactoring", () => {
+test("there is a blueprint route for a feature, a bug fix and a refactoring", () => {
   assert.deepEqual(Object.keys(config.playbooks), ["bug-fix", "feature", "refactoring"]);
 });
 
@@ -103,24 +103,24 @@ test("an unclear request stops at intake", () => {
   assert.deepEqual(visits, ["intake#1"]);
 });
 
-test("a broken playbook is reported in words, with the blueprint stage", () => {
+test("a broken blueprint route is reported in words, with the blueprint stage", () => {
   const broken = structuredClone(config);
   broken.playbooks.feature.stages.review.to = [{ when: "pass", stage: "nowhere" }];
   delete broken.playbooks["bug-fix"].stages.checks.run;
   delete broken.playbooks.refactoring.description;
   const errors = configErrors(broken).join("\n");
-  assert.match(errors, /playbook feature: stages\.feature-review: route to "nowhere"/);
-  assert.match(errors, /playbook bug-fix: stages\.bug-fix-checks: needs exactly one of "worker"/);
-  assert.match(errors, /playbook refactoring: needs a description/);
+  assert.match(errors, /blueprint route feature: stages\.feature-review: route to "nowhere"/);
+  assert.match(errors, /blueprint route bug-fix: stages\.bug-fix-checks: needs exactly one of "worker"/);
+  assert.match(errors, /blueprint route refactoring: needs a description/);
 });
 
-test("the intake prompt lists the playbooks to pick from", () => {
+test("the intake prompt lists the blueprint routes to pick from", () => {
   const prompt = promptFor(config, config.intake, 1);
-  assert.match(prompt, /Pick the playbook/);
+  assert.match(prompt, /Choose a blueprint route/);
   assert.match(prompt, /- `bug-fix`: Something that exists works wrong/);
 });
 
-test("a prompt carries the worker, its principles, the rules, the stage and the playbook's addition", () => {
+test("a prompt carries the worker, its principles, the rules, the stage and the blueprint route's addition", () => {
   const build = lineOf(config, "bug-fix").stages.build;
   const first = promptFor(config, build, 1);
   assert.match(first, /You are the build station/);
@@ -135,7 +135,7 @@ test("a prompt carries the worker, its principles, the rules, the stage and the 
   assert.match(promptFor(config, build, 2), /This is round 2/);
 });
 
-test("the status comment shows the playbook, the round, the rework and the stop reason", () => {
+test("the status comment shows the blueprint route, the round, the rework and the stop reason", () => {
   /** @type {RunState} */
   const state = {
     runUrl: "https://example.test/run",
@@ -156,7 +156,7 @@ test("the status comment shows the playbook, the round, the rework and the stop 
     totals: { agents: 4, usd: 2.5, ms: 600000 },
   };
   const body = render(state);
-  assert.match(body, /Playbook: \*\*bug-fix\*\* · Something works wrong\./);
+  assert.match(body, /Blueprint route: \*\*bug-fix\*\* · Something works wrong\./);
   assert.match(body, /^### 🏭 Factory run · `bug-fix` · 🔄 Review$/m);
   assert.match(body, /^\| ✅ \| Build \| {2}\| 4 min \|$/m);
   assert.match(body, /^\| 🔄 \| \*\*Review\*\* \| round 2 of 3 · reading \| \|$/m);
@@ -214,7 +214,7 @@ test("no station may change a script that judges a station", () => {
   ]);
 });
 
-test("the owner's review sends every playbook back to build, with the review in the prompt", () => {
+test("the owner's review sends every blueprint route back to build, with the review in the prompt", () => {
   for (const name of Object.keys(config.playbooks)) {
     const { end, visits } = drive(reworkLineOf(config, name), {});
     assert.equal(end, "ship");
@@ -582,7 +582,7 @@ test("the status comment says what a size skips, what it makes lighter and how t
   assert.doesNotMatch(grown, /Not run at this size|For the full line/);
 });
 
-test("a size that breaks a line is reported with the playbook, the stage and the size", () => {
+test("a size that breaks a line is reported with the blueprint route, the stage and the size", () => {
   const broken = structuredClone(config);
   broken.playbooks.feature.stages.build.sizes = { tiny: "skip", standard: "skip" };
   broken.playbooks.feature.stages.checks.sizes = { small: { add: "Run less." } };
@@ -594,7 +594,7 @@ test("a size that breaks a line is reported with the playbook, the stage and the
   assert.match(errors, /stages\.feature-checks: x-sketchcast\.sizes\.small: is "skip", or "note"/);
   assert.match(
     errors,
-    /playbook bug-fix, size small: stages\.bug-fix-build: "bigger" goes to "plan", which is no stage of the next size/,
+    /blueprint route bug-fix, size small: stages\.bug-fix-build: "bigger" goes to "plan", which is no stage of the next size/,
   );
   assert.equal(
     configErrors(broken).some((error) => /refactoring/.test(error)),
@@ -609,7 +609,7 @@ test("the pull request says which route the change took", () => {
   writeFileSync(path.join(out, "build.md"), "## Why\n\nA label.");
   writeFileSync(
     path.join(out, "route.md"),
-    "Playbook: **feature**\n\nSize: **small** · One label.",
+    "Blueprint route: **feature**\n\nSize: **small** · One label.",
   );
   const body = prBody({ out, issue: "9" });
   assert.ok(body.indexOf("## How it was made") < body.indexOf("Size: **small** · One label."));

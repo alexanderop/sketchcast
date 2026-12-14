@@ -1,6 +1,7 @@
 // @ts-check
 // One station at work: a command in a shell or an agent in `claude`, in the sandbox on CI, and
 // what the line checks after it: the files it changed, the result it gave, the secrets it leaked.
+import { denied } from "./hooks.mjs";
 import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import process from "node:process";
 import { GROW } from "./config.mjs";
@@ -67,17 +68,15 @@ function snapshot() {
   return gitOrThrow(["write-tree"]);
 }
 
-/**
- * @param {string} before @param {string} after the trees before and after the agent
- * @param {Worker["may_edit"]} mayEdit @param {string[]} protectedPaths
- */
-function forbiddenEdits(before, after, mayEdit, protectedPaths) {
+/** @param {string} before @param {string} after @param {Worker} worker @param {string[]} judges */
+function forbiddenEdits(before, after, worker, judges) {
   if (before === after) return [];
-  const changed = gitOrThrow(["diff", "--name-only", before, after]).split("\n").filter(Boolean);
-  return changed.filter((file) => {
-    if (protectedPaths.some((prefix) => file.startsWith(prefix))) return true;
-    return mayEdit !== "all" && !mayEdit?.some((prefix) => file.startsWith(prefix));
-  });
+  const changed = gitOrThrow(["diff", "--no-renames", "--name-only", "-z", before, after])
+    .split("\0")
+    .filter(Boolean);
+  return changed.filter(
+    (file) => denied(file, worker.hooks.edits) || judges.some((prefix) => file.startsWith(prefix)),
+  );
 }
 
 /** @param {string} title @param {string} detail @returns {StageResult} */
@@ -112,7 +111,7 @@ function fakeAgent(stage) {
 /**
  * What `claude` printed, as the station's result and what the agent spent. A reply the line
  * cannot count with or a result of the wrong shape stops the station with a named problem.
- * @param {Stage} stage @param {{ out: string, err: string, error?: Error }} ran
+ * @param {Pick<Stage, "title">} stage @param {{ out: string, err: string, error?: Error }} ran
  * @returns {{ result: StageResult, usage?: Usage }}
  */
 export function agentReply(stage, ran) {
@@ -219,10 +218,7 @@ export function execAgent(config, stage, round) {
   const { result, usage } = runAgent(config, stage, round);
   /** @param {StageResult} checked */
   const spent = (checked) => ({ result: checked, usage });
-  const forbidden = forbiddenEdits(before, snapshot(), worker.may_edit, [
-    ...(config.limits.protected ?? []),
-    ...config.judges,
-  ]);
+  const forbidden = forbiddenEdits(before, snapshot(), worker, config.judges);
   if (forbidden.length > 0) {
     return spent(
       stop(`${stage.title} changed files it may not change`, forbidden.slice(0, 20).join(", ")),

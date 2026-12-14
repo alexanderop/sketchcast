@@ -8,6 +8,7 @@ import path from "node:path";
 import process from "node:process";
 import { secretsIn } from "./secrets.mjs";
 import { CONFIG, fail, isMain } from "./shared.mjs";
+import { readHooks, denied } from "./hooks.mjs";
 import { OWN, readYaml } from "./tree.mjs";
 /** @import { Problem } from "./shapes.mjs" */
 const LIFECYCLE = /^\s*"(?:pre|post)?(?:install|prepare|prepublish|prepack|postpack)"\s*:/;
@@ -39,10 +40,10 @@ const list = (items) =>
     .join(", ");
 
 /**
- * @param {{ patch: string, texts?: string[], protectedPaths?: string[], maxPatchMb?: number }} change
+ * @param {{ patch: string, texts?: string[], rules?: import("./hooks.mjs").EditRule[], maxPatchMb?: number }} change
  * @returns {Problem[]}
  */
-export function guardProblems({ patch, texts = [], protectedPaths = [], maxPatchMb = 20 }) {
+export function guardProblems({ patch, texts = [], rules = [], maxPatchMb = 20 }) {
   const problems = [];
   const mb = Buffer.byteLength(patch) / 1024 / 1024;
   if (mb > maxPatchMb) {
@@ -52,9 +53,7 @@ export function guardProblems({ patch, texts = [], protectedPaths = [], maxPatch
     });
   }
   const files = patchFiles(patch);
-  const touched = files
-    .flatMap((file) => file.paths)
-    .filter((file) => protectedPaths.some((prefix) => file.startsWith(prefix)));
+  const touched = files.flatMap((file) => file.paths).filter((file) => denied(file, rules));
   if (touched.length > 0) {
     problems.push({
       title: "The change touches protected files",
@@ -107,10 +106,11 @@ function readOut(dir) {
 if (isMain(import.meta.url)) {
   const dir = process.argv[2];
   if (!dir) fail("usage: node guard.mjs <dir>");
-  const limits = readYaml(path.join(CONFIG, "factory.yaml"))[OWN]?.limits;
+  const factory = readYaml(path.join(CONFIG, "factory.yaml"));
+  const limits = factory[OWN]?.limits;
   const problems = guardProblems({
     ...readOut(path.resolve(dir)),
-    protectedPaths: limits?.protected ?? [],
+    rules: readHooks(CONFIG, factory, factory.hooks ?? []).edits,
     maxPatchMb: limits?.max_patch_mb ?? 20,
   });
   if (process.env.GITHUB_OUTPUT) {

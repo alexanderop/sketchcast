@@ -4,9 +4,8 @@ workerRole: implement
 harness:
   model: opus
   reasoningLevel: high
-# Only line.mjs reads these: what the agent may change, the principles it works by and its tools.
+hooks: []
 x-sketchcast:
-  may_edit: all
   principles:
     - laziness-protocol
     - model-the-domain

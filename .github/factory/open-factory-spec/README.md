@@ -1,1 +1,1 @@
-Copied from the Open Factory Spec 0.1 (https://github.com/warpdotdev/open-factory-spec, MIT, see LICENSE) at commit a2e08ab586c0c962b19a74cec89781c8bd6f88fa: the schemas line.mjs check validates this tree against.
+Copied from the Open Factory Spec 0.2.0 (https://github.com/warpdotdev/open-factory-spec, MIT, see LICENSE) at commit cc7327b088b68f45a84b41153f2b9d6882b5b4cd: the schemas line.mjs check validates this tree against.

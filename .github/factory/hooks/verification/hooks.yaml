@@ -1,0 +1,3 @@
+afterWorker:
+  - name: Limit verifier edits
+    allowOnly: [.claude/skills/verify-sketchcast/]

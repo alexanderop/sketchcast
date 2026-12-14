@@ -1,5 +1,5 @@
 // @ts-check
-// A run of the line: intake, then the stations of the playbook and size it picked, round after
+// A run of the line: intake, then the stages for the selected route and size, round after
 // round, with the status comment and the work orders kept up to date.
 import {
   appendFileSync,
@@ -150,7 +150,7 @@ export function runFactory(base) {
     const state = { ...run.state, size: sizeOf(config, playbook, size, why, grew) };
     run = { ...run, state };
     writeFileSync(`${WORK}/size.txt`, `${size}\n${why}\n`);
-    const lines = [`Playbook: **${playbook}**`, ...sizeLines(state.size)];
+    const lines = [`Blueprint route: **${playbook}**`, ...sizeLines(state.size)];
     writeFileSync(`${WORK}/route.md`, `${lines.join("\n\n")}\n`);
   };
   /** @type {LineIo} */
@@ -219,7 +219,7 @@ export function runFactory(base) {
 
   let name = from ? storedPlaybook(config) : undefined;
   if (from && !config.playbooks[String(name)]?.stages[from]) {
-    throw new Error(`--from ${from}: the run has no playbook with that stage`);
+    throw new Error(`--from ${from}: the selected blueprint route does not include that stage`);
   }
   if (ownerReview && !existsSync(`${WORK}/owner-review.md`)) {
     io.begin("restore", 1, 1);
@@ -260,7 +260,7 @@ export function runFactory(base) {
   const why = overruled && picked ? `${label}. Intake picked ${picked.name}: ${picked.why}` : label;
   const line = ownerReview ? reworkLineOf(config, name, size) : lineOf(config, name, size);
   if (from && !line.stages[from]) {
-    throw new Error(`--from ${from}: the ${name} playbook does not run that stage at size ${size}`);
+    throw new Error(`--from ${from}: the ${name} blueprint route does not run that stage at size ${size}`);
   }
   if (from) line.start = from;
   if (process.env.FACTORY_ONLY) {
@@ -272,6 +272,6 @@ export function runFactory(base) {
   run = { ...run, state: { ...run.state, playbook: { name, description } } };
   setSize(name, size, asked ? why : (picked?.why ?? ""));
   run = showLine(run, line, line.start);
-  console.log(`\nPlaybook: ${name}, size: ${size}`);
+  console.log(`\nBlueprint route: ${name}, size: ${size}`);
   return finish(runLine(line, io, run.state.reworks.length + 1));
 }

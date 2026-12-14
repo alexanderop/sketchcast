@@ -13,4 +13,4 @@ triggers:
 
 The owner added `factory:rework` to an issue that has an open factory pull request. Take the owner's review comments on that pull request as the problems to fix.
 
-Go on at the `rework` stage of the playbook the pull request was built with, as `blueprint.x-sketchcast.playbooks` names it. Intake does not run again.
+Resume on the pull request’s original blueprint route at the `rework` stage specified in `blueprint.x-sketchcast.routes`. Intake does not run again.

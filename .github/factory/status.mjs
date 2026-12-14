@@ -103,7 +103,7 @@ export function render(state) {
   const about = [];
   if (state.playbook) {
     about.push(
-      `Playbook: **${state.playbook.name}** · ${clip(state.playbook.description, 160)}`,
+      `Blueprint route: **${state.playbook.name}** · ${clip(state.playbook.description, 160)}`,
       "",
     );
   }
@@ -117,7 +117,7 @@ export function render(state) {
     }
   }
   if (about.length > 0) {
-    const summary = state.size ? "Why this playbook and this size" : "Why this playbook";
+    const summary = state.size ? "Why this blueprint route and size" : "Why this blueprint route";
     out.push(`<details><summary>${summary}</summary>`, "", ...about, "</details>", "");
   }
   if (state.stations.length > 0) {

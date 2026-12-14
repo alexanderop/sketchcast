@@ -19,7 +19,15 @@ import { readFrontmatter } from "./tree.mjs";
 
 const HERE = import.meta.dirname;
 const SCHEMAS = path.join(HERE, "open-factory-spec");
-const PARTS = ["factory.yaml", "stages", "workers", "automations", "scorers", "benchmarks"];
+const PARTS = [
+  "factory.yaml",
+  "hooks",
+  "stages",
+  "workers",
+  "automations",
+  "scorers",
+  "benchmarks",
+];
 
 fetchPstack(loadConfig());
 
@@ -213,7 +221,7 @@ test("the workflow starts on the labels the automations name, with the secrets f
   assert.deepEqual(factory.secrets.toSorted(), found(/secrets\.([A-Z0-9_]+)/g));
 });
 
-test("the line needs an end stage pair, intake's ways in and one playbook per stage name", () => {
+test("the line needs an end stage pair, intake's ways in and one blueprint route per stage name", () => {
   const dir = copy();
   editYaml(dir, "factory.yaml", (factory) => {
     const stages = factory.blueprint.stages;
@@ -239,7 +247,7 @@ test("the line needs an end stage pair, intake's ways in and one playbook per st
   });
   assert.match(
     configErrors(loadConfig(dir)).join("\n"),
-    /stages\.docs-plan: its name starts with exactly one playbook and a dash/,
+    /stages\.docs-plan: its name must start with one blueprint route name and a dash/,
   );
 });
 

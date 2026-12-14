@@ -4,10 +4,12 @@ workerRole: verify
 harness:
   model: opus
   reasoningLevel: medium
-# Only line.mjs reads these: what the agent may change, the principles it works by and its tools.
+hooks:
+  - format: factory-code
+    repository: { owner: alexanderop, name: sketchcast }
+    path: .github/factory/hooks/verification
+    strict: true
 x-sketchcast:
-  may_edit:
-    - .claude/skills/verify-sketchcast/
   deny_tools: [WebFetch, WebSearch]
   principles:
     - prove-it-works

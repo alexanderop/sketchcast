@@ -1,11 +1,12 @@
 // @ts-check
-// Reads the factory tree (Open Factory Spec 0.1) and turns it into the shape line.mjs runs:
-// the intake stage, one line of stages per playbook, and the workers.
-// A playbook's stages are the blueprint stages whose name starts with `<playbook>-`. In the line
-// they go by the rest of the name: `feature-build` is the stage `build` of the playbook `feature`.
+// Reads the factory tree (Open Factory Spec 0.2.0) and turns it into the shape line.mjs runs:
+// the intake stage, the stages for each blueprint route and the workers.
+// Each stage name starts with its route name and a dash. The runner uses the remaining
+// part of the name, so `feature-build` becomes the `build` stage on the `feature` route.
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { parse as parseYaml } from "yaml";
+import { readHooks, afterPass } from "./hooks.mjs";
 import { folders } from "./shared.mjs";
 /** @import { Playbook, Route, Stage, Tree, Worker } from "./shapes.mjs" */
 
@@ -38,8 +39,8 @@ export function readFrontmatter(file) {
   return { data: parseYaml(parts.yaml) ?? {}, body: parts.body };
 }
 
-/** @param {string} dir @param {string} name @returns {Worker | undefined} */
-function readWorker(dir, name) {
+/** @param {string} dir @param {string} name @param {ReturnType<typeof readYaml>} factory @returns {Worker | undefined} */
+function readWorker(dir, name, factory) {
   const file = readFrontmatter(path.join(dir, "workers", name, "worker.md"));
   if (!file) return undefined;
   const { harness, model, workerRole, description } = file.data;
@@ -49,12 +50,16 @@ function readWorker(dir, name) {
     model: harness?.model ?? model,
     effort: harness?.reasoningLevel,
     ...file.data[OWN],
+    hooks: readHooks(dir, factory, [
+      ...(file.data.hooks ?? factory.workerDefaults?.hooks ?? []),
+      ...(factory.hooks ?? []),
+    ]),
     instructions: file.body.trim(),
   };
 }
 
 /** @param {unknown} prompt a text, or `{ file }` in the tree @param {string} dir */
-function promptText(prompt, dir) {
+export function promptText(prompt, dir) {
   if (typeof prompt === "string") return prompt;
   const named = /** @type {{ file?: string } | undefined} */ (prompt)?.file;
   const file = named ? path.join(dir, named) : undefined;
@@ -62,7 +67,7 @@ function promptText(prompt, dir) {
 }
 
 // One stage as the line runs it. A foreman stage is a command (`x-sketchcast.run`). Any other is
-// an agent with the stage's prompt, and the playbook's `add` after it.
+// an agent with the stage's prompt, and the route's `add` after it.
 /**
  * @typedef {{ displayName: string, description: string, worker?: string, prompt?: unknown, to?: unknown,
  *   "x-sketchcast"?: Partial<Stage> & { add?: string } }} BlueprintStage a stage of factory.yaml
@@ -83,13 +88,20 @@ const routesOf = (to) =>
 /** @param {string} dir @returns {Tree} */
 export function readTree(dir) {
   const factory = readYaml(path.join(dir, "factory.yaml"));
+  if (factory.schemaVersion !== "0.2.0") throw Error("Expected Open Factory Spec 0.2.0");
   const own = factory[OWN] ?? {};
   const blueprint = factory.blueprint ?? {};
   const all = blueprint.stages ?? {};
   const errors = [];
   const workers = Object.fromEntries(
-    folders(path.join(dir, "workers")).map((name) => [name, readWorker(dir, name)]),
+    folders(path.join(dir, "workers")).map((name) => [name, readWorker(dir, name, factory)]),
   );
+  /** @param {string} key @param {BlueprintStage} stage */
+  function compile(key, stage) {
+    const result = lineStage(stage, blueprint.worker, dir);
+    const worker = workers[String(result.worker)];
+    return worker ? { ...result, after: afterPass(worker.hooks, key) } : result;
+  }
   const foreman = blueprint.worker;
   if (workers[foreman]?.role !== "foreman") {
     errors.push(`factory.yaml: blueprint.worker "${foreman}" is no worker with workerRole foreman`);
@@ -106,7 +118,7 @@ export function readTree(dir) {
     }
   }
 
-  const books = blueprint[OWN]?.playbooks ?? {};
+  const books = blueprint[OWN]?.routes ?? {};
   /** @param {string} key */
   const owner = (key) => Object.keys(books).filter((name) => key.startsWith(`${name}-`));
   for (const key of Object.keys(all)) {
@@ -115,7 +127,7 @@ export function readTree(dir) {
     if (found.length !== 1) {
       const names = Object.keys(books).join(", ");
       errors.push(
-        `factory.yaml: blueprint.stages.${key}: its name starts with exactly one playbook and a dash (${names})`,
+        `factory.yaml: blueprint.stages.${key}: its name must start with one blueprint route name and a dash (${names})`,
       );
     }
   }
@@ -131,7 +143,7 @@ export function readTree(dir) {
   for (const [name, book] of Object.entries(books)) {
     const prefix = `${name}-`;
     const mine = new Set(Object.keys(all).filter((key) => key.startsWith(prefix)));
-    // A name of another playbook or of no stage stays as it is, so an error can name it.
+    // A name on another route or of no stage stays as it is, so an error can name it.
     /** @param {string} key */
     const local = (key) => (mine.has(key) ? key.slice(prefix.length) : key);
     /** @type {Record<string, Stage>} */
@@ -139,7 +151,7 @@ export function readTree(dir) {
     for (const [key, stage] of Object.entries(all)) {
       if (!mine.has(key)) continue;
       const routes = routesOf(stage.to).map((route) => ({ ...route, stage: local(route.stage) }));
-      stages[local(key)] = { ...lineStage(stage, foreman, dir), to: routes };
+      stages[local(key)] = { ...compile(key, stage), to: routes };
     }
     playbooks[name] = {
       description: book?.description,
@@ -162,16 +174,15 @@ export function readTree(dir) {
     },
     network: { allowed: factory.networkPolicy?.allowedHosts },
     foreman,
-    intake: all[INTAKE] ? { ...lineStage(all[INTAKE], foreman, dir), edges: all[INTAKE].to } : {},
+    intake: all[INTAKE] ? { ...compile(INTAKE, all[INTAKE]), edges: all[INTAKE].to } : {},
     playbooks,
     workers,
     treeErrors: errors,
   };
 }
 
-// Intake goes on to the first stage of the playbook and size it picked. Its edges in the
-// blueprint name each of those stages, so a reader of the spec sees every way in.
-// `startOf(playbook, size)` is that first stage, by its name in the playbook.
+// The blueprint must show every possible handoff from Intake. For each route and
+// size, startOf returns the first stage name without the route prefix.
 /** @param {Tree} config @param {(playbook: string, size: string) => string} startOf */
 export function intakeErrors(config, startOf) {
   const edges = Array.isArray(config.intake.edges) ? config.intake.edges : [];
