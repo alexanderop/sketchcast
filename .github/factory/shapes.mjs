@@ -24,7 +24,7 @@ const NOTES = {
 };
 
 /**
- * @typedef {{ total_cost_usd?: number, duration_ms?: number, modelUsage?: Record<string, { costUSD?: number }>,
+ * @typedef {{ session_id?: string, total_cost_usd?: number, duration_ms?: number, modelUsage?: Record<string, { costUSD?: number }>,
  *   is_error?: boolean, result?: string, subtype?: string, structured_output?: unknown }} AgentReply
  */
 
@@ -32,6 +32,7 @@ const NOTES = {
 export const AGENT_REPLY = {
   type: "object",
   properties: {
+    session_id: text,
     total_cost_usd: number,
     duration_ms: number,
     modelUsage: {

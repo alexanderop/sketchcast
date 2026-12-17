@@ -57,11 +57,44 @@ test("an agent's good result has empty lists for what it left out", () => {
   const reply = {
     total_cost_usd: 1,
     duration_ms: 60000,
+    session_id: "abc00000-0000-4000-8000-000000000001",
     structured_output: { outcome: "pass", document: "Done." },
   };
   const { result, usage } = agentReply(stage, ran(reply));
   assert.deepEqual(result, { problems: [], notes: [], outcome: "pass", document: "Done." });
   assert.deepEqual(usage, { usd: 1, ms: 60000, models: {} });
+});
+
+test("resuming charges only the additional spend, including new models and failed turns", () => {
+  const previous = { id: "abc00000-0000-4000-8000-000000000001", usd: 3, models: { opus: 3 } };
+  const reply = {
+    session_id: previous.id,
+    total_cost_usd: 5,
+    duration_ms: 123,
+    modelUsage: { opus: { costUSD: 4.5 }, sonnet: { costUSD: 0.5 } },
+    structured_output: { outcome: "pass", document: "Fixed." },
+  };
+  const { usage, session } = agentReply(stage, ran(reply), previous);
+  assert.deepEqual(usage, { usd: 2, ms: 123, models: { opus: 1.5, sonnet: 0.5 } });
+  assert.deepEqual(session, { id: previous.id, usd: 5, models: { opus: 4.5, sonnet: 0.5 } });
+  const failed = agentReply(stage, ran({ ...reply, is_error: true, total_cost_usd: 6 }), session);
+  assert.equal(failed.result.outcome, "blocked");
+  assert.equal(failed.usage?.usd, 1);
+  assert.equal(failed.session, undefined);
+});
+
+test("a missing, malformed or switched session cannot continue the worker", () => {
+  const previous = { id: "abc00000-0000-4000-8000-000000000001", usd: 1, models: {} };
+  const structured_output = { outcome: "pass", document: "Done." };
+  for (const session_id of [
+    undefined,
+    "/tmp/other.jsonl",
+    "abc00000-0000-4000-8000-000000000002",
+  ]) {
+    const reply = agentReply(stage, ran({ session_id, structured_output }), previous);
+    assert.equal(reply.result.outcome, "blocked");
+    assert.equal(reply.session, undefined);
+  }
 });
 
 test("comments of an issue that are no list of pages are a named error", () => {

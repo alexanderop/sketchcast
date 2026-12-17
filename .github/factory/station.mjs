@@ -10,6 +10,7 @@ import { runSecrets } from "./secrets.mjs";
 import { AGENT_REPLY, shapeErrors, STAGE_RESULT } from "./shapes.mjs";
 import { gitOrThrow, parseJson, run, tail, WORK } from "./shared.mjs";
 /** @import { Config, Problem, Stage, StageResult, Usage, Worker } from "./shapes.mjs" */
+/** @typedef {{ id: string, usd: number, models: Record<string, number> }} WorkerSession */
 
 const SECRETS = new Set(["GH_TOKEN", "GITHUB_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"]);
 // A run that leaked a secret leaves this file, so collect uploads nothing of it.
@@ -109,12 +110,11 @@ function fakeAgent(stage) {
 }
 
 /**
- * What `claude` printed, as the station's result and what the agent spent. A reply the line
- * cannot count with or a result of the wrong shape stops the station with a named problem.
  * @param {Pick<Stage, "title">} stage @param {{ out: string, err: string, error?: Error }} ran
- * @returns {{ result: StageResult, usage?: Usage }}
+ * @param {WorkerSession} [previous]
+ * @returns {{ result: StageResult, usage?: Usage, session?: WorkerSession }}
  */
-export function agentReply(stage, ran) {
+export function agentReply(stage, ran, previous) {
   const reply = parseJson(ran.out);
   if (reply === undefined) {
     return {
@@ -134,13 +134,20 @@ export function agentReply(stage, ran) {
     };
   }
   const answer = /** @type {import("./shapes.mjs").AgentReply} */ (reply);
+  // Claude reports cumulative costs on --resume, but duration_ms covers just this call.
+  const usd = answer.total_cost_usd ?? previous?.usd ?? 0;
+  const models = { ...previous?.models };
+  /** @type {Usage} */
   const usage = {
-    usd: answer.total_cost_usd ?? 0,
+    usd: Math.max(0, usd - (previous?.usd ?? 0)),
     ms: answer.duration_ms ?? 0,
-    models: Object.fromEntries(
-      Object.entries(answer.modelUsage ?? {}).map(([model, spent]) => [model, spent.costUSD ?? 0]),
-    ),
+    models: {},
   };
+  for (const [model, spent] of Object.entries(answer.modelUsage ?? {})) {
+    const before = previous?.models[model] ?? 0;
+    models[model] = spent.costUSD ?? before;
+    usage.models[model] = Math.max(0, models[model] - before);
+  }
   if (answer.is_error || !answer.structured_output) {
     return {
       result: stop(
@@ -160,15 +167,31 @@ export function agentReply(stage, ran) {
       usage,
     };
   }
+  const id = answer.session_id;
+  if (
+    !id ||
+    !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id) ||
+    (previous && previous.id !== id)
+  ) {
+    return {
+      result: stop(
+        `${stage.title}: invalid Claude session`,
+        "Claude returned a missing, invalid or unexpected session ID.",
+      ),
+      usage,
+    };
+  }
   const result = /** @type {Omit<StageResult, "problems">} */ (answer.structured_output);
-  return { result: { problems: [], notes: [], ...result }, usage };
+  return { result: { problems: [], notes: [], ...result }, usage, session: { id, usd, models } };
 }
 
-/** @param {Config} config @param {Stage} stage @param {number} round */
-function runAgent(config, stage, round) {
+/** @param {Config} config @param {Stage} stage @param {number} round @param {Map<string, WorkerSession>} sessions */
+function runAgent(config, stage, round, sessions) {
   if (process.env.FACTORY_FAKE) return { result: fakeAgent(stage) };
+  const worker = String(stage.worker);
+  const previous = sessions.get(worker);
   const timeout = stage.timeout_minutes ?? Number(config.defaults.timeout_minutes);
-  const done = run(...sandboxed("claude", agentArgs(config, stage, round)), {
+  const done = run(...sandboxed("claude", agentArgs(config, stage, round, previous?.id)), {
     env: cleanEnv(["CLAUDE_CODE_OAUTH_TOKEN"]),
     timeout: timeout * 60000,
   });
@@ -177,7 +200,17 @@ function runAgent(config, stage, round) {
       result: stop(`${stage.title} ran longer than ${timeout} minutes`, "The agent was stopped."),
     };
   }
-  return agentReply(stage, done);
+  const reply = agentReply(stage, done, previous);
+  if (previous && !reply.session) {
+    for (const problem of reply.result.problems) {
+      problem.detail = problem.detail.replaceAll(previous.id, "[session]");
+    }
+  }
+  if (reply.session) {
+    sessions.set(worker, reply.session);
+    if (previous) console.log(`Resumed Claude session for worker ${worker}`);
+  }
+  return reply;
 }
 
 /** Stages the whole tree and writes it as a patch against HEAD. @returns {string} the patch */
@@ -209,13 +242,14 @@ export function secretProblems() {
 
 /**
  * @param {Config} config @param {Stage} stage @param {number} round
+ * @param {Map<string, WorkerSession>} [sessions]
  * @returns {{ result: StageResult, usage?: Usage }}
  */
-export function execAgent(config, stage, round) {
+export function execAgent(config, stage, round, sessions = new Map()) {
   const worker = /** @type {Worker} */ (config.workers[String(stage.worker)]);
   writeChange();
   const before = snapshot();
-  const { result, usage } = runAgent(config, stage, round);
+  const { result, usage } = runAgent(config, stage, round, sessions);
   /** @param {StageResult} checked */
   const spent = (checked) => ({ result: checked, usage });
   const forbidden = forbiddenEdits(before, snapshot(), worker, config.judges);

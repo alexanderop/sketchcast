@@ -120,12 +120,14 @@ function pstackSection(config, stage) {
   return lines.join("\n\n");
 }
 
-/** @param {Config} config @param {Stage} stage @param {number} round */
-export function agentArgs(config, stage, round) {
+/** @param {Config} config @param {Stage} stage @param {number} round @param {string} [sessionId] */
+export function agentArgs(config, stage, round, sessionId) {
   const worker = workerOf(config, stage);
   const args = [
     "-p",
-    promptFor(config, stage, round),
+    (sessionId
+      ? "Continue your work on this issue. The stage instructions below replace your previous stage. Re-read the current work orders and inspect the latest changes before acting.\n\n"
+      : "") + promptFor(config, stage, round),
     "--model",
     String(worker.model ?? config.defaults.model),
     "--effort",
@@ -143,6 +145,7 @@ export function agentArgs(config, stage, round) {
     "--max-budget-usd",
     String(stage.max_usd ?? config.defaults.max_usd),
   ];
+  if (sessionId) args.push("--resume", sessionId);
   if (worker.tools) args.push("--tools", worker.tools.join(","));
   if (worker.deny_tools) args.push("--disallowedTools", worker.deny_tools.join(","));
   return args;

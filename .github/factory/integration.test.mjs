@@ -7,7 +7,7 @@ import path from "node:path";
 import process from "node:process";
 import { HERE, run } from "./shared.mjs";
 
-for (const scenario of ["resume", "owner", "secret", "collect", "publish"]) {
+for (const scenario of ["sessions", "resume", "owner", "secret", "collect", "publish"]) {
   test(`factory integration: ${scenario}`, (t) => {
     const cwd = mkdtempSync(path.join(os.tmpdir(), "factory-test-"));
     t.after(() => rmSync(cwd, { recursive: true, force: true }));

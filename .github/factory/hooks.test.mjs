@@ -63,7 +63,7 @@ test("a real station runs the checks in order, requests rework and blocks protec
     path.join(cwd, "bin/claude"),
     `#!/bin/sh
 if [ "$EDIT" = yes ]; then echo bad > .github/test; fi
-echo '{"structured_output":{"outcome":"pass","document":"tested"}}'
+echo '{"session_id":"abc00000-0000-4000-8000-000000000001","structured_output":{"outcome":"pass","document":"tested"}}'
 `,
     { mode: 0o755 },
   );

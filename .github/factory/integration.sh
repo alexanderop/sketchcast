@@ -18,11 +18,52 @@ git commit -qm base
 echo feature > .factory/playbook.txt
 echo standard > .factory/size.txt
 echo 'original change' > feature.txt
-export REPLY='{"structured_output":{"outcome":"pass","document":"done","title":"feat: test"}}'
+export REPLY='{"session_id":"abc00000-0000-4000-8000-000000000001","structured_output":{"outcome":"pass","document":"done","title":"feat: test"}}'
 local_run() {
   node "$factory/local.mjs" --run "$PWD/.." "$@"
 }
 case "$1" in
+  sessions)
+    # Real bug-fix route, including an intervening command and a trip back from review.
+    mkdir -p .claude/skills/verify-sketchcast/scripts .verify
+    cp ../bin/gh ../bin/pnpm
+    for tool in cleanup.sh check-evidence.sh page-check.mjs; do
+      cp ../bin/gh ".claude/skills/verify-sketchcast/scripts/$tool"
+    done
+    echo '| PASS |' > .verify/report.md
+    cat > ../bin/claude <<'STUB'
+#!/usr/bin/env node
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const args = process.argv.slice(2);
+const stage = args[1].match(/## Your stage: (\w+)/)[1];
+const calls = ".factory/calls";
+const index = fs.existsSync(calls) ? fs.readFileSync(calls, "utf8").trim().split("\n").length : 0;
+const [expected, worker, turn] = [
+  ["Intake", 1, 1], ["Reproduce", 2, 1], ["Build", 3, 1], ["Review", 4, 1],
+  ["Build", 3, 2], ["Review", 4, 2], ["Verify", 2, 2]
+][index];
+assert.equal(stage, expected);
+const id = "a0000000-0000-4000-8000-00000000000" + worker;
+const resume = args.indexOf("--resume");
+assert.equal(resume < 0 ? null : args[resume+1], turn === 1 ? null : id);
+const outcomes = JSON.parse(args[args.indexOf("--json-schema")+1]).properties.outcome.enum;
+if (stage === "Verify") assert.ok(outcomes.includes("rework"));
+if (stage === "Build") fs.appendFileSync("feature.txt", "fix\n");
+fs.appendFileSync(calls, stage + "\n");
+const outcome = stage === "Review" && turn === 1 ? "rework" : "pass";
+console.log(JSON.stringify({
+  session_id: id, total_cost_usd: turn, duration_ms: 10, modelUsage: { opus: { costUSD: turn } },
+  structured_output: { outcome, document: "done", playbook: "bug-fix", size: "standard",
+    problems: outcome === "rework" ? [{title: "Missed case", detail: "Fix it"}] : [] }
+}));
+STUB
+    FACTORY_DRY=1 node "$factory/line.mjs" run > ../log || { cat ../log; exit 1; }
+    grep -q 'Resumed Claude session for worker verifier' ../log
+    node -e 'const state = require("./.factory/state.json");
+      require("node:assert/strict").deepEqual(state.totals, { agents: 7, ms: 70, usd: 7, models: { opus: 7 } })'
+    if grep -q a0000000- .factory/*.{json,md} ../log; then exit 1; fi
+    ;;
   resume)
     echo 'Fix the label' > .factory/rework.md
     cat > .factory/state.json <<'STATE'
@@ -41,7 +82,7 @@ STATE
     ;;
   secret)
     export GH_TOKEN=synthetic-test-secret
-    export REPLY='{"structured_output":{"outcome":"blocked","document":"","problems":[{"title":"Stop","detail":"synthetic-test-secret"}]}}'
+    export REPLY='{"session_id":"abc00000-0000-4000-8000-000000000001","structured_output":{"outcome":"blocked","document":"","problems":[{"title":"Stop","detail":"synthetic-test-secret"}]}}'
     if local_run --only build > ../log 2>&1; then exit 1; fi
     test -f .factory/secret-found
     test ! -e ../out/state.json

@@ -51,7 +51,7 @@ export function runLine(first, io, startRound = 1) {
       io.blocked(
         key,
         `${stage.title} ended with "${result.outcome}", and no route takes that.`,
-        [],
+        result.problems,
       );
       return "blocked";
     }
@@ -123,6 +123,9 @@ export function runFactory(base) {
     from && existsSync(`${WORK}/state.json`) ? readState(`${WORK}/state.json`) : undefined;
   const ownerReview = process.env.TRIGGER === REWORK_LABEL || previous?.trigger === REWORK_LABEL;
   const config = { ...base, ownerReview };
+  // Claude's transcripts live on this runner. Never publish session IDs in state or artifacts.
+  /** @type {Map<string, import("./station.mjs").WorkerSession>} */
+  const sessions = new Map();
   mkdirSync(WORK, { recursive: true });
   if (!from) rmSync(`${WORK}/rework.md`, { force: true });
   /** @type {Run} */
@@ -163,7 +166,7 @@ export function runFactory(base) {
     exec(key, stage, round) {
       const { result, usage } = stage.run
         ? { result: execCommand(config, stage), usage: undefined }
-        : execAgent(config, stage, round);
+        : execAgent(config, stage, round, sessions);
       if (runSecrets(JSON.stringify({ result, usage })).length) {
         unsafe = true;
         return { outcome: "blocked", document: "", problems: [] };
@@ -260,7 +263,9 @@ export function runFactory(base) {
   const why = overruled && picked ? `${label}. Intake picked ${picked.name}: ${picked.why}` : label;
   const line = ownerReview ? reworkLineOf(config, name, size) : lineOf(config, name, size);
   if (from && !line.stages[from]) {
-    throw new Error(`--from ${from}: the ${name} blueprint route does not run that stage at size ${size}`);
+    throw new Error(
+      `--from ${from}: the ${name} blueprint route does not run that stage at size ${size}`,
+    );
   }
   if (from) line.start = from;
   if (process.env.FACTORY_ONLY) {

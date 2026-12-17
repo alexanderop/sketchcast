@@ -84,6 +84,25 @@ test("a review finding sends the work back to build and the rest of the line run
   assert.deepEqual(visits.slice(-4), ["build#2", "checks#2", "review#2", "verify#2"]);
 });
 
+test("a failed review resume keeps the reason even without a blocked edge", () => {
+  const problems = [{ title: "Review could not resume", detail: "No saved conversation" }];
+  const end = runLine(
+    { ...feature, start: "review" },
+    {
+      begin() {},
+      exec: () => ({ outcome: "blocked", document: "", problems }),
+      done: () => assert.fail(),
+      grew: () => assert.fail(),
+      rework: () => assert.fail(),
+      blocked: (key, _reason, reported) => {
+        assert.equal(key, "review");
+        assert.deepEqual(reported, problems);
+      },
+    },
+  );
+  assert.equal(end, "blocked");
+});
+
 test("the line stops when the rework limit is used up", () => {
   const { end, visits, events } = drive(feature, { review: ["rework", "rework", "rework"] });
   assert.equal(end, "blocked");
@@ -110,7 +129,10 @@ test("a broken blueprint route is reported in words, with the blueprint stage", 
   delete broken.playbooks.refactoring.description;
   const errors = configErrors(broken).join("\n");
   assert.match(errors, /blueprint route feature: stages\.feature-review: route to "nowhere"/);
-  assert.match(errors, /blueprint route bug-fix: stages\.bug-fix-checks: needs exactly one of "worker"/);
+  assert.match(
+    errors,
+    /blueprint route bug-fix: stages\.bug-fix-checks: needs exactly one of "worker"/,
+  );
   assert.match(errors, /blueprint route refactoring: needs a description/);
 });
 
